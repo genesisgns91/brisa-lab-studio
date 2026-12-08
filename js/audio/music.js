@@ -2,7 +2,8 @@
 // O loop é renderizado uma vez com uma "cauda" extra; essa cauda (reverb e notas
 // que continuam soando) é somada de volta ao começo, então o loop fica sem emenda.
 import { rng, TAU, filt, scale, peak } from './dsp.js';
-import { GEN_INST, BASE_INST_NAMES, makeGenInst } from './inst-defs.js';
+import { GEN_INST, BASE_INST_NAMES, makeGenInst, TUNING, midiHz } from './inst-defs.js';
+export { TUNING };
 
 const Tone = globalThis.Tone;
 
@@ -396,7 +397,7 @@ function guitarVoicing(c) {
 
 // ------------------------------------------------------------------
 // Renderização com Tone.js
-const midi = (n) => Tone.Frequency(n, 'midi').toFrequency();
+const midi = midiHz;
 const db = (v) => (v <= 0.001 ? -80 : 20 * Math.log10(v));
 
 export function makeInstrument(kind, L, out) {
@@ -595,6 +596,7 @@ export async function renderMusic(m) {
       vol.connect(master); vol.connect(send); send.connect(rev);
       parts[name] = vol;
     }
+    TUNING.a4 = m.tune || 440;
     const sched = (list, fn) => {
       const all = list.map((e) => ({ ...e, t: e.t + 0.001 }));
       all.sort((a, b) => a.t - b.t);

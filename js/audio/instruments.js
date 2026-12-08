@@ -2,7 +2,7 @@
 // Cada "loop de instrumento" é uma frase curta composta por código, sempre no tom e
 // andamento do projeto, para que tudo o que você arrastar para a linha do tempo combine.
 import { rng } from './dsp.js';
-import { SR, Q, SCALES, INSTRUMENTS, makeInstrument, makeBass, makeDrums, postFx } from './music.js';
+import { SR, Q, SCALES, INSTRUMENTS, TUNING, makeInstrument, makeBass, makeDrums, postFx } from './music.js';
 
 const Tone = globalThis.Tone;
 
@@ -191,6 +191,17 @@ export function composeInst(c) {
     for (let n = lo + octShift; n <= hi + octShift; n++) if (ch.iv.some((i) => ((n - ch.root - i) % 12 + 12) % 12 === 0)) out.push(n);
     return out;
   };
+  if (Array.isArray(c.notes)) {
+    // notas editadas à mão no piano roll / sequenciador
+    for (const nt of c.notes) {
+      if (nt.s >= c.bars * 16) continue;
+      const b = Math.floor(nt.s / 16), st = nt.s % 16;
+      if (nt.drum) ev.push({ t: tStep(b, st), drum: nt.drum, vel: nt.v ?? 0.8 });
+      else ev.push({ t: tStep(b, st), n: nt.n, d: Math.max(1, nt.d || 1) * s16, vel: nt.v ?? 0.7 });
+    }
+    for (const e of ev) e.t = ((e.t % L) + L) % L;
+    return { L, ev };
+  }
   switch (c.pat) {
     case 'melodia': case 'lenta': {
       const pool = range(62, 84);
@@ -325,6 +336,7 @@ export async function renderInst(c) {
     const ret = new Tone.Gain(0.1 + c.space * 0.8);
     rev.connect(ret); ret.connect(master);
     const dry = new Tone.Gain(1); dry.connect(master); dry.connect(rev);
+    TUNING.a4 = c.tune || 440;
     const all = ev.map((e) => ({ ...e, t: e.t + 0.001 })).sort((a, b) => a.t - b.t);
     if (c.inst === 'kit') {
       const d = makeDrums(dry);
@@ -377,3 +389,12 @@ export function localOptions(text, project, count = 4) {
   }
   return out;
 }
+
+/** Converte a composição automática em notas editáveis (passos de 1/16). */
+export function notesFromAuto(c) {
+  const { ev } = composeInst({ ...c, notes: undefined, swing: 0 });
+  const s16 = 60 / c.bpm / 4;
+  return ev.map((e) => (e.drum ? { s: Math.round(e.t / s16) % (c.bars * 16), drum: e.drum, v: +e.vel.toFixed(2) }
+    : { s: Math.round(e.t / s16) % (c.bars * 16), n: e.n, d: Math.max(1, Math.round(e.d / s16)), v: +e.vel.toFixed(2) }));
+}
+export const DRUM_NAMES = { kick: 'Bumbo', snare: 'Caixa', hat: 'Chimbal', hatf: 'Chimbal pé', ride: 'Prato ride', brush: 'Escovinha', clap: 'Palmas', rim: 'Aro', snap: 'Estalo', shaker: 'Chocalho', maraca: 'Maracá', tom: 'Tom', frame: 'Tambor xamânico', taiko: 'Taiko', timp: 'Tímpano', bongo: 'Bongô', na: 'Tabla (na)', ge: 'Tabla (ge)' };

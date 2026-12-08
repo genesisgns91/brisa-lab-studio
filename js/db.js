@@ -1,6 +1,6 @@
 // IndexedDB simples: estado do projeto, presets do usuário e mídias de fundo.
 const DB_NAME = 'brisa-lab-studio';
-const VERSION = 1;
+const VERSION = 2;
 let dbp = null;
 
 function open() {
@@ -9,7 +9,7 @@ function open() {
     const req = indexedDB.open(DB_NAME, VERSION);
     req.onupgradeneeded = () => {
       const db = req.result;
-      for (const s of ['kv', 'presets', 'media']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
+      for (const s of ['kv', 'presets', 'media', 'audio']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
     };
     req.onsuccess = () => resolve(req.result);
     req.onerror = () => reject(req.error);

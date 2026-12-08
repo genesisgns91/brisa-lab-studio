@@ -8,10 +8,11 @@ import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, newLayer, drawScene } from '
 import { VFX_TYPES, VFX_GROUPS, newVfx } from './video/vfx.js';
 import { Background } from './video/background.js';
 import { FORMATS } from './video/export.js';
-import { PRESETS, presetState, defaultState, VISUAL_THEMES } from './presets.js';
+import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
+import { masterBlocks, MASTER_DEFAULTS, TARGETS } from './audio/master.js';
 import { db, persist } from './db.js';
-import { Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, newInstClip, newFxClip, clipName, unitLen, clipEnd, totalLen, newId } from './audio/timeline.js';
-import { THEMES, LIBRARY, KITS, PATTERNS, instFromPreset, instName, localOptions } from './audio/instruments.js';
+import { AUTO_PARAMS, autoAt, lpFreq, Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, newInstClip, newFxClip, newAudioClip, clipName, unitLen, clipEnd, totalLen, newId } from './audio/timeline.js';
+import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, instFromPreset, instName, localOptions, notesFromAuto } from './audio/instruments.js';
 import { EFFECTS, FX_CONTROLS, effectLen } from './audio/effects.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -28,6 +29,7 @@ function h(tag, attrs = {}, ...kids) {
     if (k.startsWith('on')) el.addEventListener(k.slice(2), v);
     else if (k === 'class') el.className = v;
     else if (k === 'html') el.innerHTML = v;
+    else if (k === 'value' && tag === 'textarea') el.value = v;
     else if (k in el && typeof v !== 'string') el[k] = v;
     else el.setAttribute(k, v === true ? '' : v);
   }
@@ -71,7 +73,7 @@ function fmtTime(s) {
 
 // ------------------------------------------------------------------ estado
 let saveT;
-function save() { clearTimeout(saveT); saveT = setTimeout(() => db.set('kv', 'state', state).catch(console.warn), 400); }
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { db.set('kv', 'state', state).catch(console.warn); pushHistory(); }, 400); }
 
 let audioT;
 function audioChanged(delay = 350) {
@@ -142,6 +144,7 @@ function tickProgress() {
 function renderMixer() {
   const root = $('#tab-mixer'); root.innerHTML = '';
   const tags = [...new Set(PRESETS.map((p) => p.tag))];
+  root.append(nichesCard());
   root.append(card('Presets prontos',
     h('p', { class: 'hint' }, 'Toque para carregar. Cada preset monta sons, música e visual. Depois ajuste à vontade.'),
     h('div', { class: 'presets' }, PRESETS.map((p) => h('button', { class: 'preset' + (state.presetName === p.name ? ' on' : ''), type: 'button',
@@ -256,6 +259,7 @@ function renderMusic() {
       h('span', { class: 'hint' }, 'Semente ' + m.seed)),
     slider('Andamento (BPM)', m.bpm, 40, 140, 1, (v) => { m.bpm = v; changed(900); }, (v) => v + ' BPM'),
     select('Tom', KEYS.map((k, i) => ({ v: i, t: k })), m.key, (v) => { m.key = +v; changed(); }),
+    select('Afinação', [{ v: 440, t: 'Lá = 440 Hz (padrão)' }, { v: 432, t: 'Lá = 432 Hz' }], m.tune || 440, (v) => { m.tune = +v; changed(); }),
     select('Compassos no loop', (STYLES[m.style].fixedBars || [4, 8, 16, 32]).map((v) => ({ v, t: `${v} compassos` })), m.bars, (v) => { m.bars = +v; changed(); renderMixer(); }),
     slider('Volume da música', m.vol, 0, 1, 0.01, (v) => { m.vol = v; if (engine.playing && engine.gains.get('music')) engine.gains.get('music').gain.setTargetAtTime(v, engine.ctx.currentTime, 0.05); save(); })));
   root.append(card('Instrumentos',
@@ -498,6 +502,10 @@ function transportCard(tl) {
       h('label', { class: 'ctl zoom' }, h('span', { class: 'lbl' }, 'Zoom'), h('input', { type: 'range', min: 1, max: 40, step: 0.5, value: tl.zoom, oninput: (e) => { tl.zoom = +e.target.value; save(); renderEditor(); } })),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { fitZoom(tl); tlChanged(); } }, '↔ Ajustar'),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { tl.tracks.push({ id: newId(), name: 'Faixa ' + (tl.tracks.length + 1), vol: 1, mute: false }); tlChanged(); } }, '＋ Faixa')),
+    h('div', { class: 'row' },
+      toggle('Automação', !!ed.auto, (v) => { ed.auto = v ? ed.auto || 'vol' : null; renderEditor(); }),
+      ed.auto ? chips(Object.entries(AUTO_PARAMS).map(([v, p]) => ({ v, t: p.name })), ed.auto, (v) => { ed.auto = v; renderEditor(); }, 'small') : null,
+      ed.auto ? h('span', { class: 'hint' }, `Faixa: ${tl.tracks.find((t) => t.id === selTrackId)?.name}. Toque na curva para criar um ponto, arraste para mover, toque num ponto sem arrastar para apagar.`) : null),
     mismatch ? h('div', { class: 'row' }, h('span', { class: 'hint' }, 'Alguns instrumentos estão em outro tom ou andamento.'),
       h('button', { class: 'chip', type: 'button', onclick: () => { for (const c of instClips) { c.inst.key = tl.key; c.inst.bpm = tl.bpm; } tlChanged(); toast('Todos os instrumentos agora estão em ' + KEYS[tl.key] + ', ' + tl.bpm + ' BPM'); } }, 'Afinar todos com o projeto')) : null,
     h('p', { class: 'hint' }, 'Arraste sons do painel para uma faixa. Arraste um bloco para mover; puxe a borda ⟩ para repetir mais vezes. Toque na régua para tocar dali.'));
@@ -524,12 +532,67 @@ function timelineCard(tl, scrollX) {
       h('button', { type: 'button', class: 'icon-btn mini', 'aria-label': tr.mute ? 'Ativar faixa' : 'Silenciar faixa', onclick: () => { tr.mute = !tr.mute; tlChanged(); } }, tr.mute ? '🔇' : '🔈')));
     for (const c of tl.clips.filter((x) => x.track === tr.id)) lane.append(clipEl(c, ti));
     lanes.append(lane);
+    if (ed.auto && tr.id === selTrackId) lanes.append(autoLane(tl, tr, width));
   });
   lanes.append(h('div', { class: 'lane newlane', style: `height:${Math.round(RH * 0.75)}px`, 'data-track': 'new' }, h('span', {}, 'Solte aqui para criar uma faixa nova')));
   const head = h('div', { id: 'tlHead', class: 'tlhead', style: `left:${playhead * Z}px` });
   const scroll = h('div', { class: 'tlscroll' }, h('div', { class: 'tlinner', style: `width:${width}px` }, ruler, lanes, head));
   requestAnimationFrame(() => { scroll.scrollLeft = scrollX; });
   return h('section', { class: 'card tlcard' }, scroll);
+}
+
+function autoLane(tl, tr, width) {
+  const key = ed.auto, P = AUTO_PARAMS[key], Z = tl.zoom, H = 96;
+  if (!tr.auto) tr.auto = {};
+  const pts = (tr.auto[key] ||= []);
+  const NS = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(NS, 'svg');
+  svg.setAttribute('width', width); svg.setAttribute('height', H); svg.classList.add('autosvg');
+  const yOf = (v) => 8 + (1 - v) * (H - 16), vOf = (y) => Math.max(0, Math.min(1, 1 - (y - 8) / (H - 16)));
+  const draw = () => {
+    svg.innerHTML = '';
+    const line = document.createElementNS(NS, 'polyline');
+    const ps = pts.length ? [[0, yOf(pts[0].v)], ...pts.map((p) => [p.t * Z, yOf(p.v)]), [width, yOf(pts[pts.length - 1].v)]] : [[0, yOf(P.def)], [width, yOf(P.def)]];
+    line.setAttribute('points', ps.map((p) => p.join(',')).join(' '));
+    line.setAttribute('stroke', P.color); line.setAttribute('fill', 'none'); line.setAttribute('stroke-width', '2');
+    svg.append(line);
+    pts.forEach((p, i) => {
+      const c = document.createElementNS(NS, 'circle');
+      c.setAttribute('cx', p.t * Z); c.setAttribute('cy', yOf(p.v)); c.setAttribute('r', 7); c.setAttribute('fill', P.color); c.dataset.i = i;
+      svg.append(c);
+    });
+  };
+  const label = (v) => key === 'vol' ? Math.round(v * 100) + '%' : key === 'lp' ? (lpFreq(v) >= 1000 ? (lpFreq(v) / 1000).toFixed(1) + ' kHz' : Math.round(lpFreq(v)) + ' Hz') : Math.round(v * 100) + '%';
+  const tip = h('span', { class: 'autotip' });
+  let drag = null;
+  svg.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); svg.setPointerCapture(e.pointerId);
+    const rect = svg.getBoundingClientRect(), x = e.clientX - rect.left, y = e.clientY - rect.top;
+    let i = e.target.dataset?.i !== undefined ? +e.target.dataset.i : -1;
+    if (i < 0) { pts.push({ t: Math.max(0, x / Z), v: vOf(y) }); pts.sort((a, b) => a.t - b.t); i = pts.findIndex((p) => p.t === Math.max(0, x / Z)); drag = { i, moved: true, isNew: true }; }
+    else drag = { i, moved: false, x: e.clientX, y: e.clientY };
+    draw(); tip.textContent = fmtTime(pts[i].t) + ' · ' + label(pts[i].v);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 4) return;
+    drag.moved = true;
+    const rect = svg.getBoundingClientRect();
+    const p = pts[drag.i]; p.t = Math.max(0, (e.clientX - rect.left) / Z); p.v = vOf(e.clientY - rect.top);
+    const cur = p; pts.sort((a, b) => a.t - b.t); drag.i = pts.indexOf(cur);
+    draw(); tip.textContent = fmtTime(cur.t) + ' · ' + label(cur.v);
+  });
+  const end = () => {
+    if (!drag) return;
+    if (!drag.moved) pts.splice(drag.i, 1);
+    drag = null; draw(); pushHistory(); save();
+    if (timeline.playing) tlPlay(timeline.position() ?? playhead);
+  };
+  svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end);
+  draw();
+  return h('div', { class: 'lane autolane', style: `height:${H}px` },
+    h('div', { class: 'thead' }, h('span', { class: 'tname' }, '〰 ' + P.name), h('button', { type: 'button', class: 'icon-btn mini', 'aria-label': 'Apagar automação', title: 'Apagar automação', onclick: () => { tr.auto[key] = []; tlChanged(); } }, '✕'), tip),
+    svg);
 }
 
 function startCard(tl) {
@@ -558,14 +621,14 @@ function trackCard(tl) {
 }
 
 // ---------- painel de sons (navegador estilo estúdio)
-const ed = { cat: 'amb', group: 'Água', theme: 'meditacao', fxGroup: 'Meditação', q: '', options: [], optQ: '', optBusy: null, optSrc: '' };
+const ed = { auto: null, cat: 'amb', group: 'Água', theme: 'meditacao', fxGroup: 'Meditação', q: '', options: [], optQ: '', optBusy: null, optSrc: '' };
 const libSeeds = new Map();
 const rowH = () => (innerWidth >= 1000 ? 84 : 66);
 
 function libSeed(key) { if (!libSeeds.has(key)) libSeeds.set(key, Math.floor(Math.random() * 1e9)); return libSeeds.get(key); }
 
 function browserPanel(tl) {
-  const cats = [['amb', '🌿', 'Ambientes'], ['fx', '✨', 'Efeitos'], ['inst', '🎻', 'Instrumentos'], ['mus', '🎹', 'Músicas'], ['ai', '🤖', 'Assistente']];
+  const cats = [['amb', '🌿', 'Ambientes'], ['fx', '✨', 'Efeitos'], ['inst', '🎻', 'Instrumentos'], ['mus', '🎹', 'Músicas'], ['meus', '🎙️', 'Meus áudios'], ['ai', '🤖', 'Assistente']];
   const list = h('div', { class: 'blist' });
   const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Buscar som, instrumento ou efeito…', value: ed.q, 'aria-label': 'Buscar',
     oninput: (e) => { ed.q = e.target.value; fillList(); } });
@@ -591,6 +654,8 @@ function browserPanel(tl) {
     } else if (ed.cat === 'mus') {
       list.append(h('p', { class: 'hint' }, 'Músicas completas (vários instrumentos juntos), compostas por código.'));
       for (const it of musItems()) list.append(libItem(it));
+    } else if (ed.cat === 'meus') {
+      list.append(myAudioPanel());
     } else {
       list.append(optionsPanel(tl), aiCard());
     }
@@ -638,6 +703,7 @@ function libItem(it) {
     it.reroll ? h('button', { class: 'icon-btn lbtn', type: 'button', 'aria-label': 'Outra variação de ' + it.name, title: 'Outra variação',
       onclick: (e) => { e.stopPropagation(); if (it.onReroll) it.onReroll(); else libSeeds.set(it.key, Math.floor(Math.random() * 1e9)); if (auditionBtn === playBtn) auditionBtn = null; audition(playBtn, it.make(null, 0)); } }, '🎲') : null,
     playBtn,
+    it.onDelete ? h('button', { class: 'icon-btn lbtn', type: 'button', 'aria-label': 'Apagar ' + it.name, title: 'Apagar', onclick: (e) => { e.stopPropagation(); it.onDelete(); } }, '✕') : null,
     h('button', { class: 'icon-btn lbtn', type: 'button', 'aria-label': 'Adicionar ' + it.name, title: 'Adicionar à faixa selecionada',
       onclick: (e) => { e.stopPropagation(); addFromLib(it.make); } }, '＋'));
   libDraggable(row, it);
@@ -718,6 +784,174 @@ function libDraggable(row, it) {
   };
   row.addEventListener('pointerup', end);
   row.addEventListener('pointercancel', end);
+}
+
+
+// ---------- meus áudios: gravar e importar (só obra própria ou CC0)
+let pendingAudio = null, rec = null;
+const LICENSES = { proprio: 'Obra própria (gravação/composição minha)', cc0: 'CC0 1.0 — domínio público' };
+
+async function audioDuration(blob) {
+  const ctx = new OfflineAudioContext(1, 1, 48000);
+  const ab = await ctx.decodeAudioData(await blob.arrayBuffer());
+  return ab.duration;
+}
+
+async function importAudio(blob, name, own = false) {
+  if (blob.size > 200 * 1024 * 1024) { toast('Arquivo muito grande (máx. 200 MB).'); return; }
+  setBusy(true);
+  try {
+    const duration = await audioDuration(blob);
+    if (duration > 1800) { toast('Use áudios de até 30 minutos.'); return; }
+    pendingAudio = { blob, name: name.slice(0, 60), type: blob.type, duration, own };
+    ed.cat = 'meus'; ed.q = '';
+    renderEditor(); if (currentTab !== 'editor') showTab('editor');
+  } catch (e) { toast('Não consegui ler este áudio: ' + e.message, 6000); }
+  finally { setBusy(false); }
+}
+
+async function toggleRec() {
+  if (rec) { rec.mr.stop(); return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
+    const mr = new MediaRecorder(stream);
+    const chunks = [];
+    mr.ondataavailable = (e) => { if (e.data.size) chunks.push(e.data); };
+    mr.onstop = async () => {
+      stream.getTracks().forEach((t) => t.stop());
+      clearInterval(rec?.iv); rec = null;
+      const blob = new Blob(chunks, { type: mr.mimeType || 'audio/webm' });
+      await importAudio(blob, 'Gravação ' + new Date().toLocaleString('pt-BR'), true);
+    };
+    rec = { mr, t0: Date.now(), iv: setInterval(() => { const b = $('#recBtn'); if (b) b.textContent = '■ Parar (' + fmtTime((Date.now() - rec.t0) / 1000) + ')'; }, 500) };
+    mr.start(1000);
+    renderEditor();
+  } catch (e) { toast('Não consegui usar o microfone: ' + e.message, 6000); }
+}
+
+function licenseForm() {
+  const p = pendingAudio;
+  const lic = { v: p.own ? 'proprio' : 'cc0' };
+  const nm = h('input', { type: 'text', value: p.name, maxlength: 60, 'aria-label': 'Nome do áudio' });
+  const src = h('input', { type: 'text', placeholder: 'Origem: link da página ou "gravado por mim"', value: p.own ? 'Gravado no Brisa Lab Studio' : '' });
+  const au = h('input', { type: 'text', placeholder: 'Autor', value: p.own ? 'Eu' : '' });
+  return h('div', { class: 'plan' },
+    h('b', {}, 'Registrar licença: ' + fmtTime(p.duration)),
+    h('p', { class: 'hint' }, 'Para publicar no YouTube com segurança, use só áudio seu ou CC0. Outras licenças não são aceitas aqui.'),
+    nm,
+    select('Licença', Object.entries(LICENSES).map(([v, t]) => ({ v, t })), lic.v, (v) => { lic.v = v; }),
+    src, au,
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', onclick: async () => {
+        if (lic.v === 'cc0' && !/\S{4,}/.test(src.value)) { toast('Para CC0, informe a origem (link da página do arquivo).'); return; }
+        const id = 'a' + Date.now();
+        await db.set('audio', id, { name: nm.value.trim() || p.name, type: p.type, blob: p.blob, duration: p.duration, license: lic.v, source: src.value.trim(), author: au.value.trim(), added: Date.now() });
+        pendingAudio = null; toast('Áudio salvo com a licença registrada.'); renderEditor();
+      } }, 'Salvar áudio'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { pendingAudio = null; renderEditor(); } }, 'Descartar')));
+}
+
+function myAudioPanel() {
+  const file = h('input', { type: 'file', accept: 'audio/*', class: 'hidden', onchange: async (e) => { const f = e.target.files[0]; if (f) await importAudio(f, f.name.replace(/\.[^.]+$/, '')); } });
+  const list = h('div', { class: 'opts' });
+  const wrap = h('div', { class: 'optpanel' },
+    h('b', {}, 'Seus áudios'),
+    h('p', { class: 'hint' }, 'Grave sua voz, mantras ou instrumentos, ou importe arquivos seus ou CC0. A licença de cada um fica registrada (veja "Licenças do projeto" em Exportar).'),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', onclick: () => file.click() }, '📂 Importar'),
+      h('button', { id: 'recBtn', class: 'btn' + (rec ? ' rec' : ''), type: 'button', onclick: toggleRec }, rec ? '■ Parar gravação' : '🎙️ Gravar'), file),
+    pendingAudio ? licenseForm() : null, list);
+  db.all('audio').then((items) => {
+    for (const [id, it] of items.sort((a, b) => b[1].added - a[1].added)) {
+      list.append(libItem({ key: 'aud:' + id, icon: it.license === 'cc0' ? '🌐' : '🎙️', name: it.name, sub: `${fmtTime(it.duration)} · ${it.license === 'cc0' ? 'CC0' : 'obra sua'}`,
+        make: (t, s) => newAudioClip(it, id, t, s),
+        onDelete: async () => {
+          if (tlState().clips.some((c) => c.ref === id)) { toast('Este áudio está na linha do tempo. Apague os blocos primeiro.'); return; }
+          if (!confirmInline(it.name)) return;
+          await db.del('audio', id); renderEditor();
+        } }));
+    }
+    if (!items.length) list.append(h('p', { class: 'hint' }, 'Nenhum áudio ainda.'));
+  });
+  return wrap;
+}
+
+async function licenseText() {
+  const items = await db.all('audio');
+  const lines = ['REGISTRO DE LICENÇAS — ' + (state.presetName || 'Projeto Brisa Lab'), '',
+    'Música, instrumentos, sons de natureza e efeitos: gerados por síntese no Brisa Lab Studio (código original, sem samples de terceiros).', ''];
+  if (items.length) lines.push('Áudios gravados ou importados:');
+  for (const [, it] of items) lines.push(`- "${it.name}" (${fmtTime(it.duration)}) — ${LICENSES[it.license] || it.license}; origem: ${it.source || '—'}; autor: ${it.author || '—'}; adicionado em ${new Date(it.added).toLocaleDateString('pt-BR')}`);
+  const media = await db.all('media');
+  if (media.length) { lines.push('', 'Imagens e clipes de fundo (confirme que são seus ou CC0):'); for (const [, m] of media) lines.push(`- ${m.name}`); }
+  return lines.join('\n');
+}
+
+// ---------- piano roll e sequenciador de bateria
+let rollLen = 2;
+function openRoll(c) {
+  const k = c.inst;
+  if (!Array.isArray(k.notes)) k.notes = notesFromAuto(k);
+  const isKit = k.inst === 'kit';
+  const steps = k.bars * 16;
+  const base = 48 + (k.key || 0) + 12 * (k.oct || 0);
+  const sc = SCALES[k.scale] || SCALES.major;
+  const rows = isKit
+    ? [...new Set([...Object.keys(KITS[k.kit]?.p[0] || {}), ...k.notes.filter((n) => n.drum).map((n) => n.drum), 'kick', 'snare', 'hat'])].map((d) => ({ drum: d, label: DRUM_NAMES[d] || d }))
+    : Array.from({ length: 37 }, (_, i) => { const n = base + 36 - i; const pc = ((n - base) % 12 + 12) % 12; return { n, label: KEYS[n % 12] + (Math.floor(n / 12) - 1), inScale: sc.includes(pc), root: pc === 0 }; });
+  const CW = 24, RH = isKit ? 30 : 18;
+  const grid = h('div', { class: 'rollgrid', style: `width:${steps * CW}px;height:${rows.length * RH}px;--cw:${CW}px;--rh:${RH}px;--bar:${16 * CW}px;--beat:${4 * CW}px` });
+  const rowOf = (nt) => rows.findIndex((r) => (isKit ? r.drum === nt.drum : r.n === nt.n));
+  rows.forEach((r, i) => { if (!isKit && r.inScale) grid.append(h('div', { class: 'rollrow' + (r.root ? ' root' : ''), style: `top:${i * RH}px;height:${RH}px` })); });
+  const draw = () => {
+    grid.querySelectorAll('.rnote').forEach((e) => e.remove());
+    k.notes.forEach((nt, idx) => {
+      const ri = rowOf(nt); if (ri < 0) return;
+      grid.append(h('div', { class: 'rnote', 'data-i': idx, style: `left:${nt.s * CW}px;top:${ri * RH + 1}px;width:${(isKit ? 1 : nt.d) * CW - 2}px;height:${RH - 2}px;opacity:${0.45 + (nt.v ?? 0.7) * 0.55}` }));
+    });
+  };
+  grid.addEventListener('click', (e) => {
+    const r = grid.getBoundingClientRect();
+    if (e.target.classList.contains('rnote')) { k.notes.splice(+e.target.dataset.i, 1); draw(); changed(); return; }
+    const s = Math.floor((e.clientX - r.left) / CW), ri = Math.floor((e.clientY - r.top) / RH);
+    if (s < 0 || s >= steps || ri < 0 || ri >= rows.length) return;
+    const row = rows[ri];
+    k.notes.push(isKit ? { s, drum: row.drum, v: 0.85 } : { s, n: row.n, d: Math.min(rollLen, steps - s), v: 0.75 });
+    draw(); changed();
+    if (!isKit) previewNote(row.n);
+  });
+  let chT;
+  const changed = () => { clearTimeout(chT); chT = setTimeout(() => { save(); updateClipView(c); }, 300); };
+  const labels = h('div', { class: 'rolllabels', style: `height:${rows.length * RH}px` }, rows.map((r) => h('div', { class: 'rlabel' + (r.root ? ' root' : '') + (r.inScale === false ? ' off' : ''), style: `height:${RH}px` }, r.label)));
+  const close = () => { modal.remove(); document.removeEventListener('keydown', esc); renderEditor(); };
+  const esc = (e) => { if (e.key === 'Escape') close(); };
+  document.addEventListener('keydown', esc);
+  const modal = h('div', { class: 'modal', role: 'dialog', 'aria-label': isKit ? 'Sequenciador de bateria' : 'Piano roll' },
+    h('div', { class: 'modalbox wide' },
+      h('div', { class: 'row' }, h('h3', {}, (isKit ? '🥁 Sequenciador: ' : '🎹 Piano roll: ') + clipName(c)), h('span', { class: 'grow' }),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', onclick: close }, '✕')),
+      h('p', { class: 'hint' }, isKit ? 'Toque numa casa para ligar a batida; toque de novo para apagar. Cada coluna é 1/16 de compasso.'
+        : 'Toque numa casa vazia para criar uma nota; toque numa nota para apagar. Linhas claras são notas da escala (as mais fortes são a tônica).'),
+      h('div', { class: 'row' },
+        isKit ? null : chips([1, 2, 4, 8, 16].map((v) => ({ v, t: { 1: '1/16', 2: '1/8', 4: '1/4', 8: '1/2', 16: '1 compasso' }[v] })), rollLen, (v) => { rollLen = v; modal.querySelectorAll('.lenchips .chip').forEach((b, i) => b.classList.toggle('on', [1, 2, 4, 8, 16][i] === v)); }, 'small lenchips'),
+        h('button', { class: 'btn', type: 'button', onclick: () => timeline.audition(c) }, '▶ Ouvir'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { k.notes = []; draw(); changed(); } }, 'Limpar'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { delete k.notes; save(); close(); toast('Voltou para a composição automática'); } }, 'Voltar ao automático')),
+      h('div', { class: 'rollwrap' }, labels, h('div', { class: 'rollscroll' }, grid))));
+  document.body.append(modal);
+  draw();
+}
+
+let noteCtxT;
+function previewNote(n) {
+  try {
+    const ctx = engine.ensureCtx(); ctx.resume();
+    const o = ctx.createOscillator(), g = ctx.createGain();
+    o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (n - 69) / 12);
+    g.gain.setValueAtTime(0.0001, ctx.currentTime); g.gain.exponentialRampToValueAtTime(0.2, ctx.currentTime + 0.01); g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.4);
+    o.connect(g).connect(engine.limiter); o.start(); o.stop(ctx.currentTime + 0.45);
+  } catch {}
+  void noteCtxT;
 }
 
 // ---------- assistente: opções de instrumento
@@ -854,7 +1088,9 @@ function inspector(c) {
     els.push(
       h('div', { class: 'row' },
         h('button', { class: 'btn', type: 'button', onclick: () => { k.seed = Math.floor(Math.random() * 1e9); ch(); toast('Nova variação deste instrumento'); } }, '🎲 Nova variação'),
-        h('button', { class: 'btn ghost', type: 'button', onclick: () => { timeline.audition(c); } }, '▶ Ouvir só este')),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { timeline.audition(c); } }, '▶ Ouvir só este'),
+        h('button', { class: 'btn', type: 'button', onclick: () => openRoll(c) }, isKit ? '🥁 Editar batidas' : '🎹 Editar notas')),
+      Array.isArray(k.notes) ? h('p', { class: 'hint' }, `Notas editadas à mão (${k.notes.length}). "Nova variação" não muda as notas; use "Voltar ao automático" no editor de notas.`) : null,
       h('div', { class: 'grid2' },
         select('Instrumento', [{ v: 'kit', t: '🥁 Percussão' }, ...Object.entries(INSTRUMENTS).map(([v, t]) => ({ v, t }))], k.inst, (v) => {
           k.inst = v; if (v === 'kit') { k.pat = 'ritmo'; k.kit = k.kit || 'lofi'; } else if (k.pat === 'ritmo') k.pat = 'melodia';
@@ -872,10 +1108,14 @@ function inspector(c) {
       slider('Brilho (timbre)', k.bright, 0, 1, 0.05, (v) => { k.bright = v; ch(); }),
       slider('Lo-fi (fita e vinil)', k.lofi, 0, 1, 0.05, (v) => { k.lofi = v; ch(); }),
       h('p', { class: 'hint' }, 'Mudanças são aplicadas quando você toca de novo.'));
+  } else if (c.kind === 'audio') {
+    els.push(slider('Intervalo entre as repetições', Math.max(c.every || 0, c.len), Math.ceil(c.len), Math.max(300, Math.ceil(c.len) + 60), 1, (v) => { c.every = v; ch(); }, (v) => fmtTime(v)),
+      h('p', { class: 'hint' }, 'Com intervalo maior que a duração, o áudio toca, fica em silêncio e volta (bom para mantras e frases).'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => timeline.audition(c) }, '▶ Ouvir só este'));
   } else if (c.kind === 'efeito') {
     const minE = Math.ceil(effectLen(c.ref, c.params));
     els.push(
-      slider('Intervalo entre as vezes', Math.max(c.every, minE), minE, 300, 1, (v) => { c.every = v; ch(true); }, (v) => fmtTime(v)),
+      slider('Intervalo entre as vezes', Math.max(c.every, minE), minE, 300, 1, (v) => { c.every = v; ch(); }, (v) => fmtTime(v)),
       h('p', { class: 'hint' }, `O efeito toca ${c.reps}× (uma vez a cada ${fmtTime(unitLen(c))}). Use "Repetições" para mudar quantas vezes.`),
       ...FX_CONTROLS.map((k) => slider(k.label, c.params[k.key] ?? k.def, k.min, k.max, k.step, (v) => { c.params[k.key] = v; ch(); }, FMT[k.fmt])),
       h('div', { class: 'row' },
@@ -1038,7 +1278,6 @@ function renderExport() {
     !fromTl && state.music.on ? select('Variações da música', [1, 2, 3, 4, 6, 8].map((v) => ({ v, t: v === 1 ? '1 (repete o mesmo loop)' : `${v} variações (${fmtTime(L * v)} sem repetir)` })), exp.variations, (v) => { exp.variations = +v; ch(); }) : null,
     h('p', { class: 'hint' }, `Resultado: ${fmtTime(total)} — ${repeats}× um bloco de ${fmtTime(block)}. O fim emenda no começo sem corte.`),
     !fromTl && state.music.on && K === 1 && total > 600 ? h('p', { class: 'warn' }, 'Dica para o YouTube: em vídeos longos use 4 ou mais variações para o áudio não ficar repetitivo.') : null,
-    select('Volume final', [{ v: -14, t: 'Padrão YouTube (≈ −14 LUFS)' }, { v: -16, t: 'Equilibrado (≈ −16)' }, { v: -20, t: 'Suave para dormir (≈ −20)' }, { v: -24, t: 'Bem baixo (≈ −24)' }], exp.loud, (v) => { exp.loud = +v; ch(); }),
     select('Fade no início / fim', [{ v: '0/0', t: 'Sem fade (loop perfeito)' }, { v: '3/8', t: 'Entrada 3 s / saída 8 s' }, { v: '5/30', t: 'Entrada 5 s / saída 30 s' }], `${exp.fadeIn}/${exp.fadeOut}`, (v) => { const [a, b] = v.split('/').map(Number); exp.fadeIn = a; exp.fadeOut = b; ch(); })));
 
   const prog = h('div', { class: 'progress hidden' }, h('div', { class: 'pbar' }, h('i')), h('div', { class: 'ptext' }), h('button', { class: 'btn ghost', type: 'button', onclick: () => exporting?.abort() }, 'Cancelar'));
@@ -1063,6 +1302,7 @@ function renderExport() {
     h('li', {}, 'Use só imagens e clipes seus ou CC0, e guarde a origem (veja LICENCAS.md).'),
     h('li', {}, 'Título, descrição e capa feitos por você, explicando o propósito (dormir, estudar…).'),
     h('li', {}, 'Veja o LEIA-ME para o guia completo de monetização.'))));
+  root.append(masterCard(), pubCard(), queueCard(), licensesCard(), backupCard());
 }
 
 async function buildBlocks(K, onPhase, signal) {
@@ -1087,10 +1327,10 @@ async function buildBlocks(K, onPhase, signal) {
     blocks = [];
     for (let k = 0; k < K; k++) blocks.push(await engine.mixdown(state, { musicData: xf[k] }));
   }
-  onPhase('Ajustando o volume final…');
+  onPhase('Masterizando (compressor, limitador e volume final)…');
   await new Promise((r) => setTimeout(r, 0));
-  const g = AudioEngine.loudnessGain(blocks, exp.loud);
-  blocks.forEach((b) => applyGain(b, g));
+  lastMaster = masterBlocks(blocks, SR, { ...MASTER_DEFAULTS, ...(state.mastering || {}), target: exp.loud ?? -14 });
+  onPhase(`Masterizado: ${lastMaster.after.toFixed(1)} LUFS, pico ${lastMaster.peak.toFixed(1)} dBTP`);
   return blocks;
 }
 
@@ -1112,7 +1352,7 @@ function download(blob, name) {
 
 function safeName(s) { return (s || 'brisa-lab').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-').toLowerCase() || 'brisa-lab'; }
 
-async function doWav(repeats, K, prog) {
+async function doWav(repeats, K, prog, fname) {
   if (exporting) return;
   const ui = progUI(prog);
   exporting = new AbortController();
@@ -1121,18 +1361,19 @@ async function doWav(repeats, K, prog) {
     ui({ phase: 'Gerando WAV…', p: 0.8 });
     await new Promise((r) => setTimeout(r, 0));
     const blob = makeWav(blocks, SR, { repeats, bits: exp.bits, fadeIn: exp.fadeIn, fadeOut: exp.fadeOut });
-    download(blob, safeName(state.presetName) + '.wav');
+    download(blob, safeName(fname || state.presetName) + '.wav');
     ui({ phase: 'WAV pronto ✓', p: 1 });
+    exporting = null; return true;
   } catch (e) { if (e.name !== 'AbortError') { console.error(e); toast('Erro: ' + e.message, 6000); } ui({ phase: e.name === 'AbortError' ? 'Cancelado' : 'Erro: ' + e.message }); }
-  exporting = null;
+  exporting = null; return false;
 }
 
-async function doMp4(repeats, K, prog) {
+async function doMp4(repeats, K, prog, fname) {
   if (exporting) return;
   const ui = progUI(prog);
   exporting = new AbortController();
   const signal = exporting.signal;
-  const name = safeName($('#vidName')?.value || state.presetName) + '.mp4';
+  const name = safeName(fname || $('#vidName')?.value || state.presetName) + '.mp4';
   let writable = null;
   try {
     if (exp.direct && 'showSaveFilePicker' in window) {
@@ -1150,12 +1391,364 @@ async function doMp4(repeats, K, prog) {
     if (res.blob) download(res.blob, name);
     ui({ phase: `Vídeo pronto ✓ (${res.codec.split('.')[0].toUpperCase()} + ${res.audio.toUpperCase()}, ${fmtTime(res.duration)})`, p: 1 });
     if (wasPlaying && !engine.playing) updatePlayer();
+    exporting = null; return true;
   } catch (e) {
     if (e.name !== 'AbortError') { console.error(e); toast('Erro: ' + e.message, 8000); }
     ui({ phase: e.name === 'AbortError' ? 'Cancelado' : 'Erro: ' + e.message });
     try { await writable?.abort?.(); } catch {}
   }
-  exporting = null;
+  exporting = null; return false;
+}
+
+
+// ------------------------------------------------------------------ plano de exportação
+function exportPlan() {
+  const fromTl = exp.source === 'timeline';
+  const L = fromTl ? totalLen(tlState()) : engine.loopSamples(state) / SR;
+  const K = !fromTl && state.music.on ? exp.variations : 1;
+  const block = L * K;
+  const repeats = exp.durMin === 0 ? 1 : Math.max(1, Math.round((exp.durMin * 60) / Math.max(1, block)));
+  return { fromTl, L, K, block, repeats, total: repeats * block };
+}
+
+// ------------------------------------------------------------------ masterização
+let lastMaster = null;
+function masterCard() {
+  const m = (state.mastering ||= { ...MASTER_DEFAULTS });
+  const ch = () => { save(); };
+  const report = h('div', { class: 'meter' });
+  const showReport = (r) => {
+    report.innerHTML = '';
+    if (!r) { report.append(h('span', { class: 'hint' }, 'Toque em "Medir" para ver o volume (LUFS) e o pico real antes de exportar.')); return; }
+    const ok = Math.abs(r.after - (exp.loud ?? -14)) < 1 && r.peak <= (m.ceiling ?? -1) + 0.3;
+    report.append(
+      h('div', { class: 'mrow' }, h('span', {}, 'Antes'), h('b', {}, r.before.toFixed(1) + ' LUFS')),
+      h('div', { class: 'mrow' }, h('span', {}, 'Depois'), h('b', {}, r.after.toFixed(1) + ' LUFS')),
+      h('div', { class: 'mrow' }, h('span', {}, 'Pico real'), h('b', {}, r.peak.toFixed(1) + ' dBTP')),
+      h('div', { class: 'mbar' }, h('i', { style: `width:${Math.max(0, Math.min(100, (r.after + 36) / 30 * 100))}%` }), h('em', { style: `left:${Math.max(0, Math.min(100, ((exp.loud ?? -14) + 36) / 30 * 100))}%` })),
+      h('p', { class: ok ? 'hint' : 'warn' }, ok ? '✓ Dentro do padrão escolhido.' : 'Fora do alvo: aumente a compressão ou escolha um alvo mais baixo.'));
+  };
+  showReport(lastMaster);
+  return card('Masterização final',
+    toggle('Masterizar (compressor + limitador)', m.on, (v) => { m.on = v; ch(); }),
+    select('Volume alvo', TARGETS, exp.loud, (v) => { exp.loud = +v; state.exp = { ...exp }; ch(); }),
+    slider('Compressão (deixa o volume mais uniforme)', m.comp, 0, 1, 0.01, (v) => { m.comp = v; ch(); }),
+    slider('Calor (saturação de fita)', m.warmth, 0, 1, 0.01, (v) => { m.warmth = v; ch(); }),
+    slider('Largura estéreo', m.width, 0, 1.6, 0.01, (v) => { m.width = v; ch(); }),
+    select('Teto do limitador', [{ v: -1, t: '−1 dBTP (recomendado YouTube)' }, { v: -2, t: '−2 dBTP (mais seguro)' }, { v: -0.3, t: '−0,3 dBTP' }], m.ceiling, (v) => { m.ceiling = +v; ch(); }),
+    report,
+    h('button', { class: 'btn', type: 'button', onclick: async (e) => {
+      const b = e.currentTarget; b.textContent = 'Medindo…'; b.disabled = true;
+      try { await buildBlocks(1, () => {}); showReport(lastMaster); } catch (err) { toast(err.message); }
+      b.textContent = '📊 Medir'; b.disabled = false;
+    } }, '📊 Medir'),
+    h('p', { class: 'hint' }, 'O YouTube toca tudo perto de −14 LUFS. Para dormir, um alvo mais baixo evita sustos de volume.'));
+}
+
+// ------------------------------------------------------------------ kit de publicação
+const hms = (s) => { s = Math.round(s); const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60; return (hh ? hh + ':' + String(mm).padStart(2, '0') : String(mm).padStart(2, '0')) + ':' + String(ss).padStart(2, '0'); };
+
+function chapters() {
+  const p = exportPlan();
+  const out = [];
+  if (p.fromTl) {
+    const tl = tlState();
+    const starts = new Map();
+    for (const c of [...tl.clips].sort((a, b) => a.start - b.start)) {
+      const t = Math.round(c.start);
+      const name = clipName(c).replace(/^\S+\s/, '');
+      const near = [...starts.keys()].find((x) => Math.abs(x - t) < 15);
+      const key = near ?? t;
+      starts.set(key, [...(starts.get(key) || []), name]);
+    }
+    for (let k = 0; k < p.repeats; k++) for (const [t, names] of starts) out.push([t + k * p.block, (k ? `(${k + 1}ª vez) ` : '') + 'Entra: ' + names.slice(0, 3).join(' + ')]);
+    if (!out.length || out[0][0] > 0) out.unshift([0, 'Início']);
+    out[0][0] = 0;
+  } else {
+    const total = p.total;
+    const step = total >= 3 * 3600 ? 3600 : total >= 3600 ? 900 : total >= 1200 ? 300 : Math.max(60, Math.round(total / 4 / 60) * 60);
+    const purpose = state.pub?.sub || '';
+    for (let t = 0, i = 1; t < total - 30; t += step, i++) out.push([t, t === 0 ? 'Início' : step >= 3600 ? `Hora ${i}` : `Parte ${i}`]);
+    void purpose;
+  }
+  const clean = out.filter((c, i) => i === 0 || c[0] - out[i - 1][0] >= 10);
+  return clean.length >= 3 ? clean.map(([t, n]) => `${hms(t)} ${n}`).join('\n') : '';
+}
+
+function descriptionText() {
+  const pub = state.pub || {};
+  const p = exportPlan();
+  const ch = chapters();
+  const tags = (pub.tags || '').split(',').map((t) => t.trim()).filter(Boolean);
+  return [
+    pub.title || state.presetName || 'Brisa Lab',
+    '',
+    pub.purpose || 'Sons relaxantes para dormir, estudar e meditar.',
+    '',
+    `⏱️ Duração: ${hms(p.total)}`,
+    (Object.entries(state.stems).some(([id, v]) => v.on && /binaural|isocronico/.test(id)) || /fones/i.test(pub.purpose || '')) ? '🎧 Use fones de ouvido para o efeito binaural.' : null,
+    ch ? '\n📍 Capítulos\n' + ch : null,
+    '',
+    '🎼 Música e sons criados por síntese original (sem samples de terceiros) no Brisa Lab Studio.',
+    '',
+    tags.slice(0, 3).map((t) => '#' + t.replace(/\s+/g, '')).join(' '),
+  ].filter((x) => x !== null).join('\n');
+}
+
+function thumbCanvas(pub) {
+  const W = 1280, H = 720;
+  const c = h('canvas', { width: W, height: H, class: 'thumb' });
+  const ctx = c.getContext('2d');
+  const L = previewAn?.L || engine.n / SR;
+  const t = L * 0.37;
+  const fd = previewAn ? frameAt(previewAn, t) : EMPTY_FD;
+  drawScene(ctx, W, H, t, L, fd, state.scene, background.previewLayers(t, L));
+  // faixa escura para o texto
+  const pos = pub.pos || 'centro';
+  const y0 = pos === 'topo' ? 0 : pos === 'baixo' ? H * 0.5 : H * 0.22;
+  const g = ctx.createLinearGradient(0, y0, 0, y0 + H * 0.5);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = g; ctx.fillRect(0, y0, W, H * 0.5);
+  const text = (pub.thumb || (pub.title || state.presetName || '').split(/[|—–-]|\p{Extended_Pictographic}/u)[0]).trim().toUpperCase();
+  ctx.textAlign = 'center'; ctx.fillStyle = pub.color || '#ffffff';
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 18;
+  let size = 92; ctx.font = `700 ${size}px Georgia, serif`;
+  const words = text.split(/\s+/), lines = [];
+  let cur = '';
+  for (const w of words) { const tryL = cur ? cur + ' ' + w : w; if (ctx.measureText(tryL).width > W * 0.84 && cur) { lines.push(cur); cur = w; } else cur = tryL; }
+  if (cur) lines.push(cur);
+  while (lines.length > 3) { lines.pop(); }
+  const cy = y0 + H * 0.25 - (lines.length - 1) * size * 0.55;
+  lines.forEach((ln, i) => ctx.fillText(ln, W / 2, cy + i * size * 1.1));
+  if (pub.sub) {
+    ctx.font = `600 46px system-ui, sans-serif`;
+    const tw = ctx.measureText(pub.sub).width + 50, by = cy + lines.length * size * 1.1 - 20;
+    ctx.shadowBlur = 0; ctx.fillStyle = pub.accent || '#8fd3c7';
+    ctx.beginPath(); ctx.roundRect?.(W / 2 - tw / 2, by - 6, tw, 64, 32); ctx.fill();
+    ctx.fillStyle = '#0b1220'; ctx.fillText(pub.sub, W / 2, by + 42);
+  }
+  return c;
+}
+
+function pubCard() {
+  const pub = (state.pub ||= {});
+  const ch = () => save();
+  const copy = (txt) => navigator.clipboard?.writeText(txt).then(() => toast('Copiado!')).catch(() => toast('Não consegui copiar'));
+  const thumbWrap = h('div', { class: 'thumbwrap' });
+  const redrawThumb = () => { thumbWrap.innerHTML = ''; thumbWrap.append(thumbCanvas(pub)); };
+  const desc = h('textarea', { rows: 10, value: descriptionText() });
+  const input = (label, key, ph, after) => h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, label),
+    h('input', { type: 'text', value: pub[key] || '', placeholder: ph, oninput: (e) => { pub[key] = e.target.value; ch(); after?.(); } }));
+  let tT;
+  const later = () => { clearTimeout(tT); tT = setTimeout(() => { redrawThumb(); desc.value = descriptionText(); }, 500); };
+  setTimeout(redrawThumb, 50);
+  return card('Kit de publicação (YouTube)',
+    h('p', { class: 'hint' }, 'Título, capa, capítulos, descrição e tags prontos para copiar. Revise e personalize antes de publicar.'),
+    input('Título do vídeo', 'title', 'Ex.: Chuva para Dormir — 8 Horas', later),
+    h('p', { class: 'hint' }, `${(pub.title || '').length}/100 caracteres`),
+    input('Para que serve (vai na descrição)', 'purpose', 'Ex.: chuva suave para adormecer rápido…', later),
+    h('div', { class: 'grid2' },
+      input('Texto da capa', 'thumb', 'Se vazio, usa o título', later),
+      input('Selo da capa', 'sub', 'Ex.: 8 HORAS', later),
+      select('Posição do texto', [{ v: 'centro', t: 'Centro' }, { v: 'topo', t: 'Topo' }, { v: 'baixo', t: 'Embaixo' }], pub.pos || 'centro', (v) => { pub.pos = v; ch(); later(); }),
+      h('div', { class: 'row' }, color('Cor do texto', pub.color || '#ffffff', (v) => { pub.color = v; ch(); later(); }), color('Cor do selo', pub.accent || '#8fd3c7', (v) => { pub.accent = v; ch(); later(); }))),
+    thumbWrap,
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', onclick: redrawThumb }, '↻ Atualizar capa'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { const cv = thumbWrap.querySelector('canvas'); cv.toBlob((b) => download(b, safeName(pub.title || state.presetName) + '-capa.jpg'), 'image/jpeg', 0.9); } }, '⬇ Baixar capa (1280×720)')),
+    h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Descrição com capítulos'), desc),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', onclick: () => copy(desc.value) }, 'Copiar descrição'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { desc.value = descriptionText(); } }, '↻ Refazer descrição'),
+      pub.title ? h('button', { class: 'btn ghost', type: 'button', onclick: () => copy(pub.title) }, 'Copiar título') : null),
+    input('Tags (separadas por vírgula)', 'tags', 'chuva, dormir, relaxar…'),
+    h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => copy((pub.tags || '').split(',').map((t) => t.trim()).filter(Boolean).join(', ').slice(0, 500)) }, 'Copiar tags'),
+      h('span', { class: 'hint' }, 'O YouTube aceita até 500 caracteres de tags.')),
+    !chapters() ? h('p', { class: 'hint' }, 'Capítulos aparecem quando o vídeo tem pelo menos 3 partes de 10 s ou mais.') : null);
+}
+
+// ------------------------------------------------------------------ fila de exportação
+let queue = [], queueRunning = false;
+db.get('kv', 'queue').then((q) => { queue = Array.isArray(q) ? q : []; }).catch(() => {});
+const saveQueue = () => db.set('kv', 'queue', queue).catch(console.warn);
+
+function queueCard() {
+  const list = h('div', { class: 'qlist' }, queue.map((it, i) => h('div', { class: 'qrow' },
+    h('span', {}, (it.kind === 'mp4' ? '🎬 ' : '🎵 ') + it.name),
+    h('small', { class: 'hint' }, it.status || 'na fila'),
+    h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Remover da fila', onclick: () => { queue.splice(i, 1); saveQueue(); renderExport(); } }, '✕'))));
+  const add = (kind) => {
+    const name = ($('#vidName')?.value || state.presetName || 'brisa-lab').trim();
+    queue.push({ id: newId(), kind, name, state: JSON.parse(JSON.stringify(state)), exp: { ...exp, direct: false }, status: 'na fila' });
+    saveQueue(); toast('Adicionado à fila: ' + name); renderExport();
+  };
+  return card('Fila de exportação',
+    h('p', { class: 'hint' }, 'Guarde vários projetos como estão agora e exporte todos em sequência (deixe o computador ligado). Cada item baixa sozinho ao terminar.'),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', onclick: () => add('mp4') }, '＋ MP4 na fila'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => add('wav') }, '＋ WAV na fila')),
+    queue.length ? list : h('p', { class: 'hint' }, 'A fila está vazia.'),
+    queue.length ? h('button', { class: 'btn primary', type: 'button', disabled: queueRunning, onclick: runQueue }, queueRunning ? 'Exportando a fila…' : `▶ Exportar ${queue.length} ${queue.length > 1 ? 'itens' : 'item'}`) : null);
+}
+
+async function runQueue() {
+  if (queueRunning || exporting) return;
+  queueRunning = true;
+  const orig = state, origExp = { ...exp };
+  const prog = $('#tab-exportar .progress');
+  try {
+    for (const it of queue.filter((x) => x.status !== 'pronto ✓')) {
+      it.status = 'exportando…'; saveQueue(); renderExportList();
+      state = migrate(it.state); Object.assign(exp, it.exp, { direct: false });
+      await loadBg();
+      const p = exportPlan();
+      const ok = it.kind === 'mp4' ? await doMp4(p.repeats, p.K, prog, it.name) : await doWav(p.repeats, p.K, prog, it.name);
+      it.status = ok ? 'pronto ✓' : 'erro'; saveQueue(); renderExportList();
+    }
+  } finally {
+    state = orig; Object.assign(exp, origExp); await loadBg();
+    queueRunning = false; renderExport();
+  }
+}
+function renderExportList() { const q = $('#tab-exportar .qlist'); if (!q) return; q.querySelectorAll('.qrow small').forEach((el, i) => { el.textContent = queue[i]?.status || ''; }); }
+
+// ------------------------------------------------------------------ backup
+function toB64(blob) { return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); }); }
+async function fromB64(url) { return (await fetch(url)).blob(); }
+
+function backupCard() {
+  let withMedia = true;
+  const file = h('input', { type: 'file', accept: '.json,application/json', class: 'hidden', onchange: async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (data.app !== 'brisa-lab-studio') throw new Error('Este arquivo não é um backup do Brisa Lab.');
+      for (const [k, v] of data.presets || []) await db.set('presets', k, v);
+      for (const m of data.media || []) await db.set('media', m.id, { ...m.meta, blob: await fromB64(m.data) });
+      for (const a of data.audio || []) await db.set('audio', a.id, { ...a.meta, blob: await fromB64(a.data) });
+      if (Array.isArray(data.queue)) { queue = data.queue; saveQueue(); }
+      if (data.state) { state = migrate(data.state); await loadBg(); }
+      afterLoad(); toast('Backup restaurado.');
+    } catch (err) { toast('Não consegui restaurar: ' + err.message, 7000); }
+  } });
+  return card('Backup e restauração',
+    h('p', { class: 'hint' }, 'Salve tudo num arquivo (projeto atual, seus presets, fila e, se quiser, imagens e áudios) para levar a outro aparelho ou guardar.'),
+    toggle('Incluir imagens, clipes e áudios (arquivo maior)', withMedia, (v) => { withMedia = v; }),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', onclick: async () => {
+        setBusy(true);
+        try {
+          const data = { app: 'brisa-lab-studio', v: 1, date: new Date().toISOString(), state, presets: await db.all('presets'), queue };
+          if (withMedia) {
+            data.media = await Promise.all((await db.all('media')).map(async ([id, m]) => ({ id, meta: { ...m, blob: undefined }, data: await toB64(m.blob) })));
+            data.audio = await Promise.all((await db.all('audio')).map(async ([id, a]) => ({ id, meta: { ...a, blob: undefined }, data: await toB64(a.blob) })));
+          }
+          download(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'brisa-backup-' + new Date().toISOString().slice(0, 10) + '.json');
+        } catch (err) { toast('Erro no backup: ' + err.message); }
+        setBusy(false);
+      } }, '⬇ Baixar backup'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => file.click() }, '⬆ Restaurar backup'), file));
+}
+
+function licensesCard() {
+  const ta = h('textarea', { rows: 6, readonly: true, value: 'Carregando…' });
+  licenseText().then((t) => { ta.value = t; });
+  return card('Licenças do projeto',
+    h('p', { class: 'hint' }, 'Registro automático da origem de cada áudio e mídia. Guarde junto com o vídeo.'),
+    ta,
+    h('div', { class: 'row' },
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => navigator.clipboard?.writeText(ta.value).then(() => toast('Copiado!')) }, 'Copiar'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => download(new Blob([ta.value], { type: 'text/plain' }), safeName(state.presetName) + '-licencas.txt') }, '⬇ Baixar .txt')));
+}
+
+// ------------------------------------------------------------------ modelos por nicho
+function nichesCard() {
+  return card('Modelos prontos para o YouTube',
+    h('p', { class: 'hint' }, 'Um toque monta o áudio, o visual, os efeitos, a duração e o texto de publicação. Depois personalize para o vídeo ficar único.'),
+    h('div', { class: 'presets' }, NICHES.map((n) => h('button', { class: 'preset niche' + (state.pub?.niche === n.id ? ' on' : ''), type: 'button',
+      onclick: () => { state = nicheState(n, state); Object.assign(exp, state.exp); afterLoad(); loadBg(); toast(`Modelo "${n.name}" aplicado. Veja a duração e o kit em Exportar.`); } },
+    h('span', { class: 'nicon' }, n.icon), h('b', {}, n.name), h('small', {}, `${n.exp.durMin >= 60 ? n.exp.durMin / 60 + ' h' : n.exp.durMin + ' min'} · ${n.exp.loud} LUFS`)))));
+}
+
+
+// ------------------------------------------------------------------ desfazer / refazer
+const hist = { past: [], future: [], last: null };
+function pushHistory() {
+  const snap = JSON.stringify(state);
+  if (snap === hist.last) return;
+  if (hist.last) { hist.past.push(hist.last); if (hist.past.length > 80) hist.past.shift(); }
+  hist.last = snap; hist.future = [];
+  updUndo();
+}
+function restoreSnap(snap) {
+  state = migrate(JSON.parse(snap)); hist.last = snap;
+  db.set('kv', 'state', state).catch(console.warn);
+  renderAll(); if (engine.playing) audioChanged(100);
+  updUndo();
+}
+function undo() { if (!hist.past.length) { toast('Nada para desfazer'); return; } hist.future.push(hist.last); restoreSnap(hist.past.pop()); toast('Desfeito'); }
+function redo() { if (!hist.future.length) { toast('Nada para refazer'); return; } hist.past.push(hist.last); restoreSnap(hist.future.pop()); toast('Refeito'); }
+function updUndo() { const u = $('#undo'), r = $('#redo'); if (u) u.disabled = !hist.past.length; if (r) r.disabled = !hist.future.length; }
+
+// ------------------------------------------------------------------ atalhos de teclado
+const SHORTCUTS = [
+  ['Espaço', 'Tocar / pausar (no Editor, a linha do tempo)'], ['Ctrl+Z', 'Desfazer'], ['Ctrl+Shift+Z ou Ctrl+Y', 'Refazer'],
+  ['1 a 5', 'Trocar de aba'], ['Delete', 'Apagar o bloco selecionado'], ['Ctrl+D', 'Duplicar o bloco selecionado'],
+  ['+ / −', 'Zoom da linha do tempo'], ['Home', 'Voltar ao início'], ['Esc', 'Fechar janelas / tirar seleção'], ['?', 'Mostrar esta ajuda'],
+];
+function onKey(e) {
+  const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
+  const mod = e.ctrlKey || e.metaKey;
+  if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
+  if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); redo(); return; }
+  if (typing || document.querySelector('.modal')) return;
+  const tl = tlState();
+  const sel = tl.clips.find((x) => x.id === selClipId);
+  if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (currentTab === 'editor') (timeline.playing ? tlStop() : tlPlay()); else togglePlay(); return; }
+  if (!mod && /^[1-5]$/.test(e.key)) { showTab(['mixer', 'musica', 'editor', 'video', 'exportar'][+e.key - 1]); return; }
+  if (e.key === '?') { showHelp(); return; }
+  if (currentTab !== 'editor') return;
+  if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); tl.clips = tl.clips.filter((x) => x !== sel); selClipId = null; tlChanged(); toast('Bloco apagado (Ctrl+Z desfaz)'); }
+  else if (mod && e.key.toLowerCase() === 'd' && sel) { e.preventDefault(); const d = JSON.parse(JSON.stringify(sel)); d.id = newId(); d.start = clipEnd(sel); tl.clips.push(d); selClipId = d.id; tlChanged(); }
+  else if (e.key === '+' || e.key === '=') { tl.zoom = Math.min(40, tl.zoom * 1.25); tlChanged(); }
+  else if (e.key === '-') { tl.zoom = Math.max(1, tl.zoom / 1.25); tlChanged(); }
+  else if (e.key === 'Home') { const was = timeline.playing; tlStop(); playhead = 0; if (was) tlPlay(0); else renderEditor(); }
+  else if (e.key === 'Escape') { selClipId = null; renderEditor(); }
+}
+
+function modal(title, body, actions = []) {
+  const close = () => m.remove();
+  const m = h('div', { class: 'modal', role: 'dialog', 'aria-label': title, onclick: (e) => { if (e.target === m) close(); } },
+    h('div', { class: 'modalbox' }, h('div', { class: 'row' }, h('h3', {}, title), h('span', { class: 'grow' }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', onclick: close }, '✕')),
+      body, actions.length ? h('div', { class: 'row end' }, actions.map((a) => h('button', { class: 'btn' + (a.primary ? ' primary small' : ' ghost'), type: 'button', onclick: () => { if (a.fn?.() !== false) close(); } }, a.t))) : null));
+  const esc = (e) => { if (e.key === 'Escape') { close(); document.removeEventListener('keydown', esc); } };
+  document.addEventListener('keydown', esc);
+  document.body.append(m);
+  return m;
+}
+function showHelp() {
+  modal('Atalhos e ajuda', h('div', {},
+    h('table', { class: 'keys' }, SHORTCUTS.map(([k, d]) => h('tr', {}, h('td', {}, h('kbd', {}, k)), h('td', {}, d)))),
+    h('p', { class: 'hint' }, 'Tudo é salvo automaticamente no aparelho e funciona sem internet (só o assistente precisa dela).')),
+  [{ t: 'Ver o tutorial de novo', fn: () => { setTimeout(() => startTour(0), 50); } }, { t: 'Fechar', primary: true }]);
+}
+
+// ------------------------------------------------------------------ tutorial inicial
+const TOUR = [
+  { tab: 'mixer', t: 'Bem-vindo ao Brisa Lab Studio 🌿', d: 'Aqui você cria som e vídeo em loop para dormir, estudar e meditar. Comece por um "Modelo pronto para o YouTube" ou ligue os sons que quiser.' },
+  { tab: 'musica', t: 'Música composta por código', d: 'Escolha um estilo (lo-fi, raga, orquestra, gótico…), o tom, a afinação (440 ou 432 Hz) e os instrumentos. Toda variação é original.' },
+  { tab: 'editor', t: 'Editor de estúdio', d: 'Arraste ambientes, efeitos, instrumentos e seus próprios áudios para as faixas. Use Automação para o som "respirar" e 🎹 Editar notas para mudar a melodia.' },
+  { tab: 'video', t: 'Vídeo com efeitos', d: 'Escolha um fundo (imagem, GIF ou clipe), um tema visual e efeitos como luz, filtros e câmera. Tudo reage ao som e fecha o loop.' },
+  { tab: 'exportar', t: 'Exportar e publicar', d: 'Defina a duração, masterize no padrão do YouTube, gere capa, capítulos e descrição, e exporte em MP4 ou WAV. Dá para montar uma fila de vídeos.' },
+];
+function startTour(i = 0) {
+  document.querySelector('.modal.tour')?.remove();
+  if (i >= TOUR.length) { db.set('kv', 'tourDone', true); return; }
+  const st = TOUR[i];
+  showTab(st.tab);
+  const m = modal(st.t, h('div', {}, h('p', {}, st.d), h('div', { class: 'dots' }, TOUR.map((_, k) => h('i', { class: k === i ? 'on' : '' })))),
+    [{ t: 'Pular', fn: () => { db.set('kv', 'tourDone', true); } }, { t: i < TOUR.length - 1 ? 'Próximo →' : 'Começar', primary: true, fn: () => { setTimeout(() => startTour(i + 1), 30); } }]);
+  m.classList.add('tour');
 }
 
 // ------------------------------------------------------------------ navegação
@@ -1185,6 +1778,8 @@ function migrate(s) {
   out.stems = { ...d.stems };
   for (const [k, v] of Object.entries(s.stems || {})) if (out.stems[k]) out.stems[k] = { ...out.stems[k], ...v, params: { ...out.stems[k].params, ...(v.params || {}) } };
   out.music = { ...d.music, ...(s.music || {}) };
+  out.mastering = { ...MASTER_DEFAULTS, ...(s.mastering || {}) };
+  out.pub = s.pub || {};
   out.timeline = s.timeline && Array.isArray(s.timeline.tracks) && s.timeline.tracks.length ? s.timeline : emptyTimeline();
   out.scene = { bg: { ...BG_DEFAULTS, ...(s.scene?.bg || {}) }, layers: (s.scene?.layers || d.scene.layers).filter((l) => LAYER_TYPES[l.type]).map((l) => ({ ...LAYER_TYPES[l.type].def, ...l })),
     fx: (s.scene?.fx || d.scene.fx || []).filter((x) => VFX_TYPES[x.type]).map((x) => ({ ...VFX_TYPES[x.type].def, ...x })) };
@@ -1197,7 +1792,9 @@ async function init() {
   $('#play').addEventListener('click', togglePlay);
   $('#master').value = state.master;
   $('#master').addEventListener('input', (e) => { state.master = parseFloat(e.target.value); if (engine.master) engine.master.gain.setTargetAtTime(state.master, engine.ctx.currentTime, 0.05); save(); });
-  document.addEventListener('keydown', (e) => { if (e.code === 'Space' && !/INPUT|TEXTAREA|SELECT|BUTTON/.test(e.target.tagName)) { e.preventDefault(); togglePlay(); } });
+  document.addEventListener('keydown', onKey);
+  $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo); $('#help').addEventListener('click', showHelp);
+  hist.last = JSON.stringify(state); updUndo();
   renderAll();
   await loadBg();
   requestAnimationFrame(tickProgress);
@@ -1212,9 +1809,10 @@ async function init() {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
   }
   if (!globalThis.Tone) toast('Tone.js não carregou — a música não vai funcionar.');
+  if (!(await db.get('kv', 'tourDone').catch(() => true)) && !navigator.webdriver) setTimeout(() => startTour(0), 600);
 }
 
 init().catch((e) => { console.error(e); document.body.prepend(h('p', { class: 'warn' }, 'Erro ao iniciar: ' + e.message)); });
 
 // para testes automatizados
-globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp };
+globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, startTour };

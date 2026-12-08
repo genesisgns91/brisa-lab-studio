@@ -104,3 +104,14 @@ vendor/                                    Tone.js e Mediabunny (sem CDN)
 - **Novos estilos de música completa:** Indígena, Oriental, Gótico, Orquestra e Trap.
 - **Efeitos de vídeo:** filtros de cor, ajustes, brilho suave, vazamento de luz, flash e zoom na batida, tremor, câmera flutuando, caleidoscópio, espelho, pixelado, separação RGB, VHS, filme antigo, desfoque nas bordas e barras de cinema. Todos fecham o loop.
 - **Telas grandes:** abas no topo, editor em duas colunas, vídeo com prévia ao lado dos controles.
+
+## Novidades da versão 1.4 (padrão YouTube)
+
+- **Automação:** no Editor, ligue "Automação", escolha Volume, Filtro ou Reverb e desenhe a curva da faixa selecionada (toque cria ponto, arrastar move, toque sem arrastar apaga).
+- **Masterização final** (Exportar): compressor, saturação, largura estéreo e limitador com medição real de LUFS (ITU-R BS.1770) e pico real. Alvos de −14 (YouTube) a −24 LUFS.
+- **Meus áudios:** grave voz, mantras ou instrumentos pelo microfone, ou importe arquivos. Só são aceitos obra própria ou CC0 (com origem obrigatória). O registro fica em "Licenças do projeto".
+- **Piano roll e sequenciador:** em qualquer bloco de instrumento, "🎹 Editar notas" (ou "🥁 Editar batidas" na percussão).
+- **Kit de publicação:** capa 1280×720 gerada a partir do vídeo, título, descrição com capítulos automáticos e tags para copiar.
+- **Modelos por nicho** (aba Sons): 8 h de chuva, lo-fi 2 h, meditação 432 Hz, raga 3 h, ruído marrom 10 h, floresta, jazz de café, ruído branco para bebê, ondas delta e dark ambient. Afinação 432 Hz disponível na aba Música.
+- **Fila de exportação** e **backup/restauração** (com imagens e áudios) na aba Exportar.
+- **Desfazer/refazer** (↶ ↷ ou Ctrl+Z / Ctrl+Shift+Z), atalhos (tecla ?) e tutorial na primeira abertura.

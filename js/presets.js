@@ -92,3 +92,43 @@ export function defaultState() {
 }
 
 export { VISUAL_THEMES, FX_PRESETS };
+
+// ------------------------------------------------------------------ modelos por nicho
+// Cada modelo combina áudio + visual + duração + texto de publicação.
+const P_ = (id) => PRESETS.find((p) => p.id === id);
+const fx = (type, o = {}) => ({ ...newVfx(type), ...o });
+export const NICHES = [
+  { id: 'n-sono8h', icon: '😴', name: '8 h de chuva para dormir', preset: P_('chuva-dormir'), exp: { durMin: 480, loud: -20, fadeIn: 5, fadeOut: 30 }, fx: [fx('filtro', { preset: 'noite', amount: 0.45 }), fx('balanco', { amount: 0.3, speed: 0.6 })],
+    pub: { title: 'Som de Chuva para Dormir 🌧️ 8 Horas de Chuva Suave e Relaxante', sub: '8 HORAS', purpose: 'Chuva suave e contínua para adormecer rápido, relaxar a mente e ter uma noite de sono profunda.', tags: 'som de chuva, chuva para dormir, barulho de chuva, 8 horas, sono profundo, relaxar, ruído branco, chuva suave' } },
+  { id: 'n-estudo', icon: '📚', name: 'Lo-fi para estudar (2 h)', preset: P_('lofi-chuva'), exp: { durMin: 120, variations: 6, loud: -14, fadeIn: 3, fadeOut: 8 }, fx: [fx('filtro', { preset: 'vintage', amount: 0.45 }), fx('filmeAntigo', { amount: 0.25 })],
+    pub: { title: 'Lo-fi para Estudar e Focar 📚 2 Horas de Beats Calmos com Chuva', sub: 'LO-FI · 2H', purpose: 'Beats lo-fi tranquilos com chuva leve para estudar, ler, trabalhar e manter o foco por horas.', tags: 'lofi, lo-fi para estudar, música para estudar, foco, concentração, beats relaxantes, chill, lofi hip hop' } },
+  { id: 'n-432', icon: '🕉️', name: 'Meditação 432 Hz (1 h)', tune: 432,
+    preset: { name: 'Meditação 432 Hz', theme: 'meditacao', stems: [['tom', 0.1, { freq: 432 }], ['tigelas', 0.3, { amt: 0.3 }], ['tanpura', 0.25]], music: 'meditacao', musicVol: 0.7 },
+    exp: { durMin: 60, variations: 4, loud: -18, fadeIn: 5, fadeOut: 15 }, fx: [fx('luzes', { amount: 0.35, color: '#b48cff', color2: '#5ee7ff', speed: 0.6 }), fx('brilhoSuave', { amount: 0.35 })],
+    pub: { title: 'Música para Meditação 432 Hz 🕉️ 1 Hora para Acalmar a Mente', sub: '432 Hz', purpose: 'Música de meditação afinada em 432 Hz, com tigelas tibetanas e drone suave, para respirar, desacelerar e meditar.', tags: '432 hz, meditação, música para meditar, frequência 432, relaxamento, tigelas tibetanas, cura, paz interior' } },
+  { id: 'n-raga', icon: '🪷', name: 'Raga indiano para dormir (3 h)', preset: P_('raga-sono'), exp: { durMin: 180, variations: 6, loud: -20, fadeIn: 5, fadeOut: 30 }, fx: null,
+    pub: { title: 'Música Indiana para Dormir 🪷 3 Horas de Bansuri e Tanpura', sub: 'RAGA · 3H', purpose: 'Raga calmo com flauta bansuri e tanpura para dormir profundamente, meditar e relaxar.', tags: 'música indiana, raga, bansuri, flauta indiana, música para dormir, meditação, tanpura, relaxar' } },
+  { id: 'n-foco', icon: '🧠', name: 'Ruído marrom para foco (10 h)', preset: P_('marrom'), exp: { durMin: 600, loud: -18, fadeIn: 3, fadeOut: 10 }, fx: [fx('filtro', { preset: 'frio', amount: 0.4 })],
+    pub: { title: 'Ruído Marrom para Foco e TDAH 🧠 10 Horas', sub: '10 HORAS', purpose: 'Ruído marrom profundo e constante para bloquear distrações, focar no trabalho e nos estudos ou dormir.', tags: 'ruído marrom, brown noise, foco, concentração, tdah, estudar, dormir, 10 horas' } },
+  { id: 'n-floresta', icon: '🌲', name: 'Floresta ao amanhecer (3 h)', preset: P_('floresta'), exp: { durMin: 180, loud: -16, fadeIn: 5, fadeOut: 15 }, fx: [fx('luzes', { amount: 0.3, color: '#ffe08a', color2: '#9fe8a0' })],
+    pub: { title: 'Sons da Natureza 🌲 Floresta ao Amanhecer com Pássaros — 3 Horas', sub: 'NATUREZA', purpose: 'Floresta ao amanhecer com pássaros e riacho para relaxar, estudar e começar o dia em paz.', tags: 'sons da natureza, floresta, pássaros cantando, riacho, relaxar, natureza, manhã, meditação' } },
+  { id: 'n-jazz', icon: '☕', name: 'Jazz de café (2 h)', preset: P_('jazz-cafe'), exp: { durMin: 120, variations: 6, loud: -14, fadeIn: 3, fadeOut: 8 }, fx: [fx('filtro', { preset: 'quente', amount: 0.5 })],
+    pub: { title: 'Jazz Suave de Café ☕ 2 Horas de Jazz Relaxante com Chuva', sub: 'JAZZ · 2H', purpose: 'Jazz suave de cafeteria com chuva lá fora para trabalhar, estudar e relaxar.', tags: 'jazz, jazz relaxante, jazz de café, música para trabalhar, coffee shop, chuva, smooth jazz' } },
+  { id: 'n-bebe', icon: '👶', name: 'Ruído branco para bebê (10 h)', preset: P_('bebe'), exp: { durMin: 600, loud: -22, fadeIn: 5, fadeOut: 10 }, fx: [fx('estrelas', { amount: 0.4 })],
+    pub: { title: 'Ruído Branco para Bebê Dormir 👶 10 Horas', sub: '10 HORAS', purpose: 'Ruído branco suave e contínuo que ajuda o bebê a se acalmar e dormir a noite toda.', tags: 'ruído branco, bebê dormir, white noise, som para bebê, ventilador, sono do bebê, 10 horas' } },
+  { id: 'n-delta', icon: '🌙', name: 'Ondas delta (fones, 8 h)', preset: P_('delta'), exp: { durMin: 480, loud: -22, fadeIn: 10, fadeOut: 30 }, fx: [fx('filtro', { preset: 'noite', amount: 0.5 })],
+    pub: { title: 'Ondas Delta para Sono Profundo 🌙 8 Horas (Use Fones)', sub: 'DELTA · 8H', purpose: 'Batidas binaurais na faixa delta para um sono profundo e reparador. Use fones de ouvido.', tags: 'ondas delta, binaural, sono profundo, dormir, frequência, música para dormir, 8 horas' } },
+  { id: 'n-dark', icon: '🕯️', name: 'Dark ambient gótico (1 h)',
+    preset: { name: 'Dark ambient', theme: 'noite', stems: [['chuva', 0.25, { amt: 0.35 }], ['vento', 0.15]], music: 'gotico', musicVol: 0.75 },
+    exp: { durMin: 60, variations: 4, loud: -16, fadeIn: 5, fadeOut: 15 }, fx: [fx('filtro', { preset: 'pb', amount: 0.6 }), fx('filmeAntigo', { amount: 0.35 }), fx('bordas', { amount: 0.4 })],
+    pub: { title: 'Dark Ambient Gótico 🕯️ 1 Hora de Atmosfera Sombria com Chuva', sub: 'DARK AMBIENT', purpose: 'Órgão, coro e chuva em uma atmosfera gótica para escrever, ler, jogar RPG ou relaxar no escuro.', tags: 'dark ambient, gótico, música sombria, atmosfera, chuva, órgão, coro, rpg' } },
+];
+
+export function nicheState(n, base) {
+  const s = presetState(n.preset, base);
+  if (n.tune) s.music.tune = n.tune;
+  if (n.fx) s.scene.fx = n.fx.map((x) => ({ ...x }));
+  s.exp = { ...(base?.exp || {}), source: 'mixer', variations: 1, ...n.exp };
+  s.pub = { niche: n.id, ...n.pub };
+  return s;
+}

@@ -2,6 +2,10 @@
 // Cada instrumento é uma receita: tipo de síntese + envelope + filtros + efeitos.
 // Tudo é gerado por código (sem samples), então não há questão de licença.
 
+/** Afinação global usada na renderização (Lá = 440 Hz ou 432 Hz). */
+export const TUNING = { a4: 440 };
+export const midiHz = (n) => TUNING.a4 * Math.pow(2, (n - 69) / 12);
+
 // osc: tipo de onda ou lista de parciais (harmônicos); env: [ataque, decaimento, sustentação, soltura]
 export const GEN_INST = {
   // ---- teclas e percussão afinada
@@ -57,7 +61,7 @@ export const BASE_INST_NAMES = {
 export function makeGenInst(Tone, def, L, out) {
   const qL = (f) => Math.max(1, Math.round(f * L)) / L; // modulações com ciclos inteiros no loop
   const db = (v) => (v <= 0.001 ? -80 : 20 * Math.log10(v));
-  const midi = (n) => Tone.Frequency(n, 'midi').toFrequency();
+  const midi = midiHz;
   const chain = [];
   if (def.formants) for (const [f, q, g] of def.formants) chain.push(new Tone.Filter({ type: 'peaking', frequency: f, Q: q, gain: g }));
   if (def.peak) chain.push(new Tone.Filter({ type: 'peaking', frequency: def.peak[0], Q: 1.2, gain: def.peak[1] }));

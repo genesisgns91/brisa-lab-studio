@@ -1,6 +1,6 @@
 // Brisa Lab Studio — interface principal.
 import { AudioEngine, applyGain, crossfadeInto } from './audio/engine.js';
-import { SOUNDS } from './audio/nature.js';
+import { SOUNDS, controlsFor, defaultParams } from './audio/nature.js';
 import { STYLES, INSTRUMENTS, FX_PRESETS, PART_NAMES, KEYS, SR, defaultMusic, loopSeconds } from './audio/music.js';
 import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
@@ -9,6 +9,7 @@ import { Background } from './video/background.js';
 import { FORMATS } from './video/export.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES } from './presets.js';
 import { db, persist } from './db.js';
+import { Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, clipName, unitLen, clipEnd, totalLen, newId } from './audio/timeline.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const engine = new AudioEngine();
@@ -110,6 +111,7 @@ async function togglePlay() {
   try {
     if (engine.playing) { engine.stop(); }
     else {
+      if (timeline.playing) tlStop();
       $('#play').classList.add('loading');
       await engine.play(state);
       if (state.timer) engine.setTimer(state.timer);
@@ -167,11 +169,25 @@ function soundTile(snd) {
     if (engine.playing && engine.gains.get(snd.id)) engine.gains.get(snd.id).gain.setTargetAtTime(v, engine.ctx.currentTime, 0.05);
     save(); audioChanged(500);
   });
-  const extra = snd.controls.map((c) => c.type === 'select'
-    ? select(c.label, c.options, s.params[c.key], (v) => { s.params[c.key] = parseFloat(v); audioChanged(); })
-    : slider(c.label, s.params[c.key], 0, 1, 0.05, (v) => { s.params[c.key] = v; audioChanged(800); }));
-  tile.append(btn, vol, ...(extra.length ? [h('details', {}, h('summary', {}, 'Ajustes'), ...extra)] : []));
+  const extra = soundControls(snd.id, s.params, () => audioChanged(800));
+  tile.append(btn, vol, h('details', {}, h('summary', {}, 'Ajustes'), ...extra));
   return tile;
+}
+
+const FMT = {
+  st: (v) => (v > 0 ? '+' : '') + v + ' st', db: (v) => (v > 0 ? '+' : '') + v + ' dB',
+  pan: (v) => (Math.abs(v) < 0.03 ? 'centro' : v < 0 ? 'E ' + Math.round(-v * 100) + '%' : 'D ' + Math.round(v * 100) + '%'),
+};
+
+/** Controles de edição de um som (próprios + altura, graves, agudos, posição, abertura, variação). */
+function soundControls(id, params, onChange) {
+  const els = controlsFor(id).map((c) => c.type === 'select'
+    ? select(c.label, c.options, params[c.key], (v) => { params[c.key] = parseFloat(v); onChange(); })
+    : slider(c.label, params[c.key] ?? c.def, c.min ?? 0, c.max ?? 1, c.step ?? 0.05, (v) => { params[c.key] = v; onChange(); }, FMT[c.fmt]));
+  els.push(h('div', { class: 'row' },
+    h('button', { class: 'btn ghost', type: 'button', onclick: () => { params.v = ((params.v | 0) + 1) % 1000; onChange(); toast('Nova variação deste som'); } }, '🎲 Variação'),
+    h('button', { class: 'btn ghost', type: 'button', onclick: (e) => { for (const c of controlsFor(id)) params[c.key] = c.def; params.v = 0; onChange(); e.target.closest('details')?.parentElement && (currentTab === 'editor' ? renderEditor() : renderMixer()); } }, 'Restaurar')));
+  return els;
 }
 
 function timerCard() {
@@ -311,7 +327,7 @@ function renderVideo() {
     h('div', { class: 'layers' }, sc.layers.map((ly, i) => layerEditor(ly, i)))));
 }
 
-function themeName(v) { return { chuva: 'Chuva', calmo: 'Calmo', lofi: 'Lo-fi', classico: 'Clássico', meditacao: 'Meditação', fogo: 'Fogo', noite: 'Noite', romantico: 'Romântico' }[v] || v; }
+function themeName(v) { return { chuva: 'Chuva', calmo: 'Calmo', lofi: 'Lo-fi', classico: 'Clássico', meditacao: 'Meditação', fogo: 'Fogo', noite: 'Noite', romantico: 'Romântico', moksha: 'Moksha (dourado)' }[v] || v; }
 
 function layerEditor(ly, i) {
   const sc = state.scene;
@@ -364,6 +380,348 @@ async function loadBg() {
   } catch (e) { console.error(e); toast('Não consegui abrir a mídia: ' + e.message); background.dispose(); }
 }
 
+// ------------------------------------------------------------------ EDITOR (linha do tempo)
+const timeline = new Timeline(engine);
+let selClipId = null, selTrackId = null, playhead = 0, addCat = 'Água';
+const ROW_H = 64;
+
+function tlState() {
+  if (!state.timeline) state.timeline = emptyTimeline();
+  return state.timeline;
+}
+
+function setBusy(on) { $('#busy').classList.toggle('show', on || engine.busy > 0); }
+
+async function tlPlay(from = playhead) {
+  const tl = tlState();
+  if (!tl.clips.length) { toast('Adicione sons ou músicas na linha do tempo primeiro.'); return; }
+  if (engine.playing) engine.stop(0.3);
+  const btn = $('#tlPlay'); btn?.classList.add('loading');
+  setBusy(true);
+  try {
+    await timeline.play(tl, Math.min(from, Math.max(0, totalLen(tl) - 0.1)), () => {
+      if (tl.loopAll && currentTab === 'editor') tlPlay(0); else { playhead = 0; updateTlButtons(); }
+    });
+  } catch (e) { console.error(e); toast('Erro ao tocar: ' + e.message); }
+  setBusy(false); btn?.classList.remove('loading');
+  updateTlButtons();
+}
+function tlStop() { if (timeline.playing) playhead = timeline.position() ?? playhead; timeline.stop(); updateTlButtons(); }
+function updateTlButtons() {
+  const b = $('#tlPlay'); if (!b) return;
+  b.textContent = timeline.playing ? '⏸ Pausar' : '▶ Tocar';
+  b.classList.toggle('on', timeline.playing);
+}
+
+function tlChanged(rerender = true) {
+  save();
+  if (rerender) renderEditor();
+}
+
+function renderEditor() {
+  const root = $('#tab-editor'); if (!root) return;
+  const tl = tlState();
+  const scrollX = $('.tlscroll', root)?.scrollLeft || 0;
+  root.innerHTML = '';
+  const T = totalLen(tl);
+  if (!selTrackId || !tl.tracks.find((t) => t.id === selTrackId)) selTrackId = tl.tracks[0]?.id;
+
+  root.append(aiCard());
+  // barra de controle
+  root.append(card(null,
+    h('div', { class: 'row tlbar' },
+      h('button', { id: 'tlPlay', class: 'btn primary small', type: 'button', onclick: () => (timeline.playing ? tlStop() : tlPlay()) }, '▶ Tocar'),
+      h('button', { class: 'btn ghost', type: 'button', 'aria-label': 'Voltar ao início', onclick: () => { const was = timeline.playing; tlStop(); playhead = 0; if (was) tlPlay(0); else renderEditor(); } }, '⏮'),
+      h('span', { id: 'tlTime', class: 'tltime' }, `${fmtTime(playhead)} / ${fmtTime(T)}`),
+      toggle('Repetir tudo', tl.loopAll, (v) => { tl.loopAll = v; save(); })),
+    h('div', { class: 'row' },
+      h('label', { class: 'ctl zoom' }, h('span', { class: 'lbl' }, 'Zoom'), h('input', { type: 'range', min: 1, max: 40, step: 0.5, value: tl.zoom, oninput: (e) => { tl.zoom = +e.target.value; save(); renderEditor(); } })),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { tl.tracks.push({ id: newId(), name: 'Faixa ' + (tl.tracks.length + 1), vol: 1, mute: false }); tlChanged(); } }, '＋ Faixa')),
+    h('p', { class: 'hint' }, 'Arraste um bloco para mudar a posição ou a faixa. Puxe a borda direita (⟩) para mudar quantas vezes ele repete. Toque na régua para escolher de onde tocar.')));
+
+  if (!tl.clips.length) {
+    root.append(card('Comece por aqui',
+      h('p', { class: 'hint' }, 'Escolha sons e músicas em "Adicionar" (abaixo) ou carregue um exemplo para ver como funciona.'),
+      h('button', { class: 'btn', type: 'button', onclick: () => {
+        const [t1, t2, t3, t4] = tl.tracks.map((t) => t.id);
+        const rain = newSoundClip('chuva', t1, 0); rain.reps = 8; rain.fadeIn = 5; rain.fadeOut = 8;
+        const mus = newMusicClip(defaultMusic('lofi'), t2, 15); mus.reps = 3; mus.fadeIn = 4; mus.fadeOut = 6;
+        const thunder = newSoundClip('trovoes', t3, 60); thunder.reps = 2; thunder.vol = 0.6;
+        const fire = newSoundClip('lareira', t4 || t3, 120); fire.reps = 4; fire.vol = 0.5;
+        tl.clips.push(rain, mus, thunder, fire); fitZoom(tl); tlChanged(); toast('Exemplo carregado. Toque ▶ Tocar.');
+      } }, '✨ Carregar exemplo')));
+  }
+
+  // linha do tempo
+  const Z = tl.zoom;
+  const width = Math.max((T + 90) * Z, 600);
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => s * Z >= 60) || 600;
+  const ruler = h('div', { class: 'ruler', style: `width:${width}px`, onclick: (e) => {
+    const x = e.clientX - ruler.getBoundingClientRect().left;
+    playhead = Math.max(0, x / Z);
+    if (timeline.playing) tlPlay(playhead); else renderEditor();
+  } });
+  for (let s = 0; s * Z < width; s += step) ruler.append(h('span', { style: `left:${s * Z}px` }, fmtTime(s)));
+  const lanes = h('div', { class: 'lanes', style: `width:${width}px` });
+  tl.tracks.forEach((tr, ti) => {
+    const lane = h('div', { class: 'lane' + (tr.id === selTrackId ? ' sel' : '') + (tr.mute ? ' muted' : ''), style: `height:${ROW_H}px`,
+      onclick: (e) => { if (e.target === lane) { selTrackId = tr.id; selClipId = null; renderEditor(); } } });
+    lane.append(h('div', { class: 'thead' },
+      h('button', { type: 'button', class: 'tname', onclick: () => { selTrackId = tr.id; selClipId = null; renderEditor(); } }, tr.name),
+      h('button', { type: 'button', class: 'icon-btn mini', 'aria-label': tr.mute ? 'Ativar faixa' : 'Silenciar faixa', onclick: () => { tr.mute = !tr.mute; tlChanged(); } }, tr.mute ? '🔇' : '🔈')));
+    for (const c of tl.clips.filter((x) => x.track === tr.id)) lane.append(clipEl(c, ti));
+    lanes.append(lane);
+  });
+  const head = h('div', { id: 'tlHead', class: 'tlhead', style: `left:${playhead * Z}px` });
+  const scroll = h('div', { class: 'tlscroll' }, h('div', { class: 'tlinner', style: `width:${width}px` }, ruler, lanes, head));
+  root.append(h('section', { class: 'card tlcard' }, scroll));
+  requestAnimationFrame(() => { scroll.scrollLeft = scrollX; });
+
+  // adicionar
+  const cats = [...new Set(SOUNDS.map((s) => s.group)), 'Música', 'Mixer'];
+  const items = h('div', { class: 'chips' });
+  if (addCat === 'Música') {
+    items.append(h('button', { class: 'chip', type: 'button', onclick: () => addClip(newMusicClip(state.music, selTrackId, trackEnd(selTrackId))) }, '🎹 Música da aba Música'));
+    for (const [id, st] of Object.entries(STYLES)) items.append(h('button', { class: 'chip', type: 'button', onclick: () => addClip(newMusicClip(defaultMusic(id), selTrackId, trackEnd(selTrackId))) }, st.name));
+  } else if (addCat === 'Mixer') {
+    items.append(h('button', { class: 'chip', type: 'button', onclick: () => addClip(newMixClip(state, selTrackId, trackEnd(selTrackId))) }, '🎚️ Mistura atual da aba Sons (' + (state.presetName || 'Minha mistura') + ')'));
+  } else {
+    for (const s of SOUNDS.filter((x) => x.group === addCat)) items.append(h('button', { class: 'chip', type: 'button', onclick: () => addClip(newSoundClip(s.id, selTrackId, trackEnd(selTrackId))) }, s.icon + ' ' + s.name));
+  }
+  const trName = tl.tracks.find((t) => t.id === selTrackId)?.name || '';
+  root.append(card('Adicionar à ' + trName,
+    chips(cats.map((c) => ({ v: c, t: c })), addCat, (v) => { addCat = v; renderEditor(); }, 'small'),
+    h('div', { class: 'sep' }), items,
+    h('p', { class: 'hint' }, 'O bloco entra no fim da faixa selecionada. Toque no nome de outra faixa para escolher onde adicionar.')));
+
+  // inspetor
+  const c = tl.clips.find((x) => x.id === selClipId);
+  if (c) root.append(inspector(c));
+  else if (selTrackId) {
+    const tr = tl.tracks.find((t) => t.id === selTrackId);
+    root.append(card(tr.name,
+      h('input', { type: 'text', value: tr.name, maxlength: 24, onchange: (e) => { tr.name = e.target.value || tr.name; tlChanged(); } }),
+      slider('Volume da faixa', tr.vol, 0, 1.5, 0.01, (v) => { tr.vol = v; save(); }),
+      tl.tracks.length > 1 ? h('button', { class: 'btn ghost', type: 'button', onclick: () => {
+        if (!confirmInline(tr.name)) return;
+        tl.clips = tl.clips.filter((x) => x.track !== tr.id); tl.tracks = tl.tracks.filter((x) => x !== tr); selTrackId = null; tlChanged();
+      } }, '✕ Remover faixa') : null));
+  }
+  updateTlButtons();
+}
+
+// ajusta o zoom para a linha do tempo inteira caber na tela
+function fitZoom(tl) {
+  const w = Math.max(240, (document.querySelector('#tab-editor')?.clientWidth || innerWidth) - 40);
+  tl.zoom = Math.max(1, Math.min(40, Math.floor((w / Math.max(10, totalLen(tl))) * 2) / 2));
+}
+
+function trackEnd(trackId) {
+  const tl = tlState();
+  return tl.clips.filter((c) => c.track === trackId).reduce((m, c) => Math.max(m, clipEnd(c)), 0);
+}
+
+function addClip(c) {
+  const tl = tlState();
+  tl.clips.push(c); selClipId = c.id; selTrackId = c.track;
+  tlChanged();
+  toast('Adicionado: ' + clipName(c) + ' (' + c.reps + '× ' + fmtTime(unitLen(c)) + ')');
+}
+
+function clipEl(c, trackIdx) {
+  const tl = tlState(), Z = tl.zoom;
+  const u = unitLen(c);
+  const el = h('div', { class: 'clip k-' + c.kind + (c.id === selClipId ? ' sel' : ''),
+    style: `left:${c.start * Z}px;width:${Math.max(8, u * c.reps * Z)}px;--u:${u * Z}px` },
+  h('span', { class: 'cname' }, clipName(c)), h('span', { class: 'creps' }, '×' + c.reps),
+  h('div', { class: 'grip', 'aria-label': 'Puxe para mudar as repetições' }, '⟩'));
+  let drag = null;
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    e.preventDefault(); el.setPointerCapture(e.pointerId);
+    drag = { x: e.clientX, y: e.clientY, start: c.start, reps: c.reps, ti: trackIdx, mode: e.target.classList.contains('grip') ? 'reps' : 'move', moved: false };
+  });
+  el.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const dx = (e.clientX - drag.x) / Z, dy = e.clientY - drag.y;
+    if (Math.abs(e.clientX - drag.x) + Math.abs(dy) > 4) drag.moved = true;
+    if (!drag.moved) return;
+    if (drag.mode === 'reps') {
+      c.reps = Math.max(1, Math.round(drag.reps + dx / u));
+      el.style.width = Math.max(8, u * c.reps * Z) + 'px';
+      el.querySelector('.creps').textContent = '×' + c.reps;
+    } else {
+      let s = Math.max(0, Math.round((drag.start + dx) * 4) / 4);
+      // ímã nas bordas de outros blocos
+      for (const o of tl.clips) {
+        if (o === c) continue;
+        for (const edge of [o.start, clipEnd(o)]) if (Math.abs(edge - s) * Z < 10) s = edge;
+        if (Math.abs(clipEnd(o) - (s + u * c.reps)) * Z < 10) s = clipEnd(o) - u * c.reps;
+      }
+      c.start = Math.max(0, s);
+      el.style.left = c.start * Z + 'px';
+      const ti = Math.max(0, Math.min(tl.tracks.length - 1, drag.ti + Math.round(dy / ROW_H)));
+      el.style.transform = `translateY(${(ti - drag.ti) * ROW_H}px)`;
+      drag.newTi = ti;
+    }
+  });
+  const end = () => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.moved && d.mode === 'move' && d.newTi !== undefined) c.track = tl.tracks[d.newTi].id;
+    selClipId = c.id; selTrackId = c.track;
+    tlChanged();
+  };
+  el.addEventListener('pointerup', end);
+  el.addEventListener('pointercancel', end);
+  return el;
+}
+
+function inspector(c) {
+  const tl = tlState();
+  const ch = (re = false) => { save(); if (re) renderEditor(); else updateClipView(c); };
+  const reps = h('span', { class: 'repn' }, String(c.reps));
+  const u = unitLen(c);
+  const els = [
+    h('div', { class: 'row' },
+      h('span', { class: 'lbl' }, 'Repetições'),
+      h('button', { class: 'icon-btn', type: 'button', onclick: () => { c.reps = Math.max(1, c.reps - 1); reps.textContent = c.reps; ch(true); } }, '−'),
+      reps,
+      h('button', { class: 'icon-btn', type: 'button', onclick: () => { c.reps++; reps.textContent = c.reps; ch(true); } }, '+'),
+      h('span', { class: 'hint' }, `× ${fmtTime(u)} = ${fmtTime(u * c.reps)}`)),
+    h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Começa em (segundos)'), h('input', { type: 'number', min: 0, step: 0.5, value: c.start, onchange: (e) => { c.start = Math.max(0, +e.target.value || 0); ch(true); } })),
+    slider('Volume', c.vol, 0, 1.5, 0.01, (v) => { c.vol = v; ch(); }),
+    slider('Entrada suave (fade in)', c.fadeIn, 0, 20, 0.5, (v) => { c.fadeIn = v; ch(); }, (v) => v + ' s'),
+    slider('Saída suave (fade out)', c.fadeOut, 0, 20, 0.5, (v) => { c.fadeOut = v; ch(); }, (v) => v + ' s'),
+  ];
+  if (c.kind === 'som') {
+    els.push(select('Duração de cada repetição', [10, 15, 20, 30, 45, 60, 90, 120].map((v) => ({ v, t: fmtTime(v) })), c.loopSec, (v) => { c.loopSec = +v; ch(true); }));
+    els.push(h('details', { open: true }, h('summary', {}, 'Editar o som (altura, timbre, posição…)'), ...soundControls(c.ref, c.params, () => ch())));
+  } else if (c.kind === 'musica') {
+    const m = c.music;
+    els.push(select('Estilo', Object.entries(STYLES).map(([v, st]) => ({ v, t: st.name })), m.style, (v) => { c.music = { ...defaultMusic(v), vol: m.vol }; ch(true); }),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { m.seed = Math.floor(Math.random() * 1e9); ch(); toast('Nova composição para este bloco'); } }, '🎲 Nova variação'),
+      slider('Andamento (BPM)', m.bpm, 40, 140, 1, (v) => { m.bpm = v; ch(true); }, (v) => v + ' BPM'),
+      select('Tom', KEYS.map((k, i) => ({ v: i, t: k })), m.key, (v) => { m.key = +v; ch(); }),
+      select('Compassos por repetição', (STYLES[m.style].fixedBars || [4, 8, 16, 32]).map((v) => ({ v, t: v + ' compassos' })), m.bars, (v) => { m.bars = +v; ch(true); }),
+      chips(Object.entries(FX_PRESETS).map(([v, f]) => ({ v, t: f.name })), m.fx.preset, (v) => { m.fx = { ...FX_PRESETS[v], preset: v }; ch(true); }, 'small'),
+      h('details', {}, h('summary', {}, 'Instrumentos'), ...Object.entries(m.parts).map(([k, p]) => h('div', { class: 'part' },
+        toggle(PART_NAMES[k], p.on, (v) => { p.on = v; ch(); }),
+        p.inst ? select('Instrumento', Object.entries(INSTRUMENTS).map(([v, t]) => ({ v, t })), p.inst, (v) => { p.inst = v; ch(); }) : null,
+        slider('Volume', p.vol, 0, 1, 0.01, (v) => { p.vol = v; ch(); })))));
+  } else {
+    els.push(h('p', { class: 'hint' }, `Mistura salva: ${Object.keys(c.stems).length} sons${c.music ? ' + música' : ''}.`));
+  }
+  els.push(h('div', { class: 'row' },
+    h('button', { class: 'btn', type: 'button', onclick: () => { tlStop(); playhead = c.start; tlPlay(c.start); } }, '▶ Ouvir daqui'),
+    h('button', { class: 'btn ghost', type: 'button', onclick: () => {
+      const d = JSON.parse(JSON.stringify(c)); d.id = newId(); d.start = clipEnd(c); if (d.kind === 'som') d.seed = Math.floor(Math.random() * 1e6);
+      tl.clips.push(d); selClipId = d.id; tlChanged(); } }, '⧉ Duplicar'),
+    h('button', { class: 'btn ghost', type: 'button', onclick: () => { tl.clips = tl.clips.filter((x) => x !== c); selClipId = null; tlChanged(); } }, '✕ Apagar')));
+  return card(clipName(c), ...els);
+}
+
+function updateClipView(c) {
+  // atualização leve sem redesenhar a tela inteira
+  const T = totalLen(tlState());
+  const t = $('#tlTime'); if (t) t.textContent = `${fmtTime(playhead)} / ${fmtTime(T)}`;
+  void c;
+}
+
+function tickTimeline() {
+  requestAnimationFrame(tickTimeline);
+  if (currentTab !== 'editor') return;
+  const pos = timeline.position();
+  if (pos === null) return;
+  playhead = Math.max(0, pos);
+  const tl = tlState();
+  const head = $('#tlHead'); if (head) head.style.left = playhead * tl.zoom + 'px';
+  const t = $('#tlTime'); if (t) t.textContent = `${fmtTime(playhead)} / ${fmtTime(totalLen(tl))}`;
+}
+
+// ------------------------------------------------------------------ ASSISTENTE (IA opcional)
+let aiBusy = null, aiLast = null, aiTarget = 'timeline';
+function aiCard() {
+  const ta = h('textarea', { rows: 3, placeholder: 'Ex.: música indiana suave com bansuri e chuva leve para dormir, estilo templo ao amanhecer', value: state.aiDesc || '', oninput: (e) => { state.aiDesc = e.target.value; save(); } });
+  const out = h('div', {});
+  if (aiLast) out.append(planCard(aiLast));
+  const btn = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+    if (aiBusy) { aiBusy.abort(); return; }
+    const desc = ta.value.trim(); if (!desc) { toast('Descreva o som que você quer.'); return; }
+    state.aiDesc = desc; save();
+    aiBusy = new AbortController(); btn.textContent = 'Pensando… (toque para cancelar)';
+    try {
+      const { ask, buildPrompt, parsePlan } = await import('./ai.js');
+      const txt = await ask(buildPrompt(desc, aiTarget), { signal: aiBusy.signal });
+      aiLast = parsePlan(txt);
+      applyPlan(aiLast, aiTarget);
+      toast('Pronto! O assistente montou "' + aiLast.titulo + '". Toque ▶ para ouvir.');
+    } catch (e) { if (e.name !== 'AbortError') toast(e.message, 7000); }
+    aiBusy = null; btn.textContent = '✨ Criar com o assistente';
+    renderAll();
+  } }, aiBusy ? 'Pensando… (toque para cancelar)' : '✨ Criar com o assistente');
+  return card('✨ Assistente de composição (online, opcional)',
+    h('p', { class: 'hint' }, 'Descreva o clima e o propósito. O assistente escolhe estilo, tom, instrumentos, sons e o arranjo. O áudio continua sendo gerado aqui, por código. Sem internet, tudo funciona, só o assistente não.'),
+    ta,
+    chips([{ v: 'timeline', t: 'Montar na linha do tempo' }, { v: 'mixer', t: 'Montar no mixer (loop)' }], aiTarget, (v) => { aiTarget = v; renderEditor(); }, 'small'),
+    btn, out);
+}
+
+function planCard(p) {
+  const copy = (txt) => { navigator.clipboard?.writeText(txt).then(() => toast('Copiado!')).catch(() => toast('Não consegui copiar')); };
+  return h('div', { class: 'plan' },
+    h('b', {}, p.titulo),
+    p.titulo_youtube ? h('div', { class: 'row' }, h('span', { class: 'hint' }, 'Título: ' + p.titulo_youtube), h('button', { class: 'chip', type: 'button', onclick: () => copy(p.titulo_youtube) }, 'Copiar')) : null,
+    p.descricao_youtube ? h('div', { class: 'row' }, h('span', { class: 'hint' }, p.descricao_youtube), h('button', { class: 'chip', type: 'button', onclick: () => copy(p.descricao_youtube + (p.tags.length ? '\n\n' + p.tags.map((t) => '#' + t.replace(/\s+/g, '')).join(' ') : '')) }, 'Copiar')) : null,
+    h('p', { class: 'hint' }, 'Revise e personalize o título e a descrição antes de publicar.'));
+}
+
+function planMusic(p) {
+  if (!p.estilo) return null;
+  const m = defaultMusic(p.estilo);
+  if (p.bpm) m.bpm = Math.round(p.bpm);
+  if (p.tom !== null) m.key = Math.round(p.tom);
+  if (p.efeito) m.fx = { ...FX_PRESETS[p.efeito], preset: p.efeito };
+  for (const [k, v] of Object.entries(p.instrumentos)) if (m.parts[k]) m.parts[k].inst = v;
+  for (const [k, v] of Object.entries(p.partes)) if (m.parts[k]) m.parts[k].on = v;
+  m.vol = p.volume_musica; m.on = true;
+  return m;
+}
+
+function applyPlan(p, target) {
+  const m = planMusic(p);
+  if (m) state.music = m;
+  if (p.visual && VISUAL_THEMES[p.visual]) { const th = VISUAL_THEMES[p.visual](); state.scene = { bg: { ...th.bg, mediaId: state.scene.bg.mediaId }, layers: th.layers }; }
+  const paramsFor = (id, s) => ({ ...defaultParams(id), amt: s.intensidade ?? 0.5, pitch: s.altura || 0, bass: s.graves || 0, treble: s.agudos || 0 });
+  if (target === 'mixer') {
+    for (const v of Object.values(state.stems)) v.on = false;
+    for (const s of p.sons) Object.assign(state.stems[s.id], { on: true, vol: s.volume, params: paramsFor(s.id, s) });
+    if (!m) state.music.on = false;
+    state.presetName = p.titulo;
+    if (engine.playing) audioChanged(50);
+  } else {
+    const tl = tlState();
+    tl.clips = [];
+    const maxTr = Math.max(4, ...p.linha.map((c) => c.faixa));
+    while (tl.tracks.length < maxTr) tl.tracks.push({ id: newId(), name: 'Faixa ' + (tl.tracks.length + 1), vol: 1, mute: false });
+    const items = p.linha.length ? p.linha : [
+      ...(m ? [{ tipo: 'musica', faixa: 1, inicio: 0, repeticoes: 3, fade_in: 4, fade_out: 6, volume: p.volume_musica }] : []),
+      ...p.sons.map((s, i) => ({ tipo: 'som', id: s.id, faixa: Math.min(maxTr, i + 2), inicio: 0, repeticoes: 6, duracao_loop: 30, fade_in: 3, fade_out: 5, volume: s.volume })),
+    ];
+    for (const it of items) {
+      const track = tl.tracks[it.faixa - 1].id;
+      let c;
+      if (it.tipo === 'musica') { if (!state.music) continue; c = newMusicClip(m || state.music, track, it.inicio); }
+      else { c = newSoundClip(it.id, track, it.inicio); const s = p.sons.find((x) => x.id === it.id) || {}; c.params = paramsFor(it.id, s); c.loopSec = [10, 15, 20, 30, 45, 60, 90, 120].reduce((a, b) => (Math.abs(b - it.duracao_loop) < Math.abs(a - it.duracao_loop) ? b : a)); }
+      Object.assign(c, { reps: it.repeticoes, fadeIn: it.fade_in, fadeOut: it.fade_out, vol: it.volume });
+      tl.clips.push(c);
+    }
+    fitZoom(tl);
+    state.presetName = p.titulo;
+  }
+  save();
+}
+
 // ------------------------------------------------------------------ EXPORTAR
 const exp = { durMin: 60, variations: 1, loud: -16, fadeIn: 0, fadeOut: 0, bits: 24, res: '1080p', fps: 30, direct: true };
 let exporting = null;
@@ -371,8 +729,10 @@ let exporting = null;
 function renderExport() {
   const root = $('#tab-exportar'); root.innerHTML = '';
   Object.assign(exp, state.exp || {});
-  const L = engine.loopSamples(state) / SR;
-  const K = state.music.on ? exp.variations : 1;
+  const fromTl = exp.source === 'timeline';
+  const tlT = totalLen(tlState());
+  const L = fromTl ? tlT : engine.loopSamples(state) / SR;
+  const K = !fromTl && state.music.on ? exp.variations : 1;
   const block = L * K;
   const repeats = exp.durMin === 0 ? 1 : Math.max(1, Math.round((exp.durMin * 60) / block));
   const total = repeats * block;
@@ -380,11 +740,15 @@ function renderExport() {
   const fmtSel = FORMATS[state.aspect || '16:9'];
   if (!fmtSel.sizes[exp.res]) exp.res = '1080p';
 
+  root.append(card('O que exportar',
+    chips([{ v: 'mixer', t: 'Mixer em loop (abas Sons + Música)' }, { v: 'timeline', t: 'Linha do tempo (aba Editor)' }], fromTl ? 'timeline' : 'mixer', (v) => { exp.source = v; ch(); }),
+    fromTl && !tlT ? h('p', { class: 'warn' }, 'A linha do tempo está vazia. Monte seu som na aba Editor.') : null,
+    fromTl && tlT > 1200 ? h('p', { class: 'warn' }, 'Linhas do tempo acima de 20 min usam muita memória; prefira repetir um trecho menor.') : null));
   root.append(card('Duração',
-    select('Duração final', [{ v: 0, t: `Só 1 loop (${fmtTime(block)})` }, ...[3, 10, 30, 60, 120, 180, 480, 600].map((v) => ({ v, t: v >= 60 ? v / 60 + ' hora' + (v > 60 ? 's' : '') : v + ' minutos' }))], exp.durMin, (v) => { exp.durMin = +v; ch(); }),
-    state.music.on ? select('Variações da música', [1, 2, 3, 4, 6, 8].map((v) => ({ v, t: v === 1 ? '1 (repete o mesmo loop)' : `${v} variações (${fmtTime(L * v)} sem repetir)` })), exp.variations, (v) => { exp.variations = +v; ch(); }) : null,
+    select('Duração final', [{ v: 0, t: fromTl ? `A linha do tempo uma vez (${fmtTime(block)})` : `Só 1 loop (${fmtTime(block)})` }, ...[3, 10, 30, 60, 120, 180, 480, 600].map((v) => ({ v, t: v >= 60 ? v / 60 + ' hora' + (v > 60 ? 's' : '') : v + ' minutos' }))], exp.durMin, (v) => { exp.durMin = +v; ch(); }),
+    !fromTl && state.music.on ? select('Variações da música', [1, 2, 3, 4, 6, 8].map((v) => ({ v, t: v === 1 ? '1 (repete o mesmo loop)' : `${v} variações (${fmtTime(L * v)} sem repetir)` })), exp.variations, (v) => { exp.variations = +v; ch(); }) : null,
     h('p', { class: 'hint' }, `Resultado: ${fmtTime(total)} — ${repeats}× um bloco de ${fmtTime(block)}. O fim emenda no começo sem corte.`),
-    state.music.on && K === 1 && total > 600 ? h('p', { class: 'warn' }, 'Dica para o YouTube: em vídeos longos use 4 ou mais variações para o áudio não ficar repetitivo.') : null,
+    !fromTl && state.music.on && K === 1 && total > 600 ? h('p', { class: 'warn' }, 'Dica para o YouTube: em vídeos longos use 4 ou mais variações para o áudio não ficar repetitivo.') : null,
     select('Volume final', [{ v: -14, t: 'Padrão YouTube (≈ −14 LUFS)' }, { v: -16, t: 'Equilibrado (≈ −16)' }, { v: -20, t: 'Suave para dormir (≈ −20)' }, { v: -24, t: 'Bem baixo (≈ −24)' }], exp.loud, (v) => { exp.loud = +v; ch(); }),
     select('Fade no início / fim', [{ v: '0/0', t: 'Sem fade (loop perfeito)' }, { v: '3/8', t: 'Entrada 3 s / saída 8 s' }, { v: '5/30', t: 'Entrada 5 s / saída 30 s' }], `${exp.fadeIn}/${exp.fadeOut}`, (v) => { const [a, b] = v.split('/').map(Number); exp.fadeIn = a; exp.fadeOut = b; ch(); })));
 
@@ -414,7 +778,11 @@ function renderExport() {
 
 async function buildBlocks(K, onPhase, signal) {
   let blocks;
-  if (!state.music.on || K <= 1) {
+  if (exp.source === 'timeline') {
+    const tl = tlState();
+    if (!tl.clips.length) throw new Error('A linha do tempo está vazia.');
+    blocks = [await timeline.mixdown(tl, (k, n, c) => onPhase(`Gerando ${k}/${n}: ${clipName(c)}…`))];
+  } else if (!state.music.on || K <= 1) {
     onPhase('Mixando o áudio…');
     blocks = [await engine.mixdown(state)];
   } else {
@@ -509,6 +877,7 @@ function showTab(id) {
   document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === id));
   if (id === 'video') { renderVideo(); schedulePreviewAnalysis(50); }
   if (id === 'exportar') renderExport();
+  if (id === 'editor') renderEditor();
   window.scrollTo({ top: 0 });
 }
 
@@ -516,6 +885,7 @@ function renderAll() {
   renderMixer(); renderMusic();
   if (currentTab === 'video') renderVideo();
   if (currentTab === 'exportar') renderExport();
+  if (currentTab === 'editor') renderEditor();
   updatePlayer();
 }
 
@@ -526,6 +896,7 @@ function migrate(s) {
   out.stems = { ...d.stems };
   for (const [k, v] of Object.entries(s.stems || {})) if (out.stems[k]) out.stems[k] = { ...out.stems[k], ...v, params: { ...out.stems[k].params, ...(v.params || {}) } };
   out.music = { ...d.music, ...(s.music || {}) };
+  out.timeline = s.timeline && Array.isArray(s.timeline.tracks) && s.timeline.tracks.length ? s.timeline : emptyTimeline();
   out.scene = { bg: { ...BG_DEFAULTS, ...(s.scene?.bg || {}) }, layers: (s.scene?.layers || d.scene.layers).filter((l) => LAYER_TYPES[l.type]).map((l) => ({ ...LAYER_TYPES[l.type].def, ...l })) };
   return out;
 }
@@ -541,6 +912,7 @@ async function init() {
   await loadBg();
   requestAnimationFrame(tickProgress);
   requestAnimationFrame(drawPreview);
+  requestAnimationFrame(tickTimeline);
   persist();
   if ('mediaSession' in navigator) {
     navigator.mediaSession.setActionHandler('play', () => { if (!engine.playing) togglePlay(); });
@@ -555,4 +927,4 @@ async function init() {
 init().catch((e) => { console.error(e); document.body.prepend(h('p', { class: 'warn' }, 'Erro ao iniciar: ' + e.message)); });
 
 // para testes automatizados
-globalThis.__brisa = { engine, get state() { return state; }, background, buildBlocks, exp };
+globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp };

@@ -1,7 +1,7 @@
 // Brisa Lab Studio — sons de natureza, ruídos e meditação, 100% gerados por código.
 import {
   rng, TAU, qf, white, pink, brown, circ, filt, filtVar, onePoleLP, smoothMod,
-  addWrap, addWrapStereo, normRms, reverb, scale,
+  addWrap, addWrapStereo, normRms, reverb, scale, resampleCirc,
 } from './dsp.js';
 
 export const FREQS = [
@@ -562,13 +562,380 @@ function filtEvent(ev, f, sr) {
 }
 
 /** Gera um som circular. Retorna [esquerda, direita] Float32Array de tamanho n. */
+// ------------------------------------------------------------------
+// Sons adicionais (v2)
+SOUNDS.push(
+  { id: 'garoa', name: 'Garoa fina', group: 'Água', icon: '🌦️', controls: [amt('Intensidade')] },
+  { id: 'chuvaFloresta', name: 'Chuva na floresta', group: 'Água', icon: '🌲', controls: [amt('Intensidade')] },
+  { id: 'cachoeira', name: 'Cachoeira', group: 'Água', icon: '💦', controls: [amt('Força')] },
+  { id: 'baleias', name: 'Canto de baleias', group: 'Água', icon: '🐋', controls: [amt('Quantidade')] },
+  { id: 'paudechuva', name: 'Pau de chuva', group: 'Água', icon: '🎋', controls: [amt('Velocidade')] },
+  { id: 'nevasca', name: 'Nevasca', group: 'Ar', icon: '❄️', controls: [amt('Força')] },
+  { id: 'sapos', name: 'Sapos na lagoa', group: 'Vida', icon: '🐸', controls: [amt('Quantidade')] },
+  { id: 'corujas', name: 'Corujas', group: 'Vida', icon: '🦉', controls: [amt('Quantidade')] },
+  { id: 'cigarras', name: 'Cigarras (verão)', group: 'Vida', icon: '☀️', controls: [amt('Quantidade')] },
+  { id: 'gaivotas', name: 'Gaivotas', group: 'Vida', icon: '🕊️', controls: [amt('Quantidade')] },
+  { id: 'azul', name: 'Ruído azul', group: 'Ruídos', icon: '🔵', controls: [] },
+  { id: 'violeta', name: 'Ruído violeta', group: 'Ruídos', icon: '🟣', controls: [] },
+  { id: 'cinza', name: 'Ruído cinza', group: 'Ruídos', icon: '🩶', controls: [] },
+  { id: 'verde', name: 'Ruído verde', group: 'Ruídos', icon: '🟢', controls: [] },
+  { id: 'trem', name: 'Viagem de trem', group: 'Viagem e cidade', icon: '🚆', controls: [amt('Velocidade')] },
+  { id: 'aviao', name: 'Cabine de avião', group: 'Viagem e cidade', icon: '✈️', controls: [amt('Potência')] },
+  { id: 'cidade', name: 'Cidade ao longe', group: 'Viagem e cidade', icon: '🌃', controls: [amt('Movimento')] },
+  { id: 'teclado', name: 'Teclado digitando', group: 'Foco', icon: '⌨️', controls: [amt('Velocidade')] },
+  { id: 'sinosVento', name: 'Sinos de vento', group: 'Meditação', icon: '🎐', controls: [amt('Vento')] },
+  { id: 'gongo', name: 'Gongo', group: 'Meditação', icon: '🪘', controls: [amt('Toques')] },
+  { id: 'tanpura', name: 'Tanpura (drone indiano)', group: 'Meditação', icon: '🪕', controls: [{ key: 'freq', label: 'Nota base', type: 'select', def: 136.1, options: FREQS }] },
+  { id: 'tambor', name: 'Tambor xamânico', group: 'Meditação', icon: '🥁', controls: [amt('Ritmo')] },
+  { id: 'didgeridoo', name: 'Didgeridoo', group: 'Meditação', icon: '🪵', controls: [amt('Movimento')] },
+);
+
+function tone(len, sr, fFn, envFn, harm = [1]) {
+  const ev = new Float32Array(len); let ph = 0;
+  for (let i = 0; i < len; i++) {
+    const t = i / sr; ph += TAU * fFn(t) / sr;
+    let v = 0; for (let h = 0; h < harm.length; h++) v += harm[h] * Math.sin(ph * (h + 1));
+    ev[i] = v * envFn(t);
+  }
+  return ev;
+}
+
+Object.assign(GEN, {
+  garoa(n, sr, L, r, p) {
+    const [a, b] = stereoNoise(n, r, sr, 'pink');
+    const out = [a, b].map((x) => filt(filt(x, 'hp', 2500, 0.7, sr), 'lp', 9000, 0.7, sr));
+    scale(out, 0.5);
+    const count = Math.round((40 + p.amt * 140) * L);
+    for (let k = 0; k < count; k++) {
+      const ev = bandEvent(decayNoise(Math.round(sr * 0.006), r, 0.0012, sr), 3000 + r() * 6000, 1.5, sr);
+      addWrapStereo(out[0], out[1], ev, r() * n, r() * 1.8 - 0.9, 0.12 * (0.3 + r()));
+    }
+    return normRms(out, 0.07);
+  },
+  chuvaFloresta(n, sr, L, r, p) {
+    const base = GEN.chuva(n, sr, L, r, { amt: p.amt * 0.6 });
+    scale(base, 0.6);
+    const count = Math.round((20 + p.amt * 60) * L);
+    for (let k = 0; k < count; k++) {
+      const big = r() < 0.3;
+      let ev = decayNoise(Math.round(sr * (big ? 0.05 : 0.02)), r, big ? 0.01 : 0.004, sr);
+      ev = bandEvent(ev, 500 + r() * 1500, big ? 5 : 2.5, sr);
+      addWrapStereo(base[0], base[1], ev, r() * n, r() * 1.8 - 0.9, (big ? 0.35 : 0.15) * (0.3 + r()));
+    }
+    const res = base.map((x, i) => reverb(x, sr, { size: 0.6, damp: 0.5, mix: 0.2, seedOffset: i * 9 }));
+    return normRms(res, 0.1);
+  },
+  cachoeira(n, sr, L, r, p) {
+    const mod = smoothMod(L, r, 2, 9, 5);
+    const out = [0, 1].map((ch) => {
+      const w = white(n, r), pk = pink(n, r, sr), br = brown(n, r, sr);
+      const y = new Float32Array(n);
+      for (let i = 0; i < n; i++) y[i] = (w[i] * 0.25 + pk[i] * 0.9 + br[i] * (0.5 + p.amt)) * (0.85 + 0.15 * mod(i / sr + ch));
+      return filt(filt(y, 'lp', 7000, 0.7, sr), 'peak', 300, 0.8, sr, 3 + p.amt * 4);
+    });
+    return normRms(out, 0.12);
+  },
+  baleias(n, sr, L, r, p) {
+    const out = [new Float32Array(n), new Float32Array(n)];
+    const calls = Math.max(1, Math.round(L / (14 - p.amt * 8)));
+    for (let k = 0; k < calls; k++) {
+      const d = 2 + r() * 4, f0 = 120 + r() * 500, f1 = f0 * (0.5 + r() * 1.5), vib = 3 + r() * 4;
+      const ev = tone(Math.round(sr * d), sr, (t) => f0 + (f1 - f0) * (t / d) + 6 * Math.sin(TAU * vib * t),
+        (t) => Math.sin(Math.PI * t / d) ** 1.5, [1, 0.35, 0.12]);
+      addWrapStereo(out[0], out[1], ev, r() * n, r() * 1.4 - 0.7, 0.4);
+    }
+    const amb = stereoNoise(n, r, sr, 'brown').map((x) => filt(x, 'lp', 250, 0.7, sr));
+    const res = out.map((x, i) => { const y = reverb(filt(x, 'lp', 2500, 0.7, sr), sr, { size: 0.97, damp: 0.6, mix: 0.6, seedOffset: i * 29 }); for (let j = 0; j < n; j++) y[j] += amb[i][j] * 0.25; return y; });
+    return normRms(res, 0.09, 0.9);
+  },
+  paudechuva(n, sr, L, r, p) {
+    const out = [new Float32Array(n), new Float32Array(n)];
+    const T = 3.5 - p.amt * 1.5, waves = Math.max(1, Math.round(L / T)), Tn = n / waves;
+    for (let w = 0; w < waves; w++) {
+      const grains = 900, pan = (w % 2 ? 0.4 : -0.4);
+      for (let g = 0; g < grains; g++) {
+        const x = r(), env = Math.sin(Math.PI * x) ** 0.8;
+        if (r() > env) continue;
+        const ev = bandEvent(decayNoise(Math.round(sr * 0.004), r, 0.0008, sr), 3000 + r() * 5000, 3, sr);
+        addWrapStereo(out[0], out[1], ev, w * Tn + x * Tn, pan + (x - 0.5) * 0.8, 0.12 * (0.4 + r()));
+      }
+    }
+    const res = out.map((x, i) => reverb(x, sr, { size: 0.5, mix: 0.2, seedOffset: i * 7 }));
+    return normRms(res, 0.07, 0.9);
+  },
+  nevasca(n, sr, L, r, p) {
+    const base = GEN.vento(n, sr, L, r, { amt: 0.6 + p.amt * 0.4 });
+    const gust = smoothMod(L, r, 2, 8, 4);
+    for (let c = 0; c < 2; c++) {
+      const wh = filtVar(pink(n, r, sr), 'bp', (i) => 900 + 700 * gust(i / sr + c), 18, sr);
+      const hiss = filt(white(n, r), 'hp', 5000, 0.7, sr);
+      for (let i = 0; i < n; i++) { const g = Math.max(0, gust(i / sr + c)); base[c][i] += wh[i] * g * 0.6 + hiss[i] * 0.03 * (0.5 + g); }
+    }
+    return normRms(base, 0.11);
+  },
+  sapos(n, sr, L, r, p) {
+    const out = [new Float32Array(n), new Float32Array(n)];
+    const frogs = 2 + Math.round(p.amt * 6);
+    for (let f = 0; f < frogs; f++) {
+      const f0 = 180 + r() * 350, rate = 18 + r() * 30, pan = r() * 1.8 - 0.9, g = 0.3 + r() * 0.7;
+      const calls = Math.round(L / (1.5 + r() * 5));
+      for (let k = 0; k < calls; k++) {
+        const d = 0.15 + r() * 0.45;
+        const ev = tone(Math.round(sr * d), sr, () => f0, (t) => Math.max(0, Math.sin(TAU * rate * t)) ** 2 * Math.sin(Math.PI * t / d), [1, 0.6, 0.4, 0.25, 0.15]);
+        addWrapStereo(out[0], out[1], ev, r() * n, pan, 0.25 * g);
+      }
+    }
+    const res = out.map((x, i) => reverb(x, sr, { size: 0.6, mix: 0.25, seedOffset: i * 5 }));
+    const amb = stereoNoise(n, r, sr, 'brown').map((x) => filt(x, 'lp', 300, 0.7, sr));
+    for (let c = 0; c < 2; c++) for (let i = 0; i < n; i++) res[c][i] += amb[c][i] * 0.15;
+    return normRms(res, 0.07, 0.9);
+  },
+  corujas(n, sr, L, r, p) {
+    const out = [new Float32Array(n), new Float32Array(n)];
+    const owls = 1 + Math.round(p.amt * 2);
+    for (let o = 0; o < owls; o++) {
+      const f0 = 330 + r() * 150, pan = r() * 1.6 - 0.8;
+      const calls = Math.max(1, Math.round(L / (12 + r() * 14) * (0.5 + p.amt)));
+      for (let k = 0; k < calls; k++) {
+        let t0 = r() * n;
+        const hoots = 2 + Math.floor(r() * 3);
+        for (let h = 0; h < hoots; h++) {
+          const d = h === hoots - 1 ? 0.7 : 0.3;
+          const ev = tone(Math.round(sr * d), sr, (t) => f0 * (1 - 0.06 * t / d), (t) => Math.min(1, t / 0.06) * Math.min(1, (d - t) / 0.12), [1, 0.15]);
+          addWrapStereo(out[0], out[1], ev, t0, pan, 0.35);
+          t0 += sr * (d + 0.18 + r() * 0.2);
+        }
+      }
+    }
+    const res = out.map((x, i) => reverb(x, sr, { size: 0.85, damp: 0.5, mix: 0.4, seedOffset: i * 3 }));
+    const amb = GEN.grilos(n, sr, L, r, { amt: 0.15 });
+    for (let c = 0; c < 2; c++) for (let i = 0; i < n; i++) res[c][i] += amb[c][i] * 0.35;
+    return normRms(res, 0.07, 0.9);
+  },
+  cigarras(n, sr, L, r, p) {
+    const out = [new Float32Array(n), new Float32Array(n)];
+    const count = 1 + Math.round(p.amt * 4);
+    for (let c = 0; c < count; c++) {
+      const len = Math.round(sr * (6 + r() * 10)), am = 120 + r() * 90, fc = 4200 + r() * 2500;
+      let ev = white(len, r);
+      ev = bandEvent(ev, fc, 4, sr);
+      for (let i = 0; i < len; i++) { const t = i / sr, x = i / len; ev[i] *= (0.6 + 0.4 * Math.sin(TAU * am * t)) * Math.sin(Math.PI * x) ** 0.6 * (x > 0.8 ? 1 - (x - 0.8) * 3 : 1); }
+      const reps = Math.max(1, Math.round(L / (15 + r() * 15)));
+      for (let k = 0; k < reps; k++) addWrapStereo(out[0], out[1], ev, r() * n, r() * 1.6 - 0.8, 0.4);
+    }
+    const amb = GEN.folhas(n, sr, L, r, { amt: 0.2 });
+    for (let c = 0; c < 2; c++) for (let i = 0; i < n; i++) out[c][i] += amb[c][i] * 0.2;
+    return normRms(out, 0.07, 0.9);
+  },
+  gaivotas(n, sr, L, r, p) {
+    const out = [new Float32Array(n), new Float32Array(n)];
+    const calls = Math.max(1, Math.round(L / (8 - p.amt * 5)));
+    for (let k = 0; k < calls; k++) {
+      let t0 = r() * n; const pan = r() * 1.6 - 0.8, f0 = 1100 + r() * 500;
+      for (let j = 0; j < 1 + Math.floor(r() * 4); j++) {
+        const d = 0.25 + r() * 0.2;
+        const ev = tone(Math.round(sr * d), sr, (t) => f0 * (1 + 0.4 * Math.sin(Math.PI * t / d)) * (1 - 0.35 * t / d) + 20 * Math.sin(TAU * 25 * t),
+          (t) => Math.min(1, t / 0.02) * Math.exp(-t / (d * 0.7)), [1, 0.5, 0.3, 0.2, 0.1]);
+        addWrapStereo(out[0], out[1], bandEvent(ev, 1800, 0.6, sr), t0, pan, 0.3);
+        t0 += sr * (d + 0.08 + r() * 0.15);
+      }
+    }
+    const res = out.map((x, i) => reverb(x, sr, { size: 0.7, mix: 0.35, seedOffset: i * 13 }));
+    const waves = GEN.ondas(n, sr, L, r, { amt: 0.3 });
+    for (let c = 0; c < 2; c++) for (let i = 0; i < n; i++) res[c][i] += waves[c][i] * 0.25;
+    return normRms(res, 0.08, 0.9);
+  },
+  azul(n, sr, L, r) { return normRms([0, 1].map(() => { const x = pink(n, r, sr); const y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = x[i] - x[(i - 1 + n) % n]; return filt(y, 'lp', 16000, 0.7, sr); }), 0.08); },
+  violeta(n, sr, L, r) { return normRms([0, 1].map(() => { const x = white(n, r); const y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = x[i] - x[(i - 1 + n) % n]; return filt(y, 'lp', 16000, 0.7, sr); }), 0.06); },
+  cinza(n, sr, L, r) { return normRms([0, 1].map(() => filt(filt(pink(n, r, sr), 'peak', 3000, 0.6, sr, -10), 'ls', 120, 0.7, sr, 6)), 0.1); },
+  verde(n, sr, L, r) { return normRms([0, 1].map(() => filt(pink(n, r, sr), 'bp', 500, 0.45, sr)), 0.1); },
+  trem(n, sr, L, r, p) {
+    const out = [0, 1].map(() => { const b = filt(brown(n, r, sr), 'lp', 400, 0.7, sr); const pk = filt(pink(n, r, sr), 'lp', 2500, 0.7, sr); const y = new Float32Array(n); for (let i = 0; i < n; i++) y[i] = b[i] * 0.9 + pk[i] * 0.2; return y; });
+    const period = 1.6 - p.amt * 0.8, cycles = Math.max(1, Math.round(L / period)), T = n / cycles;
+    for (let k = 0; k < cycles; k++) {
+      for (const off of [0, 0.12]) {
+        const ev = bandEvent(decayNoise(Math.round(sr * 0.08), r, 0.015, sr), 180 + r() * 80, 2.5, sr);
+        addWrapStereo(out[0], out[1], ev, k * T + off * sr, 0, 0.9);
+        addWrapStereo(out[0], out[1], ev, k * T + T * 0.5 + off * sr, 0.1, 0.7);
+      }
+    }
+    return normRms(out, 0.11);
+  },
+  aviao(n, sr, L, r, p) {
+    const f = qf(95 + p.amt * 40, L), f2 = qf(f * 1.007, L);
+    const out = [0, 1].map(() => { const b = filt(brown(n, r, sr), 'lp', 500 + p.amt * 300, 0.7, sr); const pk = filt(pink(n, r, sr), 'lp', 1800, 0.7, sr); const y = new Float32Array(n); for (let i = 0; i < n; i++) { const t = i / sr; y[i] = b[i] + pk[i] * 0.35 + 0.006 * (Math.sin(TAU * f * t) + Math.sin(TAU * f2 * t)); } return y; });
+    return normRms(out, 0.12);
+  },
+  cidade(n, sr, L, r, p) {
+    const out = [0, 1].map(() => filt(brown(n, r, sr), 'lp', 350, 0.7, sr));
+    scale(out, 0.6);
+    const cars = Math.round(L / (8 - p.amt * 5));
+    for (let k = 0; k < cars; k++) {
+      const d = 3 + r() * 4, len = Math.round(sr * d), dir = r() < 0.5 ? 1 : -1;
+      let ev = pink(len, r, sr); ev = bandEvent(ev, 400 + r() * 400, 0.7, sr);
+      const L2 = new Float32Array(len), R2 = new Float32Array(len);
+      for (let i = 0; i < len; i++) { const x = i / len, e = Math.exp(-((x - 0.5) ** 2) / 0.04), pan = dir * (x * 2 - 1); L2[i] = ev[i] * e * (1 - pan) * 0.5; R2[i] = ev[i] * e * (1 + pan) * 0.5; }
+      const pos = r() * n; addWrap(out[0], L2, pos, 0.8); addWrap(out[1], R2, pos, 0.8);
+    }
+    const horns = Math.round(L / 40 * (0.5 + p.amt));
+    for (let k = 0; k < horns; k++) {
+      const ev = tone(Math.round(sr * 0.5), sr, () => 420 + r() * 0, (t) => Math.min(1, t / 0.02) * Math.min(1, (0.5 - t) / 0.05), [1, 0.5, 0.33, 0.25]);
+      addWrapStereo(out[0], out[1], bandEvent(ev, 600, 0.8, sr), r() * n, r() * 1.4 - 0.7, 0.05);
+    }
+    const res = out.map((x, i) => reverb(x, sr, { size: 0.8, mix: 0.3, seedOffset: i * 17 }));
+    return normRms(res, 0.09);
+  },
+  teclado(n, sr, L, r, p) {
+    const out = [new Float32Array(n), new Float32Array(n)];
+    let t = 0; const speed = 4 + p.amt * 7;
+    while (t < n) {
+      const burst = 5 + Math.floor(r() * 25);
+      for (let k = 0; k < burst && t < n; k++) {
+        const space = r() < 0.15;
+        let ev = decayNoise(Math.round(sr * 0.03), r, space ? 0.008 : 0.004, sr);
+        ev = bandEvent(ev, space ? 900 : 2000 + r() * 2500, space ? 2 : 3, sr);
+        addWrapStereo(out[0], out[1], ev, t, (r() - 0.5) * 0.5, space ? 0.6 : 0.4 * (0.6 + r()));
+        t += sr * (1 / speed) * (0.5 + r());
+      }
+      t += sr * (0.8 + r() * 3);
+    }
+    const res = out.map((x, i) => reverb(x, sr, { size: 0.4, mix: 0.15, seedOffset: i * 5 }));
+    const amb = stereoNoise(n, r, sr, 'brown').map((x) => filt(x, 'lp', 300, 0.7, sr));
+    for (let c = 0; c < 2; c++) for (let i = 0; i < n; i++) res[c][i] += amb[c][i] * 0.08;
+    return normRms(res, 0.06, 0.8);
+  },
+  sinosVento(n, sr, L, r, p) {
+    const out = [new Float32Array(n), new Float32Array(n)];
+    const notes = [0, 2, 4, 7, 9, 12, 14].map((s) => 880 * Math.pow(2, s / 12));
+    const gusts = Math.max(1, Math.round(L / (10 - p.amt * 6)));
+    for (let g = 0; g < gusts; g++) {
+      const c0 = r() * n, hits = 2 + Math.floor(r() * (4 + p.amt * 8));
+      for (let k = 0; k < hits; k++) {
+        const f = notes[Math.floor(r() * notes.length)], d = 3.5;
+        const ev = tone(Math.round(sr * d), sr, () => f, (t) => Math.min(1, t / 0.002) * Math.exp(-t / 1.1), [1, 0, 0, 0, 0.3]);
+        addWrapStereo(out[0], out[1], ev, c0 + r() * sr * 2.5, r() * 1.6 - 0.8, 0.15 * (0.4 + r()));
+      }
+    }
+    const res = out.map((x, i) => reverb(x, sr, { size: 0.8, mix: 0.3, seedOffset: i * 21 }));
+    return normRms(res, 0.06, 0.85);
+  },
+  gongo(n, sr, L, r, p) {
+    const out = [new Float32Array(n), new Float32Array(n)];
+    const hits = Math.max(1, Math.round(L / (35 - p.amt * 20)));
+    const ratios = [1, 1.47, 2.09, 2.56, 3.2, 3.9, 4.7, 5.6];
+    for (let h = 0; h < hits; h++) {
+      const f0 = 70 + r() * 30, d = 18, len = Math.round(sr * d);
+      const a = new Float32Array(len), b = new Float32Array(len);
+      ratios.forEach((ra, j) => {
+        const f = f0 * ra * (1 + (r() - 0.5) * 0.01), amp = 1 / (1 + j * 0.6), bloom = 0.05 + j * 0.25, tau = d / (2 + j * 0.8);
+        for (let i = 0; i < len; i++) { const t = i / sr; const e = amp * (1 - Math.exp(-t / bloom)) * Math.exp(-t / tau); a[i] += e * Math.sin(TAU * f * t); b[i] += e * Math.sin(TAU * f * t + j); }
+      });
+      const fade = Math.round(sr * 2); for (let i = len - fade; i < len; i++) { const g = (len - i) / fade; a[i] *= g; b[i] *= g; }
+      const pos = (h / hits) * n + r() * sr;
+      addWrap(out[0], a, pos, 0.4); addWrap(out[1], b, pos, 0.4);
+    }
+    const res = out.map((x, i) => reverb(x, sr, { size: 0.9, mix: 0.3, seedOffset: i * 15 }));
+    return normRms(res, 0.09, 0.9);
+  },
+  tanpura(n, sr, L, r, p) {
+    const f0 = p.freq || 136.1;
+    const strings = [f0 * 1.5 / 2, f0, f0, f0 / 2]; // Pa, Sa, Sa, Sa grave
+    const cycle = 4.4, cycles = Math.max(1, Math.round(L / cycle)), T = n / cycles;
+    const out = [new Float32Array(n), new Float32Array(n)];
+    const evs = strings.map((f) => {
+      const d = 5, len = Math.round(sr * d);
+      const ev = new Float32Array(len);
+      for (let h = 1; h <= 20; h++) {
+        const fh = f * h; if (fh > 8000) break;
+        const amp = 1 / h, peakT = 0.3 + h * 0.08; // "jawari": harmônicos que florescem
+        const w = TAU * fh / sr, cw = Math.cos(w), sw = Math.sin(w);
+        let c = 1, sn = 0, e = 0;
+        for (let i = 0; i < len; i++) {
+          if ((i & 63) === 0) { const t = i / sr; e = amp * Math.exp(-((t - peakT) ** 2) / 1.2) * Math.exp(-t / 3); }
+          ev[i] += e * sn;
+          const c2 = c * cw - sn * sw; sn = sn * cw + c * sw; c = c2;
+        }
+      }
+      const fade = Math.round(sr * 0.5); for (let i = len - fade; i < len; i++) ev[i] *= (len - i) / fade;
+      return ev;
+    });
+    for (let c = 0; c < cycles; c++) evs.forEach((ev, k) => addWrapStereo(out[0], out[1], ev, c * T + k * T / 4, (k - 1.5) * 0.3, 0.12));
+    const res = out.map((x, i) => reverb(x, sr, { size: 0.8, mix: 0.3, seedOffset: i * 11 }));
+    return normRms(res, 0.1, 0.9);
+  },
+  tambor(n, sr, L, r, p) {
+    const bps = 2 + p.amt * 2.5, beats = Math.max(1, Math.round(L * bps)), T = n / beats;
+    const one = new Float32Array(n);
+    for (let b = 0; b < beats; b++) {
+      const acc = b % 4 === 0 ? 1 : 0.7, d = 0.5, len = Math.round(sr * d);
+      const ev = new Float32Array(len);
+      for (let i = 0; i < len; i++) { const t = i / sr; ev[i] = (Math.sin(TAU * 62 * t * (1 - t * 0.4)) + (r() - 0.5) * 0.4 * Math.exp(-t / 0.01)) * Math.exp(-t / 0.15) * Math.min(1, t / 0.002); }
+      addWrap(one, ev, b * T + (r() - 0.5) * sr * 0.006, acc);
+    }
+    const a = reverb(filt(one, 'lp', 900, 0.7, sr), sr, { size: 0.7, mix: 0.3 });
+    const b2 = reverb(filt(one, 'lp', 900, 0.7, sr), sr, { size: 0.7, mix: 0.3, seedOffset: 17 });
+    return normRms([a, b2], 0.12, 0.95);
+  },
+  didgeridoo(n, sr, L, r, p) {
+    const f0 = qf(68 + r() * 8, L);
+    const src = new Float32Array(n);
+    for (let h = 1; h <= 30; h++) { const fh = qf(f0 * h, L); const a = 1 / h; for (let i = 0; i < n; i++) src[i] += a * Math.sin(TAU * fh * i / sr); }
+    const mod = smoothMod(L, r, 0.6, 3 - p.amt * 1.5, 5);
+    const breath = qf(0.5 + p.amt * 0.6, L);
+    const f1 = filtVar(src, 'bp', (i) => 600 + 500 * mod(i / sr), 5, sr);
+    const f2 = filtVar(src, 'bp', (i) => 1500 + 700 * mod(i / sr + 1.3), 6, sr);
+    const low = filt(src, 'lp', 250, 0.8, sr);
+    const y = new Float32Array(n);
+    for (let i = 0; i < n; i++) { const t = i / sr; const pulse = 0.75 + 0.25 * Math.sin(TAU * breath * t) ** 2; y[i] = (low[i] * 0.8 + f1[i] * 0.9 + f2[i] * 0.4) * pulse; }
+    const a = reverb(y, sr, { size: 0.6, mix: 0.2 }), b = reverb(y, sr, { size: 0.6, mix: 0.2, seedOffset: 23 });
+    return normRms([a, b], 0.11, 0.9);
+  },
+});
+
+/** Ajustes que todo som tem (aplicados depois da geração, mantendo o loop circular). */
+export const COMMON_CONTROLS = [
+  { key: 'pitch', label: 'Altura (semitons)', type: 'range', min: -12, max: 12, step: 1, def: 0, fmt: 'st' },
+  { key: 'bass', label: 'Graves', type: 'range', min: -12, max: 12, step: 1, def: 0, fmt: 'db' },
+  { key: 'treble', label: 'Agudos', type: 'range', min: -12, max: 12, step: 1, def: 0, fmt: 'db' },
+  { key: 'pan', label: 'Posição (esquerda / direita)', type: 'range', min: -1, max: 1, step: 0.05, def: 0, fmt: 'pan' },
+  { key: 'width', label: 'Abertura estéreo', type: 'range', min: 0, max: 1.5, step: 0.05, def: 1 },
+];
+
+export function controlsFor(id) {
+  return [...(soundById(id)?.controls || []), ...COMMON_CONTROLS];
+}
+
+export function defaultParams(id) {
+  const p = { v: 0 };
+  for (const c of controlsFor(id)) p[c.key] = c.def;
+  return p;
+}
+
+/** Gera um som circular. Retorna [esquerda, direita] Float32Array de tamanho n. */
 export function generateSound(id, { n, sr, seed = 1, params = {} }) {
   const fn = GEN[id];
   if (!fn) throw new Error('Som desconhecido: ' + id);
-  const L = n / sr;
-  const def = soundById(id);
   const p = {};
-  for (const c of def?.controls || []) p[c.key] = params[c.key] ?? c.def;
-  const hash = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, seed >>> 0);
-  return fn(n, sr, L, rng(hash), p);
+  for (const c of controlsFor(id)) p[c.key] = params[c.key] ?? c.def;
+  const hash = [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, ((seed >>> 0) + (params.v | 0) * 7919) >>> 0);
+  // altura: gera mais longo/curto e reamostra (como mudar a rotação de uma fita)
+  const ratio = Math.pow(2, (p.pitch || 0) / 12);
+  const nGen = Math.max(1024, Math.round(n * ratio));
+  let [l, r] = fn(nGen, sr, nGen / sr, rng(hash), p);
+  if (nGen !== n) { l = resampleCirc(l, n); r = resampleCirc(r, n); }
+  if (p.bass) { l = filt(l, 'ls', 220, 0.7, sr, p.bass); r = filt(r, 'ls', 220, 0.7, sr, p.bass); }
+  if (p.treble) { l = filt(l, 'hs', 3500, 0.7, sr, p.treble); r = filt(r, 'hs', 3500, 0.7, sr, p.treble); }
+  const w = p.width ?? 1, pan = p.pan || 0;
+  if (w !== 1 || pan) {
+    const gl = pan > 0 ? 1 - pan : 1, gr = pan < 0 ? 1 + pan : 1;
+    for (let i = 0; i < n; i++) {
+      const m = (l[i] + r[i]) * 0.5, s = (l[i] - r[i]) * 0.5 * w;
+      l[i] = (m + s) * gl; r[i] = (m - s) * gr;
+    }
+  }
+  const pk = Math.max(peakAbs(l), peakAbs(r));
+  if (pk > 0.98) { const g = 0.98 / pk; for (let i = 0; i < n; i++) { l[i] *= g; r[i] *= g; } }
+  return [l, r];
 }
+
+function peakAbs(x) { let m = 0; for (let i = 0; i < x.length; i++) { const v = Math.abs(x[i]); if (v > m) m = v; } return m; }

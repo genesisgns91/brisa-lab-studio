@@ -16,12 +16,14 @@ const Q = {
 
 const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10],
+  bhupali: [0, 2, 4, 7, 9], yaman: [0, 2, 4, 6, 7, 9, 11], bhairavi: [0, 1, 3, 5, 7, 8, 10], kafi: [0, 2, 3, 5, 7, 9, 10], malkauns: [0, 3, 5, 8, 10],
   penta: [0, 2, 4, 7, 9], minorPenta: [0, 3, 5, 7, 10], blues: [0, 3, 5, 6, 7, 10], lydian: [0, 2, 4, 6, 7, 9, 11],
 };
 
 export const INSTRUMENTS = {
   piano: 'Piano', epiano: 'Piano elétrico', violao: 'Violão', pad: 'Pad suave', sinos: 'Sinos / kalimba',
   flauta: 'Flauta suave', orgao: 'Órgão', guitarra: 'Guitarra limpa',
+  bansuri: 'Bansuri (flauta indiana)', sitar: 'Sitar', tanpura: 'Tanpura',
 };
 
 export const FX_PRESETS = {
@@ -108,6 +110,12 @@ export const STYLES = {
     drums: 'rnb', bass: 'smooth', comp: 'rnb',
     parts: { drums: P(true, 0.5), bass: P(true, 0.7), chords: P(true, 0.7, 'epiano'), melody: P(false, 0.35, 'flauta'), pad: P(true, 0.35, 'pad'), extra: P(false, 0.25, 'sinos') },
   },
+  raga: {
+    name: 'Raga indiano', uso: 'meditação / sono profundo', bpm: [54, 68], swing: 0.05, scale: 'raga', ragas: ['bhupali', 'yaman', 'bhairavi', 'kafi', 'malkauns'], fx: 'meditacao', bars: 16, chordBars: 4, tanpura: true,
+    progs: [[[0, '5'], [0, '5'], [0, '5'], [0, '5']]],
+    drums: 'tabla', bass: 'drone', comp: 'none',
+    parts: { drums: P(false, 0.35), bass: P(true, 0.35), chords: P(false, 0.3, 'sitar'), melody: P(true, 0.6, 'bansuri'), pad: P(true, 0.55, 'tanpura'), extra: P(true, 0.35, 'sitar') },
+  },
   foco: {
     name: 'Foco profundo', uso: 'concentração / biblioteca', bpm: [70, 80], swing: 0.2, scale: 'major', fx: 'sonho', bars: 16, chordBars: 2,
     progs: [[[0, 'maj7'], [9, 'm7']], [[5, 'maj9'], [0, 'maj9']], [[2, 'm9'], [0, 'maj9']]],
@@ -148,6 +156,7 @@ const DRUMS = {
   rock: [{ kick: 'x.......x.x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' }, { kick: 'x.x.....x.......', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' }],
   rnb: [{ kick: 'x......x..x.....', snap: '....x.......x...', hat: '..x...x...x...x.' }, { kick: 'x.........x..x..', snap: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' }],
   foco: [{ kick: 'x.......x.......', hat: '..x...x...x...x.', rim: '............x...' }],
+  tabla: [{ ge: 'x.....x...x.....', na: '..x.x...x...x.xx' }, { ge: 'x..x......x..x..', na: '....x.x.x...x.x.' }],
 };
 
 function voiceChord(pcs, prev, lo, hi) {
@@ -282,19 +291,23 @@ export function compose(m) {
     }
   }
 
-  // --- pad
-  for (let b = 0; b < m.bars; b += chordBars) {
+  // --- pad (tanpura: Pa, Sa, Sa, Sa grave, em ciclo)
+  if (st.tanpura) {
+    const sa = key;
+    const cycle = [sa - 5, sa, sa, sa - 12];
+    for (let b = 0; b < m.bars; b++) for (let k = 0; k < 4; k++) ev.pad.push({ t: b * bar + k * beat + hum(0.01), n: cycle[k] + 12, d: beat * 3.5, vel: k === 0 ? 0.55 : 0.45 });
+  } else for (let b = 0; b < m.bars; b += chordBars) {
     const c = chords[b];
     const v = voiceChord([...new Set(c.iv.slice(0, 4).map((i) => (c.root + i) % 12))], null, 60, 79);
     v.forEach((n) => ev.pad.push({ t: b * bar, n, d: bar * chordBars, vel: 0.4 }));
   }
 
   // --- melodia (motivo + variação)
-  const sc = SCALES[st.scale] || SCALES.major;
+  const sc = st.ragas ? SCALES[st.ragas[m.seed % st.ragas.length]] : SCALES[st.scale] || SCALES.major;
   const scaleNotes = [];
   for (let o = 0; o < 4; o++) for (const iv of sc) scaleNotes.push(key + 12 + o * 12 + iv);
   const inRange = scaleNotes.filter((n) => n >= 64 && n <= 86);
-  const dens = { lofi: 0.25, jazz: 0.4, blues: 0.35, piano: 0.35, meditacao: 0.12, rock: 0.3, foco: 0.18, ambiente: 0.15, rnb: 0.25 }[m.style] ?? 0.25;
+  const dens = { raga: 0.28, lofi: 0.25, jazz: 0.4, blues: 0.35, piano: 0.35, meditacao: 0.12, rock: 0.3, foco: 0.18, ambiente: 0.15, rnb: 0.25 }[m.style] ?? 0.25;
   const motif = [];
   for (let s = 0; s < 16; s++) if (r() < (s % 4 === 0 ? dens * 1.6 : s % 2 === 0 ? dens : dens * 0.4)) motif.push(s);
   if (!motif.length) motif.push(0, 6);
@@ -328,7 +341,8 @@ export function compose(m) {
       for (let s = 0; s < 16; s++) ev.extra.push({ t: tStep(b, s), n: notes[s % notes.length], d: s16 * 1.5, vel: 0.35 + (s % 4 === 0 ? 0.2 : 0) });
     }
   } else {
-    const penta = [0, 2, 4, 7, 9].map((i) => key + 24 + i).concat([0, 2, 4, 7, 9].map((i) => key + 36 + i));
+    const pcs = st.ragas ? sc : [0, 2, 4, 7, 9];
+    const penta = pcs.map((i) => key + 24 + i).concat(pcs.map((i) => key + 36 + i));
     const count = Math.round(m.bars * (0.8 + r() * 1.2));
     for (let k = 0; k < count; k++) {
       const b = Math.floor(r() * m.bars), s = Math.floor(r() * 8) * 2;
@@ -378,10 +392,13 @@ function makeInstrument(kind, L, out) {
       play = (n, t, d, v) => { s.triggerAttackRelease(midi(n), d, t, v); body.triggerAttackRelease(midi(n), d, t, v); };
       node = s; break;
     }
-    case 'violao': case 'guitarra': {
-      const voices = Array.from({ length: 8 }, () => new Tone.PluckSynth({ attackNoise: kind === 'violao' ? 1.2 : 0.6, dampening: kind === 'violao' ? 4200 : 2600, resonance: 0.965 }));
-      const f = new Tone.Filter(kind === 'violao' ? 6000 : 3800, 'lowpass');
-      const body = new Tone.Filter({ type: 'peaking', frequency: 220, Q: 1, gain: 4 });
+    case 'violao': case 'guitarra': case 'sitar': case 'tanpura': {
+      const cfg = { violao: [1.2, 4200, 0.965, 6000], guitarra: [0.6, 2600, 0.965, 3800], sitar: [2, 6500, 0.985, 7000], tanpura: [0.8, 3200, 0.993, 5000] }[kind];
+      const voices = Array.from({ length: 8 }, () => new Tone.PluckSynth({ attackNoise: cfg[0], dampening: cfg[1], resonance: cfg[2] }));
+      const f = new Tone.Filter(cfg[3], 'lowpass');
+      const body = kind === 'sitar' || kind === 'tanpura'
+        ? new Tone.Chebyshev({ order: 3, wet: kind === 'sitar' ? 0.22 : 0.12 }) // "jawari": brilho com zumbido
+        : new Tone.Filter({ type: 'peaking', frequency: 220, Q: 1, gain: 4 });
       const last = voices.map(() => -1);
       voices.forEach((v) => v.chain(body, f));
       f.connect(out);
@@ -408,6 +425,15 @@ function makeInstrument(kind, L, out) {
         envelope: { attack: 0.002, decay: 3.5, sustain: 0, release: 2.5 },
         modulationEnvelope: { attack: 0.002, decay: 0.8, sustain: 0, release: 0.8 }, volume: -6 });
       s.connect(out); node = s; break;
+    }
+    case 'bansuri': {
+      const s = new Tone.PolySynth(Tone.Synth, { maxPolyphony: 8, oscillator: { type: 'custom', partials: [1, 0.18, 0.06, 0.02] },
+        envelope: { attack: 0.16, decay: 0.4, sustain: 0.75, release: 0.9 } });
+      const breath = new Tone.Noise('pink').start(0);
+      const bf = new Tone.Filter(1800, 'bandpass'); const bg = new Tone.Gain(0.006);
+      breath.chain(bf, bg, out);
+      const vib = new Tone.Vibrato({ frequency: qL(4.6), depth: 0.09 });
+      s.chain(vib, out); node = s; break;
     }
     case 'flauta': {
       const s = new Tone.PolySynth(Tone.Synth, { maxPolyphony: 8, oscillator: { type: 'custom', partials: [1, 0.25, 0.08, 0.03] },
@@ -474,6 +500,8 @@ function makeDrums(out) {
     tom: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.08, octaves: 2, envelope: { attack: 0.002, decay: 0.7, sustain: 0, release: 0.05 }, volume: -4 }).connect(out), 0.85),
     rim: pool(noise('white', 0.0005, 0.025, 2, rimF), 0.06),
     snap: pool(noise('white', 0.0008, 0.06, -4, snapF), 0.1),
+    na: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.008, octaves: 0.6, envelope: { attack: 0.001, decay: 0.35, sustain: 0, release: 0.05 }, volume: -10 }).connect(out), 0.45),
+    ge: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.12, octaves: 1.2, envelope: { attack: 0.002, decay: 0.6, sustain: 0, release: 0.05 }, volume: -6 }).connect(out), 0.75),
   };
   return (drum, t, vel) => {
     try { hit(drum, t, vel); } catch (e) { throw new Error(`bateria ${drum} @${t.toFixed(3)}: ${e.message}`); }
@@ -490,6 +518,8 @@ function makeDrums(out) {
       case 'tom': P.tom(t, (s) => s.triggerAttack('A1', t, vel)); break;
       case 'rim': P.rim(t, (s) => s.triggerAttack(t, vel * 0.6)); break;
       case 'snap': P.snap(t, (s) => s.triggerAttack(t, vel)); break;
+      case 'na': P.na(t, (s) => s.triggerAttack('D4', t, vel)); break;
+      case 'ge': P.ge(t, (s) => s.triggerAttack('G1', t, vel)); break;
     }
   }
 }

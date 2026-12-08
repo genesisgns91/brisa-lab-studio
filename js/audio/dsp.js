@@ -71,6 +71,12 @@ export function biquadCoefs(type, f, q, sr, gainDb = 0) {
     case 'lp': b0 = (1 - c) / 2; b1 = 1 - c; b2 = b0; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; break;
     case 'hp': b0 = (1 + c) / 2; b1 = -(1 + c); b2 = b0; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; break;
     case 'bp': b0 = al; b1 = 0; b2 = -al; a0 = 1 + al; a1 = -2 * c; a2 = 1 - al; break;
+    case 'ls': { const sq = 2 * Math.sqrt(A) * al;
+      b0 = A * ((A + 1) - (A - 1) * c + sq); b1 = 2 * A * ((A - 1) - (A + 1) * c); b2 = A * ((A + 1) - (A - 1) * c - sq);
+      a0 = (A + 1) + (A - 1) * c + sq; a1 = -2 * ((A - 1) + (A + 1) * c); a2 = (A + 1) + (A - 1) * c - sq; break; }
+    case 'hs': { const sq = 2 * Math.sqrt(A) * al;
+      b0 = A * ((A + 1) + (A - 1) * c + sq); b1 = -2 * A * ((A - 1) + (A + 1) * c); b2 = A * ((A + 1) + (A - 1) * c - sq);
+      a0 = (A + 1) - (A - 1) * c + sq; a1 = 2 * ((A - 1) - (A + 1) * c); a2 = (A + 1) - (A - 1) * c - sq; break; }
     case 'peak': b0 = 1 + al * A; b1 = -2 * c; b2 = 1 - al * A; a0 = 1 + al / A; a1 = -2 * c; a2 = 1 - al / A; break;
     default: throw new Error('filtro ' + type);
   }
@@ -206,4 +212,16 @@ export function reverb(x, sr, { size = 0.8, damp = 0.4, mix = 0.3, seedOffset = 
 export function softClip(chs, drive = 1) {
   const k = Math.tanh(drive);
   for (const c of chs) for (let i = 0; i < c.length; i++) c[i] = Math.tanh(c[i] * drive) / k;
+}
+
+/** Reamostra um sinal circular de tamanho m para tamanho n (interpolação Hermite). */
+export function resampleCirc(x, n) {
+  const m = x.length, out = new Float32Array(n), ratio = m / n;
+  for (let i = 0; i < n; i++) {
+    const p = i * ratio, k = Math.floor(p), f = p - k;
+    const y0 = x[(k - 1 + m) % m], y1 = x[k % m], y2 = x[(k + 1) % m], y3 = x[(k + 2) % m];
+    const c1 = 0.5 * (y2 - y0), c2 = y0 - 2.5 * y1 + 2 * y2 - 0.5 * y3, c3 = 0.5 * (y3 - y0) + 1.5 * (y1 - y2);
+    out[i] = ((c3 * f + c2) * f + c1) * f + y1;
+  }
+  return out;
 }

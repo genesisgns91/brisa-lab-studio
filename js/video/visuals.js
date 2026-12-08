@@ -20,6 +20,8 @@ export const LAYER_TYPES = {
   montanhas: { name: 'Montanhas de som', def: common({ y: 0.9, size: 0.9, opacity: 0.55 }), extra: [] },
   formas: { name: 'Formas abstratas', def: common({ size: 0.5, opacity: 0.7, color: '#b48cff', color2: '#5ee7ff', count: 3 }),
     extra: [{ key: 'count', label: 'Camadas', type: 'range', min: 1, max: 6, step: 1 }] },
+  mandala: { name: 'Mandala', def: common({ size: 0.55, opacity: 0.75, color: '#ffd27a', color2: '#ff8a3d', count: 12, rings: 3 }),
+    extra: [{ key: 'count', label: 'Pétalas', type: 'range', min: 4, max: 24, step: 1 }, { key: 'rings', label: 'Anéis', type: 'range', min: 1, max: 6, step: 1 }] },
   particulas: { name: 'Partículas / vaga-lumes', def: common({ size: 0.5, opacity: 0.8, color: '#fff3c4', count: 60, style: 'bokeh' }),
     extra: [{ key: 'count', label: 'Quantidade', type: 'range', min: 10, max: 300, step: 10 },
       { key: 'style', label: 'Estilo', type: 'select', options: [{ v: 'bokeh', t: 'Bokeh' }, { v: 'vagalumes', t: 'Vaga-lumes' }, { v: 'poeira', t: 'Poeira subindo' }, { v: 'neve', t: 'Neve' }] }] },
@@ -284,6 +286,33 @@ const DRAW = {
       ctx.strokeStyle = c; ctx.shadowColor = c; ctx.shadowBlur = 18 * S; ctx.stroke();
       ctx.fillStyle = mixHex(o.color, o.color2, k / Math.max(1, o.count - 1), o.opacity * 0.06); ctx.fill();
     }
+    ctx.restore();
+  },
+  mandala(ctx, W, H, t, L, fd, o, S) {
+    const cx = W * o.x, cy = H * o.y, R = Math.min(W, H) * 0.32 * o.size;
+    const ph = TAU * t / L, P = o.count | 0;
+    ctx.save(); ctx.translate(cx, cy); ctx.globalCompositeOperation = 'lighter';
+    ctx.lineWidth = 1.8 * S; ctx.shadowBlur = 14 * S;
+    for (let k = 0; k < (o.rings | 0); k++) {
+      const rr = R * (0.35 + 0.65 * (k + 1) / o.rings);
+      const e = fd.bands[(k * 11 + 4) % 64] * o.intensity;
+      const petals = P + k * 2;
+      ctx.save(); ctx.rotate((k % 2 ? -1 : 1) * ph * (k + 1) * 0.5 + k);
+      const col = mixHex(o.color, o.color2, k / Math.max(1, o.rings - 1), o.opacity * (0.55 + 0.45 * Math.min(1, e + 0.2)));
+      ctx.strokeStyle = col; ctx.shadowColor = col;
+      for (let i = 0; i < petals; i++) {
+        ctx.rotate(TAU / petals);
+        const len = rr * (0.55 + 0.25 * e + 0.05 * Math.sin(ph * 3 + i));
+        const wid = rr * (0.12 + 0.08 * e) * (6 / Math.max(6, petals) + 0.5);
+        ctx.beginPath(); ctx.moveTo(0, rr - len);
+        ctx.quadraticCurveTo(wid, rr - len / 2, 0, rr); ctx.quadraticCurveTo(-wid, rr - len / 2, 0, rr - len); ctx.stroke();
+        ctx.beginPath(); ctx.arc(0, rr + 4 * S, (1.5 + 3 * e) * S, 0, TAU); ctx.fillStyle = col; ctx.fill();
+      }
+      ctx.restore();
+    }
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, R * 0.3);
+    g.addColorStop(0, rgba(o.color, o.opacity * (0.4 + 0.5 * fd.bass * o.intensity))); g.addColorStop(1, rgba(o.color2, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, R * 0.3, 0, TAU); ctx.fill();
     ctx.restore();
   },
   particulas(ctx, W, H, t, L, fd, o, S) {

@@ -1,14 +1,12 @@
 // Presets prontos, pensados para nichos populares do YouTube.
-import { SOUNDS } from './audio/nature.js';
+import { SOUNDS, defaultParams } from './audio/nature.js';
 import { defaultMusic, FX_PRESETS } from './audio/music.js';
 import { newLayer, BG_DEFAULTS } from './video/visuals.js';
 
 export function emptyStems() {
   const s = {};
   for (const snd of SOUNDS) {
-    const params = {};
-    for (const c of snd.controls) params[c.key] = c.def;
-    s[snd.id] = { on: false, vol: 0.6, params };
+    s[snd.id] = { on: false, vol: 0.6, params: defaultParams(snd.id) };
   }
   return s;
 }
@@ -28,6 +26,8 @@ const VISUAL_THEMES = {
     layers: [{ ...newLayer('particulas'), style: 'poeira', color: '#ffb36b', color2: '#ff6a2b', count: 90, opacity: 0.9 }, { ...newLayer('pulso'), color: '#ffb36b', color2: '#ff5a1f', y: 0.75, opacity: 0.4 }] }),
   noite: () => ({ bg: { ...BG_DEFAULTS, gradA: '#050a18', gradB: '#13234a', darken: 0.25 },
     layers: [{ ...newLayer('particulas'), style: 'vagalumes', color: '#e8ff9a', color2: '#b2ff66', count: 40 }, { ...newLayer('circulo'), mode: 'pontos', opacity: 0.5, size: 0.35 }] }),
+  moksha: () => ({ bg: { ...BG_DEFAULTS, gradA: '#1a0f08', gradB: '#6b3a12', tint: '#ffb347', tintAmt: 0.12, vignette: 0.6, grain: 0.1, zoom: 0.4 },
+    layers: [{ ...newLayer('mandala') }, { ...newLayer('pulso'), color: '#ffd27a', color2: '#ff8a3d', opacity: 0.35 }, { ...newLayer('particulas'), style: 'poeira', color: '#ffe3a3', color2: '#ffb347', count: 70, opacity: 0.7 }] }),
   romantico: () => ({ bg: { ...BG_DEFAULTS, gradA: '#2a0f1f', gradB: '#7a2c4d', tint: '#ff7aa8', tintAmt: 0.12 },
     layers: [{ ...newLayer('particulas'), style: 'bokeh', color: '#ffc2d6', color2: '#ff8fb5', count: 50 }, { ...newLayer('onda'), y: 0.82, color: '#ffd6e5', color2: '#ff8fb5', size: 0.6 }] }),
 };
@@ -61,6 +61,9 @@ export const PRESETS = [
   { id: 'blues', name: 'Blues de domingo', tag: 'Relaxar', theme: 'classico', stems: [['lareira', 0.2]], music: 'blues' },
   { id: 'romantico', name: 'Noite romântica', tag: 'A dois', theme: 'romantico', stems: [['chuva', 0.22, { amt: 0.4 }], ['lareira', 0.25, { amt: 0.3 }]], music: 'romantico' },
   { id: 'rap', name: 'Beat rap noturno', tag: 'Foco', theme: 'classico', stems: [['chuva', 0.2, { amt: 0.5 }]], music: 'rap' },
+  { id: 'raga-sono', name: 'Raga para dormir (bansuri + tanpura)', tag: 'Dormir / meditar', theme: 'moksha', stems: [['riacho', 0.18, { amt: 0.3 }], ['grilos', 0.12]], music: 'raga' },
+  { id: 'raga-chuva', name: 'Raga com chuva suave', tag: 'Meditar', theme: 'moksha', stems: [['garoa', 0.3, { amt: 0.4 }], ['sinosVento', 0.12]], music: 'raga' },
+  { id: 'templo', name: 'Templo ao amanhecer', tag: 'Meditar', theme: 'moksha', stems: [['tanpura', 0.5], ['passaros', 0.15, { amt: 0.3 }], ['gongo', 0.25, { amt: 0.2 }]] },
   { id: 'rock', name: 'Rock acústico', tag: 'Energia leve', theme: 'calmo', stems: [['passaros', 0.1]], music: 'rock' },
 ];
 

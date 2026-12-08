@@ -85,7 +85,8 @@ export async function exportMp4(blocks, opts) {
 
   const K = blocks.length;
   const totalBlocks = K * repeats;
-  const keep = repeats > 1; // guarda pacotes para repetir
+  // guarda os pacotes para repetir sem redesenhar, se couber na memória (~700 MB)
+  const keep = repeats > 1 && (vcfg.config.bitrate / 8) * K * L < 700e6;
   const stored = blocks.map(() => []);
   let firstMeta = null, sentMeta = false;
   let pending = [];
@@ -101,24 +102,29 @@ export async function exportMp4(blocks, opts) {
   });
   encoder.configure(vcfg.config);
 
-  // áudio do bloco (com fades no início/fim do vídeo inteiro)
-  const audioBufFor = (b, rep) => {
+  // áudio do bloco em pedaços de 10 s (com fades no início/fim do vídeo inteiro)
+  const addAudio = async (b, rep) => {
     const [l, r] = blocks[b].audio;
-    const ab = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: sr });
     const idx = rep * K + b;
     const fi = Math.round((opts.fadeIn || 0) * sr), fo = Math.round((opts.fadeOut || 0) * sr);
     const total = totalBlocks * n;
-    if ((fi && idx * n < fi) || (fo && (idx + 1) * n > total - fo)) {
-      const L2 = l.slice(), R2 = r.slice();
-      for (let i = 0; i < n; i++) {
-        const abs = idx * n + i; let g = 1;
-        if (abs < fi) g *= Math.sin((abs / fi) * Math.PI / 2) ** 2;
-        if (abs > total - fo) g *= Math.sin(Math.max(0, (total - abs) / fo) * Math.PI / 2) ** 2;
-        L2[i] *= g; R2[i] *= g;
+    const CH = sr * 10;
+    for (let s0 = 0; s0 < n; s0 += CH) {
+      const len = Math.min(CH, n - s0);
+      const L2 = l.slice(s0, s0 + len), R2 = r.slice(s0, s0 + len);
+      const absStart = idx * n + s0;
+      if ((fi && absStart < fi) || (fo && absStart + len > total - fo)) {
+        for (let i = 0; i < len; i++) {
+          const abs = absStart + i; let g = 1;
+          if (abs < fi) g *= Math.sin((abs / fi) * Math.PI / 2) ** 2;
+          if (abs > total - fo) g *= Math.sin(Math.max(0, (total - abs) / fo) * Math.PI / 2) ** 2;
+          L2[i] *= g; R2[i] *= g;
+        }
       }
+      const ab = new AudioBuffer({ length: len, numberOfChannels: 2, sampleRate: sr });
       ab.copyToChannel(L2, 0); ab.copyToChannel(R2, 1);
-    } else { ab.copyToChannel(l, 0); ab.copyToChannel(r, 1); }
-    return ab;
+      await asrc.add(ab);
+    }
   };
 
   const flushPending = async (offsetSec) => {
@@ -133,7 +139,7 @@ export async function exportMp4(blocks, opts) {
   };
 
   const t0 = performance.now();
-  const totalWork = K * F + (totalBlocks - K) * 0.02 * F;
+  const totalWork = K * F + (totalBlocks - K) * (keep ? 0.02 : 1) * F;
   let work = 0;
   const report = (phase) => {
     const p = Math.min(0.999, work / totalWork);
@@ -142,15 +148,15 @@ export async function exportMp4(blocks, opts) {
   };
 
   try {
-    // 1) Desenha e codifica cada bloco uma vez
-    for (let b = 0; b < K; b++) {
-      check();
+    const encodeBlock = async (b, rep) => {
       curBlock = b;
+      const label = repeats > 1 ? ` (repetição ${rep + 1}/${repeats})` : '';
       report(`Analisando o áudio do bloco ${b + 1}/${K}…`);
       await new Promise((r) => setTimeout(r, 0));
       const an = analyze(blocks[b].audio, sr, F / L);
       const times = Array.from({ length: F }, (_, i) => i * frameDur);
       const reader = await background.exportReader(MB, L, times, { w: W, h: H });
+      const base = (rep * K + b) * L;
       try {
         for (let i = 0; i < F; i++) {
           check();
@@ -158,34 +164,40 @@ export async function exportMp4(blocks, opts) {
           const t = times[i];
           const bgLayers = await reader.next(i);
           drawScene(ctx, W, H, t, L, frameAt(an, t), scene, bgLayers);
-          const ts = (b * L + t);
-          const frame = new VideoFrame(canvas, { timestamp: Math.round(ts * 1e6), duration: Math.round(frameDur * 1e6) });
+          const frame = new VideoFrame(canvas, { timestamp: Math.round((base + t) * 1e6), duration: Math.round(frameDur * 1e6) });
           encoder.encode(frame, { keyFrame: i === 0 || i % Math.round(fps * 2) === 0 });
           frame.close();
           while (encoder.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 2));
           if (pending.length > 30 && firstMeta) await flushPending(0);
           work++;
-          if (i % 10 === 0) report(`Desenhando quadros (bloco ${b + 1}/${K})…`);
+          if (i % 10 === 0) report(`Desenhando quadros (bloco ${b + 1}/${K})${label}…`);
         }
       } finally { reader.close(); }
       await encoder.flush();
       if (encErr) throw encErr;
       await flushPending(0);
-      await asrc.add(audioBufFor(b, 0));
-    }
-    encoder.close();
+      await addAudio(b, rep);
+    };
 
-    // 2) Repete os blocos já codificados
+    // 1) Desenha e codifica cada bloco uma vez
+    for (let b = 0; b < K; b++) { check(); await encodeBlock(b, 0); }
+
+    // 2) Repete os blocos (copiando pacotes já codificados, ou redesenhando se não couber na memória)
     for (let rep = 1; rep < repeats; rep++) {
       for (let b = 0; b < K; b++) {
         check();
-        const off = (rep * K) * L;
-        for (const pkt of stored[b]) await vsrc.add(pkt.clone({ timestamp: pkt.timestamp + off }));
-        await asrc.add(audioBufFor(b, rep));
-        work += 0.02 * F;
-        report(`Montando a repetição ${rep + 1}/${repeats}…`);
+        if (keep) {
+          const off = (rep * K) * L;
+          for (const pkt of stored[b]) await vsrc.add(pkt.clone({ timestamp: pkt.timestamp + off }));
+          await addAudio(b, rep);
+          work += 0.02 * F;
+          report(`Montando a repetição ${rep + 1}/${repeats}…`);
+        } else {
+          await encodeBlock(b, rep);
+        }
       }
     }
+    encoder.close();
     report('Finalizando o arquivo…');
     await output.finalize();
   } catch (e) {

@@ -12,17 +12,29 @@ Navegadores recomendados: **Chrome ou Edge (computador/Android)** para exportar 
 ## O que dá para fazer
 
 ### 1.1 Sons (aba "Sons")
-- **23 sons gerados por código**, em grupos: Água (chuva, chuva no telhado, trovões, ondas, riacho, gotas na caverna), Ar (vento, vento nas árvores), Fogo (lareira), Vida (pássaros, grilos, batimento cardíaco), Ruídos (branco, rosa, marrom, ventilador), Foco (biblioteca silenciosa, relógio), Meditação (tigelas tibetanas, mantra OM sintetizado) e Frequências (batida binaural, tom isocrônico, frequências puras 174–963 Hz e 432/528 Hz).
-- Toque no ícone para ligar/desligar, deslize para o volume, e em **Ajustes** mude intensidade, nota ou onda cerebral.
+- **46 sons gerados por código**, em grupos: Água (chuva, garoa, chuva no telhado, chuva na floresta, trovões, ondas, riacho, cachoeira, gotas na caverna, canto de baleias, pau de chuva), Ar (vento, vento nas árvores, nevasca), Fogo (lareira), Vida (pássaros, grilos, sapos, corujas, cigarras, gaivotas, batimento cardíaco), Ruídos (branco, rosa, marrom, azul, violeta, cinza, verde, ventilador), Viagem e cidade (trem, cabine de avião, cidade ao longe), Foco (biblioteca, relógio, teclado), Meditação (tigelas tibetanas, mantra OM, sinos de vento, gongo, tanpura, tambor xamânico, didgeridoo) e Frequências (binaural, isocrônico, 174–963 Hz, 432/528 Hz).
+- Toque no ícone para ligar/desligar e deslize para o volume. Em **Ajustes**, cada som tem seus controles próprios (intensidade, nota, onda cerebral…) e também **altura** (±12 semitons), **graves**, **agudos**, **posição esquerda/direita**, **abertura estéreo** e **🎲 Variação** (outra versão do mesmo som).
 - **21 presets prontos** por nicho (dormir, estudar, meditar, transe, a dois…) e **Meus presets** salvos no aparelho.
 - **Timer para dormir** (15 min a 8 h) com volume diminuindo suavemente.
 - **Nova variação dos sons**: gera outra versão (gotas, ondas e pássaros em outros momentos).
 
 ### 1.2 Música (aba "Música")
-- **12 estilos**: Lo-fi hip hop, Jazz suave, Blues, Piano instrumental, Ambiente, Dormir, Meditação, Transe hipnótico, Violão dedilhado, Rock acústico, Beat rap (boom bap) e Romântico/sensual (R&B).
+- **13 estilos**: Lo-fi hip hop, Jazz suave, Blues, Piano instrumental, Ambiente, Dormir, Meditação, Transe hipnótico, Violão dedilhado, Rock acústico, Beat rap (boom bap), Romântico/sensual (R&B) e **Raga indiano** (bansuri, sitar, tanpura e tabla em ragas Bhupali, Yaman, Bhairavi, Kafi e Malkauns).
 - Cada **variação** (🎲) compõe novos acordes, melodia, baixo e bateria a partir de uma semente: a música é **original a cada clique**.
-- Instrumentos por parte (bateria, baixo, acordes, melodia, pad, brilhos/arpejo): piano, piano elétrico, violão, guitarra limpa, pad, sinos, flauta e órgão.
+- Instrumentos por parte (bateria, baixo, acordes, melodia, pad, brilhos/arpejo): piano, piano elétrico, violão, guitarra limpa, pad, sinos, flauta, órgão, bansuri, sitar e tanpura.
 - Efeitos: **Lo-fi** (vinil, fita, chiado, saturação), **Meditação** (espaço amplo), **Sonho** e **Limpo**, com controles finos.
+
+### Editor com linha do tempo (aba "Editor")
+- Faixas com **blocos** de sons, músicas ou da mistura do mixer. Adicione pela lista "Adicionar" (o bloco entra no fim da faixa selecionada; toque no nome da faixa para escolher).
+- **Arraste** o bloco para mudar a posição ou a faixa (ele "gruda" nas bordas dos outros blocos). **Puxe a borda direita (⟩)** para escolher quantas vezes ele repete; as divisões dentro do bloco mostram cada repetição.
+- Toque num bloco para editar: repetições, início, volume, fade de entrada/saída, duração de cada repetição, e todos os ajustes do som (altura, timbre etc.) ou da música (estilo, variação, andamento, tom, instrumentos). Também dá para duplicar, apagar e ouvir a partir dali.
+- Régua para escolher de onde tocar, zoom, silenciar faixas, volume por faixa e "Repetir tudo".
+- Na aba **Exportar**, escolha **Linha do tempo** para gerar WAV ou MP4 do arranjo (e repetir o arranjo inteiro para vídeos longos).
+
+### Assistente de composição (opcional, online)
+- No topo do Editor: descreva o que quer ("raga suave com chuva para dormir") e o assistente escolhe estilo, tom, instrumentos, sons e arranjo, e sugere **título, descrição e tags** para o YouTube.
+- Usa os seus Workers do Cloudflare com Groq (tenta um após o outro se algum falhar). A IA só devolve **parâmetros**; o áudio é sempre gerado por código no aparelho. Sem internet, o resto do app funciona normalmente.
+- Revise e personalize título e descrição antes de publicar.
 
 ### 1.3 Loop perfeito e WAV
 - O áudio é gerado de forma **circular**: o fim continua exatamente no começo (reverb e notas que passam do fim "voltam" para o início).
@@ -32,7 +44,7 @@ Navegadores recomendados: **Chrome ou Edge (computador/Android)** para exportar 
 ### 1.4 e 1.5 Vídeo (abas "Vídeo" e "Exportar")
 - Fundo: **imagem, GIF animado ou clipe de vídeo** (guardados no aparelho) ou degradê animado.
 - Formatos **16:9** (720p a 4K), **9:16** (Shorts/Reels) e **1:1**; 24, 30 ou 60 fps.
-- **10 efeitos que reagem ao som**, combináveis e com cor, posição, tamanho, transparência e intensidade: barras de espectro, clássico de media player (LED com picos), linha de onda, círculo radial (barras/onda/pontos), pulso nos graves, montanhas de som, formas abstratas, partículas/vaga-lumes/poeira/neve, chuva visual e texto/título.
+- **11 efeitos que reagem ao som** (inclui **mandala**) e tema visual **Moksha (dourado)**, combináveis e com cor, posição, tamanho, transparência e intensidade: barras de espectro, clássico de media player (LED com picos), linha de onda, círculo radial (barras/onda/pontos), pulso nos graves, montanhas de som, formas abstratas, partículas/vaga-lumes/poeira/neve, chuva visual e texto/título.
 - Fundo com zoom lento, pulso com os graves, vibração suave, desfoque, tom de cor, vinheta e grão de filme.
 - O vídeo fecha o loop: GIFs e clipes são ajustados para caber um número inteiro de ciclos, e clipes recebem uma transição suave no ponto de emenda.
 - MP4 com **H.264 (ou VP9/AV1 se necessário) + AAC 48 kHz**, bitrate próximo das recomendações do YouTube. O bloco do loop é desenhado e codificado **uma vez** e depois repetido, então vídeos de horas ficam prontos rápido. No Chrome/Edge do computador, "Salvar direto no disco" permite arquivos de vários GB.
@@ -62,6 +74,8 @@ js/presets.js, js/db.js                    presets e IndexedDB (estado, presets,
 js/audio/dsp.js, nature.js, nature-worker.js  síntese dos sons (em worker)
 js/audio/music.js                          compositor + instrumentos (Tone.js)
 js/audio/engine.js, wav.js                 mixer, timer, mixagem e WAV
+js/audio/timeline.js                       linha do tempo (blocos, repetições, fades)
+js/ai.js                                   assistente de composição (Workers Groq, opcional)
 js/video/analysis.js, visuals.js           análise do som e efeitos visuais
 js/video/background.js, export.js          fundo (imagem/GIF/clipe) e MP4 (Mediabunny)
 vendor/                                    Tone.js e Mediabunny (sem CDN)
@@ -71,7 +85,7 @@ vendor/                                    Tone.js e Mediabunny (sem CDN)
 
 - Valide o JavaScript após cada edição: `for f in $(find js -name '*.js') sw.js; do node --check "$f"; done`
 - Ao mudar arquivos, aumente `VERSION` em `sw.js` para os aparelhos baixarem a versão nova.
-- Etapas futuras (não implementadas): Firebase (login e banco), Cloudflare Workers + Groq (assistente de IA), Cloudinary (biblioteca de mídia).
+- Etapas futuras (não implementadas): Firebase (login e banco), Cloudinary (biblioteca de mídia). O assistente com Cloudflare Workers + Groq já foi antecipado (opcional).
 
 ## Limites conhecidos
 

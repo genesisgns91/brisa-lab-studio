@@ -1,0 +1,189 @@
+// Brisa Lab Studio — linha do tempo: blocos de sons/músicas em faixas, com repetições.
+import { SR, renderMusic, loopSeconds, defaultMusic, STYLES } from './music.js';
+import { soundById, defaultParams } from './nature.js';
+
+let uid = 0;
+export const newId = () => Date.now().toString(36) + (uid++).toString(36);
+
+export function emptyTimeline() {
+  return {
+    tracks: [1, 2, 3, 4].map((i) => ({ id: newId(), name: 'Faixa ' + i, vol: 1, mute: false })),
+    clips: [], zoom: 8, loopAll: true,
+  };
+}
+
+export function newSoundClip(soundId, track, start) {
+  return { id: newId(), kind: 'som', ref: soundId, params: defaultParams(soundId), loopSec: 30, track, start, reps: 4, vol: 0.8, fadeIn: 2, fadeOut: 2, seed: Math.floor(Math.random() * 1e6) };
+}
+export function newMusicClip(music, track, start) {
+  return { id: newId(), kind: 'musica', music: JSON.parse(JSON.stringify({ ...music, on: true })), track, start, reps: 2, vol: 0.8, fadeIn: 1, fadeOut: 3 };
+}
+export function newMixClip(state, track, start) {
+  const stems = {};
+  for (const [k, v] of Object.entries(state.stems)) if (v.on && v.vol > 0) stems[k] = JSON.parse(JSON.stringify(v));
+  return { id: newId(), kind: 'mix', name: state.presetName || 'Mixer', stems, music: state.music.on ? JSON.parse(JSON.stringify(state.music)) : null,
+    loopSec: state.loopSec || 60, seed: state.seed || 1, track, start, reps: 2, vol: 0.8, fadeIn: 2, fadeOut: 3 };
+}
+
+export function clipName(c) {
+  if (c.kind === 'som') return (soundById(c.ref)?.icon || '') + ' ' + (soundById(c.ref)?.name || c.ref);
+  if (c.kind === 'musica') return '🎹 ' + (STYLES[c.music.style]?.name || 'Música');
+  return '🎚️ ' + (c.name || 'Mixer');
+}
+
+/** Duração de uma repetição do bloco (segundos). */
+export function unitLen(c) {
+  if (c.kind === 'musica') return loopSeconds(c.music);
+  if (c.kind === 'mix' && c.music) return loopSeconds(c.music);
+  return Math.round(c.loopSec * SR) / SR;
+}
+export const clipEnd = (c) => c.start + unitLen(c) * c.reps;
+export const totalLen = (tl) => tl.clips.reduce((m, c) => Math.max(m, clipEnd(c)), 0);
+
+export class Timeline {
+  constructor(engine) {
+    this.engine = engine;
+    this.cache = new Map();
+    this.nodes = [];
+    this.playing = false;
+  }
+
+  key(c) {
+    if (c.kind === 'som') return `som|${c.ref}|${c.loopSec}|${c.seed}|${JSON.stringify(c.params)}`;
+    if (c.kind === 'musica') return `mus|${JSON.stringify({ ...c.music, vol: 0 })}`;
+    return `mix|${c.loopSec}|${c.seed}|${JSON.stringify(c.stems)}|${JSON.stringify(c.music && { ...c.music, vol: 0 })}`;
+  }
+
+  async data(c) {
+    const k = this.key(c);
+    if (!this.cache.has(k)) {
+      const p = this.render(c);
+      this.cache.set(k, p);
+      p.catch(() => this.cache.delete(k));
+    }
+    return this.cache.get(k);
+  }
+
+  async render(c) {
+    const pool = this.engine.pool;
+    if (c.kind === 'som') {
+      return pool.run({ id: c.ref, n: Math.round(c.loopSec * SR), sr: SR, seed: c.seed, params: c.params });
+    }
+    if (c.kind === 'musica') { const m = await renderMusic(c.music); return [m.l, m.r]; }
+    const n = Math.round(unitLen(c) * SR);
+    const jobs = Object.entries(c.stems).map(async ([id, s]) => ({ vol: s.vol, d: await pool.run({ id, n, sr: SR, seed: c.seed, params: s.params }) }));
+    if (c.music) jobs.push(renderMusic(c.music).then((m) => ({ vol: c.music.vol, d: [m.l, m.r] })));
+    const parts = await Promise.all(jobs);
+    const l = new Float32Array(n), r = new Float32Array(n);
+    for (const { vol, d } of parts) for (let i = 0; i < n; i++) { l[i] += d[0][i] * vol; r[i] += d[1][i] * vol; }
+    return [l, r];
+  }
+
+  /** Gera tudo o que a linha do tempo precisa (mostra progresso). */
+  async prepare(tl, onStep) {
+    let k = 0;
+    const res = new Map();
+    for (const c of tl.clips) {
+      onStep?.(++k, tl.clips.length, c);
+      res.set(c.id, await this.data(c));
+    }
+    // limpa cache de blocos que não existem mais
+    const keys = new Set(tl.clips.map((c) => this.key(c)));
+    for (const key of this.cache.keys()) if (!keys.has(key)) this.cache.delete(key);
+    return res;
+  }
+
+  gainAt(c, tl, t) {
+    // envelope do bloco no tempo t relativo ao início do bloco
+    const dur = unitLen(c) * c.reps;
+    let g = c.vol * (tl.tracks.find((x) => x.id === c.track)?.vol ?? 1);
+    if (c.fadeIn > 0 && t < c.fadeIn) g *= Math.sin((t / c.fadeIn) * Math.PI / 2) ** 2;
+    if (c.fadeOut > 0 && t > dur - c.fadeOut) g *= Math.sin(Math.max(0, (dur - t) / c.fadeOut) * Math.PI / 2) ** 2;
+    return g;
+  }
+
+  /** Mixa a linha do tempo inteira num buffer estéreo. */
+  async mixdown(tl, onStep) {
+    const datas = await this.prepare(tl, onStep);
+    const T = totalLen(tl);
+    const N = Math.max(1, Math.round(T * SR));
+    const l = new Float32Array(N), r = new Float32Array(N);
+    for (const c of tl.clips) {
+      const tr = tl.tracks.find((x) => x.id === c.track);
+      if (!tr || tr.mute) continue;
+      const [a, b] = datas.get(c.id);
+      const u = a.length, s0 = Math.round(c.start * SR), len = u * c.reps;
+      let g = 0;
+      for (let i = 0; i < len; i++) {
+        const j = s0 + i; if (j >= N) break;
+        if ((i & 63) === 0) g = this.gainAt(c, tl, i / SR);
+        l[j] += a[i % u] * g; r[j] += b[i % u] * g;
+      }
+    }
+    return [l, r];
+  }
+
+  // -------- reprodução ao vivo
+  async play(tl, from = 0, onEnd) {
+    this.stop();
+    const ctx = this.engine.ensureCtx();
+    await ctx.resume();
+    const datas = await this.prepare(tl);
+    if (!this.out) { this.out = ctx.createGain(); this.out.connect(this.engine.limiter); }
+    this.out.gain.value = this.engine.master.gain.value || 0.85;
+    const T = totalLen(tl);
+    if (T <= 0) return;
+    const t0 = ctx.currentTime + 0.08;
+    this.t0 = t0 - from; this.T = T; this.playing = true;
+    for (const c of tl.clips) {
+      const tr = tl.tracks.find((x) => x.id === c.track);
+      if (!tr || tr.mute) continue;
+      const end = clipEnd(c);
+      if (end <= from) continue;
+      const [a, b] = datas.get(c.id);
+      const buf = ctx.createBuffer(2, a.length, SR);
+      buf.copyToChannel(a, 0); buf.copyToChannel(b, 1);
+      const src = ctx.createBufferSource();
+      src.buffer = buf; src.loop = true;
+      const g = ctx.createGain();
+      src.connect(g).connect(this.out);
+      const u = unitLen(c), dur = u * c.reps;
+      const startAt = Math.max(from, c.start);
+      const when = t0 + (startAt - from);
+      const off = (startAt - c.start) % u;
+      // envelope
+      g.gain.setValueAtTime(this.gainAt(c, tl, startAt - c.start), when);
+      for (let k = 0; k <= 24; k++) {
+        const rel = (k / 24) * c.fadeIn;
+        if (c.fadeIn > 0 && c.start + rel > startAt) g.gain.linearRampToValueAtTime(this.gainAt(c, tl, rel), t0 + (c.start + rel - from));
+      }
+      const foStart = dur - c.fadeOut;
+      if (c.fadeOut > 0) {
+        if (c.start + foStart > startAt) g.gain.setValueAtTime(this.gainAt(c, tl, foStart), t0 + (c.start + foStart - from));
+        for (let k = 1; k <= 24; k++) {
+          const rel = foStart + (k / 24) * c.fadeOut;
+          if (c.start + rel > startAt) g.gain.linearRampToValueAtTime(this.gainAt(c, tl, Math.min(rel, dur - 1e-4)), t0 + (c.start + rel - from));
+        }
+      }
+      src.start(when, off);
+      src.stop(t0 + (end - from));
+      this.nodes.push(src);
+    }
+    clearTimeout(this.endT);
+    this.endT = setTimeout(() => { this.playing = false; this.nodes = []; onEnd?.(); }, (T - from) * 1000 + 150);
+  }
+
+  position() {
+    if (!this.playing) return null;
+    return this.engine.ctx.currentTime - this.t0;
+  }
+
+  stop() {
+    clearTimeout(this.endT);
+    for (const n of this.nodes) { try { n.stop(); } catch {} }
+    this.nodes = [];
+    this.playing = false;
+  }
+}
+
+export { defaultMusic };

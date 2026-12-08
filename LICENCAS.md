@@ -6,11 +6,15 @@ Regra do projeto: só entram sons e mídias **gerados por código**, **de autori
 
 | Item | Origem | Licença |
 |---|---|---|
-| Todos os sons de natureza, ruídos e meditação (chuva, chuva no telhado, trovões, ondas, riacho, gotas, vento, vento nas árvores, lareira, pássaros, grilos, batimento, ruído branco/rosa/marrom, ventilador, biblioteca, relógio, tigelas tibetanas, mantra OM, binaural, isocrônico, frequência pura) | Sintetizados em tempo de execução por `js/audio/nature.js` e `js/audio/dsp.js` (ruído filtrado, eventos e osciladores). **Nenhum arquivo de áudio gravado.** | Código próprio do projeto (Brisa Lab Studio) |
-| Música (12 estilos) | Composta por algoritmo em `js/audio/music.js` (acordes, melodias, baixo e bateria gerados a partir de uma semente) e tocada por sintetizadores do Tone.js. **Nenhum sample.** | Código próprio do projeto |
+| Todos os 46 sons de natureza, ruídos, cidade e meditação (chuva, garoa, cachoeira, baleias, sapos, corujas, trem, gongo, tanpura, didgeridoo, chuva no telhado, trovões, ondas, riacho, gotas, vento, vento nas árvores, lareira, pássaros, grilos, batimento, ruído branco/rosa/marrom, ventilador, biblioteca, relógio, tigelas tibetanas, mantra OM, binaural, isocrônico, frequência pura) | Sintetizados em tempo de execução por `js/audio/nature.js` e `js/audio/dsp.js` (ruído filtrado, eventos e osciladores). **Nenhum arquivo de áudio gravado.** | Código próprio do projeto (Brisa Lab Studio) |
+| Música (13 estilos, incluindo Raga indiano) | Composta por algoritmo em `js/audio/music.js` (acordes, melodias, baixo e bateria gerados a partir de uma semente) e tocada por sintetizadores do Tone.js. **Nenhum sample.** | Código próprio do projeto |
 | Efeitos lo-fi (vinil, fita, chiado) | Gerados por código em `js/audio/music.js` | Código próprio do projeto |
 
-O "Mantra OM" é uma voz **sintetizada** (formantes), não uma gravação de pessoa.
+O "Mantra OM" é uma voz **sintetizada** (formantes), não uma gravação de pessoa. Bansuri, sitar, tanpura e tabla também são **sintetizados** (não são samples).
+
+## Assistente de IA
+
+O assistente (opcional) usa Workers do Cloudflare da própria usuária com modelos da Groq. Ele devolve apenas **parâmetros** (estilo, tom, sons, arranjo) e sugestões de texto; **nenhum áudio ou imagem vem da IA**. Os textos sugeridos devem ser revisados antes de publicar.
 
 ## Visual
 

@@ -2,6 +2,7 @@
 import { SOUNDS, defaultParams } from './audio/nature.js';
 import { defaultMusic, FX_PRESETS } from './audio/music.js';
 import { newLayer, BG_DEFAULTS } from './video/visuals.js';
+import { newVfx } from './video/vfx.js';
 
 export function emptyStems() {
   const s = {};
@@ -17,7 +18,8 @@ const VISUAL_THEMES = {
   calmo: () => ({ bg: { ...BG_DEFAULTS },
     layers: [{ ...newLayer('pulso') }, { ...newLayer('particulas') }, { ...newLayer('barras'), size: 0.5, opacity: 0.6, mirror: true, y: 0.85, count: 48 }] }),
   lofi: () => ({ bg: { ...BG_DEFAULTS, grain: 0.35, vignette: 0.5, tint: '#3a2a4f', tintAmt: 0.2, gradA: '#2b1f3a', gradB: '#d08a6a' },
-    layers: [{ ...newLayer('barras'), color: '#ffe8d6', color2: '#ffb4a2', size: 0.55, count: 48 }, { ...newLayer('particulas'), style: 'poeira', count: 60, opacity: 0.5 }] }),
+    layers: [{ ...newLayer('barras'), color: '#ffe8d6', color2: '#ffb4a2', size: 0.55, count: 48 }, { ...newLayer('particulas'), style: 'poeira', count: 60, opacity: 0.5 }],
+    fx: [{ ...newVfx('filtro'), preset: 'vintage', amount: 0.5 }] }),
   classico: () => ({ bg: { ...BG_DEFAULTS, darken: 0.35 },
     layers: [{ ...newLayer('classico') }, { ...newLayer('onda'), y: 0.45, opacity: 0.6 }] }),
   meditacao: () => ({ bg: { ...BG_DEFAULTS, gradA: '#120d24', gradB: '#2c1d47', vignette: 0.55 },
@@ -25,9 +27,11 @@ const VISUAL_THEMES = {
   fogo: () => ({ bg: { ...BG_DEFAULTS, gradA: '#1a0b05', gradB: '#5a2208', tint: '#ff8a3d', tintAmt: 0.1 },
     layers: [{ ...newLayer('particulas'), style: 'poeira', color: '#ffb36b', color2: '#ff6a2b', count: 90, opacity: 0.9 }, { ...newLayer('pulso'), color: '#ffb36b', color2: '#ff5a1f', y: 0.75, opacity: 0.4 }] }),
   noite: () => ({ bg: { ...BG_DEFAULTS, gradA: '#050a18', gradB: '#13234a', darken: 0.25 },
-    layers: [{ ...newLayer('particulas'), style: 'vagalumes', color: '#e8ff9a', color2: '#b2ff66', count: 40 }, { ...newLayer('circulo'), mode: 'pontos', opacity: 0.5, size: 0.35 }] }),
+    layers: [{ ...newLayer('particulas'), style: 'vagalumes', color: '#e8ff9a', color2: '#b2ff66', count: 40 }, { ...newLayer('circulo'), mode: 'pontos', opacity: 0.5, size: 0.35 }],
+    fx: [{ ...newVfx('estrelas'), amount: 0.5, count: 50 }] }),
   moksha: () => ({ bg: { ...BG_DEFAULTS, gradA: '#1a0f08', gradB: '#6b3a12', tint: '#ffb347', tintAmt: 0.12, vignette: 0.6, grain: 0.1, zoom: 0.4 },
-    layers: [{ ...newLayer('mandala') }, { ...newLayer('pulso'), color: '#ffd27a', color2: '#ff8a3d', opacity: 0.35 }, { ...newLayer('particulas'), style: 'poeira', color: '#ffe3a3', color2: '#ffb347', count: 70, opacity: 0.7 }] }),
+    layers: [{ ...newLayer('mandala') }, { ...newLayer('pulso'), color: '#ffd27a', color2: '#ff8a3d', opacity: 0.35 }, { ...newLayer('particulas'), style: 'poeira', color: '#ffe3a3', color2: '#ffb347', count: 70, opacity: 0.7 }],
+    fx: [{ ...newVfx('luzes'), amount: 0.35, color: '#ffb347', color2: '#ff7a3d' }, { ...newVfx('brilhoSuave'), amount: 0.35 }] }),
   romantico: () => ({ bg: { ...BG_DEFAULTS, gradA: '#2a0f1f', gradB: '#7a2c4d', tint: '#ff7aa8', tintAmt: 0.12 },
     layers: [{ ...newLayer('particulas'), style: 'bokeh', color: '#ffc2d6', color2: '#ff8fb5', count: 50 }, { ...newLayer('onda'), y: 0.82, color: '#ffd6e5', color2: '#ff8fb5', size: 0.6 }] }),
 };
@@ -76,7 +80,7 @@ export function presetState(p, base) {
     loopSec: p.loopSec || 60,
     stems: st(p.stems),
     music,
-    scene: { ...(base?.scene || {}), bg: { ...vis.bg, mediaId: base?.scene?.bg?.mediaId || null }, layers: vis.layers },
+    scene: { ...(base?.scene || {}), bg: { ...vis.bg, mediaId: base?.scene?.bg?.mediaId || null }, layers: vis.layers, fx: vis.fx || [] },
     presetName: p.name,
   };
 }

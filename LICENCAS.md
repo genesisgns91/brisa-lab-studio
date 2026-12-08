@@ -40,3 +40,6 @@ Use esta tabela para anotar cada fundo usado em vídeos do canal (o YouTube pode
 | Data | Arquivo | Autor / fonte (link) | Licença |
 |---|---|---|---|
 | | | | |
+
+## Versão 1.3
+- `js/audio/inst-defs.js`, `js/audio/instruments.js`, `js/audio/effects.js`, `js/video/vfx.js`: código próprio do projeto. Todos os instrumentos, frases, efeitos sonoros e efeitos de vídeo são gerados por síntese/código em tempo real. Nenhum sample, imagem ou áudio de terceiros foi adicionado.

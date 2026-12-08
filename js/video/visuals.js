@@ -2,6 +2,7 @@
 // Tudo depende só do tempo dentro do loop e da tabela de análise, então o
 // vídeo fecha o loop perfeitamente.
 import { rng } from '../audio/dsp.js';
+import { applyVfx } from './vfx.js';
 
 const TAU = Math.PI * 2;
 
@@ -409,4 +410,5 @@ export function drawScene(ctx, W, H, t, L, fd, scene, bgLayers) {
   }
   drawPost(ctx, W, H, scene.bg, fd.f);
   ctx.restore();
+  if (scene.fx?.length) applyVfx(ctx, W, H, t, L, fd, scene.fx, fd.f || Math.floor(t * 30));
 }

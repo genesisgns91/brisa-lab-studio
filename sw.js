@@ -1,11 +1,11 @@
 // Service Worker: guarda o app inteiro para funcionar offline.
-const VERSION = 'brisa-v1.2.0';
+const VERSION = 'brisa-v1.3.0';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/tone.js', 'vendor/mediabunny.min.mjs',
   'js/app.js', 'js/db.js', 'js/presets.js', 'js/ai.js',
-  'js/audio/dsp.js', 'js/audio/nature.js', 'js/audio/nature-worker.js', 'js/audio/music.js', 'js/audio/engine.js', 'js/audio/wav.js', 'js/audio/timeline.js',
+  'js/audio/dsp.js', 'js/audio/nature.js', 'js/audio/nature-worker.js', 'js/audio/music.js', 'js/audio/engine.js', 'js/audio/wav.js', 'js/audio/timeline.js', 'js/audio/inst-defs.js', 'js/audio/instruments.js', 'js/audio/effects.js', 'js/video/vfx.js',
   'js/video/analysis.js', 'js/video/background.js', 'js/video/visuals.js', 'js/video/export.js',
 ];
 

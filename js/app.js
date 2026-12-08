@@ -1,15 +1,18 @@
 // Brisa Lab Studio — interface principal.
 import { AudioEngine, applyGain, crossfadeInto } from './audio/engine.js';
 import { SOUNDS, controlsFor, defaultParams } from './audio/nature.js';
-import { STYLES, INSTRUMENTS, FX_PRESETS, PART_NAMES, KEYS, SR, defaultMusic, loopSeconds } from './audio/music.js';
+import { STYLES, INSTRUMENTS, FX_PRESETS, PART_NAMES, KEYS, SR, SCALES, defaultMusic, loopSeconds } from './audio/music.js';
 import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
 import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, newLayer, drawScene } from './video/visuals.js';
+import { VFX_TYPES, VFX_GROUPS, newVfx } from './video/vfx.js';
 import { Background } from './video/background.js';
 import { FORMATS } from './video/export.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES } from './presets.js';
 import { db, persist } from './db.js';
-import { Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, clipName, unitLen, clipEnd, totalLen, newId } from './audio/timeline.js';
+import { Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, newInstClip, newFxClip, clipName, unitLen, clipEnd, totalLen, newId } from './audio/timeline.js';
+import { THEMES, LIBRARY, KITS, PATTERNS, instFromPreset, instName, localOptions } from './audio/instruments.js';
+import { EFFECTS, FX_CONTROLS, effectLen } from './audio/effects.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const engine = new AudioEngine();
@@ -280,8 +283,10 @@ function renderVideo() {
     chips(Object.keys(FORMATS).map((v) => ({ v, t: v })), state.aspect, (v) => { state.aspect = v; save(); setPreviewAspect(); renderVideo(); }, 'small')));
 
   root.append(card('Tema visual', chips(Object.keys(VISUAL_THEMES).map((v) => ({ v, t: themeName(v) })), null, (v) => {
-    const th = VISUAL_THEMES[v](); state.scene = { bg: { ...th.bg, mediaId: sc.bg.mediaId }, layers: th.layers }; save(); renderVideo();
+    const th = VISUAL_THEMES[v](); state.scene = { bg: { ...th.bg, mediaId: sc.bg.mediaId }, layers: th.layers, fx: th.fx || [] }; save(); renderVideo();
   })));
+
+  root.append(vfxCard());
 
   const file = h('input', { type: 'file', accept: 'image/*,video/*,.gif', class: 'hidden', onchange: async (e) => {
     const f = e.target.files[0]; if (!f) return;
@@ -325,6 +330,42 @@ function renderVideo() {
     h('div', { class: 'row' }, addSel, h('button', { class: 'btn', type: 'button', onclick: () => { sc.layers.push(newLayer(addSel.value)); save(); renderVideo(); } }, 'Adicionar')),
     h('p', { class: 'hint' }, 'Combine quantos quiser. A ordem da lista é a ordem de desenho (o último fica por cima).'),
     h('div', { class: 'layers' }, sc.layers.map((ly, i) => layerEditor(ly, i)))));
+}
+
+let vfxGroup = 'Cor';
+function vfxCard() {
+  const sc = state.scene; if (!sc.fx) sc.fx = [];
+  const tiles = h('div', { class: 'vfxgrid' }, Object.entries(VFX_TYPES).filter(([, d]) => d.group === vfxGroup).map(([type, d]) => {
+    const has = sc.fx.find((x) => x.type === type);
+    return h('button', { type: 'button', class: 'vfxtile' + (has?.on ? ' on' : ''), onclick: () => {
+      if (has) has.on = !has.on; else sc.fx.push(newVfx(type));
+      save(); renderVideo();
+    } }, h('span', {}, d.icon), h('small', {}, d.name));
+  }));
+  const active = sc.fx.map((o, i) => {
+    const d = VFX_TYPES[o.type];
+    const ctrls = d.controls.map((c) => {
+      if (c.type === 'color') return color(c.label, o[c.key], (v) => { o[c.key] = v; save(); });
+      if (c.type === 'select') return select(c.label, c.options, o[c.key], (v) => { o[c.key] = v; save(); });
+      const fmt = c.max > 3 ? (v) => String(v) : c.key === 'speed' ? (v) => v.toFixed(1) + '×' : undefined;
+      return slider(c.label, o[c.key], c.min, c.max, c.step, (v) => { o[c.key] = v; save(); }, fmt);
+    });
+    const move = (dd) => { const j = i + dd; if (j < 0 || j >= sc.fx.length) return; [sc.fx[i], sc.fx[j]] = [sc.fx[j], sc.fx[i]]; save(); renderVideo(); };
+    return h('div', { class: 'layer' + (o.on ? '' : ' off') },
+      h('div', { class: 'lhead' },
+        toggle(d.icon + ' ' + d.name, o.on, (v) => { o.on = v; save(); renderVideo(); }),
+        h('div', { class: 'lbtns' },
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Subir', onclick: () => move(-1) }, '↑'),
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Descer', onclick: () => move(1) }, '↓'),
+          h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Remover', onclick: () => { sc.fx.splice(i, 1); save(); renderVideo(); } }, '✕'))),
+      h('div', { class: 'grid2' }, ctrls));
+  });
+  return card('Efeitos de vídeo',
+    h('p', { class: 'hint' }, 'Filtros, luz, movimento de câmera e estilos retrô aplicados ao vídeo inteiro. Toque para ligar e ajuste abaixo. Tudo continua fechando o loop.'),
+    chips(VFX_GROUPS.map((g) => ({ v: g, t: g })), vfxGroup, (v) => { vfxGroup = v; renderVideo(); }, 'small'),
+    tiles,
+    sc.fx.length ? h('div', { class: 'layers' }, active) : null,
+    sc.fx.length ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { sc.fx = []; save(); renderVideo(); } }, 'Remover todos os efeitos') : null);
 }
 
 function themeName(v) { return { chuva: 'Chuva', calmo: 'Calmo', lofi: 'Lo-fi', classico: 'Clássico', meditacao: 'Meditação', fogo: 'Fogo', noite: 'Noite', romantico: 'Romântico', moksha: 'Moksha (dourado)' }[v] || v; }
@@ -382,12 +423,14 @@ async function loadBg() {
 
 // ------------------------------------------------------------------ EDITOR (linha do tempo)
 const timeline = new Timeline(engine);
-let selClipId = null, selTrackId = null, playhead = 0, addCat = 'Água';
-const ROW_H = 64;
+let selClipId = null, selTrackId = null, playhead = 0;
 
 function tlState() {
   if (!state.timeline) state.timeline = emptyTimeline();
-  return state.timeline;
+  const tl = state.timeline;
+  if (tl.key === undefined) tl.key = 0;
+  if (!tl.bpm) tl.bpm = 70;
+  return tl;
 }
 
 function setBusy(on) { $('#busy').classList.toggle('show', on || engine.busy > 0); }
@@ -422,39 +465,48 @@ function renderEditor() {
   const root = $('#tab-editor'); if (!root) return;
   const tl = tlState();
   const scrollX = $('.tlscroll', root)?.scrollLeft || 0;
+  const listY = $('.blist', root)?.scrollTop || 0;
   root.innerHTML = '';
-  const T = totalLen(tl);
   if (!selTrackId || !tl.tracks.find((t) => t.id === selTrackId)) selTrackId = tl.tracks[0]?.id;
+  const top = h('div', { class: 'sttop' }, transportCard(tl), timelineCard(tl, scrollX));
+  const insp = h('div', { class: 'stinsp' });
+  if (!tl.clips.length) insp.append(startCard(tl));
+  const c = tl.clips.find((x) => x.id === selClipId);
+  if (c) insp.append(inspector(c));
+  else if (selTrackId) insp.append(trackCard(tl));
+  root.append(h('div', { class: 'studio' }, top, browserPanel(tl), insp));
+  requestAnimationFrame(() => { const l = $('.blist', root); if (l) l.scrollTop = listY; });
+  updateTlButtons();
+}
 
-  root.append(aiCard());
-  // barra de controle
-  root.append(card(null,
+function transportCard(tl) {
+  const T = totalLen(tl);
+  const instClips = tl.clips.filter((c) => c.kind === 'inst');
+  const mismatch = instClips.some((c) => c.inst.key !== tl.key || c.inst.bpm !== tl.bpm);
+  return card(null,
     h('div', { class: 'row tlbar' },
       h('button', { id: 'tlPlay', class: 'btn primary small', type: 'button', onclick: () => (timeline.playing ? tlStop() : tlPlay()) }, '▶ Tocar'),
       h('button', { class: 'btn ghost', type: 'button', 'aria-label': 'Voltar ao início', onclick: () => { const was = timeline.playing; tlStop(); playhead = 0; if (was) tlPlay(0); else renderEditor(); } }, '⏮'),
       h('span', { id: 'tlTime', class: 'tltime' }, `${fmtTime(playhead)} / ${fmtTime(T)}`),
-      toggle('Repetir tudo', tl.loopAll, (v) => { tl.loopAll = v; save(); })),
+      toggle('Repetir tudo', tl.loopAll, (v) => { tl.loopAll = v; save(); }),
+      h('span', { class: 'grow' }),
+      h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Tom'),
+        h('select', { 'aria-label': 'Tom do projeto', onchange: (e) => { tl.key = +e.target.value; tlChanged(); } }, KEYS.map((k, i) => h('option', { value: i, selected: i === tl.key }, k)))),
+      h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'BPM'),
+        h('input', { type: 'number', min: 40, max: 160, step: 1, value: tl.bpm, 'aria-label': 'Andamento do projeto', onchange: (e) => { tl.bpm = Math.max(40, Math.min(160, Math.round(+e.target.value || 70))); tlChanged(); } }))),
     h('div', { class: 'row' },
       h('label', { class: 'ctl zoom' }, h('span', { class: 'lbl' }, 'Zoom'), h('input', { type: 'range', min: 1, max: 40, step: 0.5, value: tl.zoom, oninput: (e) => { tl.zoom = +e.target.value; save(); renderEditor(); } })),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { fitZoom(tl); tlChanged(); } }, '↔ Ajustar'),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { tl.tracks.push({ id: newId(), name: 'Faixa ' + (tl.tracks.length + 1), vol: 1, mute: false }); tlChanged(); } }, '＋ Faixa')),
-    h('p', { class: 'hint' }, 'Arraste um bloco para mudar a posição ou a faixa. Puxe a borda direita (⟩) para mudar quantas vezes ele repete. Toque na régua para escolher de onde tocar.')));
+    mismatch ? h('div', { class: 'row' }, h('span', { class: 'hint' }, 'Alguns instrumentos estão em outro tom ou andamento.'),
+      h('button', { class: 'chip', type: 'button', onclick: () => { for (const c of instClips) { c.inst.key = tl.key; c.inst.bpm = tl.bpm; } tlChanged(); toast('Todos os instrumentos agora estão em ' + KEYS[tl.key] + ', ' + tl.bpm + ' BPM'); } }, 'Afinar todos com o projeto')) : null,
+    h('p', { class: 'hint' }, 'Arraste sons do painel para uma faixa. Arraste um bloco para mover; puxe a borda ⟩ para repetir mais vezes. Toque na régua para tocar dali.'));
+}
 
-  if (!tl.clips.length) {
-    root.append(card('Comece por aqui',
-      h('p', { class: 'hint' }, 'Escolha sons e músicas em "Adicionar" (abaixo) ou carregue um exemplo para ver como funciona.'),
-      h('button', { class: 'btn', type: 'button', onclick: () => {
-        const [t1, t2, t3, t4] = tl.tracks.map((t) => t.id);
-        const rain = newSoundClip('chuva', t1, 0); rain.reps = 8; rain.fadeIn = 5; rain.fadeOut = 8;
-        const mus = newMusicClip(defaultMusic('lofi'), t2, 15); mus.reps = 3; mus.fadeIn = 4; mus.fadeOut = 6;
-        const thunder = newSoundClip('trovoes', t3, 60); thunder.reps = 2; thunder.vol = 0.6;
-        const fire = newSoundClip('lareira', t4 || t3, 120); fire.reps = 4; fire.vol = 0.5;
-        tl.clips.push(rain, mus, thunder, fire); fitZoom(tl); tlChanged(); toast('Exemplo carregado. Toque ▶ Tocar.');
-      } }, '✨ Carregar exemplo')));
-  }
-
-  // linha do tempo
-  const Z = tl.zoom;
-  const width = Math.max((T + 90) * Z, 600);
+function timelineCard(tl, scrollX) {
+  const T = totalLen(tl);
+  const Z = tl.zoom, RH = rowH();
+  const width = Math.max((T + 90) * Z, 900);
   const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => s * Z >= 60) || 600;
   const ruler = h('div', { class: 'ruler', style: `width:${width}px`, onclick: (e) => {
     const x = e.clientX - ruler.getBoundingClientRect().left;
@@ -462,9 +514,10 @@ function renderEditor() {
     if (timeline.playing) tlPlay(playhead); else renderEditor();
   } });
   for (let s = 0; s * Z < width; s += step) ruler.append(h('span', { style: `left:${s * Z}px` }, fmtTime(s)));
-  const lanes = h('div', { class: 'lanes', style: `width:${width}px` });
+  const barPx = (240 / tl.bpm) * Z;
+  const lanes = h('div', { class: 'lanes', style: `width:${width}px;--bar:${barPx}px` });
   tl.tracks.forEach((tr, ti) => {
-    const lane = h('div', { class: 'lane' + (tr.id === selTrackId ? ' sel' : '') + (tr.mute ? ' muted' : ''), style: `height:${ROW_H}px`,
+    const lane = h('div', { class: 'lane' + (tr.id === selTrackId ? ' sel' : '') + (tr.mute ? ' muted' : ''), style: `height:${RH}px`, 'data-track': tr.id,
       onclick: (e) => { if (e.target === lane) { selTrackId = tr.id; selClipId = null; renderEditor(); } } });
     lane.append(h('div', { class: 'thead' },
       h('button', { type: 'button', class: 'tname', onclick: () => { selTrackId = tr.id; selClipId = null; renderEditor(); } }, tr.name),
@@ -472,42 +525,240 @@ function renderEditor() {
     for (const c of tl.clips.filter((x) => x.track === tr.id)) lane.append(clipEl(c, ti));
     lanes.append(lane);
   });
+  lanes.append(h('div', { class: 'lane newlane', style: `height:${Math.round(RH * 0.75)}px`, 'data-track': 'new' }, h('span', {}, 'Solte aqui para criar uma faixa nova')));
   const head = h('div', { id: 'tlHead', class: 'tlhead', style: `left:${playhead * Z}px` });
   const scroll = h('div', { class: 'tlscroll' }, h('div', { class: 'tlinner', style: `width:${width}px` }, ruler, lanes, head));
-  root.append(h('section', { class: 'card tlcard' }, scroll));
   requestAnimationFrame(() => { scroll.scrollLeft = scrollX; });
+  return h('section', { class: 'card tlcard' }, scroll);
+}
 
-  // adicionar
-  const cats = [...new Set(SOUNDS.map((s) => s.group)), 'Música', 'Mixer'];
-  const items = h('div', { class: 'chips' });
-  if (addCat === 'Música') {
-    items.append(h('button', { class: 'chip', type: 'button', onclick: () => addClip(newMusicClip(state.music, selTrackId, trackEnd(selTrackId))) }, '🎹 Música da aba Música'));
-    for (const [id, st] of Object.entries(STYLES)) items.append(h('button', { class: 'chip', type: 'button', onclick: () => addClip(newMusicClip(defaultMusic(id), selTrackId, trackEnd(selTrackId))) }, st.name));
-  } else if (addCat === 'Mixer') {
-    items.append(h('button', { class: 'chip', type: 'button', onclick: () => addClip(newMixClip(state, selTrackId, trackEnd(selTrackId))) }, '🎚️ Mistura atual da aba Sons (' + (state.presetName || 'Minha mistura') + ')'));
-  } else {
-    for (const s of SOUNDS.filter((x) => x.group === addCat)) items.append(h('button', { class: 'chip', type: 'button', onclick: () => addClip(newSoundClip(s.id, selTrackId, trackEnd(selTrackId))) }, s.icon + ' ' + s.name));
-  }
-  const trName = tl.tracks.find((t) => t.id === selTrackId)?.name || '';
-  root.append(card('Adicionar à ' + trName,
-    chips(cats.map((c) => ({ v: c, t: c })), addCat, (v) => { addCat = v; renderEditor(); }, 'small'),
-    h('div', { class: 'sep' }), items,
-    h('p', { class: 'hint' }, 'O bloco entra no fim da faixa selecionada. Toque no nome de outra faixa para escolher onde adicionar.')));
+function startCard(tl) {
+  return card('Comece por aqui',
+    h('p', { class: 'hint' }, 'Arraste ambientes, efeitos e instrumentos do painel para as faixas, ou carregue um exemplo para ver como funciona.'),
+    h('button', { class: 'btn', type: 'button', onclick: () => {
+      const [t1, t2, t3, t4] = tl.tracks.map((t) => t.id);
+      tl.key = 2; tl.bpm = 64;
+      const rain = newSoundClip('chuva', t1, 0); rain.reps = 6; rain.fadeIn = 5; rain.fadeOut = 8;
+      const pad = newInstClip(instFromPreset({ ...LIBRARY.meditacao[5], theme: 'meditacao' }, tl, 11), t2, 0); pad.reps = 8; pad.fadeIn = 6;
+      const fl = newInstClip(instFromPreset({ ...LIBRARY.indiano[0], theme: 'indiano' }, tl, 7), t3, 30); fl.reps = 4; fl.fadeIn = 3;
+      const gong = newFxClip('tigelaFx', t4 || t3, 0); gong.every = 45; gong.reps = 4;
+      tl.clips.push(rain, pad, fl, gong); fitZoom(tl); tlChanged(); toast('Exemplo carregado. Toque ▶ Tocar.');
+    } }, '✨ Carregar exemplo'));
+}
 
-  // inspetor
-  const c = tl.clips.find((x) => x.id === selClipId);
-  if (c) root.append(inspector(c));
-  else if (selTrackId) {
-    const tr = tl.tracks.find((t) => t.id === selTrackId);
-    root.append(card(tr.name,
-      h('input', { type: 'text', value: tr.name, maxlength: 24, onchange: (e) => { tr.name = e.target.value || tr.name; tlChanged(); } }),
-      slider('Volume da faixa', tr.vol, 0, 1.5, 0.01, (v) => { tr.vol = v; save(); }),
-      tl.tracks.length > 1 ? h('button', { class: 'btn ghost', type: 'button', onclick: () => {
-        if (!confirmInline(tr.name)) return;
-        tl.clips = tl.clips.filter((x) => x.track !== tr.id); tl.tracks = tl.tracks.filter((x) => x !== tr); selTrackId = null; tlChanged();
-      } }, '✕ Remover faixa') : null));
+function trackCard(tl) {
+  const tr = tl.tracks.find((t) => t.id === selTrackId);
+  return card(tr.name,
+    h('input', { type: 'text', value: tr.name, maxlength: 24, onchange: (e) => { tr.name = e.target.value || tr.name; tlChanged(); } }),
+    slider('Volume da faixa', tr.vol, 0, 1.5, 0.01, (v) => { tr.vol = v; save(); }),
+    tl.tracks.length > 1 ? h('button', { class: 'btn ghost', type: 'button', onclick: () => {
+      if (!confirmInline(tr.name)) return;
+      tl.clips = tl.clips.filter((x) => x.track !== tr.id); tl.tracks = tl.tracks.filter((x) => x !== tr); selTrackId = null; tlChanged();
+    } }, '✕ Remover faixa') : null);
+}
+
+// ---------- painel de sons (navegador estilo estúdio)
+const ed = { cat: 'amb', group: 'Água', theme: 'meditacao', fxGroup: 'Meditação', q: '', options: [], optQ: '', optBusy: null, optSrc: '' };
+const libSeeds = new Map();
+const rowH = () => (innerWidth >= 1000 ? 84 : 66);
+
+function libSeed(key) { if (!libSeeds.has(key)) libSeeds.set(key, Math.floor(Math.random() * 1e9)); return libSeeds.get(key); }
+
+function browserPanel(tl) {
+  const cats = [['amb', '🌿', 'Ambientes'], ['fx', '✨', 'Efeitos'], ['inst', '🎻', 'Instrumentos'], ['mus', '🎹', 'Músicas'], ['ai', '🤖', 'Assistente']];
+  const list = h('div', { class: 'blist' });
+  const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Buscar som, instrumento ou efeito…', value: ed.q, 'aria-label': 'Buscar',
+    oninput: (e) => { ed.q = e.target.value; fillList(); } });
+  const tabs = h('div', { class: 'btabs', role: 'tablist' }, cats.map(([v, ic, t]) => h('button', { type: 'button', role: 'tab', class: 'btab' + (ed.cat === v ? ' on' : ''), 'aria-selected': ed.cat === v,
+    onclick: () => { ed.cat = v; ed.q = ''; renderEditor(); } }, h('span', {}, ic), t)));
+  const sub = h('div', {});
+  function fillList() {
+    list.innerHTML = ''; sub.innerHTML = '';
+    const q = norm(ed.q.trim());
+    if (q) { for (const it of allLibItems(tl)) if (norm(it.name + ' ' + (it.sub || '') + ' ' + (it.tags || '')).includes(q)) list.append(libItem(it)); if (!list.children.length) list.append(h('p', { class: 'hint' }, 'Nada encontrado. Experimente o Assistente para criar um som novo.')); return; }
+    if (ed.cat === 'amb') {
+      sub.append(chips([...new Set(SOUNDS.map((s) => s.group))].map((g) => ({ v: g, t: g })), ed.group, (v) => { ed.group = v; fillList(); }, 'small'));
+      list.append(h('p', { class: 'hint' }, 'Loops longos e contínuos: chuva, mar, vento, ruídos… Ficam ótimos repetidos por horas.'));
+      for (const it of ambItems(ed.group)) list.append(libItem(it));
+    } else if (ed.cat === 'fx') {
+      sub.append(chips([...new Set(EFFECTS.map((s) => s.group))].map((g) => ({ v: g, t: g })), ed.fxGroup, (v) => { ed.fxGroup = v; fillList(); }, 'small'));
+      list.append(h('p', { class: 'hint' }, 'Sons pontuais que aparecem poucas vezes: um gongo a cada minuto, um trovão distante, uma transição.'));
+      for (const it of fxItems(ed.fxGroup)) list.append(libItem(it));
+    } else if (ed.cat === 'inst') {
+      sub.append(chips(Object.entries(THEMES).map(([v, t]) => ({ v, t: t.icon + ' ' + t.name })), ed.theme, (v) => { ed.theme = v; fillList(); }, 'small'));
+      list.append(h('p', { class: 'hint' }, `Frases em loop no tom ${KEYS[tl.key]} e ${tl.bpm} BPM do projeto, para tudo combinar. Use 🎲 para ouvir outra variação.`));
+      for (const it of instItems(tl, ed.theme)) list.append(libItem(it));
+    } else if (ed.cat === 'mus') {
+      list.append(h('p', { class: 'hint' }, 'Músicas completas (vários instrumentos juntos), compostas por código.'));
+      for (const it of musItems()) list.append(libItem(it));
+    } else {
+      list.append(optionsPanel(tl), aiCard());
+    }
   }
-  updateTlButtons();
+  fillList();
+  return h('aside', { class: 'browser card' }, h('h3', {}, 'Sons'), search, tabs, sub, list);
+}
+
+const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+
+function ambItems(group) {
+  return SOUNDS.filter((s) => !group || s.group === group).map((s) => ({ key: 'amb:' + s.id, icon: s.icon, name: s.name, sub: s.group + ' · loop', tags: 'ambiente natureza',
+    make: (t, st) => { const c = newSoundClip(s.id, t, st); c.seed = libSeed('amb:' + s.id) % 1e6; return c; } }));
+}
+function fxItems(group) {
+  return EFFECTS.filter((e) => !group || e.group === group).map((e) => ({ key: 'fx:' + e.id, icon: e.icon, name: e.name, sub: `${e.group} · ${e.dur} s · pontual`, tags: 'efeito',
+    make: (t, st) => { const c = newFxClip(e.id, t, st); c.seed = libSeed('fx:' + e.id) % 1e6; return c; } }));
+}
+function instItems(tl, theme) {
+  return LIBRARY[theme].map((p) => {
+    const key = 'inst:' + p.id;
+    return { key, icon: THEMES[theme].icon, name: p.name, sub: instName(p) + ' · ' + PATTERNS[p.pat], tags: THEMES[theme].name + ' instrumento', reroll: true,
+      make: (t, st) => newInstClip(instFromPreset({ ...p, theme }, tl, libSeed(key)), t, st) };
+  });
+}
+function musItems() {
+  const out = Object.entries(STYLES).map(([id, st]) => ({ key: 'mus:' + id, icon: '🎹', name: st.name, sub: st.uso, tags: 'música completa', reroll: true,
+    make: (t, s) => newMusicClip(defaultMusic(id, libSeed('mus:' + id)), t, s) }));
+  out.unshift({ key: 'mus:aba', icon: '🎼', name: 'Música da aba Música', sub: STYLES[state.music.style].name, make: (t, s) => newMusicClip(state.music, t, s) },
+    { key: 'mus:mix', icon: '🎚️', name: 'Mistura atual da aba Sons', sub: state.presetName || 'Minha mistura', make: (t, s) => newMixClip(state, t, s) });
+  return out;
+}
+function allLibItems(tl) {
+  return [...ambItems(), ...fxItems(), ...Object.keys(LIBRARY).flatMap((th) => instItems(tl, th)), ...musItems()];
+}
+
+let auditionBtn = null;
+function libItem(it) {
+  const playBtn = h('button', { class: 'icon-btn lbtn', type: 'button', 'aria-label': 'Ouvir ' + it.name, title: 'Ouvir',
+    onclick: (e) => { e.stopPropagation(); audition(playBtn, it.make(null, 0)); } }, '▶');
+  const row = h('div', { class: 'litem', title: 'Arraste para a linha do tempo' },
+    h('span', { class: 'handle', 'aria-hidden': 'true' }, '⠿'),
+    h('span', { class: 'licon' }, it.icon),
+    h('span', { class: 'ltxt' }, h('b', {}, it.name), it.sub ? h('small', {}, it.sub) : null),
+    it.reroll ? h('button', { class: 'icon-btn lbtn', type: 'button', 'aria-label': 'Outra variação de ' + it.name, title: 'Outra variação',
+      onclick: (e) => { e.stopPropagation(); if (it.onReroll) it.onReroll(); else libSeeds.set(it.key, Math.floor(Math.random() * 1e9)); if (auditionBtn === playBtn) auditionBtn = null; audition(playBtn, it.make(null, 0)); } }, '🎲') : null,
+    playBtn,
+    h('button', { class: 'icon-btn lbtn', type: 'button', 'aria-label': 'Adicionar ' + it.name, title: 'Adicionar à faixa selecionada',
+      onclick: (e) => { e.stopPropagation(); addFromLib(it.make); } }, '＋'));
+  libDraggable(row, it);
+  return row;
+}
+
+async function audition(btn, clip) {
+  if (auditionBtn === btn) { timeline.stopAudition(); btn.textContent = '▶'; auditionBtn = null; return; }
+  if (auditionBtn) auditionBtn.textContent = '▶';
+  auditionBtn = btn; btn.textContent = '…'; setBusy(true);
+  try {
+    const p = timeline.audition(clip);
+    // espera a geração começar a tocar
+    await new Promise((r) => setTimeout(r, 30));
+    const done = p.then(() => { if (auditionBtn === btn) { btn.textContent = '▶'; auditionBtn = null; } });
+    timeline.data(clip).then(() => { setBusy(false); if (auditionBtn === btn) btn.textContent = '■'; });
+    await done;
+  } catch (e) { console.error(e); toast('Não consegui gerar a prévia: ' + e.message); btn.textContent = '▶'; auditionBtn = null; }
+  setBusy(false);
+}
+
+function addFromLib(make) {
+  const tl = tlState();
+  const probe = make(selTrackId, 0);
+  probe.start = probe.kind === 'efeito' ? Math.round(playhead * 4) / 4 : trackEnd(selTrackId);
+  addClip(probe);
+}
+
+function libDraggable(row, it) {
+  let st = null, ghost = null, marker = null, overLane = null;
+  const clear = () => { ghost?.remove(); marker?.remove(); overLane?.classList.remove('drop'); ghost = marker = overLane = null; };
+  row.addEventListener('pointerdown', (e) => {
+    if (e.button > 0 || e.target.closest('button')) return;
+    const handle = !!e.target.closest('.handle');
+    if (e.pointerType !== 'mouse' && !handle) return; // no toque, arraste pela alça ⠿ (o resto rola a lista)
+    e.preventDefault();
+    row.setPointerCapture(e.pointerId);
+    st = { x: e.clientX, y: e.clientY, moved: false };
+  });
+  row.addEventListener('pointermove', (e) => {
+    if (!st) return;
+    if (!st.moved && Math.hypot(e.clientX - st.x, e.clientY - st.y) < 6) return;
+    if (!st.moved) { st.moved = true; ghost = h('div', { class: 'dragghost' }, it.icon + ' ' + it.name); document.body.append(ghost); }
+    ghost.style.transform = `translate(${e.clientX + 12}px, ${e.clientY + 8}px)`;
+    const under = document.elementFromPoint(e.clientX, e.clientY);
+    const lane = under?.closest?.('.lane');
+    if (lane !== overLane) { overLane?.classList.remove('drop'); overLane = lane; lane?.classList.add('drop'); marker?.remove(); marker = null; }
+    if (lane) {
+      const tl = tlState();
+      const x = e.clientX - lane.getBoundingClientRect().left;
+      if (!marker) { marker = h('div', { class: 'dropmark' }); lane.append(marker); }
+      marker.style.left = Math.max(0, x) + 'px';
+      marker.dataset.t = fmtTime(Math.max(0, x / tl.zoom));
+      // rola a linha do tempo perto das bordas
+      const sc = lane.closest('.tlscroll'), r = sc.getBoundingClientRect();
+      if (e.clientX > r.right - 40) sc.scrollLeft += 12; else if (e.clientX < r.left + 40) sc.scrollLeft -= 12;
+    }
+  });
+  const end = (e) => {
+    if (!st) return;
+    const was = st; st = null;
+    const lane = overLane;
+    if (!was.moved) { clear(); return; }
+    if (lane && e.type === 'pointerup') {
+      const tl = tlState();
+      let trackId = lane.dataset.track;
+      if (trackId === 'new') { const tr = { id: newId(), name: 'Faixa ' + (tl.tracks.length + 1), vol: 1, mute: false }; tl.tracks.push(tr); trackId = tr.id; }
+      const x = e.clientX - lane.getBoundingClientRect().left;
+      const c = it.make(trackId, 0);
+      let s = Math.max(0, x / tl.zoom);
+      s = c.kind === 'inst' ? Math.round(s / (60 / c.inst.bpm)) * (60 / c.inst.bpm) : Math.round(s * 4) / 4;
+      c.start = s; selTrackId = trackId;
+      clear();
+      addClip(c);
+      return;
+    }
+    clear();
+  };
+  row.addEventListener('pointerup', end);
+  row.addEventListener('pointercancel', end);
+}
+
+// ---------- assistente: opções de instrumento
+function optionsPanel(tl) {
+  const inp = h('input', { type: 'text', placeholder: 'Ex.: quero um som de flauta tranquilo', value: ed.optQ, oninput: (e) => { ed.optQ = e.target.value; } });
+  const out = h('div', { class: 'opts' });
+  const draw = () => {
+    out.innerHTML = '';
+    if (ed.optSrc) out.append(h('p', { class: 'hint' }, ed.optSrc));
+    ed.options.forEach((o, i) => {
+      const it = { key: 'opt:' + i, icon: THEMES[o.theme]?.icon || '🎵', name: o.name, sub: `${instName(o)} · ${PATTERNS[o.pat]}${o.desc ? ' — ' + o.desc : ''}`,
+        reroll: true, onReroll: () => { o.seed = Math.floor(Math.random() * 1e9); },
+        make: (t, s) => { o.key = tl.key; o.bpm = tl.bpm; return newInstClip(o, t, s); } };
+      const row = libItem(it);
+      out.append(row);
+    });
+  };
+  const go = async () => {
+    const q = inp.value.trim(); if (!q) { toast('Descreva o som que você quer (ex.: flauta tranquila).'); return; }
+    ed.optQ = q;
+    if (ed.optBusy) { ed.optBusy.abort(); }
+    const ctl = (ed.optBusy = new AbortController());
+    btn.textContent = 'Criando opções…';
+    try {
+      const { ask, buildOptionsPrompt, parseOptions } = await import('./ai.js');
+      const txt = await ask(buildOptionsPrompt(q, tl), { signal: ctl.signal, timeout: 25000 });
+      ed.options = parseOptions(txt, tl); ed.optSrc = 'Opções criadas pelo assistente. Ouça (▶), arraste a que gostar ou peça outras.';
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      ed.options = localOptions(q, tl); ed.optSrc = (navigator.onLine ? 'O assistente não respondeu agora, ' : 'Sem internet, ') + 'então montei opções com a biblioteca do aparelho.';
+    } finally { if (ed.optBusy === ctl) ed.optBusy = null; btn.textContent = '✨ Gerar opções'; }
+    draw();
+  };
+  const btn = h('button', { class: 'btn primary', type: 'button', onclick: go }, '✨ Gerar opções');
+  draw();
+  return h('div', { class: 'optpanel' },
+    h('b', {}, 'Peça um instrumento'),
+    h('p', { class: 'hint' }, 'Descreva o som e escolha entre algumas opções. Se nenhuma servir, gere outras.'),
+    inp, btn,
+    ed.options.length ? h('button', { class: 'btn ghost', type: 'button', onclick: go }, '↻ Gerar outras opções') : null,
+    out);
 }
 
 // ajusta o zoom para a linha do tempo inteira caber na tela
@@ -531,7 +782,7 @@ function addClip(c) {
 function clipEl(c, trackIdx) {
   const tl = tlState(), Z = tl.zoom;
   const u = unitLen(c);
-  const el = h('div', { class: 'clip k-' + c.kind + (c.id === selClipId ? ' sel' : ''),
+  const el = h('div', { class: 'clip k-' + c.kind + (c.id === selClipId ? ' sel' : ''), 'data-id': c.id,
     style: `left:${c.start * Z}px;width:${Math.max(8, u * c.reps * Z)}px;--u:${u * Z}px` },
   h('span', { class: 'cname' }, clipName(c)), h('span', { class: 'creps' }, '×' + c.reps),
   h('div', { class: 'grip', 'aria-label': 'Puxe para mudar as repetições' }, '⟩'));
@@ -560,8 +811,8 @@ function clipEl(c, trackIdx) {
       }
       c.start = Math.max(0, s);
       el.style.left = c.start * Z + 'px';
-      const ti = Math.max(0, Math.min(tl.tracks.length - 1, drag.ti + Math.round(dy / ROW_H)));
-      el.style.transform = `translateY(${(ti - drag.ti) * ROW_H}px)`;
+      const ti = Math.max(0, Math.min(tl.tracks.length - 1, drag.ti + Math.round(dy / rowH())));
+      el.style.transform = `translateY(${(ti - drag.ti) * rowH()}px)`;
       drag.newTi = ti;
     }
   });
@@ -589,7 +840,7 @@ function inspector(c) {
       reps,
       h('button', { class: 'icon-btn', type: 'button', onclick: () => { c.reps++; reps.textContent = c.reps; ch(true); } }, '+'),
       h('span', { class: 'hint' }, `× ${fmtTime(u)} = ${fmtTime(u * c.reps)}`)),
-    h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Começa em (segundos)'), h('input', { type: 'number', min: 0, step: 0.5, value: c.start, onchange: (e) => { c.start = Math.max(0, +e.target.value || 0); ch(true); } })),
+    h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Começa em (segundos)'), h('input', { type: 'number', min: 0, step: 0.5, value: Math.round(c.start * 100) / 100, onchange: (e) => { c.start = Math.max(0, +e.target.value || 0); ch(true); } })),
     slider('Volume', c.vol, 0, 1.5, 0.01, (v) => { c.vol = v; ch(); }),
     slider('Entrada suave (fade in)', c.fadeIn, 0, 20, 0.5, (v) => { c.fadeIn = v; ch(); }, (v) => v + ' s'),
     slider('Saída suave (fade out)', c.fadeOut, 0, 20, 0.5, (v) => { c.fadeOut = v; ch(); }, (v) => v + ' s'),
@@ -597,6 +848,39 @@ function inspector(c) {
   if (c.kind === 'som') {
     els.push(select('Duração de cada repetição', [10, 15, 20, 30, 45, 60, 90, 120].map((v) => ({ v, t: fmtTime(v) })), c.loopSec, (v) => { c.loopSec = +v; ch(true); }));
     els.push(h('details', { open: true }, h('summary', {}, 'Editar o som (altura, timbre, posição…)'), ...soundControls(c.ref, c.params, () => ch())));
+  } else if (c.kind === 'inst') {
+    const k = c.inst;
+    const isKit = k.inst === 'kit';
+    els.push(
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', type: 'button', onclick: () => { k.seed = Math.floor(Math.random() * 1e9); ch(); toast('Nova variação deste instrumento'); } }, '🎲 Nova variação'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { timeline.audition(c); } }, '▶ Ouvir só este')),
+      h('div', { class: 'grid2' },
+        select('Instrumento', [{ v: 'kit', t: '🥁 Percussão' }, ...Object.entries(INSTRUMENTS).map(([v, t]) => ({ v, t }))], k.inst, (v) => {
+          k.inst = v; if (v === 'kit') { k.pat = 'ritmo'; k.kit = k.kit || 'lofi'; } else if (k.pat === 'ritmo') k.pat = 'melodia';
+          k.name = v === 'kit' ? KITS[k.kit].name : INSTRUMENTS[v]; ch(true); }),
+        isKit ? select('Ritmo', Object.entries(KITS).map(([v, t]) => ({ v, t: t.name })), k.kit, (v) => { k.kit = v; k.name = KITS[v].name; ch(true); })
+          : select('O que tocar', Object.entries(PATTERNS).filter(([v]) => v !== 'ritmo').map(([v, t]) => ({ v, t })), k.pat, (v) => { k.pat = v; ch(); }),
+        select('Clima (tema)', Object.entries(THEMES).map(([v, t]) => ({ v, t: t.icon + ' ' + t.name })), k.theme, (v) => { k.theme = v; ch(); }),
+        isKit ? null : select('Escala', Object.keys(SCALES).map((v) => ({ v, t: v })), k.scale, (v) => { k.scale = v; ch(); }),
+        select('Tom', KEYS.map((x, i) => ({ v: i, t: x })), k.key, (v) => { k.key = +v; ch(); }),
+        select('Compassos por repetição', [1, 2, 4, 8, 16].map((v) => ({ v, t: v + (v > 1 ? ' compassos' : ' compasso') })), k.bars, (v) => { k.bars = +v; ch(true); })),
+      slider('Andamento (BPM)', k.bpm, 40, 160, 1, (v) => { k.bpm = v; ch(); }, (v) => v + ' BPM'),
+      isKit ? null : slider('Altura (oitava)', k.oct, -2, 2, 1, (v) => { k.oct = v; ch(); }, (v) => (v > 0 ? '+' : '') + v),
+      slider('Quantidade de notas', k.dens, 0.1, 0.95, 0.05, (v) => { k.dens = v; ch(); }),
+      slider('Espaço (reverb)', k.space, 0, 1, 0.05, (v) => { k.space = v; ch(); }),
+      slider('Brilho (timbre)', k.bright, 0, 1, 0.05, (v) => { k.bright = v; ch(); }),
+      slider('Lo-fi (fita e vinil)', k.lofi, 0, 1, 0.05, (v) => { k.lofi = v; ch(); }),
+      h('p', { class: 'hint' }, 'Mudanças são aplicadas quando você toca de novo.'));
+  } else if (c.kind === 'efeito') {
+    const minE = Math.ceil(effectLen(c.ref, c.params));
+    els.push(
+      slider('Intervalo entre as vezes', Math.max(c.every, minE), minE, 300, 1, (v) => { c.every = v; ch(true); }, (v) => fmtTime(v)),
+      h('p', { class: 'hint' }, `O efeito toca ${c.reps}× (uma vez a cada ${fmtTime(unitLen(c))}). Use "Repetições" para mudar quantas vezes.`),
+      ...FX_CONTROLS.map((k) => slider(k.label, c.params[k.key] ?? k.def, k.min, k.max, k.step, (v) => { c.params[k.key] = v; ch(); }, FMT[k.fmt])),
+      h('div', { class: 'row' },
+        h('button', { class: 'btn', type: 'button', onclick: () => { c.seed = Math.floor(Math.random() * 1e6); ch(); timeline.audition(c); } }, '🎲 Variação'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => timeline.audition(c) }, '▶ Ouvir só este')));
   } else if (c.kind === 'musica') {
     const m = c.music;
     els.push(select('Estilo', Object.entries(STYLES).map(([v, st]) => ({ v, t: st.name })), m.style, (v) => { c.music = { ...defaultMusic(v), vol: m.vol }; ch(true); }),
@@ -625,7 +909,12 @@ function updateClipView(c) {
   // atualização leve sem redesenhar a tela inteira
   const T = totalLen(tlState());
   const t = $('#tlTime'); if (t) t.textContent = `${fmtTime(playhead)} / ${fmtTime(T)}`;
-  void c;
+  const el = document.querySelector(`.clip[data-id="${c.id}"]`);
+  if (el) {
+    const Z = tlState().zoom, u = unitLen(c);
+    el.style.width = Math.max(8, u * c.reps * Z) + 'px'; el.style.setProperty('--u', u * Z + 'px');
+    el.querySelector('.cname').textContent = clipName(c);
+  }
 }
 
 function tickTimeline() {
@@ -691,7 +980,7 @@ function planMusic(p) {
 function applyPlan(p, target) {
   const m = planMusic(p);
   if (m) state.music = m;
-  if (p.visual && VISUAL_THEMES[p.visual]) { const th = VISUAL_THEMES[p.visual](); state.scene = { bg: { ...th.bg, mediaId: state.scene.bg.mediaId }, layers: th.layers }; }
+  if (p.visual && VISUAL_THEMES[p.visual]) { const th = VISUAL_THEMES[p.visual](); state.scene = { bg: { ...th.bg, mediaId: state.scene.bg.mediaId }, layers: th.layers, fx: th.fx || [] }; }
   const paramsFor = (id, s) => ({ ...defaultParams(id), amt: s.intensidade ?? 0.5, pitch: s.altura || 0, bass: s.graves || 0, treble: s.agudos || 0 });
   if (target === 'mixer') {
     for (const v of Object.values(state.stems)) v.on = false;
@@ -897,7 +1186,8 @@ function migrate(s) {
   for (const [k, v] of Object.entries(s.stems || {})) if (out.stems[k]) out.stems[k] = { ...out.stems[k], ...v, params: { ...out.stems[k].params, ...(v.params || {}) } };
   out.music = { ...d.music, ...(s.music || {}) };
   out.timeline = s.timeline && Array.isArray(s.timeline.tracks) && s.timeline.tracks.length ? s.timeline : emptyTimeline();
-  out.scene = { bg: { ...BG_DEFAULTS, ...(s.scene?.bg || {}) }, layers: (s.scene?.layers || d.scene.layers).filter((l) => LAYER_TYPES[l.type]).map((l) => ({ ...LAYER_TYPES[l.type].def, ...l })) };
+  out.scene = { bg: { ...BG_DEFAULTS, ...(s.scene?.bg || {}) }, layers: (s.scene?.layers || d.scene.layers).filter((l) => LAYER_TYPES[l.type]).map((l) => ({ ...LAYER_TYPES[l.type].def, ...l })),
+    fx: (s.scene?.fx || d.scene.fx || []).filter((x) => VFX_TYPES[x.type]).map((x) => ({ ...VFX_TYPES[x.type].def, ...x })) };
   return out;
 }
 

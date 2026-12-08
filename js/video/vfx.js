@@ -1,0 +1,283 @@
+// Brisa Lab Studio — efeitos de vídeo aplicados ao quadro inteiro (filtros, câmera,
+// retrô, luz), no espírito dos editores de vídeo para celular. Tudo depende só do
+// tempo dentro do loop (ciclos inteiros), então o vídeo continua fechando o loop.
+import { rng } from '../audio/dsp.js';
+
+const TAU = Math.PI * 2;
+
+const C = {
+  amount: { key: 'amount', label: 'Intensidade', min: 0, max: 1, step: 0.01 },
+  speed: { key: 'speed', label: 'Velocidade', min: 0.2, max: 3, step: 0.1 },
+};
+export const VFX_TYPES = {
+  filtro: { name: 'Filtro de cor', icon: '🎨', group: 'Cor', def: { amount: 0.7, preset: 'cinema' },
+    controls: [C.amount, { key: 'preset', label: 'Filtro', type: 'select', options: [
+      { v: 'cinema', t: 'Cinema (laranja e azul)' }, { v: 'quente', t: 'Quente' }, { v: 'frio', t: 'Frio' }, { v: 'vintage', t: 'Vintage' },
+      { v: 'pb', t: 'Preto e branco' }, { v: 'sepia', t: 'Sépia' }, { v: 'sonho', t: 'Sonho (pastel)' }, { v: 'noite', t: 'Noite' }, { v: 'neon', t: 'Neon vibrante' }, { v: 'dourado', t: 'Dourado' }] }] },
+  ajustes: { name: 'Ajustes de imagem', icon: '🎚️', group: 'Cor', def: { amount: 1, bright: 1, contrast: 1, sat: 1, hue: 0 },
+    controls: [{ key: 'bright', label: 'Brilho', min: 0.4, max: 1.6, step: 0.01 }, { key: 'contrast', label: 'Contraste', min: 0.5, max: 1.8, step: 0.01 },
+      { key: 'sat', label: 'Saturação', min: 0, max: 2.5, step: 0.01 }, { key: 'hue', label: 'Matiz (graus)', min: -180, max: 180, step: 1 }] },
+  brilhoSuave: { name: 'Brilho suave (glow)', icon: '🌟', group: 'Luz', def: { amount: 0.5, react: 0.4 },
+    controls: [C.amount, { key: 'react', label: 'Reage aos graves', min: 0, max: 1, step: 0.01 }] },
+  luzes: { name: 'Vazamento de luz', icon: '🌅', group: 'Luz', def: { amount: 0.5, speed: 1, color: '#ff9a52', color2: '#ff5fa2' },
+    controls: [C.amount, C.speed, { key: 'color', label: 'Cor', type: 'color' }, { key: 'color2', label: 'Cor 2', type: 'color' }] },
+  flash: { name: 'Flash na batida', icon: '⚡', group: 'Luz', def: { amount: 0.35, color: '#ffffff' },
+    controls: [C.amount, { key: 'color', label: 'Cor', type: 'color' }] },
+  estrelas: { name: 'Brilhos cintilantes', icon: '✨', group: 'Luz', def: { amount: 0.6, count: 40, color: '#fff6d8' },
+    controls: [C.amount, { key: 'count', label: 'Quantidade', min: 5, max: 150, step: 5 }, { key: 'color', label: 'Cor', type: 'color' }] },
+  zoomBatida: { name: 'Zoom na batida', icon: '🔍', group: 'Câmera', def: { amount: 0.4 }, controls: [C.amount] },
+  tremor: { name: 'Tremor na batida', icon: '📳', group: 'Câmera', def: { amount: 0.3 }, controls: [C.amount] },
+  balanco: { name: 'Câmera flutuando', icon: '🎈', group: 'Câmera', def: { amount: 0.5, speed: 1 }, controls: [C.amount, C.speed] },
+  caleidoscopio: { name: 'Caleidoscópio', icon: '🔮', group: 'Estilo', def: { amount: 1, spin: 0.3 },
+    controls: [C.amount, { key: 'spin', label: 'Giro', min: 0, max: 1, step: 0.01 }] },
+  espelho: { name: 'Espelho', icon: '🪞', group: 'Estilo', def: { amount: 1, mode: 'h' },
+    controls: [C.amount, { key: 'mode', label: 'Direção', type: 'select', options: [{ v: 'h', t: 'Esquerda → direita' }, { v: 'v', t: 'Cima → baixo' }] }] },
+  pixel: { name: 'Pixelado (mosaico)', icon: '👾', group: 'Estilo', def: { amount: 0.3 }, controls: [C.amount] },
+  rgb: { name: 'Separação RGB', icon: '🌈', group: 'Retrô', def: { amount: 0.4, react: 0.5 },
+    controls: [C.amount, { key: 'react', label: 'Reage aos graves', min: 0, max: 1, step: 0.01 }] },
+  vhs: { name: 'Fita VHS', icon: '📼', group: 'Retrô', def: { amount: 0.5 }, controls: [C.amount] },
+  filmeAntigo: { name: 'Filme antigo', icon: '🎞️', group: 'Retrô', def: { amount: 0.5 }, controls: [C.amount] },
+  bordas: { name: 'Desfoque nas bordas', icon: '🫧', group: 'Estilo', def: { amount: 0.5, size: 0.5 },
+    controls: [C.amount, { key: 'size', label: 'Área nítida', min: 0.1, max: 0.9, step: 0.01 }] },
+  cinema: { name: 'Barras de cinema', icon: '🎬', group: 'Estilo', def: { amount: 0.5 }, controls: [C.amount] },
+};
+export const VFX_GROUPS = ['Cor', 'Luz', 'Câmera', 'Estilo', 'Retrô'];
+
+export function newVfx(type) {
+  return { id: Math.random().toString(36).slice(2, 9), type, on: true, ...JSON.parse(JSON.stringify(VFX_TYPES[type].def)) };
+}
+
+const PRESET_FILTERS = {
+  cinema: ['contrast(1.12) saturate(1.1)', [['#ff9b4a', 'soft-light', 0.35], ['#1d6f8a', 'soft-light', 0.25]]],
+  quente: ['sepia(0.3) saturate(1.25) hue-rotate(-8deg)', [['#ff9e57', 'soft-light', 0.3]]],
+  frio: ['saturate(0.95) hue-rotate(12deg)', [['#4a86ff', 'soft-light', 0.35]]],
+  vintage: ['sepia(0.45) contrast(0.9) brightness(1.05) saturate(0.85)', [['#f3d9a4', 'multiply', 0.18]]],
+  pb: ['grayscale(1) contrast(1.15)', []],
+  sepia: ['sepia(0.95) contrast(1.05)', []],
+  sonho: ['brightness(1.08) saturate(0.85) contrast(0.88)', [['#ffc6e8', 'screen', 0.15]]],
+  noite: ['brightness(0.78) saturate(0.7) hue-rotate(18deg)', [['#1b2b6b', 'soft-light', 0.45]]],
+  neon: ['saturate(1.8) contrast(1.2)', [['#a24bff', 'soft-light', 0.25]]],
+  dourado: ['sepia(0.25) saturate(1.3) contrast(1.05)', [['#ffc65a', 'soft-light', 0.4]]],
+};
+
+function rgba(hex, a) {
+  const hh = hex.replace('#', '');
+  const n = parseInt(hh.length === 3 ? hh.split('').map((c) => c + c).join('') : hh, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+const scratch = new Map();
+function canvasFor(name, W, H) {
+  let c = scratch.get(name);
+  if (!c) { c = document.createElement('canvas'); scratch.set(name, c); }
+  if (c.width !== W || c.height !== H) { c.width = W; c.height = H; }
+  return c;
+}
+let filterOK = null;
+function canFilter(ctx) {
+  if (filterOK === null) { try { ctx.filter = 'blur(1px)'; filterOK = ctx.filter === 'blur(1px)'; ctx.filter = 'none'; } catch { filterOK = false; } }
+  return filterOK;
+}
+function snapshot(ctx, W, H) {
+  const c = canvasFor('snap', W, H);
+  const g = c.getContext('2d');
+  g.globalCompositeOperation = 'copy'; g.globalAlpha = 1; g.filter = 'none';
+  g.drawImage(ctx.canvas, 0, 0);
+  g.globalCompositeOperation = 'source-over';
+  return c;
+}
+function redraw(ctx, src, W, H, alpha = 1, filter = 'none', op = 'source-over') {
+  ctx.save(); ctx.globalAlpha = alpha; ctx.globalCompositeOperation = op; if (filter !== 'none' && canFilter(ctx)) ctx.filter = filter;
+  ctx.drawImage(src, 0, 0, W, H); ctx.restore();
+}
+const qL = (f, L) => Math.max(1, Math.round(f * L)) / L;
+
+const FX = {
+  filtro(ctx, W, H, t, L, fd, o) {
+    const [filter, overlays] = PRESET_FILTERS[o.preset] || PRESET_FILTERS.cinema;
+    if (canFilter(ctx)) redraw(ctx, snapshot(ctx, W, H), W, H, o.amount, filter);
+    for (const [col, op, a] of overlays) { ctx.save(); ctx.globalCompositeOperation = op; ctx.fillStyle = rgba(col, a * o.amount); ctx.fillRect(0, 0, W, H); ctx.restore(); }
+    if (!canFilter(ctx) && o.preset === 'pb') { ctx.save(); ctx.globalCompositeOperation = 'saturation'; ctx.fillStyle = rgba('#808080', o.amount); ctx.fillRect(0, 0, W, H); ctx.restore(); }
+  },
+  ajustes(ctx, W, H, t, L, fd, o) {
+    if (!canFilter(ctx)) return;
+    redraw(ctx, snapshot(ctx, W, H), W, H, o.amount, `brightness(${o.bright}) contrast(${o.contrast}) saturate(${o.sat}) hue-rotate(${o.hue}deg)`, 'copy');
+  },
+  brilhoSuave(ctx, W, H, t, L, fd, o, S) {
+    if (!canFilter(ctx)) return;
+    const a = o.amount * (0.6 + o.react * fd.bass * 0.8);
+    redraw(ctx, snapshot(ctx, W, H), W, H, Math.min(1, a * 0.8), `blur(${Math.round(18 * S)}px) brightness(1.25)`, 'screen');
+  },
+  luzes(ctx, W, H, t, L, fd, o) {
+    const f = qL(0.05 * o.speed, L);
+    const spots = [[o.color, 0.15, 0.2, 0], [o.color2, 0.85, 0.75, 0.33], [o.color, 0.7, 0.1, 0.66]];
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    for (const [col, x0, y0, ph] of spots) {
+      const a = TAU * (f * t + ph);
+      const x = W * (x0 + 0.18 * Math.sin(a)), y = H * (y0 + 0.15 * Math.cos(a * 1));
+      const r = Math.max(W, H) * (0.45 + 0.15 * Math.sin(a + 1));
+      const k = o.amount * (0.35 + 0.25 * Math.sin(a * 2 + ph * 5) + 0.15 * fd.level);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
+      g.addColorStop(0, rgba(col, Math.max(0, k))); g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    }
+    ctx.restore();
+  },
+  flash(ctx, W, H, t, L, fd, o) {
+    const k = Math.max(0, fd.bass - 0.55) / 0.45;
+    if (k <= 0) return;
+    ctx.save(); ctx.globalCompositeOperation = 'screen'; ctx.fillStyle = rgba(o.color, Math.min(0.8, k * k * o.amount)); ctx.fillRect(0, 0, W, H); ctx.restore();
+  },
+  estrelas(ctx, W, H, t, L, fd, o, S) {
+    const r = rng(4242), n = o.count | 0;
+    ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = o.color;
+    for (let i = 0; i < n; i++) {
+      const x = r() * W, y = r() * H, f = qL(0.1 + r() * 0.35, L), ph = r();
+      const tw = Math.max(0, Math.sin(TAU * (f * t + ph))) ** 6;
+      const s = (3 + r() * 9) * S * (0.4 + tw) * (1 + fd.level * 0.5);
+      if (tw < 0.02) continue;
+      ctx.globalAlpha = Math.min(1, tw * o.amount);
+      ctx.beginPath();
+      ctx.moveTo(x, y - s * 2); ctx.quadraticCurveTo(x, y, x + s * 2, y); ctx.quadraticCurveTo(x, y, x, y + s * 2); ctx.quadraticCurveTo(x, y, x - s * 2, y); ctx.quadraticCurveTo(x, y, x, y - s * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  },
+  zoomBatida(ctx, W, H, t, L, fd, o) {
+    const z = 1 + o.amount * 0.09 * fd.bass ** 1.5;
+    if (z < 1.001) return;
+    const src = snapshot(ctx, W, H);
+    ctx.save(); ctx.globalCompositeOperation = 'copy'; ctx.translate(W / 2, H / 2); ctx.scale(z, z); ctx.drawImage(src, -W / 2, -H / 2, W, H); ctx.restore();
+  },
+  tremor(ctx, W, H, t, L, fd, o, S) {
+    const k = o.amount * Math.max(0, fd.bass - 0.3) * 30 * S;
+    if (k < 0.3) return;
+    const f = qL(9, L);
+    const dx = k * Math.sin(TAU * f * t), dy = k * Math.cos(TAU * f * 1.37 * t);
+    const src = snapshot(ctx, W, H);
+    ctx.save(); ctx.globalCompositeOperation = 'copy'; ctx.translate(W / 2 + dx, H / 2 + dy); ctx.scale(1.03, 1.03); ctx.drawImage(src, -W / 2, -H / 2, W, H); ctx.restore();
+  },
+  balanco(ctx, W, H, t, L, fd, o) {
+    const f = qL(0.06 * o.speed, L);
+    const a = TAU * f * t;
+    const src = snapshot(ctx, W, H);
+    const z = 1.06 + 0.04 * o.amount;
+    ctx.save(); ctx.globalCompositeOperation = 'copy';
+    ctx.translate(W / 2 + Math.sin(a) * W * 0.015 * o.amount, H / 2 + Math.sin(2 * a) * H * 0.012 * o.amount);
+    ctx.rotate(Math.sin(a) * 0.012 * o.amount); ctx.scale(z, z);
+    ctx.drawImage(src, -W / 2, -H / 2, W, H); ctx.restore();
+  },
+  caleidoscopio(ctx, W, H, t, L, fd, o) {
+    const src = snapshot(ctx, W, H);
+    const k = canvasFor('kal', W, H), g = k.getContext('2d');
+    g.clearRect(0, 0, W, H);
+    const f = qL(0.02 + o.spin * 0.08, L);
+    const R = Math.hypot(W, H) / 2, slices = 8;
+    g.save(); g.translate(W / 2, H / 2); g.rotate(TAU * f * t * (o.spin > 0 ? 1 : 0));
+    for (let i = 0; i < slices; i++) {
+      g.save(); g.rotate((TAU / slices) * i); if (i % 2) g.scale(1, -1);
+      g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, R, -Math.PI / slices - 0.01, Math.PI / slices + 0.01); g.closePath(); g.clip();
+      g.drawImage(src, -W * 0.25, -H / 2, W, H);
+      g.restore();
+    }
+    g.restore();
+    redraw(ctx, k, W, H, o.amount);
+  },
+  espelho(ctx, W, H, t, L, fd, o) {
+    const src = snapshot(ctx, W, H);
+    ctx.save(); ctx.globalAlpha = o.amount;
+    if (o.mode === 'v') { ctx.beginPath(); ctx.rect(0, H / 2, W, H / 2); ctx.clip(); ctx.translate(0, H); ctx.scale(1, -1); }
+    else { ctx.beginPath(); ctx.rect(W / 2, 0, W / 2, H); ctx.clip(); ctx.translate(W, 0); ctx.scale(-1, 1); }
+    ctx.drawImage(src, 0, 0, W, H); ctx.restore();
+  },
+  pixel(ctx, W, H, t, L, fd, o) {
+    const block = Math.max(2, Math.round(2 + o.amount * 30 * Math.min(W, H) / 1080));
+    const w = Math.max(1, Math.round(W / block)), hh = Math.max(1, Math.round(H / block));
+    const sm = canvasFor('pix', w, hh), g = sm.getContext('2d');
+    g.imageSmoothingEnabled = true; g.drawImage(ctx.canvas, 0, 0, w, hh);
+    ctx.save(); ctx.imageSmoothingEnabled = false; ctx.globalCompositeOperation = 'copy'; ctx.drawImage(sm, 0, 0, W, H); ctx.restore();
+  },
+  rgb(ctx, W, H, t, L, fd, o, S) {
+    const d = (2 + o.amount * 10 * (1 - o.react + o.react * fd.bass * 1.6)) * S;
+    if (d < 0.5) return;
+    const src = snapshot(ctx, W, H);
+    const red = canvasFor('red', W, H), rg = red.getContext('2d');
+    const cy = canvasFor('cyan', W, H), cg = cy.getContext('2d');
+    for (const [g, col] of [[rg, '#ff0000'], [cg, '#00ffff']]) {
+      g.globalCompositeOperation = 'copy'; g.drawImage(src, 0, 0);
+      g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, W, H);
+      g.globalCompositeOperation = 'source-over';
+    }
+    ctx.save(); ctx.globalCompositeOperation = 'copy'; ctx.drawImage(cy, -d, 0); ctx.globalCompositeOperation = 'lighter'; ctx.drawImage(red, d, 0); ctx.restore();
+  },
+  vhs(ctx, W, H, t, L, fd, o, S, frame) {
+    const r = rng(frame * 31 + 7);
+    const src = snapshot(ctx, W, H);
+    // faixas deslocadas
+    const bands = 2 + Math.floor(r() * 3);
+    for (let i = 0; i < bands; i++) {
+      if (r() > o.amount) continue;
+      const y = r() * H, hh = (4 + r() * 30) * S, dx = (r() - 0.5) * 40 * S * o.amount;
+      ctx.drawImage(src, 0, y, W, hh, dx, y, W, hh);
+    }
+    // linhas de varredura
+    ctx.save(); ctx.globalAlpha = 0.18 * o.amount; ctx.fillStyle = '#000';
+    const step = Math.max(2, Math.round(3 * S));
+    for (let y = 0; y < H; y += step) ctx.fillRect(0, y, W, Math.max(1, step / 2));
+    ctx.restore();
+    // ruído de cor e faixa de rolagem
+    const yb = ((t / L) * qL(0.5, L) * L % 1) * H;
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    const g = ctx.createLinearGradient(0, yb - 40 * S, 0, yb + 40 * S);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${0.08 * o.amount})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, yb - 40 * S, W, 80 * S);
+    ctx.fillStyle = `rgba(255,0,120,${0.05 * o.amount})`; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  },
+  filmeAntigo(ctx, W, H, t, L, fd, o, S, frame) {
+    const r = rng(frame * 17 + 3);
+    ctx.save();
+    // tremulação de brilho
+    ctx.fillStyle = `rgba(0,0,0,${(0.05 + r() * 0.12) * o.amount})`; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'multiply'; ctx.fillStyle = rgba('#e8d2a8', 0.35 * o.amount); ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'source-over';
+    // arranhões verticais
+    ctx.strokeStyle = `rgba(255,255,255,${0.35 * o.amount})`; ctx.lineWidth = Math.max(1, S);
+    const n = Math.floor(r() * 3 * o.amount + 0.5);
+    for (let i = 0; i < n; i++) { const x = r() * W; ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x + (r() - 0.5) * 10 * S, H); ctx.stroke(); }
+    // poeira
+    ctx.fillStyle = `rgba(20,15,10,${0.6 * o.amount})`;
+    for (let i = 0; i < 12 * o.amount; i++) { ctx.beginPath(); ctx.arc(r() * W, r() * H, (0.8 + r() * 2.5) * S, 0, TAU); ctx.fill(); }
+    ctx.restore();
+  },
+  bordas(ctx, W, H, t, L, fd, o, S) {
+    if (!canFilter(ctx)) return;
+    const src = snapshot(ctx, W, H);
+    const b = canvasFor('blur', W, H), g = b.getContext('2d');
+    g.globalCompositeOperation = 'copy'; g.filter = `blur(${Math.round(4 + o.amount * 18 * S)}px)`; g.drawImage(src, 0, 0); g.filter = 'none';
+    // máscara: centro nítido
+    g.globalCompositeOperation = 'destination-out';
+    const rad = Math.min(W, H) * (0.2 + o.size * 0.6);
+    const gr = g.createRadialGradient(W / 2, H / 2, rad * 0.6, W / 2, H / 2, rad * 1.2);
+    gr.addColorStop(0, 'rgba(0,0,0,1)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr; g.fillRect(0, 0, W, H); g.globalCompositeOperation = 'source-over';
+    ctx.drawImage(b, 0, 0);
+  },
+  cinema(ctx, W, H, t, L, fd, o) {
+    const target = W / H > 1 ? W / 2.39 : H * 0.82;
+    const bar = Math.max(0, (H - target) / 2) * o.amount * 2;
+    const b = W / H > 1 ? bar : (H - target) / 2 * o.amount;
+    ctx.save(); ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, b); ctx.fillRect(0, H - b, W, b); ctx.restore();
+  },
+};
+
+/** Aplica os efeitos de vídeo ativos ao quadro que já está no canvas. */
+export function applyVfx(ctx, W, H, t, L, fd, list, frame = 0) {
+  const S = Math.min(W, H) / 1080;
+  for (const o of list || []) {
+    if (!o.on || !FX[o.type] || !(o.amount > 0)) continue;
+    ctx.save();
+    try { FX[o.type](ctx, W, H, t, L, fd, o, S, frame); } catch (e) { console.warn('efeito', o.type, e); }
+    ctx.restore();
+  }
+}

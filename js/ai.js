@@ -94,3 +94,49 @@ export function parsePlan(text) {
 }
 
 export { KEYS };
+
+// ------------------------------------------------------------------ opções de instrumento
+import { THEMES, PATTERNS, KITS } from './audio/instruments.js';
+import { SCALES } from './audio/music.js';
+
+export function buildOptionsPrompt(desc, project, count = 4) {
+  const insts = Object.entries(INSTRUMENTS).map(([id, n]) => `${id} (${n})`).join(', ');
+  return `Você é um arranjador musical. O usuário pediu um som de instrumento: "${desc}".
+Crie ${count} OPÇÕES DIFERENTES entre si (timbre, padrão, registro ou clima), todas fiéis ao pedido, para um app que sintetiza tudo por código.
+Projeto atual: tom ${KEYS[project.key || 0]}, ${project.bpm || 70} BPM.
+Use SOMENTE estes valores:
+- instrumento: ${insts}, ou "kit" para percussão
+- kit (só se instrumento = kit): ${Object.entries(KITS).map(([id, k]) => `${id} (${k.name})`).join(', ')}
+- padrao: ${Object.entries(PATTERNS).map(([id, n]) => `${id} (${n})`).join(', ')} (kit usa sempre "ritmo")
+- tema: ${Object.entries(THEMES).map(([id, t]) => `${id} (${t.name})`).join(', ')}
+- escala: ${Object.keys(SCALES).join(', ')}
+Responda APENAS com JSON, sem texto fora dele:
+{"opcoes":[{"nome":"nome curto em português","descricao":"uma frase","instrumento":"id","kit":null,"padrao":"id","tema":"id","escala":"id","oitava":0,"densidade":0.4,"espaco":0.6,"brilho":0.5,"lofi":0,"compassos":4}]}
+oitava de -2 a 2; densidade, espaco, brilho e lofi de 0 a 1; compassos 2, 4 ou 8.`;
+}
+
+export function parseOptions(text, project) {
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b <= a) throw new Error('O assistente não devolveu opções válidas.');
+  let j;
+  try { j = JSON.parse(text.slice(a, b + 1)); } catch { throw new Error('O assistente devolveu opções com erro de formato.'); }
+  const clamp = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
+  const out = [];
+  for (const o of (Array.isArray(j.opcoes) ? j.opcoes : []).slice(0, 6)) {
+    const kit = o.instrumento === 'kit' || KITS[o.kit] && !INSTRUMENTS[o.instrumento];
+    if (!kit && !INSTRUMENTS[o.instrumento]) continue;
+    const theme = THEMES[o.tema] ? o.tema : 'meditacao';
+    const th = THEMES[theme];
+    out.push({
+      name: String(o.nome || 'Opção').slice(0, 40), desc: String(o.descricao || '').slice(0, 140), theme,
+      inst: kit ? 'kit' : o.instrumento, kit: kit ? (KITS[o.kit] ? o.kit : 'lofi') : null,
+      pat: kit ? 'ritmo' : (PATTERNS[o.padrao] && o.padrao !== 'ritmo' ? o.padrao : 'melodia'),
+      key: project.key || 0, bpm: project.bpm || th.bpm, bars: [2, 4, 8].includes(+o.compassos) ? +o.compassos : 4,
+      scale: SCALES[o.escala] ? o.escala : th.scale, oct: Math.round(clamp(o.oitava, -2, 2, 0)), dens: clamp(o.densidade, 0.1, 0.95, 0.45),
+      space: clamp(o.espaco, 0, 1, th.space), bright: clamp(o.brilho, 0, 1, th.bright), lofi: clamp(o.lofi, 0, 1, th.lofi), swing: th.swing || 0,
+      seed: Math.floor(Math.random() * 1e9),
+    });
+  }
+  if (!out.length) throw new Error('O assistente não sugeriu instrumentos válidos.');
+  return out;
+}

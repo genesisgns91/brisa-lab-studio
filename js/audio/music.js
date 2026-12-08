@@ -2,29 +2,27 @@
 // O loop é renderizado uma vez com uma "cauda" extra; essa cauda (reverb e notas
 // que continuam soando) é somada de volta ao começo, então o loop fica sem emenda.
 import { rng, TAU, filt, scale, peak } from './dsp.js';
+import { GEN_INST, BASE_INST_NAMES, makeGenInst } from './inst-defs.js';
 
 const Tone = globalThis.Tone;
 
 export const SR = 48000;
 
-const Q = {
+export const Q = {
   M: [0, 4, 7], m: [0, 3, 7], 5: [0, 7, 12], sus2: [0, 2, 7], sus4: [0, 5, 7], add9: [0, 4, 7, 14],
   6: [0, 4, 7, 9], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10], 7: [0, 4, 7, 10], maj9: [0, 4, 7, 11, 14],
   m9: [0, 3, 7, 10, 14], 9: [0, 4, 7, 10, 14], 13: [0, 4, 10, 14, 21], '9sus': [0, 5, 10, 14],
   '13sus': [0, 5, 10, 14, 21], '7b9': [0, 4, 10, 13], m11: [0, 3, 10, 14, 17], m7b5: [0, 3, 6, 10],
 };
 
-const SCALES = {
+export const SCALES = {
   major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10], dorian: [0, 2, 3, 5, 7, 9, 10],
   bhupali: [0, 2, 4, 7, 9], yaman: [0, 2, 4, 6, 7, 9, 11], bhairavi: [0, 1, 3, 5, 7, 8, 10], kafi: [0, 2, 3, 5, 7, 9, 10], malkauns: [0, 3, 5, 8, 10],
   penta: [0, 2, 4, 7, 9], minorPenta: [0, 3, 5, 7, 10], blues: [0, 3, 5, 6, 7, 10], lydian: [0, 2, 4, 6, 7, 9, 11],
+  harmMinor: [0, 2, 3, 5, 7, 8, 11], phrygian: [0, 1, 3, 5, 7, 8, 10], japones: [0, 1, 5, 7, 8], hirajoshi: [0, 2, 3, 7, 8], mixolydian: [0, 2, 4, 5, 7, 9, 10],
 };
 
-export const INSTRUMENTS = {
-  piano: 'Piano', epiano: 'Piano elétrico', violao: 'Violão', pad: 'Pad suave', sinos: 'Sinos / kalimba',
-  flauta: 'Flauta suave', orgao: 'Órgão', guitarra: 'Guitarra limpa',
-  bansuri: 'Bansuri (flauta indiana)', sitar: 'Sitar', tanpura: 'Tanpura',
-};
+export const INSTRUMENTS = { ...BASE_INST_NAMES, ...Object.fromEntries(Object.entries(GEN_INST).map(([k, d]) => [k, d.name])) };
 
 export const FX_PRESETS = {
   lofi: { name: 'Lo-fi', lofi: 0.6, space: 0.35, warmth: 0.5, bright: 0.45 },
@@ -122,6 +120,36 @@ export const STYLES = {
     drums: 'foco', bass: 'root', comp: 'sustain',
     parts: { drums: P(true, 0.35), bass: P(true, 0.45), chords: P(true, 0.5, 'piano'), melody: P(true, 0.35, 'piano'), pad: P(true, 0.4, 'pad'), extra: P(false, 0.25, 'sinos') },
   },
+  indigena: {
+    name: 'Indígena / xamânico', uso: 'meditação / natureza / ritual', bpm: [60, 76], swing: 0, scale: 'minorPenta', fx: 'meditacao', bars: 16, chordBars: 4,
+    progs: [[[0, '5'], [0, '5'], [10, '5'], [0, '5']], [[0, 'sus2'], [3, '5']]],
+    drums: 'xama', bass: 'drone', comp: 'sustain',
+    parts: { drums: P(true, 0.5), bass: P(true, 0.35), chords: P(false, 0.3, 'coroGrave'), melody: P(true, 0.6, 'flautaNativa'), pad: P(true, 0.4, 'coroGrave'), extra: P(false, 0.3, 'flautaPa') },
+  },
+  oriental: {
+    name: 'Oriental (zen japonês)', uso: 'zen / estudo / spa', bpm: [56, 70], swing: 0, scale: 'hirajoshi', fx: 'meditacao', bars: 16, chordBars: 4,
+    progs: [[[0, 'sus2'], [8, 'maj7'], [0, 'sus2'], [7, 'sus4']]],
+    drums: null, bass: 'drone', comp: 'arpeggio',
+    parts: { drums: P(false, 0.3), bass: P(true, 0.3), chords: P(true, 0.45, 'koto'), melody: P(true, 0.5, 'shakuhachi'), pad: P(true, 0.35, 'padEspacial'), extra: P(true, 0.3, 'sinosTub') },
+  },
+  gotico: {
+    name: 'Gótico / sombrio', uso: 'mistério / dark ambient', bpm: [52, 66], swing: 0, scale: 'harmMinor', fx: 'sonho', bars: 16, chordBars: 2,
+    progs: [[[0, 'm'], [8, 'M'], [5, 'm'], [7, 'M']], [[0, 'm'], [1, 'M'], [0, 'm'], [7, 'M']], [[0, 'm'], [3, 'M'], [8, 'M'], [7, '7']]],
+    drums: null, bass: 'drone', comp: 'sustain',
+    parts: { drums: P(false, 0.3), bass: P(true, 0.45), chords: P(true, 0.5, 'orgaoIgreja'), melody: P(true, 0.4, 'cravo'), pad: P(true, 0.5, 'coroGrave'), extra: P(true, 0.25, 'sinosTub') },
+  },
+  orquestra: {
+    name: 'Orquestra (cinematográfico)', uso: 'épico suave / emoção', bpm: [62, 80], swing: 0, scale: 'minor', fx: 'sonho', bars: 16, chordBars: 2,
+    progs: [[[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], [[8, 'M'], [10, 'M'], [0, 'm'], [0, 'm']], [[0, 'm'], [5, 'm'], [8, 'M'], [7, 'sus4']]],
+    drums: 'taiko', bass: 'drone', comp: 'sustain',
+    parts: { drums: P(false, 0.45), bass: P(true, 0.45), chords: P(true, 0.6, 'cordas'), melody: P(true, 0.45, 'violino'), pad: P(true, 0.35, 'trompa'), extra: P(true, 0.3, 'harpa') },
+  },
+  trap: {
+    name: 'Trap / hip hop moderno', uso: 'treino / foco com energia', bpm: [68, 76], swing: 0, scale: 'harmMinor', fx: 'limpo', bars: 16,
+    progs: [[[0, 'm'], [8, 'M'], [3, 'M'], [7, 'M']], [[0, 'm9'], [5, 'm7'], [8, 'maj7'], [7, '7']]],
+    drums: 'trap', bass: '808', comp: 'rap',
+    parts: { drums: P(true, 0.75), bass: P(true, 0.75), chords: P(true, 0.5, 'padEscuro'), melody: P(true, 0.4, 'celesta'), pad: P(false, 0.3, 'pad'), extra: P(false, 0.3, 'sinos') },
+  },
 };
 
 export const PART_NAMES = { drums: 'Bateria', bass: 'Baixo', chords: 'Acordes', melody: 'Melodia', pad: 'Pad / textura', extra: 'Brilhos / arpejo' };
@@ -157,6 +185,10 @@ const DRUMS = {
   rnb: [{ kick: 'x......x..x.....', snap: '....x.......x...', hat: '..x...x...x...x.' }, { kick: 'x.........x..x..', snap: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' }],
   foco: [{ kick: 'x.......x.......', hat: '..x...x...x...x.', rim: '............x...' }],
   tabla: [{ ge: 'x.....x...x.....', na: '..x.x...x...x.xx' }, { ge: 'x..x......x..x..', na: '....x.x.x...x.x.' }],
+  xama: [{ frame: 'x...x...x...x...', maraca: '..x...x...x...x.' }, { frame: 'x..x....x..x....', maraca: 'x.x.x.x.x.x.x.x.' }],
+  taiko: [{ taiko: 'x.......x.x.....', timp: '....x.......x...', frame: '..x...x...x...x.' }],
+  trap: [{ kick: 'x......x..x.....', clap: '....x.......x...', hat: 'x.x.x.xxx.x.x.xx' }, { kick: 'x.....x...x..x..', clap: '....x.......x...', hat: 'x.xxx.x.x.x.xxxx' }],
+  latino: [{ bongo: 'x.x..x.xx.x..x.x', maraca: 'x.x.x.x.x.x.x.x.', kick: 'x.......x.......' }],
 };
 
 function voiceChord(pcs, prev, lo, hi) {
@@ -367,7 +399,7 @@ function guitarVoicing(c) {
 const midi = (n) => Tone.Frequency(n, 'midi').toFrequency();
 const db = (v) => (v <= 0.001 ? -80 : 20 * Math.log10(v));
 
-function makeInstrument(kind, L, out) {
+export function makeInstrument(kind, L, out) {
   const qL = (f) => Math.max(1, Math.round(f * L)) / L; // LFO com ciclos inteiros no loop
   let node, play;
   switch (kind) {
@@ -447,13 +479,15 @@ function makeInstrument(kind, L, out) {
       const trem = new Tone.Tremolo({ frequency: qL(5.5), depth: 0.2, spread: 90 }).start(0);
       s.chain(trem, out); node = s; break;
     }
-    default: throw new Error('instrumento ' + kind);
+    default:
+      if (GEN_INST[kind]) return makeGenInst(Tone, GEN_INST[kind], L, out);
+      throw new Error('instrumento ' + kind);
   }
   if (!play) play = (n, t, d, v) => node.triggerAttackRelease(midi(n), d, t, v);
   return play;
 }
 
-function makeBass(style, out) {
+export function makeBass(style, out) {
   if (style === '808' || style === 'drone') {
     const s = new Tone.MonoSynth({ oscillator: { type: 'sine' }, envelope: { attack: style === 'drone' ? 1.5 : 0.005, decay: 0.8, sustain: 0.7, release: style === 'drone' ? 3 : 0.4 }, filterEnvelope: { baseFrequency: 200, octaves: 1, attack: 0.01, decay: 0.3, sustain: 0.6 } });
     const sat = new Tone.Distortion({ distortion: style === '808' ? 0.15 : 0, wet: 0.4 });
@@ -470,7 +504,7 @@ function makeBass(style, out) {
   return (n, t, d, v) => s.triggerAttackRelease(midi(n), d, t, v);
 }
 
-function makeDrums(out) {
+export function makeDrums(out) {
   // cada peça tem um pequeno "pool" de vozes: uma batida nova nunca corta a anterior
   const pool = (make, hold) => {
     const voices = [];
@@ -502,6 +536,12 @@ function makeDrums(out) {
     snap: pool(noise('white', 0.0008, 0.06, -4, snapF), 0.1),
     na: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.008, octaves: 0.6, envelope: { attack: 0.001, decay: 0.35, sustain: 0, release: 0.05 }, volume: -10 }).connect(out), 0.45),
     ge: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.12, octaves: 1.2, envelope: { attack: 0.002, decay: 0.6, sustain: 0, release: 0.05 }, volume: -6 }).connect(out), 0.75),
+    frame: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.09, octaves: 1.6, envelope: { attack: 0.003, decay: 0.9, sustain: 0, release: 0.1 }, volume: -2 }).connect(out), 1),
+    maraca: pool(noise('white', 0.012, 0.09, -14, hatF), 0.14),
+    taiko: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.14, octaves: 2.2, envelope: { attack: 0.002, decay: 1.4, sustain: 0, release: 0.1 }, volume: 0 }).connect(out), 1.5),
+    timp: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.03, octaves: 0.8, envelope: { attack: 0.004, decay: 2, sustain: 0, release: 0.2 }, volume: -2 }).connect(out), 2.1),
+    clap: pool(noise('white', 0.002, 0.12, -6, snapF), 0.15),
+    bongo: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.015, octaves: 1, envelope: { attack: 0.001, decay: 0.25, sustain: 0, release: 0.05 }, volume: -8 }).connect(out), 0.3),
   };
   return (drum, t, vel) => {
     try { hit(drum, t, vel); } catch (e) { throw new Error(`bateria ${drum} @${t.toFixed(3)}: ${e.message}`); }
@@ -520,6 +560,12 @@ function makeDrums(out) {
       case 'snap': P.snap(t, (s) => s.triggerAttack(t, vel)); break;
       case 'na': P.na(t, (s) => s.triggerAttack('D4', t, vel)); break;
       case 'ge': P.ge(t, (s) => s.triggerAttack('G1', t, vel)); break;
+      case 'frame': P.frame(t, (s) => s.triggerAttack('D2', t, vel)); break;
+      case 'maraca': P.maraca(t, (s) => s.triggerAttack(t, vel)); break;
+      case 'taiko': P.taiko(t, (s) => s.triggerAttack('F1', t, vel)); break;
+      case 'timp': P.timp(t, (s) => s.triggerAttack('A1', t, vel)); break;
+      case 'clap': P.clap(t, (s) => s.triggerAttack(t, vel)); break;
+      case 'bongo': P.bongo(t, (s) => s.triggerAttack(vel > 0.8 ? 'C4' : 'G3', t, vel)); break;
     }
   }
 }
@@ -577,7 +623,7 @@ export async function renderMusic(m) {
 }
 
 /** Efeitos lo-fi aplicados de forma circular (wow/flutter, saturação, filtro, vinil). */
-function postFx(chs, m, L) {
+export function postFx(chs, m, L) {
   const fx = m.fx;
   const n = chs[0].length;
   const r = rng(m.seed ^ 0x5bd1e995);

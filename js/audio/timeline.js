@@ -1,6 +1,8 @@
 // Brisa Lab Studio — linha do tempo: blocos de sons/músicas em faixas, com repetições.
 import { SR, renderMusic, loopSeconds, defaultMusic, STYLES } from './music.js';
 import { soundById, defaultParams } from './nature.js';
+import { renderInst, instLoopSeconds, THEMES } from './instruments.js';
+import { effectById, effectLen, defaultFxParams } from './effects.js';
 
 let uid = 0;
 export const newId = () => Date.now().toString(36) + (uid++).toString(36);
@@ -8,7 +10,7 @@ export const newId = () => Date.now().toString(36) + (uid++).toString(36);
 export function emptyTimeline() {
   return {
     tracks: [1, 2, 3, 4].map((i) => ({ id: newId(), name: 'Faixa ' + i, vol: 1, mute: false })),
-    clips: [], zoom: 8, loopAll: true,
+    clips: [], zoom: 8, loopAll: true, key: 0, bpm: 70,
   };
 }
 
@@ -25,7 +27,17 @@ export function newMixClip(state, track, start) {
     loopSec: state.loopSec || 60, seed: state.seed || 1, track, start, reps: 2, vol: 0.8, fadeIn: 2, fadeOut: 3 };
 }
 
+export function newInstClip(cfg, track, start) {
+  return { id: newId(), kind: 'inst', inst: JSON.parse(JSON.stringify(cfg)), track, start, reps: 4, vol: 0.7, fadeIn: 0.5, fadeOut: 1.5 };
+}
+export function newFxClip(fxId, track, start) {
+  const params = defaultFxParams();
+  return { id: newId(), kind: 'efeito', ref: fxId, params, every: Math.ceil(effectLen(fxId, params)), track, start, reps: 1, vol: 0.8, fadeIn: 0, fadeOut: 0, seed: Math.floor(Math.random() * 1e6) };
+}
+
 export function clipName(c) {
+  if (c.kind === 'inst') return (THEMES[c.inst.theme]?.icon || '🎵') + ' ' + (c.inst.name || 'Instrumento');
+  if (c.kind === 'efeito') return (effectById(c.ref)?.icon || '✨') + ' ' + (effectById(c.ref)?.name || c.ref);
   if (c.kind === 'som') return (soundById(c.ref)?.icon || '') + ' ' + (soundById(c.ref)?.name || c.ref);
   if (c.kind === 'musica') return '🎹 ' + (STYLES[c.music.style]?.name || 'Música');
   return '🎚️ ' + (c.name || 'Mixer');
@@ -35,6 +47,8 @@ export function clipName(c) {
 export function unitLen(c) {
   if (c.kind === 'musica') return loopSeconds(c.music);
   if (c.kind === 'mix' && c.music) return loopSeconds(c.music);
+  if (c.kind === 'inst') return instLoopSeconds(c.inst);
+  if (c.kind === 'efeito') return Math.round(Math.max(c.every || 0, Math.ceil(effectLen(c.ref, c.params))) * SR) / SR;
   return Math.round(c.loopSec * SR) / SR;
 }
 export const clipEnd = (c) => c.start + unitLen(c) * c.reps;
@@ -51,6 +65,8 @@ export class Timeline {
   key(c) {
     if (c.kind === 'som') return `som|${c.ref}|${c.loopSec}|${c.seed}|${JSON.stringify(c.params)}`;
     if (c.kind === 'musica') return `mus|${JSON.stringify({ ...c.music, vol: 0 })}`;
+    if (c.kind === 'inst') return `inst|${JSON.stringify(c.inst)}`;
+    if (c.kind === 'efeito') return `fx|${c.ref}|${c.seed}|${unitLen(c)}|${JSON.stringify(c.params)}`;
     return `mix|${c.loopSec}|${c.seed}|${JSON.stringify(c.stems)}|${JSON.stringify(c.music && { ...c.music, vol: 0 })}`;
   }
 
@@ -70,6 +86,14 @@ export class Timeline {
       return pool.run({ id: c.ref, n: Math.round(c.loopSec * SR), sr: SR, seed: c.seed, params: c.params });
     }
     if (c.kind === 'musica') { const m = await renderMusic(c.music); return [m.l, m.r]; }
+    if (c.kind === 'inst') return renderInst(c.inst);
+    if (c.kind === 'efeito') {
+      const [a, b] = await pool.run({ fx: true, id: c.ref, sr: SR, seed: c.seed, params: c.params });
+      const n = Math.round(unitLen(c) * SR);
+      const l = new Float32Array(n), r = new Float32Array(n);
+      l.set(a.subarray(0, n)); r.set(b.subarray(0, n));
+      return [l, r];
+    }
     const n = Math.round(unitLen(c) * SR);
     const jobs = Object.entries(c.stems).map(async ([id, s]) => ({ vol: s.vol, d: await pool.run({ id, n, sr: SR, seed: c.seed, params: s.params }) }));
     if (c.music) jobs.push(renderMusic(c.music).then((m) => ({ vol: c.music.vol, d: [m.l, m.r] })));
@@ -172,6 +196,27 @@ export class Timeline {
     clearTimeout(this.endT);
     this.endT = setTimeout(() => { this.playing = false; this.nodes = []; onEnd?.(); }, (T - from) * 1000 + 150);
   }
+
+  /** Toca um bloco sozinho para ouvir antes de usar (prévia). */
+  async audition(c, maxSec = 14) {
+    this.stopAudition();
+    const ctx = this.engine.ensureCtx();
+    await ctx.resume();
+    const token = (this.audTok = {});
+    const [a, b] = await this.data(c);
+    if (this.audTok !== token) return;
+    const buf = ctx.createBuffer(2, a.length, SR);
+    buf.copyToChannel(a, 0); buf.copyToChannel(b, 1);
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = c.kind !== 'efeito';
+    const g = ctx.createGain(); g.gain.value = 0.8;
+    src.connect(g).connect(this.engine.limiter);
+    const now = ctx.currentTime + 0.03, dur = Math.min(maxSec, c.kind === 'efeito' ? a.length / SR : Math.max(a.length / SR, 8));
+    g.gain.setValueAtTime(0.8, now + Math.max(0, dur - 0.6)); g.gain.linearRampToValueAtTime(0, now + dur);
+    src.start(now); src.stop(now + dur);
+    this.aud = src;
+    return new Promise((res) => { src.onended = () => { if (this.aud === src) this.aud = null; res(); }; });
+  }
+  stopAudition() { this.audTok = null; try { this.aud?.stop(); } catch {} this.aud = null; }
 
   position() {
     if (!this.playing) return null;

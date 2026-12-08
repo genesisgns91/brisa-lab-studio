@@ -1,0 +1,379 @@
+// Brisa Lab Studio — biblioteca de instrumentos em loop, organizada por tema/estilo.
+// Cada "loop de instrumento" é uma frase curta composta por código, sempre no tom e
+// andamento do projeto, para que tudo o que você arrastar para a linha do tempo combine.
+import { rng } from './dsp.js';
+import { SR, Q, SCALES, INSTRUMENTS, makeInstrument, makeBass, makeDrums, postFx } from './music.js';
+
+const Tone = globalThis.Tone;
+
+// Temas: escala, andamento sugerido, progressão (grau, qualidade) e ambiência.
+export const THEMES = {
+  meditacao: { name: 'Meditação', icon: '🧘', scale: 'penta', bpm: 60, prog: [[0, 'sus2'], [5, 'sus2'], [0, 'sus2'], [7, 'sus4']], space: 0.85, bright: 0.55, lofi: 0 },
+  indiano: { name: 'Indiano', icon: '🪷', scale: 'yaman', bpm: 64, prog: [[0, '5'], [0, '5'], [0, '5'], [0, '5']], space: 0.7, bright: 0.6, lofi: 0 },
+  indigena: { name: 'Indígena / xamânico', icon: '🪶', scale: 'minorPenta', bpm: 70, prog: [[0, '5'], [0, '5'], [10, '5'], [0, '5']], space: 0.75, bright: 0.5, lofi: 0 },
+  oriental: { name: 'Oriental (zen)', icon: '🎋', scale: 'hirajoshi', bpm: 62, prog: [[0, 'sus2'], [8, 'maj7'], [0, 'sus2'], [7, 'sus4']], space: 0.7, bright: 0.6, lofi: 0 },
+  jazz: { name: 'Jazz', icon: '🎷', scale: 'dorian', bpm: 92, swing: 0.6, prog: [[2, 'm9'], [7, '13'], [0, 'maj9'], [9, '7b9']], space: 0.3, bright: 0.7, lofi: 0.05 },
+  hiphop: { name: 'Hip hop / lo-fi', icon: '🎧', scale: 'minor', bpm: 82, swing: 0.5, prog: [[0, 'm9'], [8, 'maj7'], [5, 'm9'], [7, 'm7']], space: 0.35, bright: 0.45, lofi: 0.55 },
+  blues: { name: 'Blues', icon: '🎸', scale: 'blues', bpm: 76, swing: 0.66, prog: [[0, '7'], [5, '9'], [0, '7'], [7, '9']], space: 0.4, bright: 0.55, lofi: 0.1 },
+  gotico: { name: 'Gótico / sombrio', icon: '🕯️', scale: 'harmMinor', bpm: 60, prog: [[0, 'm'], [8, 'M'], [5, 'm'], [7, 'M']], space: 0.85, bright: 0.45, lofi: 0 },
+  orquestra: { name: 'Orquestra', icon: '🎻', scale: 'minor', bpm: 72, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], space: 0.7, bright: 0.6, lofi: 0 },
+  ambiente: { name: 'Ambiente / espacial', icon: '🌌', scale: 'lydian', bpm: 64, prog: [[0, 'maj9'], [2, 'add9'], [0, 'maj9'], [7, 'sus2']], space: 0.9, bright: 0.55, lofi: 0 },
+  acustico: { name: 'Acústico', icon: '🪕', scale: 'major', bpm: 78, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], space: 0.35, bright: 0.65, lofi: 0 },
+};
+
+export const PATTERNS = {
+  melodia: 'Melodia', lenta: 'Notas longas (alap)', arpejo: 'Arpejo', acordes: 'Acordes', dedilhado: 'Dedilhado',
+  drone: 'Drone (nota contínua)', baixo: 'Linha de baixo', walking: 'Baixo caminhante', cascata: 'Cascata', gotas: 'Notas esparsas',
+  ostinato: 'Ostinato', riff: 'Riff', ritmo: 'Ritmo',
+};
+
+// Kits de percussão (padrões de 16 passos por compasso)
+export const KITS = {
+  lofi: { name: 'Bateria lo-fi', p: [{ kick: 'x.....x...x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' }] },
+  boombap: { name: 'Boom bap', p: [{ kick: 'x.....x.x.....x.', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' }] },
+  trap: { name: 'Trap', p: [{ kick: 'x......x..x.....', clap: '....x.......x...', hat: 'x.x.x.xxx.x.x.xx' }] },
+  jazz: { name: 'Escovinha de jazz', p: [{ ride: 'x...x.x.x...x.x.', hatf: '....x.......x...', brush: '..x....x..x...x.', kick: 'x.......x.......' }] },
+  shuffle: { name: 'Shuffle de blues', p: [{ hat: 'x.x.x.x.x.x.x.x.', snare: '....x.......x...', kick: 'x.......x.x.....' }] },
+  tabla: { name: 'Tabla', p: [{ ge: 'x.....x...x.....', na: '..x.x...x...x.xx' }, { ge: 'x..x......x..x..', na: '....x.x.x...x.x.' }] },
+  xama: { name: 'Tambor xamânico', p: [{ frame: 'x...x...x...x...' }, { frame: 'x..x....x..x....' }] },
+  maraca: { name: 'Maracá', p: [{ maraca: 'x.x.x.x.x.x.x.x.' }, { maraca: 'x.xxx.x.x.xxx.x.' }] },
+  taiko: { name: 'Taikos e tímpanos', p: [{ taiko: 'x.......x.x.....', timp: '....x.......x...' }] },
+  cajon: { name: 'Cajón', p: [{ kick: 'x.......x.x.....', rim: '....x.......x...', shaker: 'x.x.x.x.x.x.x.x.' }] },
+  bongo: { name: 'Bongô', p: [{ bongo: 'x.x..x.xx.x..x.x', maraca: 'x.x.x.x.x.x.x.x.' }] },
+  shaker: { name: 'Chocalho suave', p: [{ shaker: 'x.xxx.xxx.xxx.xx' }] },
+};
+
+// Presets da biblioteca: [id, nome, instrumento, padrão, oitava, densidade, opções]
+const PR = (id, name, inst, pat, oct = 0, dens = 0.5, o = {}) => ({ id, name, inst, pat, oct, dens, ...o });
+export const LIBRARY = {
+  meditacao: [
+    PR('med-tigela', 'Tigela tibetana', 'tigela', 'gotas', -1, 0.2),
+    PR('med-sinos', 'Sinos tubulares', 'sinosTub', 'gotas', 0, 0.25),
+    PR('med-handpan', 'Handpan calmo', 'handpan', 'melodia', 0, 0.35),
+    PR('med-kalimba', 'Kalimba em gotas', 'kalimba', 'gotas', 1, 0.4),
+    PR('med-flauta', 'Flauta suave lenta', 'flauta', 'lenta', 0, 0.3),
+    PR('med-pad', 'Pad de respiração', 'padEspacial', 'acordes', 0, 0.5),
+    PR('med-coro', 'Coro etéreo', 'coro', 'drone', 0, 0.5),
+    PR('med-harpa', 'Harpa em cascata', 'harpa', 'cascata', 0, 0.35),
+  ],
+  indiano: [
+    PR('ind-bansuri-alap', 'Bansuri alap (lento)', 'bansuri', 'lenta', 0, 0.35),
+    PR('ind-bansuri', 'Bansuri melodia', 'bansuri', 'melodia', 0, 0.45),
+    PR('ind-sitar', 'Sitar melodia', 'sitar', 'melodia', 0, 0.5),
+    PR('ind-sitar-casc', 'Sitar cascata', 'sitar', 'cascata', 0, 0.45),
+    PR('ind-tanpura', 'Tanpura (drone)', 'tanpura', 'drone', 0, 0.5),
+    PR('ind-santoor', 'Santoor brilhante', 'santoor', 'cascata', 0, 0.5),
+    PR('ind-harmonium', 'Harmônio sustentado', 'harmonium', 'acordes', 0, 0.4),
+    PR('ind-tabla', 'Tabla', 'kit', 'ritmo', 0, 0.5, { kit: 'tabla' }),
+  ],
+  indigena: [
+    PR('indg-flauta', 'Flauta nativa lenta', 'flautaNativa', 'lenta', 0, 0.35),
+    PR('indg-flauta-mel', 'Flauta nativa melodia', 'flautaNativa', 'melodia', 0, 0.45),
+    PR('indg-pa', 'Flauta de pã', 'flautaPa', 'melodia', 1, 0.4),
+    PR('indg-tambor', 'Tambor xamânico', 'kit', 'ritmo', 0, 0.5, { kit: 'xama' }),
+    PR('indg-maraca', 'Maracá', 'kit', 'ritmo', 0, 0.5, { kit: 'maraca' }),
+    PR('indg-didg', 'Didgeridoo (drone)', 'didg', 'drone', -2, 0.5),
+    PR('indg-coro', 'Canto grave (drone)', 'coroGrave', 'drone', -1, 0.5),
+  ],
+  oriental: [
+    PR('ori-koto', 'Koto dedilhado', 'koto', 'dedilhado', 0, 0.5),
+    PR('ori-koto-casc', 'Koto em cascata', 'koto', 'cascata', 0, 0.4),
+    PR('ori-shaku', 'Shakuhachi', 'shakuhachi', 'lenta', 0, 0.35),
+    PR('ori-sinos', 'Sinos de templo', 'sinosTub', 'gotas', -1, 0.2),
+    PR('ori-pad', 'Pad zen', 'padEspacial', 'acordes', 0, 0.5),
+  ],
+  jazz: [
+    PR('jz-piano', 'Piano de jazz (acordes)', 'epiano', 'acordes', 0, 0.6),
+    PR('jz-baixo', 'Contrabaixo caminhante', 'contrabaixo', 'walking', -1, 0.6),
+    PR('jz-vibra', 'Vibrafone melodia', 'vibrafone', 'melodia', 0, 0.45),
+    PR('jz-sax', 'Saxofone melodia', 'sax', 'melodia', -1, 0.45),
+    PR('jz-trompete', 'Trompete com surdina', 'trompete', 'melodia', 0, 0.4),
+    PR('jz-bateria', 'Escovinha de jazz', 'kit', 'ritmo', 0, 0.5, { kit: 'jazz' }),
+  ],
+  hiphop: [
+    PR('hh-boombap', 'Bateria boom bap', 'kit', 'ritmo', 0, 0.5, { kit: 'boombap' }),
+    PR('hh-lofi', 'Bateria lo-fi', 'kit', 'ritmo', 0, 0.5, { kit: 'lofi' }),
+    PR('hh-trap', 'Bateria trap', 'kit', 'ritmo', 0, 0.5, { kit: 'trap' }),
+    PR('hh-808', 'Baixo 808', 'baixo808', 'baixo', -1, 0.5),
+    PR('hh-epiano', 'Piano elétrico (acordes)', 'epiano', 'acordes', 0, 0.55),
+    PR('hh-piano', 'Piano lo-fi melodia', 'piano', 'melodia', 0, 0.4),
+    PR('hh-guitarra', 'Guitarra limpa dedilhada', 'guitarra', 'dedilhado', 0, 0.5),
+    PR('hh-celesta', 'Celesta sombria', 'celesta', 'ostinato', 0, 0.5),
+  ],
+  blues: [
+    PR('bl-guitarra', 'Guitarra blues (riff)', 'guitarraBlues', 'riff', -1, 0.6),
+    PR('bl-gaita', 'Gaita', 'gaita', 'melodia', 0, 0.45),
+    PR('bl-orgao', 'Órgão (acordes)', 'orgao', 'acordes', 0, 0.5),
+    PR('bl-baixo', 'Baixo caminhante', 'baixoEletrico', 'walking', -1, 0.6),
+    PR('bl-piano', 'Piano blues', 'piano', 'melodia', 0, 0.5),
+    PR('bl-bateria', 'Bateria shuffle', 'kit', 'ritmo', 0, 0.5, { kit: 'shuffle' }),
+  ],
+  gotico: [
+    PR('go-orgao', 'Órgão de igreja', 'orgaoIgreja', 'acordes', 0, 0.5),
+    PR('go-coro', 'Coro sombrio', 'coroGrave', 'acordes', 0, 0.5),
+    PR('go-cravo', 'Cravo (ostinato)', 'cravo', 'ostinato', 0, 0.6),
+    PR('go-pad', 'Pad escuro (drone)', 'padEscuro', 'drone', -1, 0.5),
+    PR('go-sinos', 'Sinos fúnebres', 'sinosTub', 'gotas', -1, 0.2),
+    PR('go-cello', 'Violoncelo lento', 'violoncelo', 'lenta', -1, 0.35),
+    PR('go-celesta', 'Caixinha de música', 'celesta', 'melodia', 1, 0.4),
+  ],
+  orquestra: [
+    PR('or-cordas', 'Cordas (acordes)', 'cordas', 'acordes', 0, 0.5),
+    PR('or-ostinato', 'Cordas ostinato', 'cordas', 'ostinato', 0, 0.6),
+    PR('or-violino', 'Violino solo', 'violino', 'melodia', 0, 0.4),
+    PR('or-cello', 'Violoncelo (baixo)', 'violoncelo', 'baixo', -1, 0.5),
+    PR('or-trompas', 'Trompas', 'trompa', 'acordes', -1, 0.5),
+    PR('or-harpa', 'Harpa (arpejo)', 'harpa', 'arpejo', 0, 0.5),
+    PR('or-pizz', 'Pizzicato', 'pizzicato', 'ostinato', 0, 0.55),
+    PR('or-celesta', 'Celesta', 'celesta', 'gotas', 1, 0.35),
+    PR('or-taiko', 'Taikos e tímpanos', 'kit', 'ritmo', 0, 0.5, { kit: 'taiko' }),
+  ],
+  ambiente: [
+    PR('amb-pad', 'Pad espacial', 'padEspacial', 'acordes', 0, 0.5),
+    PR('amb-synth', 'Sintetizador (arpejo)', 'synth', 'arpejo', 0, 0.6),
+    PR('amb-piano', 'Piano lento', 'piano', 'lenta', 0, 0.35),
+    PR('amb-sinos', 'Sinos / kalimba', 'sinos', 'gotas', 1, 0.35),
+    PR('amb-escuro', 'Drone profundo', 'padEscuro', 'drone', -1, 0.5),
+  ],
+  acustico: [
+    PR('ac-violao', 'Violão dedilhado', 'violao', 'dedilhado', 0, 0.55),
+    PR('ac-violao-ac', 'Violão (acordes)', 'violao', 'acordes', 0, 0.5),
+    PR('ac-piano', 'Piano arpejado', 'piano', 'arpejo', 0, 0.5),
+    PR('ac-cajon', 'Cajón', 'kit', 'ritmo', 0, 0.5, { kit: 'cajon' }),
+    PR('ac-bongo', 'Bongô', 'kit', 'ritmo', 0, 0.5, { kit: 'bongo' }),
+    PR('ac-shaker', 'Chocalho suave', 'kit', 'ritmo', 0, 0.5, { kit: 'shaker' }),
+  ],
+};
+
+export const ALL_PRESETS = Object.entries(LIBRARY).flatMap(([theme, list]) => list.map((p) => ({ ...p, theme })));
+export const presetById = (id) => ALL_PRESETS.find((p) => p.id === id);
+
+export function instName(c) {
+  if (c.inst === 'kit') return KITS[c.kit]?.name || 'Percussão';
+  return INSTRUMENTS[c.inst] || c.inst;
+}
+
+/** Configuração completa de um loop de instrumento a partir de um preset da biblioteca. */
+export function instFromPreset(p, project = {}, seed) {
+  const th = THEMES[p.theme] || THEMES.meditacao;
+  return {
+    name: p.name, theme: p.theme, inst: p.inst, kit: p.kit || null, pat: p.pat,
+    key: project.key ?? 0, bpm: project.bpm ?? th.bpm, bars: p.bars || 4,
+    scale: p.scale || th.scale, oct: p.oct, dens: p.dens,
+    space: p.space ?? th.space, bright: p.bright ?? th.bright, lofi: p.lofi ?? th.lofi, swing: th.swing || 0,
+    seed: seed ?? Math.floor(Math.random() * 1e9),
+  };
+}
+
+export const instLoopSeconds = (c) => Math.round(c.bars * 4 * 60 / c.bpm * SR) / SR;
+
+// ------------------------------------------------------------------ composição
+export function composeInst(c) {
+  const th = THEMES[c.theme] || THEMES.meditacao;
+  const r = rng(c.seed);
+  const beat = 60 / c.bpm, bar = beat * 4, s16 = beat / 4;
+  const L = instLoopSeconds(c);
+  const tStep = (b, s) => b * bar + s * s16 + (s % 2 === 1 ? s16 * (c.swing || 0) * 0.5 : 0);
+  const hum = (a = 0.008) => (r() - 0.5) * 2 * a;
+  const key = 48 + (c.key || 0);
+  const sc = SCALES[c.scale] || SCALES.penta;
+  const prog = th.prog;
+  const chords = Array.from({ length: c.bars }, (_, b) => { const [deg, q] = prog[b % prog.length]; return { root: key + deg, iv: Q[q] || Q.M }; });
+  const octShift = 12 * (c.oct || 0);
+  const notes = [];
+  for (let o = -2; o < 5; o++) for (const iv of sc) notes.push(key + o * 12 + iv);
+  const range = (lo, hi) => notes.filter((n) => n >= lo + octShift && n <= hi + octShift);
+  const ev = [];
+  const add = (t, n, d, vel) => ev.push({ t: t + hum(0.006), n, d, vel: Math.min(1, vel * (0.85 + r() * 0.15)) });
+  const dens = c.dens ?? 0.5;
+  const chordNotes = (ch, lo, hi) => {
+    const out = [];
+    for (let n = lo + octShift; n <= hi + octShift; n++) if (ch.iv.some((i) => ((n - ch.root - i) % 12 + 12) % 12 === 0)) out.push(n);
+    return out;
+  };
+  switch (c.pat) {
+    case 'melodia': case 'lenta': {
+      const pool = range(62, 84);
+      const slow = c.pat === 'lenta';
+      const motif = [];
+      for (let s = 0; s < 16; s++) {
+        const p = slow ? (s % 8 === 0 ? 0.7 : s % 4 === 0 ? 0.25 : 0) : (s % 4 === 0 ? dens * 1.5 : s % 2 === 0 ? dens : dens * 0.35);
+        if (r() < p) motif.push(s);
+      }
+      if (!motif.length) motif.push(0, 8);
+      let idx = Math.floor(pool.length / 2);
+      for (let b = 0; b < c.bars; b++) {
+        if (b % 4 === 3 && r() < 0.5) continue;
+        const steps = b % 2 ? motif.filter(() => r() < 0.85) : motif;
+        steps.forEach((s, k) => {
+          idx = Math.max(0, Math.min(pool.length - 1, idx + Math.round((r() - 0.5) * (slow ? 2.2 : 3))));
+          const nextS = steps[k + 1] ?? 16;
+          const d = Math.min(slow ? 8 : 4, (nextS - s) * 0.25 + (slow ? 1 : 0.2)) * beat;
+          add(tStep(b, s), pool[idx], d, 0.6 + r() * 0.25);
+        });
+      }
+      break;
+    }
+    case 'gotas': {
+      const pool = range(67, 91);
+      const count = Math.max(2, Math.round(c.bars * (0.5 + dens * 3)));
+      for (let k = 0; k < count; k++) {
+        const b = Math.floor(r() * c.bars), s = Math.floor(r() * 8) * 2;
+        add(tStep(b, s), pool[Math.floor(r() * pool.length)], beat * 3, 0.4 + r() * 0.4);
+      }
+      break;
+    }
+    case 'cascata': {
+      const pool = range(60, 86);
+      for (let b = 0; b < c.bars; b++) {
+        if (b % 2 === 1 && r() > 0.35 + dens * 0.6) continue;
+        const start = Math.floor(r() * 8) * 2, len = 4 + Math.floor(r() * 6);
+        let i = pool.length - 1 - Math.floor(r() * 4);
+        for (let k = 0; k < len && start + k < 16; k++) { add(tStep(b, start + k), pool[Math.max(0, i)], beat * 1.5, 0.65 - k * 0.04); i -= 1 + (r() < 0.3 ? 1 : 0); }
+      }
+      break;
+    }
+    case 'arpejo': case 'dedilhado': case 'ostinato': {
+      for (let b = 0; b < c.bars; b++) {
+        const ch = chordNotes(chords[b], 55, 79);
+        if (!ch.length) continue;
+        const pat = c.pat === 'arpejo' ? [0, 1, 2, 3, 2, 1, 0, 2] : c.pat === 'dedilhado' ? [0, 2, 1, 3, 0, 2, 1, 4] : [0, 1, 0, 2, 0, 1, 0, 3];
+        const stepEvery = c.pat === 'ostinato' ? 1 : 2;
+        for (let s = 0, k = 0; s < 16; s += stepEvery, k++) {
+          if (c.pat !== 'ostinato' && dens < 0.45 && s % 4 === 2 && r() < 0.5) continue;
+          const n = ch[pat[k % pat.length] % ch.length];
+          add(tStep(b, s), n, beat * (c.pat === 'ostinato' ? 0.3 : 1.6), (s % 4 === 0 ? 0.7 : 0.5));
+        }
+      }
+      break;
+    }
+    case 'acordes': {
+      const sust = dens < 0.55 || ['cordas', 'trompa', 'coro', 'coroGrave', 'orgaoIgreja', 'padEspacial', 'padEscuro', 'harmonium', 'pad'].includes(c.inst);
+      for (let b = 0; b < c.bars; b++) {
+        const ch = chordNotes(chords[b], 52, 74).slice(0, 5);
+        if (sust) ch.forEach((n, k) => add(b * bar + k * 0.03, n, bar * 1.02, 0.5));
+        else {
+          ch.forEach((n, k) => add(tStep(b, 0) + k * 0.015, n, beat * 2.5, 0.6));
+          if (r() < dens) ch.forEach((n, k) => add(tStep(b, 10) + k * 0.015, n, beat * 1.4, 0.45));
+        }
+      }
+      break;
+    }
+    case 'drone': {
+      const root = key - 12 + octShift + 12;
+      for (let b = 0; b < c.bars; b += 2) { add(b * bar, root, bar * 2.05, 0.55); add(b * bar + 0.05, root + 7, bar * 2.05, 0.4); }
+      break;
+    }
+    case 'baixo': case 'walking': {
+      for (let b = 0; b < c.bars; b++) {
+        const root = chords[b].root - 12 + octShift + 12, next = chords[(b + 1) % c.bars].root - 12 + octShift + 12;
+        if (c.pat === 'walking') {
+          const third = root + chords[b].iv[1];
+          [root, third, root + 7, next + (r() < 0.5 ? 1 : -1)].forEach((n, k) => add(tStep(b, k * 4), n, beat * 0.9, k === 0 ? 0.85 : 0.7));
+        } else {
+          add(tStep(b, 0), root, beat * 2.2, 0.85);
+          if (r() < dens) add(tStep(b, 10), r() < 0.5 ? root : root + 7, beat * 1.2, 0.7);
+          if (r() < dens * 0.6) add(tStep(b, 14), next, beat * 0.4, 0.6);
+        }
+      }
+      break;
+    }
+    case 'riff': {
+      const blues = [0, 3, 5, 6, 7, 10, 12];
+      const base = key - 12 + octShift + 12;
+      const riff = Array.from({ length: 6 }, () => [Math.floor(r() * 8) * 2, blues[Math.floor(r() * blues.length)]]).sort((a, b) => a[0] - b[0]);
+      for (let b = 0; b < c.bars; b++) {
+        const tr = chords[b].root - key;
+        for (const [s, iv] of riff) add(tStep(b, s), base + tr + iv, beat * 0.45, s % 4 === 0 ? 0.8 : 0.6);
+      }
+      break;
+    }
+    case 'ritmo': {
+      const kit = KITS[c.kit] || KITS.lofi;
+      const pat = kit.p[Math.floor(r() * kit.p.length)];
+      for (let b = 0; b < c.bars; b++) {
+        for (const [drum, str] of Object.entries(pat)) {
+          for (let s = 0; s < 16; s++) {
+            let hit = str[s] === 'x';
+            if (!hit && dens > 0.6 && r() < (dens - 0.6) * 0.3) hit = true;
+            if (hit && dens < 0.4 && s % 4 !== 0 && r() < (0.4 - dens)) hit = false;
+            if (!hit) continue;
+            ev.push({ t: tStep(b, s) + hum(0.005), drum, vel: (s % 4 === 0 ? 1 : 0.75) * (0.75 + r() * 0.25) });
+          }
+        }
+      }
+      break;
+    }
+  }
+  if (!ev.length && c.inst !== 'kit') { const pool = range(60, 79); add(0, pool[Math.floor(pool.length / 2)] ?? key + 12, beat * 3, 0.6); }
+  for (const e of ev) e.t = ((e.t % L) + L) % L;
+  return { L, ev };
+}
+
+// ------------------------------------------------------------------ renderização
+export async function renderInst(c) {
+  if (!Tone) throw new Error('Tone.js não carregou');
+  const { L, ev } = composeInst(c);
+  const n = Math.round(L * SR);
+  const tail = Math.min(L * 3, 2 + c.space * 7 + 6);
+  const buf = await Tone.Offline(async () => {
+    const master = new Tone.Gain(0.6);
+    const hp = new Tone.Filter(30, 'highpass');
+    master.connect(hp); hp.toDestination();
+    const rev = new Tone.Reverb({ decay: 1.2 + c.space * 7, preDelay: 0.02, wet: 1 });
+    await rev.ready;
+    const ret = new Tone.Gain(0.1 + c.space * 0.8);
+    rev.connect(ret); ret.connect(master);
+    const dry = new Tone.Gain(1); dry.connect(master); dry.connect(rev);
+    const all = ev.map((e) => ({ ...e, t: e.t + 0.001 })).sort((a, b) => a.t - b.t);
+    if (c.inst === 'kit') {
+      const d = makeDrums(dry);
+      for (const e of all) d(e.drum, e.t, e.vel);
+    } else if (['baixo808'].includes(c.inst) && c.pat === 'baixo') {
+      const b = makeBass('808', dry); let last = -1;
+      for (const e of all) { if (e.t <= last) continue; last = e.t; b(e.n, e.t, e.d, e.vel); }
+    } else {
+      const p = makeInstrument(c.inst, L, dry);
+      for (const e of all) p(e.n, e.t, e.d, e.vel);
+    }
+  }, L + tail, 2, SR);
+  const raw = buf.get();
+  const fold = (ch) => {
+    const d = raw.getChannelData(Math.min(ch, raw.numberOfChannels - 1));
+    const out = d.slice(0, n);
+    for (let i = n; i < d.length; i++) out[(i - n) % n] += d[i];
+    return out;
+  };
+  const l = fold(0), rr = fold(1);
+  postFx([l, rr], { seed: c.seed, fx: { lofi: c.lofi || 0, warmth: 0.15, bright: c.bright ?? 0.6 } }, L);
+  return [l, rr];
+}
+
+// ------------------------------------------------------------------ opções sem internet
+/** Gera variações a partir de um texto ("flauta tranquila") sem usar a internet. */
+export function localOptions(text, project, count = 4) {
+  const t = (text || '').toLowerCase();
+  const STOP = new Set(['quero', 'queria', 'som', 'sons', 'uma', 'umas', 'uns', 'com', 'para', 'que', 'mais', 'tipo', 'algo', 'instrumento', 'gostaria', 'preciso', 'bem', 'muito', 'pouco', 'meu', 'minha', 'faz', 'fazer', 'criar', 'tocando', 'estilo', 'tranquilo', 'tranquila', 'calmo', 'calma', 'suave']);
+  const words = t.normalize('NFD').replace(/[̀-ͯ]/g, '').split(/[^a-z0-9]+/).filter((w) => w.length > 2 && !STOP.has(w));
+  const score = (p) => {
+    const hay = (p.name + ' ' + instName(p) + ' ' + THEMES[p.theme].name + ' ' + PATTERNS[p.pat]).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
+    return words.reduce((s, w) => s + (hay.includes(w) ? 2 : hay.includes(w.slice(0, 4)) ? 1 : 0), 0);
+  };
+  let ranked = ALL_PRESETS.map((p) => [score(p), Math.random(), p]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  if (!ranked[0] || ranked[0][0] === 0) ranked = ranked.sort((a, b) => a[1] - b[1]);
+  const calm = /calm|tranq|suave|lent|dorm|sono|relax|medit|paz/.test(t);
+  const lively = /anim|rapid|energ|dan|agit|forte/.test(t);
+  const out = [];
+  const best = ranked.filter((x) => x[0] === ranked[0][0]).map((x) => x[2]);
+  const pool = best.length >= 2 ? best : ranked.slice(0, 6).map((x) => x[2]);
+  for (let k = 0; k < count; k++) {
+    const p = pool[k % pool.length];
+    const c = instFromPreset(p, project);
+    if (calm) { c.dens = Math.max(0.15, c.dens - 0.2); c.space = Math.min(1, c.space + 0.1); if (c.pat === 'melodia' && k % 2) c.pat = 'lenta'; }
+    if (lively) c.dens = Math.min(0.9, c.dens + 0.2);
+    if (k >= pool.length || pool.length === 1) { c.oct = (c.oct || 0) + [0, 1, -1, 0][k % 4]; c.dens = Math.max(0.15, Math.min(0.9, c.dens + (Math.random() - 0.5) * 0.3)); }
+    c.name = p.name + (k >= pool.length ? ' · variação ' + (k + 1) : '');
+    out.push(c);
+  }
+  return out;
+}

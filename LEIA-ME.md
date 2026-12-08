@@ -93,3 +93,14 @@ vendor/                                    Tone.js e Mediabunny (sem CDN)
 - Vídeos 4K e 60 fps dependem do aparelho; se a codificação falhar, use 1080p/30.
 - No Safari e em celulares, vídeos longos ficam na memória até o download; para horas de vídeo prefira Chrome/Edge no computador.
 - Os GIFs animados precisam de navegador com `ImageDecoder` (Chrome, Edge, Safari recentes); nos demais, usa-se o primeiro quadro.
+
+## Novidades da versão 1.3 (estúdio)
+
+- **Editor estilo estúdio:** painel de sons à esquerda (no celular, abaixo da linha do tempo) com busca e 5 categorias: Ambientes (loops longos), Efeitos (sons pontuais), Instrumentos, Músicas e Assistente. Arraste um item para qualquer faixa (no celular, segure a alça ⠿) ou toque em ＋. ▶ ouve antes, 🎲 gera outra variação.
+- **Tom e andamento do projeto:** os instrumentos entram no tom/BPM do projeto para tudo combinar; o botão "Afinar todos com o projeto" corrige blocos antigos.
+- **Instrumentos por tema:** Meditação, Indiano, Indígena/xamânico, Oriental, Jazz, Hip hop/lo-fi, Blues, Gótico, Orquestra, Ambiente e Acústico (70 frases prontas, 46 instrumentos sintetizados e 12 kits de percussão). Cada bloco pode trocar instrumento, padrão, escala, oitava, densidade, reverb, brilho e lo-fi.
+- **Efeitos pontuais:** 20 sons (tigela, gongo, Om, trovão, pássaro, coruja, whoosh, riser, impacto…). Escolha quantas vezes tocam e o intervalo entre elas.
+- **Assistente de instrumentos:** escreva "quero um som de flauta tranquilo" e receba opções para ouvir e arrastar; "Gerar outras" pede novas. Sem internet, as opções vêm da biblioteca do aparelho.
+- **Novos estilos de música completa:** Indígena, Oriental, Gótico, Orquestra e Trap.
+- **Efeitos de vídeo:** filtros de cor, ajustes, brilho suave, vazamento de luz, flash e zoom na batida, tremor, câmera flutuando, caleidoscópio, espelho, pixelado, separação RGB, VHS, filme antigo, desfoque nas bordas e barras de cinema. Todos fecham o loop.
+- **Telas grandes:** abas no topo, editor em duas colunas, vídeo com prévia ao lado dos controles.

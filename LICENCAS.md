@@ -627,3 +627,72 @@ O script que fez a seleção e a conversão está em `tools/build_samples.py` (c
 
 </details>
 
+
+## Versão 1.6 — mais instrumentos do mundo
+
+- **Gravações reais (CC0)** do Discord SFZ GM Bank (projeto sfzinstruments, https://github.com/sfzinstruments/Discord-SFZ-GM-Bank). Cada instrumento traz no próprio arquivo .sfz a linha de licença CC0:
+  - Sitar e Shehnai: gravados e doados por Dr. Narayan Bhagawan Raikar.
+  - Violão de aço (Martin): Jeff Learman.
+  - Conversão: `tools/build_extra.py` (código próprio).
+- **Síntese própria** (código do projeto, sem arquivos de terceiros):
+  - Instrumentos: tigela do Himalaia, tigela de cristal, dungchen, gyaling, sarangi, sarod, rudra veena, quena, siku/antara, flauta de bambu, steel tongue drum, hang drum, caixinha de música, monocórdio e harpa drone.
+  - Ritmos: manjira, damaru e mridangam.
+  - Efeitos: tigela friccionada, drilbu, damaru, dungchen e pau de chuva.
+
+<details><summary>Arquivos da v1.6 (50)</summary>
+
+| Arquivo no app | Arquivo original | Autor / licença |
+|---|---|---|
+| `samples/rSitar/36.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str01.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/38.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str02.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/40.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str03.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/43.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str05.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/45.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str06.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/47.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str07.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/50.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str09.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/52.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str10.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/55.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str12.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/57.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str13.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/59.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str14.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/62.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str16.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/64.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str17.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/67.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str19.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/69.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str20.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/71.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str21.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/74.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str23.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/76.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str24.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rSitar/79.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/105-Sitar/Str26.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/48.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn01.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/50.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn02.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/52.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn03.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/55.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn05.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/57.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn06.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/59.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn07.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/62.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn09.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/64.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn10.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/67.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn12.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/69.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn13.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/71.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn14.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/74.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn16.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/76.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn17.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/79.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn19.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/81.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn20.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rShehnai/83.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/112-Shanai/Shn21.flac` | Discord SFZ GM Bank (sfzinstruments) — Dr. Narayan Bhagawan Raikar — CC0 1.0 |
+| `samples/rViolao/40.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_040__E2_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/43.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_043__G2_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/46.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_046_Bb2_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/49.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_049_Db3_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/52.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_052__E3_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/55.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_055__G3_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/58.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_058_Bb3_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/61.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_061_Db4_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/64.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_064__E4_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/68.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_068_Ab4_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/71.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_071__B4_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/74.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_074__D5_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/77.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_077__F5_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/80.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_080_Ab5_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+| `samples/rViolao/83.mp3` | `Discord-SFZ-GM-Bank/Discord GM/Melodic/026-Acoustic Guitar (steel)/MartinGM2_083__B5_1.wav` | Discord SFZ GM Bank (sfzinstruments) — Jeff Learman — CC0 1.0 |
+
+</details>
+

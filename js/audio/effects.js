@@ -27,6 +27,11 @@ export const EFFECTS = [
   { id: 'lobo', name: 'Uivo distante', icon: '🐺', group: 'Natureza', dur: 7 },
   { id: 'coracao', name: 'Batida de coração', icon: '❤️', group: 'Corpo', dur: 3 },
   { id: 'respiro', name: 'Respiração', icon: '🫁', group: 'Corpo', dur: 6 },
+  { id: 'tigelaFriccao', name: 'Tigela cantando (friccionada)', icon: '🥣', group: 'Meditação', dur: 12 },
+  { id: 'drilbu', name: 'Drilbu (sino ritual tibetano)', icon: '🔔', group: 'Meditação', dur: 7 },
+  { id: 'damaruFx', name: 'Damaru (rufo ritual)', icon: '🪘', group: 'Meditação', dur: 4 },
+  { id: 'dungchenFx', name: 'Dungchen (trompa tibetana)', icon: '📯', group: 'Meditação', dur: 9 },
+  { id: 'chuvaBastao', name: 'Pau de chuva', icon: '🌧️', group: 'Natureza', dur: 7 },
   // gravações reais (CC0) — ficam em samples/fx/
   ...SAMPLE_FX.map((e) => ({ ...e, name: '🎙️ ' + e.name, group: e.group === 'Meditação' ? 'Meditação (real)' : e.group })),
 ];
@@ -84,6 +89,57 @@ function pluck(out, sr, t0, f, gain, r, damp = 0.996) {
 }
 
 const GEN = {
+  tigelaFriccao(n, sr, r, p, f0) {
+    // baqueta girando na borda: o som cresce devagar e "canta" com batimentos
+    const o = new Float32Array(n); const f = 196 * f0; const len = Math.min(n, Math.round(sr * 10 * p.decay));
+    const parts = [[1, 1], [2.71, 0.35], [5.15, 0.12]]; const ph = parts.map(() => r() * TAU);
+    for (let i = 0; i < len; i++) {
+      const t = i / sr, grow = Math.min(1, t / (3 * p.decay)), fade = Math.min(1, (len - i) / sr / 3);
+      let v = 0; parts.forEach(([k, a], j) => { v += Math.sin(TAU * f * k * t + ph[j]) * a * (1 + 0.35 * Math.sin(TAU * (0.6 + j * 0.4) * t)); });
+      o[i] = v * 0.28 * grow * fade;
+    }
+    const x = noise(n, r), rub = lin(x, 'bp', f * 2.71, 8, sr);
+    for (let i = 0; i < len; i++) o[i] += rub[i] * 0.03 * Math.min(1, i / sr / 2) * Math.min(1, (len - i) / sr / 3);
+    return o;
+  },
+  drilbu(n, sr, r, p, f0) {
+    const o = new Float32Array(n);
+    const parts = [[1, 1, 1], [1.5, 0.4, 0.8], [2.42, 0.6, 0.7], [3.3, 0.3, 0.5], [4.5, 0.2, 0.35], [6.2, 0.1, 0.25]];
+    bell(o, sr, 0.05, 980 * f0, parts, 1.8 * p.decay, 0.3, r);
+    bell(o, sr, 1.1, 980 * f0, parts, 1.4 * p.decay, 0.15, r); // segundo toque do badalo
+    return o;
+  },
+  damaruFx(n, sr, r, p, f0) {
+    const o = new Float32Array(n); const hits = Math.round(14 * p.decay);
+    for (let k = 0; k < hits; k++) {
+      const t0 = 0.05 + k * (0.085 + (k > hits * 0.6 ? 0.03 : 0)), s0 = Math.round(t0 * sr), f = 230 * f0 * (1 + (k % 2) * 0.08), g = 0.5 * (0.7 + r() * 0.3);
+      for (let i = 0; i < sr * 0.15 && s0 + i < n; i++) { const t = i / sr; o[s0 + i] += Math.sin(TAU * f * t * (1 + 0.5 * Math.exp(-t * 60))) * Math.exp(-t * 28) * g + (r() * 2 - 1) * Math.exp(-t * 200) * 0.25 * g; }
+    }
+    return o;
+  },
+  dungchenFx(n, sr, r, p, f0) {
+    const o = new Float32Array(n); const f = 55 * f0; const len = Math.min(n, Math.round(sr * 7 * p.decay));
+    let ph = 0;
+    for (let i = 0; i < len; i++) {
+      const t = i / sr; ph += TAU * f * (1 + 0.006 * Math.sin(TAU * 2.3 * t)) / sr;
+      let v = 0; for (let h = 1; h < 24; h++) v += Math.sin(ph * h) / h * (h < 4 ? 1 : 0.6);
+      o[i] = v * 0.25 * Math.min(1, t / 1.2) * Math.min(1, (len - i) / sr / 1.5) * (1 + 0.2 * Math.sin(TAU * 3 * t));
+    }
+    const a = lin(o, 'bp', 280, 2, sr), b = lin(o, 'lp', 700, 0.7, sr);
+    for (let i = 0; i < n; i++) o[i] = a[i] * 1.4 + b[i];
+    return o;
+  },
+  chuvaBastao(n, sr, r, p) {
+    // milhares de sementes caindo: grãos curtos filtrados, densidade sobe e desce
+    const o = new Float32Array(n); const len = Math.min(n, Math.round(sr * 5.5 * p.decay));
+    const grains = Math.round(2600 * p.decay);
+    for (let k = 0; k < grains; k++) {
+      const u = r(); const t0 = Math.sqrt(u) * len * (0.3 + 0.7 * r()); const s0 = Math.floor(t0);
+      const env0 = Math.sin(Math.PI * s0 / len), g = 0.12 * (0.4 + r()) * env0, f = 2500 + r() * 5000;
+      for (let i = 0; i < sr * 0.006 && s0 + i < n; i++) o[s0 + i] += Math.sin(TAU * f * i / sr) * Math.exp(-i / sr * 900) * g;
+    }
+    return lin(o, 'hp', 1200, 0.7, sr);
+  },
   tigelaFx(n, sr, r, p, f0) { const o = new Float32Array(n); bell(o, sr, 0.05, 220 * f0, [[1, 1, 1], [2.71, 0.5, 0.6], [5.1, 0.25, 0.35], [8.2, 0.1, 0.2]], 3.2 * p.decay, 0.35, r); return o; },
   gongoFx(n, sr, r, p, f0) {
     const o = new Float32Array(n); const parts = [];

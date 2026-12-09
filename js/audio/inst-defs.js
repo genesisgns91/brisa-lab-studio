@@ -48,6 +48,22 @@ export const GEN_INST = {
   baixo808: { name: 'Baixo 808', fam: 'Baixos', type: 'synth', osc: 'sine', env: [0.004, 1.6, 0.3, 0.5], dist: 0.18, vol: 0 },
   baixoEletrico: { name: 'Baixo elétrico', fam: 'Baixos', type: 'synth', osc: [1, 0.55, 0.3, 0.15, 0.08], env: [0.004, 0.7, 0.35, 0.2], lp: 1100, vol: -4 },
   guitarraBlues: { name: 'Guitarra blues', fam: 'Cordas dedilhadas', type: 'pluck', pluck: [0.9, 3000, 0.975, 3600], dist: 0.35, vol: -2 },
+  // ---- v1.6: tibetanos, indianos, andinos e meditativos (síntese)
+  tigelaHimalaia: { name: 'Tigela do Himalaia', fam: 'Tibetanos', type: 'fm', harm: 2.71, mod: 1.1, env: [0.03, 12, 0, 8], menv: [0.02, 5, 0.25, 5], trem: [1.3, 0.35], vol: -6 },
+  tigelaCristal: { name: 'Tigela de cristal', fam: 'Tibetanos', type: 'synth', osc: [1, 0, 0, 0, 0, 0, 0.06], env: [0.6, 8, 0.6, 7], trem: [0.9, 0.3], chorus: 0.4, vol: -10 },
+  dungchen: { name: 'Dungchen (trompa tibetana)', fam: 'Tibetanos', type: 'synth', osc: 'sawtooth', env: [0.9, 1, 0.9, 2.2], lp: 480, formants: [[260, 4, 9], [700, 5, 4]], trem: [2.6, 0.18], vol: -8 },
+  gyaling: { name: 'Gyaling (oboé tibetano)', fam: 'Tibetanos', type: 'synth', osc: [1, 0.9, 0.8, 0.65, 0.5, 0.4, 0.3, 0.2], env: [0.06, 0.3, 0.85, 0.35], lp: 3200, peak: [1250, 6], vib: [6, 0.18], dist: 0.08, vol: -15 },
+  sarangi: { name: 'Sarangi', fam: 'Indianos', type: 'synth', osc: 'sawtooth', env: [0.12, 0.4, 0.85, 0.7], lp: 2600, formants: [[700, 4, 6], [1800, 5, 5]], vib: [5.5, 0.16], chorus: 0.35, vol: -14 },
+  sarod: { name: 'Sarod', fam: 'Indianos', type: 'pluck', pluck: [2.2, 4000, 0.982, 5200], cheby: 0.1, vol: 0 },
+  rudraVeena: { name: 'Rudra veena', fam: 'Indianos', type: 'pluck', pluck: [1.2, 1800, 0.993, 2600], cheby: 0.14, vol: 3 },
+  quena: { name: 'Quena (flauta andina)', fam: 'Andinos', type: 'synth', osc: [1, 0.3, 0.12, 0.05], env: [0.08, 0.3, 0.75, 0.5], breath: [0.03, 1800], vib: [5.5, 0.09], vol: -8 },
+  siku: { name: 'Siku / antara (flauta de pã andina)', fam: 'Andinos', type: 'synth', osc: [1, 0.05, 0.12, 0.02], env: [0.05, 0.35, 0.65, 0.5], breath: [0.045, 1500], vib: [4, 0.04], vol: -8 },
+  flautaBambu: { name: 'Flauta de bambu indígena', fam: 'Indígenas', type: 'synth', osc: [1, 0.15, 0.05], env: [0.2, 0.4, 0.7, 0.9], breath: [0.035, 1200], vib: [3.5, 0.12], vol: -8 },
+  steelTongue: { name: 'Steel tongue drum', fam: 'Meditativos', type: 'fm', harm: 2, mod: 0.6, env: [0.002, 2.6, 0, 1.9], menv: [0.002, 0.15, 0, 0.2], lp: 3000, vol: -4 },
+  hang: { name: 'Hang drum', fam: 'Meditativos', type: 'fm', harm: 2.01, mod: 0.8, env: [0.004, 4, 0, 3], menv: [0.003, 0.5, 0.08, 1], lp: 2500, formants: [[900, 3, 3]], vol: -4 },
+  caixinhaMusica: { name: 'Caixinha de música', fam: 'Meditativos', type: 'fm', harm: 6, mod: 2.5, env: [0.001, 1.3, 0, 0.9], menv: [0.001, 0.1, 0, 0.1], lp: 7000, vol: -9 },
+  monocordio: { name: 'Monocórdio (drone)', fam: 'Meditativos', type: 'synth', osc: [1, 0.7, 0.5, 0.42, 0.36, 0.3, 0.26, 0.22, 0.18, 0.15, 0.12, 0.1], env: [0.6, 2, 0.8, 4], lp: 3600, chorus: 0.5, vol: -16 },
+  harpaDrone: { name: 'Harpa drone', fam: 'Meditativos', type: 'pluck', pluck: [0.7, 3500, 0.996, 4500], chorus: 0.4, vol: 0 },
 };
 
 /** Lista de nomes para menus (inclui os instrumentos clássicos do gerador musical). */

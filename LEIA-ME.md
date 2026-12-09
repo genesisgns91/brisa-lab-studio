@@ -128,3 +128,10 @@ tools/build_samples.py                     script que preparou as gravações
 - No Editor → Instrumentos, o filtro **🎙️ Instrumentos reais** mostra só as gravações. Novos temas **Reggae** e **Clássica**.
 - Na aba Música: estilos novos **Mantra (sinos e taças reais)**, **Jazz acústico**, **Blues**, **Reggae** e **Clássica**. Em qualquer estilo dá para trocar a parte por um instrumento 🎙️ real.
 - Origem e licença de cada arquivo: `LICENCAS.md` (seção Versão 1.5).
+
+## Novidades da versão 1.6 (instrumentos do mundo)
+
+- Gravações reais CC0 novas: **sitar**, **shehnai** e **violão de aço**.
+- Novo tema **Tibetano / budista**: tigela do Himalaia, tigela de cristal, dungchen, gyaling, canto grave e damaru.
+- Indiano: sarangi, sarod, rudra veena, kirtan (manjira + tabla) e mridangam. Indígena/andino: quena, siku/antara, flauta de bambu e tambores cerimoniais. Meditação: steel tongue drum, hang drum, caixinha de música, monocórdio e harpa drone.
+- Efeitos novos: tigela cantando (friccionada), drilbu, damaru, dungchen e pau de chuva.

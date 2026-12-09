@@ -19,6 +19,7 @@ export const THEMES = {
   gotico: { name: 'Gótico / sombrio', icon: '🕯️', scale: 'harmMinor', bpm: 60, prog: [[0, 'm'], [8, 'M'], [5, 'm'], [7, 'M']], space: 0.85, bright: 0.45, lofi: 0 },
   orquestra: { name: 'Orquestra', icon: '🎻', scale: 'minor', bpm: 72, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], space: 0.7, bright: 0.6, lofi: 0 },
   ambiente: { name: 'Ambiente / espacial', icon: '🌌', scale: 'lydian', bpm: 64, prog: [[0, 'maj9'], [2, 'add9'], [0, 'maj9'], [7, 'sus2']], space: 0.9, bright: 0.55, lofi: 0 },
+  tibetano: { name: 'Tibetano / budista', icon: '☸️', scale: 'penta', bpm: 56, prog: [[0, '5'], [0, '5'], [0, 'sus2'], [0, '5']], space: 0.9, bright: 0.5, lofi: 0 },
   reggae: { name: 'Reggae', icon: '🇯🇲', scale: 'major', bpm: 74, swing: 0.2, prog: [[0, 'M'], [5, 'M'], [0, 'M'], [7, 'M']], space: 0.3, bright: 0.6, lofi: 0 },
   classica: { name: 'Clássica', icon: '🎼', scale: 'major', bpm: 68, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], space: 0.6, bright: 0.6, lofi: 0 },
   acustico: { name: 'Acústico', icon: '🪕', scale: 'major', bpm: 78, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], space: 0.35, bright: 0.65, lofi: 0 },
@@ -54,6 +55,10 @@ export const KITS = {
   maosReal: { name: 'Percussão de mão (real)', p: [{ rConga: '..x...x...x..x..', rCongaG: 'x.......x.......', rShaker: 'x.x.x.x.x.x.x.x.' }, { rBongo: 'x.x..x.xx.x..x.x', rBongoG: '....x.......x...', rShaker: 'x.x.x.x.x.x.x.x.' }] },
   cajonReal: { name: 'Cajón (real)', p: [{ rCajon: 'x.......x.x.....', rCajonS: '....x.......x...', rShaker: 'x.x.x.x.x.x.x.x.' }] },
   madeira: { name: 'Tambor de fenda e claves (real)', p: [{ rLog: 'x.....x.....x...', rLogH: '...x.....x....x.', rClaves: 'x..x..x...x.x...' }] },
+  kirtan: { name: 'Kirtan (manjira e tabla)', p: [{ manjira: 'x...x...x...x...', ge: 'x.....x...x.....', na: '..x.x...x...x.xx' }] },
+  mridangam: { name: 'Mridangam', p: [{ mThom: 'x.....x...x.....', mTa: '..x.x..x..x.x.x.' }, { mThom: 'x..x......x.....', mTa: '.x.x.xx.x.x..xx.' }] },
+  damaru: { name: 'Damaru (ritual tibetano)', p: [{ damaru: 'x.......x.......', frame: 'x...............' }, { damaru: 'x...x...x...x...' }] },
+  cerimonial: { name: 'Tambores cerimoniais', p: [{ frame: 'x...x...x...x...', taiko: 'x...............', maraca: '..x...x...x...x.' }, { frame: 'x.x.....x.x.....', taiko: 'x.......x.......' }] },
   tambReal: { name: 'Pandeirola e triângulo (real)', p: [{ rTamb: '....x.......x...', rTriang: 'x.......x.......', rShaker: 'x.x.x.x.x.x.x.x.' }] },
 };
 
@@ -61,6 +66,12 @@ export const KITS = {
 const PR = (id, name, inst, pat, oct = 0, dens = 0.5, o = {}) => ({ id, name, inst, pat, oct, dens, ...o });
 export const LIBRARY = {
   meditacao: [
+    PR('med-steel', 'Steel tongue drum', 'steelTongue', 'gotas', 0, 0.4),
+    PR('med-hang', 'Hang drum', 'hang', 'melodia', 0, 0.35),
+    PR('med-caixinha', 'Caixinha de música', 'caixinhaMusica', 'melodia', 1, 0.4),
+    PR('med-monocordio', 'Monocórdio (drone)', 'monocordio', 'drone', -1, 0.5),
+    PR('med-harpadrone', 'Harpa drone', 'harpaDrone', 'cascata', 0, 0.3),
+    PR('med-tigcristal', 'Tigela de cristal (drone)', 'tigelaCristal', 'drone', 0, 0.5),
     PR('med-r-tacas', '🎙️ Taças de cristal (real)', 'rTacas', 'lenta', 1, 0.25),
     PR('med-r-sinosmao', '🎙️ Sinos de mão (real)', 'rSinosMao', 'gotas', 0, 0.3),
     PR('med-r-sinostub', '🎙️ Sinos tubulares (real)', 'rSinosTub', 'gotas', -1, 0.2),
@@ -80,6 +91,14 @@ export const LIBRARY = {
     PR('med-harpa', 'Harpa em cascata', 'harpa', 'cascata', 0, 0.35),
   ],
   indiano: [
+    PR('ind-r-sitar', '🎙️ Sitar (real)', 'rSitar', 'melodia', 0, 0.45),
+    PR('ind-r-sitar-casc', '🎙️ Sitar em cascata (real)', 'rSitar', 'cascata', 0, 0.4),
+    PR('ind-r-shehnai', '🎙️ Shehnai (real)', 'rShehnai', 'lenta', 0, 0.35),
+    PR('ind-sarangi', 'Sarangi (alap)', 'sarangi', 'lenta', -1, 0.35),
+    PR('ind-sarod', 'Sarod', 'sarod', 'melodia', -1, 0.45),
+    PR('ind-veena', 'Rudra veena (grave)', 'rudraVeena', 'lenta', -1, 0.3),
+    PR('ind-kirtan', 'Kirtan (manjira e tabla)', 'kit', 'ritmo', 0, 0.5, { kit: 'kirtan' }),
+    PR('ind-mridangam', 'Mridangam', 'kit', 'ritmo', 0, 0.5, { kit: 'mridangam' }),
     PR('ind-r-flauta', '🎙️ Flauta alap (real)', 'rFlauta', 'lenta', 0, 0.35),
     PR('ind-r-darbuka', '🎙️ Darbuka (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'darbuka' }),
     PR('ind-bansuri-alap', 'Bansuri alap (lento)', 'bansuri', 'lenta', 0, 0.35),
@@ -92,6 +111,10 @@ export const LIBRARY = {
     PR('ind-tabla', 'Tabla', 'kit', 'ritmo', 0, 0.5, { kit: 'tabla' }),
   ],
   indigena: [
+    PR('indg-quena', 'Quena (flauta andina)', 'quena', 'melodia', 0, 0.4),
+    PR('indg-siku', 'Siku / antara', 'siku', 'melodia', 0, 0.4),
+    PR('indg-bambu', 'Flauta de bambu indígena', 'flautaBambu', 'lenta', 0, 0.35),
+    PR('indg-cerimonial', 'Tambores cerimoniais', 'kit', 'ritmo', 0, 0.5, { kit: 'cerimonial' }),
     PR('indg-r-ocarina', '🎙️ Ocarina (real)', 'rOcarina', 'melodia', 0, 0.4),
     PR('indg-r-frame', '🎙️ Tambor de moldura (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'frameReal' }),
     PR('indg-r-madeira', '🎙️ Tambor de fenda e claves (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'madeira' }),
@@ -191,6 +214,8 @@ export const LIBRARY = {
     PR('amb-escuro', 'Drone profundo', 'padEscuro', 'drone', -1, 0.5),
   ],
   acustico: [
+    PR('ac-r-violao', '🎙️ Violão de aço dedilhado (real)', 'rViolao', 'dedilhado', 0, 0.55),
+    PR('ac-r-violao-ac', '🎙️ Violão de aço (acordes, real)', 'rViolao', 'acordes', 0, 0.5),
     PR('ac-r-guitarra', '🎙️ Guitarra dedilhada (real)', 'rGuitarraJazz', 'dedilhado', 0, 0.55),
     PR('ac-r-marimba', '🎙️ Marimba (real)', 'rMarimba', 'ostinato', 0, 0.5),
     PR('ac-r-cajon', '🎙️ Cajón (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'cajonReal' }),
@@ -205,6 +230,17 @@ export const LIBRARY = {
   ],
 };
 
+LIBRARY.tibetano = [
+  PR('tib-himalaia', 'Tigela do Himalaia', 'tigelaHimalaia', 'gotas', -1, 0.2),
+  PR('tib-cristal', 'Tigela de cristal (drone)', 'tigelaCristal', 'drone', 0, 0.5),
+  PR('tib-r-tacas', '🎙️ Taças de cristal (real)', 'rTacas', 'lenta', 1, 0.25),
+  PR('tib-r-sinos', '🎙️ Sinos de mão (real)', 'rSinosMao', 'gotas', 0, 0.25),
+  PR('tib-dungchen', 'Dungchen (trompa grave)', 'dungchen', 'drone', -2, 0.5),
+  PR('tib-gyaling', 'Gyaling (oboé ritual)', 'gyaling', 'lenta', 0, 0.3),
+  PR('tib-canto', 'Canto grave de monges', 'coroGrave', 'drone', -1, 0.5),
+  PR('tib-damaru', 'Damaru', 'kit', 'ritmo', 0, 0.4, { kit: 'damaru' }),
+  PR('tib-r-frame', '🎙️ Tambor de moldura (real)', 'kit', 'ritmo', 0, 0.3, { kit: 'frameReal' }),
+];
 LIBRARY.reggae = [
   PR('rg-skank', '🎙️ Guitarra skank (real)', 'rGuitarraJazz', 'contratempo', 0, 0.5),
   PR('rg-baixo', '🎙️ Baixo reggae (real)', 'rBaixo', 'baixo', -1, 0.6),
@@ -345,7 +381,7 @@ export function composeInst(c) {
       break;
     }
     case 'acordes': {
-      const sust = dens < 0.55 || ['cordas', 'trompa', 'coro', 'coroGrave', 'orgaoIgreja', 'padEspacial', 'padEscuro', 'harmonium', 'pad', 'rCordas', 'rCello', 'rTrompa', 'rVibArco', 'rTacas', 'rSalterio'].includes(c.inst);
+      const sust = dens < 0.55 || ['cordas', 'trompa', 'coro', 'coroGrave', 'orgaoIgreja', 'padEspacial', 'padEscuro', 'harmonium', 'pad', 'monocordio', 'tigelaCristal', 'dungchen', 'rCordas', 'rCello', 'rTrompa', 'rVibArco', 'rTacas', 'rSalterio'].includes(c.inst);
       for (let b = 0; b < c.bars; b++) {
         const ch = chordNotes(chords[b], 52, 74).slice(0, 5);
         if (sust) ch.forEach((n, k) => add(b * bar + k * 0.03, n, bar * 1.02, 0.5));
@@ -496,4 +532,5 @@ export const DRUM_NAMES = { kick: 'Bumbo', snare: 'Caixa', hat: 'Chimbal', hatf:
   rKick: 'Bumbo (real)', rSnare: 'Caixa (real)', rRim: 'Aro (real)', rHat: 'Chimbal (real)', rHatO: 'Chimbal aberto (real)', rRide: 'Prato (real)',
   rConga: 'Conga (real)', rCongaG: 'Tumbadora (real)', rBongo: 'Bongô agudo (real)', rBongoG: 'Bongô grave (real)', rDarbDum: 'Darbuka dum (real)', rDarbTek: 'Darbuka tek (real)',
   rFrame: 'Tambor de moldura (real)', rFrameM: 'Moldura abafado (real)', rCajon: 'Cajón grave (real)', rCajonS: 'Cajón agudo (real)', rShaker: 'Chocalho (real)',
-  rTamb: 'Pandeirola (real)', rTriang: 'Triângulo (real)', rClaves: 'Claves (real)', rCowbell: 'Cowbell (real)', rWood: 'Bloco de madeira (real)', rLog: 'Tambor de fenda grave (real)', rLogH: 'Tambor de fenda agudo (real)' };
+  rTamb: 'Pandeirola (real)', rTriang: 'Triângulo (real)', rClaves: 'Claves (real)', rCowbell: 'Cowbell (real)', rWood: 'Bloco de madeira (real)', rLog: 'Tambor de fenda grave (real)', rLogH: 'Tambor de fenda agudo (real)',
+  manjira: 'Manjira', damaru: 'Damaru', mThom: 'Mridangam (thom)', mTa: 'Mridangam (ta)' };

@@ -1,4 +1,4 @@
-// Gerado por tools/build_samples.py — amostras reais CC0 (ver LICENCAS.md).
+// Gerado por tools/build_samples.py e tools/build_extra.py — amostras reais CC0 (ver LICENCAS.md).
 export const SAMPLE_INST = {
   rTacas: { name: "Taças de cristal (real)", fam: "Meditação", mode: 'sus', notes: [75, 78, 82, 86] },
   rSinosMao: { name: "Sinos de mão (real)", fam: "Meditação", mode: 'hold', notes: [60, 62, 64, 66, 68, 70, 72, 74, 76, 78, 80, 84, 86, 88, 90, 92, 94, 96] },
@@ -28,6 +28,9 @@ export const SAMPLE_INST = {
   rMarimba: { name: "Marimba (real)", fam: "Percussão afinada", mode: 'hold', notes: [41, 48, 55, 59, 65, 72, 79, 83, 89, 96] },
   rGlock: { name: "Glockenspiel (real)", fam: "Percussão afinada", mode: 'hold', notes: [79, 84, 91, 96, 104, 108] },
   rCravo: { name: "Cravo (real)", fam: "Clássica", mode: 'hold', notes: [36, 40, 44, 48, 52, 56, 60, 64, 68, 72, 76, 80, 84, 88] },
+  rSitar: { name: "Sitar (real)", fam: "Indiano", mode: 'hold', notes: [36, 38, 40, 43, 45, 47, 50, 52, 55, 57, 59, 62, 64, 67, 69, 71, 74, 76, 79] },
+  rShehnai: { name: "Shehnai (real)", fam: "Indiano", mode: 'sus', notes: [48, 50, 52, 55, 57, 59, 62, 64, 67, 69, 71, 74, 76, 79, 81, 83] },
+  rViolao: { name: "Violão de aço (real)", fam: "Acústico", mode: 'hold', notes: [40, 43, 46, 49, 52, 55, 58, 61, 64, 68, 71, 74, 77, 80, 83] },
 };
 export const SAMPLE_FX = [
   { id: 'sGongo', name: "Gongo real", icon: '🔔', group: "Meditação", dur: 14.0, sample: true },

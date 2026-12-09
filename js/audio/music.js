@@ -587,6 +587,10 @@ export function makeDrums(out) {
     timp: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.03, octaves: 0.8, envelope: { attack: 0.004, decay: 2, sustain: 0, release: 0.2 }, volume: -2 }).connect(out), 2.1),
     clap: pool(noise('white', 0.002, 0.12, -6, snapF), 0.15),
     bongo: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.015, octaves: 1, envelope: { attack: 0.001, decay: 0.25, sustain: 0, release: 0.05 }, volume: -8 }).connect(out), 0.3),
+    manjira: pool(() => new Tone.FMSynth({ harmonicity: 3.71, modulationIndex: 14, oscillator: { type: 'sine' }, modulation: { type: 'sine' }, envelope: { attack: 0.001, decay: 1.2, sustain: 0, release: 0.3 }, modulationEnvelope: { attack: 0.001, decay: 0.8, sustain: 0, release: 0.3 }, volume: -22 }).connect(out), 1.3),
+    damaru: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.01, octaves: 0.8, envelope: { attack: 0.001, decay: 0.12, sustain: 0, release: 0.03 }, volume: -8 }).connect(out), 0.16),
+    mThom: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.06, octaves: 1.4, envelope: { attack: 0.002, decay: 0.55, sustain: 0, release: 0.05 }, volume: -4 }).connect(out), 0.6),
+    mTa: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.004, octaves: 0.3, envelope: { attack: 0.001, decay: 0.7, sustain: 0, release: 0.05 }, volume: -12 }).connect(out), 0.75),
   };
   return (drum, t, vel) => {
     try { hit(drum, t, vel); } catch (e) { throw new Error(`bateria ${drum} @${t.toFixed(3)}: ${e.message}`); }
@@ -611,6 +615,10 @@ export function makeDrums(out) {
       case 'timp': P.timp(t, (s) => s.triggerAttack('A1', t, vel)); break;
       case 'clap': P.clap(t, (s) => s.triggerAttack(t, vel)); break;
       case 'bongo': P.bongo(t, (s) => s.triggerAttack(vel > 0.8 ? 'C4' : 'G3', t, vel)); break;
+      case 'manjira': P.manjira(t, (s) => s.triggerAttackRelease(2350, 1, t, vel * 0.8)); break;
+      case 'damaru': P.damaru(t, (s) => s.triggerAttack('A3', t, vel)); P.damaru(t + 0.075, (s) => s.triggerAttack('A3', t + 0.075, vel * 0.8)); break;
+      case 'mThom': P.mThom(t, (s) => s.triggerAttack('A1', t, vel)); break;
+      case 'mTa': P.mTa(t, (s) => s.triggerAttack('E4', t, vel)); break;
     }
   }
 }

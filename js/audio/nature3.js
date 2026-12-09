@@ -65,6 +65,20 @@ export const SOUNDS3 = [
   { id: 'rAmanhecerMinas', rec: 'amanhecerMinas', name: REAL + 'Amanhecer na roça (Minas Gerais)', group: 'Pássaros', icon: '🇧🇷', db: -25 },
   { id: 'rPatosLago', rec: 'patosLago', name: REAL + 'Patos e cisnes no lago', group: 'Pássaros', icon: '🦆', db: -26 },
   { id: 'rSinosKoshi', rec: 'sinosKoshi', name: REAL + 'Sinos de vento (Koshi)', group: 'Sinos', icon: '🎐', db: -26 },
+  // v1.15: mais gravações do radio aporee (Public Domain Mark): mantras, templos, fontes, pardais
+  { id: 'rKirtan', rec: 'kirtan', name: REAL + 'Kirtan Hare Krishna (harmônio e mridanga)', group: 'Mantras e templos', icon: '🕉️', db: -25 },
+  { id: 'rSinosRishikesh', rec: 'sinosRishikesh', name: REAL + 'Sinos de templo em Rishikesh (puja)', group: 'Mantras e templos', icon: '🔔', db: -27 },
+  { id: 'rSinosDelhi', rec: 'sinosDelhi', name: REAL + 'Sinos da prece da noite (Índia)', group: 'Mantras e templos', icon: '🛕', db: -27 },
+  { id: 'rCantoNepal', rec: 'cantoNepal', name: REAL + 'Canto devocional de mulheres (Nepal)', group: 'Mantras e templos', icon: '🪷', db: -26 },
+  { id: 'rMongesJapao', rec: 'mongesJapao', name: REAL + 'Monges budistas cantando sutras (Japão)', group: 'Mantras e templos', icon: '☸️', db: -25 },
+  { id: 'rCantoShitennoji', rec: 'cantoShitennoji', name: REAL + 'Canto em uníssono com sino (templo japonês)', group: 'Mantras e templos', icon: '⛩️', db: -26 },
+  { id: 'rMongesMongolia', rec: 'mongesMongolia', name: REAL + 'Monges cantando em templo antigo (Mongólia)', group: 'Mantras e templos', icon: '📿', db: -25 },
+  { id: 'rDungchen', rec: 'dungchen', name: REAL + 'Trompa tibetana (dungchen) em drone', group: 'Mantras e templos', icon: '📯', db: -27 },
+  { id: 'rTamborMao', rec: 'tamborMao', name: REAL + 'Tambor de mão meditativo (xamânico)', group: 'Mantras e templos', icon: '🥁', db: -26 },
+  { id: 'rOrgaoIgreja', rec: 'orgaoIgreja', name: REAL + 'Órgão de igreja (início da missa)', group: 'Mantras e templos', icon: '⛪', db: -27 },
+  { id: 'rFogueira', rec: 'fogueira', name: REAL + 'Fogueira ao ar livre (anoitecer)', group: 'Fogo', icon: '🏕️', db: -25 },
+  { id: 'rFonteJardim', rec: 'fonteJardim', name: REAL + 'Fonte de jardim (Roma)', group: 'Água', icon: '⛲', db: -24 },
+  { id: 'rPardais', rec: 'pardais', name: REAL + 'Pardais e estorninhos no jardim', group: 'Pássaros', icon: '🐦', db: -26 },
 ].map((s) => ({ ...s, real: true, controls: [amt('Intensidade', 0.6)] }));
 
 /** Geradores: o loop da gravação; "intensidade" baixa abafa e abaixa um pouco (soa mais distante). */
@@ -88,8 +102,8 @@ export const GEN3 = Object.fromEntries(SOUNDS3.map((s) => [s.id, (n, sr, L, r, p
  * antigos) ou passam a usar uma gravação real parecida.
  */
 export const HIDE_SYNTH = ['chuvaFolhasGotas', 'chuvaPoca', 'gotasAgua', 'lagoMarolas', 'bolhas', 'sinosBambu',
-  'avSabia', 'avBemtevi', 'avPardal', 'avRolinha', 'fonteJardim'];
+  'avSabia', 'avBemtevi', 'avRolinha'];
 export const REMAP_TO_REAL = {
   chuvaLeve: 'chuvaTelha', riacho: 'rio', riachoCalmo: 'riachoGluckose', fonteSuave: 'aguaFio',
-  ventoFolhasSuave: 'ventoArbustos', ventoCampo: 'ventoCapim', bambuzal: 'bambuzal', avPatos: 'patosLago', chuvaJanela: 'chuvaJanela',
+  ventoFolhasSuave: 'ventoArbustos', ventoCampo: 'ventoCapim', bambuzal: 'bambuzal', avPatos: 'patosLago', fonteJardim: 'fonteJardim', avPardal: 'pardais', chuvaJanela: 'chuvaJanela',
 };

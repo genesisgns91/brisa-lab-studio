@@ -739,3 +739,25 @@ As gravações do radio aporee foram publicadas pelos próprios autores com a ma
 | `amanhecerMinas.mp3` | Birds in the countryside at dawn, Rio Acima (MG) | Felix Blume | Domínio público (PDM 1.0) | https://archive.org/details/aporee_37000_42398 |
 | `patosLago.mp3` | Ducks and swans @ garden, Almada | Carlos Santos | Domínio público (PDM 1.0) | https://archive.org/details/aporee_39108_44674 |
 | `sinosKoshi.mp3` | Windglockenspiel.Koshi.ogg | Membeth | CC0 | https://commons.wikimedia.org/wiki/File:Windglockenspiel.Koshi.ogg |
+
+## Versão 1.15 — mantras, templos e mais natureza (archive.org / radio aporee)
+
+Todas publicadas pelos próprios autores no radio aporee com a marca **Domínio Público (Public Domain Mark 1.0)**. Recortadas e convertidas para MP3 80 kbps (ffmpeg, passa-altas leve).
+
+| Arquivo | Gravação original | Autor | Origem |
+|---|---|---|---|
+| `kirtan.mp3` | Evening kirtan Hare Krishna, Vaishnava temple, Moscou | Pasha Lens | https://archive.org/details/aporee_71361_83254 |
+| `sinosRishikesh.mp3` | Rishikesh - Trayambakeshwar, Om Shiv Pooja | jfcavro | https://archive.org/details/aporee_56013_64038 |
+| `sinosDelhi.mp3` | Prakrti — evening prayer bells, Nova Délhi | Piotrek Zyla | https://archive.org/details/aporee_51432_58687 |
+| `cantoNepal.mp3` | Chant de femmes, Pashupatinath (Katmandu) | joaquim.cauqueraumont | https://archive.org/details/aporee_30483_35077 |
+| `mongesJapao.mp3` | Buddhist monks chanting, Higashi Honganji (Tóquio) | maciej janasik | https://archive.org/details/aporee_41767_47618 |
+| `cantoShitennoji.mp3` | Shitennoji Temple area - chanting + bell (Osaka) | maciej janasik | https://archive.org/details/aporee_17364_20210 |
+| `mongesMongolia.mp3` | Monks chanting at old temple, Erdene Zuu | gerrit.kalsbeek | https://archive.org/details/aporee_48940_55729 |
+| `dungchen.mp3` | Paul — Dung Chen tocado como didgeridoo (Barcelona) | Jean-François Cavro | https://archive.org/details/aporee_72304_84435 |
+| `tamborMao.mp3` | Hand drum, Michaelkirchplatz (Berlim) | Peter Stets | https://archive.org/details/aporee_66470_76856 |
+| `orgaoIgreja.mp3` | Organ playing at beginning of mass, Châteauroux | Dominic H | https://archive.org/details/aporee_63756_73448 |
+| `fogueira.mp3` | Campfire at dusk, Rolley Lake | speltier | https://archive.org/details/aporee_51228_58465 |
+| `fonteJardim.mp3` | Garden Fountain, Villa Borghese (Roma) | Carlos Santos | https://archive.org/details/aporee_73872_86384 |
+| `pardais.mp3` | Sparrows - Moineaux, jardim em Bruxelas | Flavien Gillié | https://archive.org/details/aporee_66054_77440 |
+
+Observação: são gravações de campo de cerimônias reais. O uso é livre, mas nos títulos e descrições evite dizer que é uma gravação "oficial" do templo ou do grupo.

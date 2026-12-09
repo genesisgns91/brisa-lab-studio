@@ -24,6 +24,7 @@ const NATURE_ROLE = (id) => {
   return 'base'; // chuva, água, vento, fogo, ruídos
 };
 
+const SPOT = new Set(['canto', 'canto2', 'templo', 'trompa', 'orgao', 'om', 'gongo']);
 // palavras → sons (a primeira regra que casar vence para cada família)
 const NATURE_RULES = [
   [/chuva (muito )?(leve|fina|suave|espacad)|garoa|chuvisco/, 'rChuvaTelha', 'chuva'],
@@ -38,20 +39,36 @@ const NATURE_RULES = [
   [/brisa|(?<!sinos? d[eo]s? |mensageiros? d[eo]s? )vento/, 'rVento', 'vento'],
   [/agua corrente|\brio\b|correnteza|cachoeira|cascata/, 'rRio', 'agua'],
   [/riacho|corrego|lago/, 'rRiacho', 'agua'],
+  [/fonte de jardim|chafariz|fonte (grande|de pedra)/, 'rFonteJardim', 'agua'],
   [/fonte|fio de agua|gotas|caverna/, 'rAguaFio', 'agua'],
   [/ondas|\bmar\b|oceano|praia/, 'rOndas', 'mar'],
-  [/lareira|fogueira|fogo|brasas|vela/, 'rLareira', 'fogo'],
+  [/fogueira|fogo de chao|acampamento/, 'rFogueira', 'fogo'],
+  [/lareira|fogo|brasas|vela/, 'rLareira', 'fogo'],
   [/coruja/, 'corujas', 'coruja'],
   [/floresta|mata\b/, 'rFloresta', 'floresta'],
   [/patos?\b|cisnes?/, 'rPatosLago', 'patos'],
   [/roca|fazenda|interior|minas gerais|sitio|bem-te-vi|bem te vi/, 'rAmanhecerMinas', 'aves'],
-  [/passaro|\baves\b|passarinho|sabia|rouxinol|amanhecer|bem-te-vi|pardal/, 'rPassarosFloresta', 'aves'],
+  [/pardal|pardais|estorninho/, 'rPardais', 'aves'],
+  [/passaro|\baves\b|passarinho|sabia|rouxinol|amanhecer|bem-te-vi/, 'rPassarosFloresta', 'aves'],
   [/noite de verao|noite/, 'rNoiteVerao', 'grilos'],
   [/grilo/, 'rGrilos', 'grilos'],
   [/cigarra/, 'cigarras', 'cigarras'],
   [/sapo|\bras?\b|perereca/, 'rRa', 'sapos'],
   [/baleia/, 'baleias', 'baleia'],
   [/sinos? dos ventos|sinos de vento|mensageiro dos ventos/, 'rSinosKoshi', 'sinosv'],
+  // cantos, templos e rituais (gravações reais): entram como camadas que vão e voltam
+  [/kirtan|hare krishna|bhajan|mantras? hindu|canto devocional indiano/, 'rKirtan', 'canto'],
+  [/monges? (budista|japon|zen)|sutras?|canto budista|canto zen/, 'rMongesJapao', 'canto'],
+  [/mongol|canto gutural|monges? tibetan|monges?\b|canto tibetano/, 'rMongesMongolia', 'canto'],
+  [/canto em unissono|templo japones/, 'rCantoShitennoji', 'canto'],
+  [/canto de mulheres|vozes femininas|nepal/, 'rCantoNepal', 'canto2'],
+  [/sinos? de templo|templo hindu|puja|aarti|rishikesh/, 'rSinosRishikesh', 'templo'],
+  [/sinos? (da|de) (prece|oracao)/, 'rSinosDelhi', 'templo'],
+  [/trompa tibetana|dungchen|trompa/, 'rDungchen', 'trompa'],
+  [/tambor (xamanico|de mao|meditativo|ritual)|xamanic|xama\b|tambores/, 'rTamborMao', 'tambor'],
+  [/orgao( de igreja)?|igreja|missa/, 'rOrgaoIgreja', 'orgao'],
+  [/mantra om|\bom\b|aum/, 'om', 'om'],
+  [/gongo|gong\b/, 'gongo', 'gongo'],
   [/ruido marrom/, 'marrom', 'ruido'],
   [/ruido rosa/, 'rosa', 'ruido'],
   [/ruido branco/, 'branco', 'ruido'],
@@ -84,7 +101,7 @@ const INST_RULES = [
   [/coro|vozes|voz angelical/, 'coro', 'pad', 'coro'],
   [/didgeridoo/, 'didg', 'pad', 'didg'],
   [/sinos tubulares/, 'rSinosTub', 'bowl', 'sinostub'],
-  [/\bsinos\b(?! (dos|de) vento| tubulares)/, 'sinos', 'soft', 'sinos'],
+  [/\bsinos\b(?! (dos|de) vento| tubulares| de templo| da prece| de oracao)/, 'sinos', 'soft', 'sinos'],
   [/harmonio/, 'harmonium', 'pad', 'harmonio'],
   [/tanpura/, 'tanpura', 'pad', 'tanpura'],
   [/textura|atmosfer|etere|pad\b|espacial/, 'padEspacial', 'pad', 'pad'],
@@ -164,8 +181,11 @@ export function parseLocal(text) {
     const rest = t.slice(m.index + m[0].length, m.index + m[0].length + 50);
     const cut = rest.search(/[,.;:]| e | com /);
     const near = cut >= 0 ? rest.slice(0, cut) : rest;
-    b.natureza.push({ id, distante: /distante|longe|ao fundo|baixinho|abafad/.test(near), generico: f === 'aves' });
+    b.natureza.push({ id, distante: /distante|longe|ao fundo|baixinho|abafad/.test(near), generico: id === 'rPassarosFloresta', _at: m.index + (SPOT.has(f) ? 1e4 : 0) });
   }
+  // a ordem em que a pessoa citou vale: o primeiro som citado vira a camada principal
+  // (cantos, sinos, órgão e gongo não viram fundo contínuo: entram e saem)
+  b.natureza.sort((x, y) => x._at - y._at).forEach((n) => delete n._at);
   // instrumentos
   const ifam = new Set();
   for (const [re, inst, role, f] of INST_RULES) {
@@ -347,7 +367,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
     }
   }
   // 3) natureza
-  const nat = (brief.natureza || []).filter((n) => SOUND_IDS.has(n.id)).slice(0, 6);
+  const nat = (brief.natureza || []).filter((n) => SOUND_IDS.has(n.id)).slice(0, 8);
   const baseNat = nat.filter((n) => NATURE_ROLE(n.id) === 'base');
   const otherNat = nat.filter((n) => NATURE_ROLE(n.id) !== 'base');
   baseNat.forEach((n, i) => {

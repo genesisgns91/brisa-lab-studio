@@ -910,7 +910,7 @@ for (const s of SOUNDS) {
 export const visibleSounds = () => SOUNDS.filter((s) => !s.hidden);
 
 /** Ordem dos grupos na interface. */
-export const SOUND_GROUPS = ['Chuva', 'Água', 'Vento', 'Fogo', 'Pássaros', 'Sapos e rãs', 'Insetos', 'Animais', 'Sinos', 'Meditação', 'Frequências', 'Ruídos', 'Foco', 'Viagem e cidade'];
+export const SOUND_GROUPS = ['Chuva', 'Água', 'Vento', 'Fogo', 'Pássaros', 'Sapos e rãs', 'Insetos', 'Animais', 'Sinos', 'Mantras e templos', 'Meditação', 'Frequências', 'Ruídos', 'Foco', 'Viagem e cidade'];
 SOUNDS.sort((a, b) => SOUND_GROUPS.indexOf(a.group) - SOUND_GROUPS.indexOf(b.group) || (b.real ? 1 : 0) - (a.real ? 1 : 0));
 
 /** Ajustes que todo som tem (aplicados depois da geração, mantendo o loop circular). */

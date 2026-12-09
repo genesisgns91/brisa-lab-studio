@@ -700,3 +700,9 @@ main, .tab, .card, .studio, .sttop, .stinsp, .vright, .vpanel { min-width: 0; ma
 @media (max-width: 380px) { .projbtn { max-width: 140px; } .projbtn span { display: none; } }
 @media (max-width: 480px) { .brand em { display: none; } }
 @media (max-width: 400px) { .top .bname { display: none; } .hbtns { margin-left: 8px; } }
+
+/* v1.14: botão flutuante para parar qualquer prévia */
+.stopPrev { position: fixed; left: 50%; bottom: calc(200px + var(--safe-b)); transform: translate(-50%, 16px); z-index: 70; display: inline-flex; align-items: center; gap: 6px; padding: 10px 18px; border: 0; border-radius: 999px; background: #ffe3e3; color: #5a1010; font: 600 15px/1 inherit; font-family: inherit; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.45); opacity: 0; pointer-events: none; transition: 0.2s; cursor: pointer; }
+.stopPrev.show { opacity: 1; pointer-events: auto; transform: translate(-50%, 0); }
+.stopPrev:hover { background: #ffd0d0; }
+@media (min-width: 900px) { .stopPrev { bottom: calc(150px + var(--safe-b)); } }

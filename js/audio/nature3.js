@@ -58,6 +58,13 @@ export const SOUNDS3 = [
   { id: 'rNoiteVerao', rec: 'noiteVerao', name: REAL + 'Noite de verão (grilos)', group: 'Insetos', icon: '🌙', db: -26 },
   { id: 'rRa', rec: 'ra', name: REAL + 'Rã coaxando', group: 'Sapos e rãs', icon: '🐸', db: -26 },
   { id: 'rLareira', rec: 'lareiraInchadney', name: REAL + 'Lareira crepitando', group: 'Fogo', icon: '🔥', db: -24 },
+  // v1.14: radio aporee (archive.org, Public Domain Mark) e Wikimedia Commons (CC0)
+  { id: 'rBambuzal', rec: 'bambuzal', name: REAL + 'Bambuzal ao vento', group: 'Vento', icon: '🎋', db: -25 },
+  { id: 'rBambuRangendo', rec: 'bambuRangendo', name: REAL + 'Bambus rangendo ao vento', group: 'Vento', icon: '🎍', db: -26 },
+  { id: 'rVentoCapim', rec: 'ventoCapim', name: REAL + 'Vento no capim (campo aberto)', group: 'Vento', icon: '🌾', db: -25 },
+  { id: 'rAmanhecerMinas', rec: 'amanhecerMinas', name: REAL + 'Amanhecer na roça (Minas Gerais)', group: 'Pássaros', icon: '🇧🇷', db: -25 },
+  { id: 'rPatosLago', rec: 'patosLago', name: REAL + 'Patos e cisnes no lago', group: 'Pássaros', icon: '🦆', db: -26 },
+  { id: 'rSinosKoshi', rec: 'sinosKoshi', name: REAL + 'Sinos de vento (Koshi)', group: 'Sinos', icon: '🎐', db: -26 },
 ].map((s) => ({ ...s, real: true, controls: [amt('Intensidade', 0.6)] }));
 
 /** Geradores: o loop da gravação; "intensidade" baixa abafa e abaixa um pouco (soa mais distante). */
@@ -80,9 +87,9 @@ export const GEN3 = Object.fromEntries(SOUNDS3.map((s) => [s.id, (n, sr, L, r, p
  * Sons sintéticos que não ficaram naturais: saem das listas (continuam funcionando em projetos
  * antigos) ou passam a usar uma gravação real parecida.
  */
-export const HIDE_SYNTH = ['chuvaFolhasGotas', 'chuvaPoca', 'gotasAgua', 'lagoMarolas', 'bolhas', 'bambuzal', 'sinosBambu',
-  'avSabia', 'avBemtevi', 'avPardal', 'avRolinha', 'avPatos', 'fonteJardim'];
+export const HIDE_SYNTH = ['chuvaFolhasGotas', 'chuvaPoca', 'gotasAgua', 'lagoMarolas', 'bolhas', 'sinosBambu',
+  'avSabia', 'avBemtevi', 'avPardal', 'avRolinha', 'fonteJardim'];
 export const REMAP_TO_REAL = {
   chuvaLeve: 'chuvaTelha', riacho: 'rio', riachoCalmo: 'riachoGluckose', fonteSuave: 'aguaFio',
-  ventoFolhasSuave: 'ventoArbustos', ventoCampo: 'ventoFelix', chuvaJanela: 'chuvaJanela',
+  ventoFolhasSuave: 'ventoArbustos', ventoCampo: 'ventoCapim', bambuzal: 'bambuzal', avPatos: 'patosLago', chuvaJanela: 'chuvaJanela',
 };

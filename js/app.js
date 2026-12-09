@@ -147,6 +147,7 @@ async function togglePlay() {
     if (engine.playing) { engine.stop(); }
     else {
       if (timeline.playing) tlStop();
+      stopPreviews();
       $('#play').classList.add('loading');
       await engine.play(state);
       if (state.timer) engine.setTimer(state.timer);
@@ -672,6 +673,7 @@ async function tlPlay(from = playhead) {
   const tl = tlState();
   if (!tl.clips.length) { toast('Adicione sons ou músicas na linha do tempo primeiro.'); return; }
   if (engine.playing) engine.stop(0.3);
+  stopPreviews();
   const btn = $('#tlPlay'); btn?.classList.add('loading');
   setBusy(true);
   try {
@@ -785,7 +787,7 @@ function editDock(tl) {
       h('div', { class: 'cbname' }, h('i', { class: 'dot' }), h('b', {}, clipName(c)), h('small', {}, `${fmtTime(c.start)}–${fmtTime(clipEnd(c))}`)),
       h('div', { class: 'cbtools' },
         tool('🎛', 'Efeitos', () => openFxSheet(c), { on: fxOn(c.fx), cls: 'accent', title: 'Editar os efeitos deste som' }),
-        tool('🎧', 'Ouvir', () => timeline.audition(c), { title: 'Ouvir só este bloco' }),
+        tool('🎧', 'Ouvir', () => auditionToggle(c), { title: 'Ouvir só este bloco (toque de novo ou Esc para parar)' }),
         tool('⧉', 'Duplicar', () => duplicateClip(c), { title: 'Duplicar (Ctrl+D)' }),
         tool(c.mute ? '🔈' : '🔇', c.mute ? 'Ativar' : 'Silenciar', () => { c.mute = !c.mute; tlChanged(); replaySoon(100); }, { on: c.mute, title: 'Silenciar este bloco (M)' }),
         tool('🗑', 'Apagar', () => deleteClip(c), { cls: 'danger', title: 'Apagar (Delete)' }),
@@ -1261,7 +1263,8 @@ function libItem(it) {
 }
 
 async function audition(btn, clip) {
-  if (auditionBtn === btn) { timeline.stopAudition(); btn.textContent = '▶'; auditionBtn = null; return; }
+  if (auditionBtn === btn) { stopPreviews(); return; }
+  if (worldAudio && !worldAudio.paused) worldAudio.pause();
   if (auditionBtn) auditionBtn.textContent = '▶';
   auditionBtn = btn; btn.textContent = '…'; setBusy(true);
   try {
@@ -1274,6 +1277,27 @@ async function audition(btn, clip) {
   } catch (e) { console.error(e); toast('Não consegui gerar a prévia: ' + e.message); btn.textContent = '▶'; auditionBtn = null; }
   setBusy(false);
 }
+
+// ---------- Parar qualquer prévia (v1.14): botão flutuante + tecla Esc ----------
+let worldPlayBtn = null;
+const stopPill = h('button', { id: 'stopPrev', class: 'stopPrev', type: 'button', title: 'Parar a prévia (Esc)', 'aria-label': 'Parar a prévia', onclick: () => stopPreviews() }, '⏹ Parar prévia');
+document.body.append(stopPill);
+function previewActive() { return timeline.auditioning || !!(worldAudio && !worldAudio.paused); }
+function updateStopPill() { stopPill.classList.toggle('show', previewActive()); }
+function stopPreviews() {
+  timeline.stopAudition();
+  if (worldAudio && !worldAudio.paused) worldAudio.pause();
+  if (worldPlayBtn) worldPlayBtn.textContent = '▶';
+  if (auditionBtn) { auditionBtn.textContent = '▶'; auditionBtn = null; }
+  setBusy(false);
+  updateStopPill();
+}
+timeline.onAud = () => setTimeout(updateStopPill, 0);
+window.addEventListener('keydown', (e) => {
+  if (e.key === 'Escape' && previewActive()) { e.preventDefault(); e.stopImmediatePropagation(); stopPreviews(); }
+}, true);
+/** Ouvir um bloco; se já houver prévia tocando, o mesmo botão para. */
+function auditionToggle(c) { if (previewActive()) { stopPreviews(); return; } timeline.audition(c).catch((e) => toast('Não consegui gerar a prévia: ' + e.message)); }
 
 function addFromLib(make) {
   const tl = tlState();
@@ -1386,10 +1410,11 @@ function worldRow(it, redraw) {
   }
   const mb = it.size ? (it.size / 1048576).toFixed(1) + ' MB' : '';
   const play = h('button', { class: 'icon-btn lbtn', type: 'button', title: 'Ouvir', 'aria-label': 'Ouvir ' + it.name, onclick: () => {
-    if (worldAudio && worldAudio.dataset.t === it.title && !worldAudio.paused) { worldAudio.pause(); play.textContent = '▶'; return; }
-    if (worldAudio) worldAudio.pause();
-    worldAudio = new Audio(it.mp3 || it.url); worldAudio.dataset.t = it.title;
-    worldAudio.onended = () => { play.textContent = '▶'; };
+    if (worldAudio && worldAudio.dataset.t === it.title && !worldAudio.paused) { stopPreviews(); return; }
+    stopPreviews();
+    worldAudio = new Audio(it.mp3 || it.url); worldAudio.dataset.t = it.title; worldPlayBtn = play;
+    worldAudio.onended = worldAudio.onpause = () => { play.textContent = '▶'; updateStopPill(); };
+    worldAudio.onplay = updateStopPill;
     worldAudio.play().then(() => { play.textContent = '■'; }).catch((e) => toast('Não consegui tocar: ' + e.message));
   } }, '▶');
   const add = h('button', { class: 'icon-btn lbtn', type: 'button', title: 'Salvar nos meus áudios', 'aria-label': 'Salvar ' + it.name, onclick: async () => {
@@ -1562,7 +1587,7 @@ function openRoll(c) {
         : 'Toque numa casa vazia para criar uma nota; toque numa nota para apagar. Linhas claras são notas da escala (as mais fortes são a tônica).'),
       h('div', { class: 'row' },
         isKit ? null : chips([1, 2, 4, 8, 16].map((v) => ({ v, t: { 1: '1/16', 2: '1/8', 4: '1/4', 8: '1/2', 16: '1 compasso' }[v] })), rollLen, (v) => { rollLen = v; modal.querySelectorAll('.lenchips .chip').forEach((b, i) => b.classList.toggle('on', [1, 2, 4, 8, 16][i] === v)); }, 'small lenchips'),
-        h('button', { class: 'btn', type: 'button', onclick: () => timeline.audition(c) }, '▶ Ouvir'),
+        h('button', { class: 'btn', type: 'button', onclick: () => auditionToggle(c) }, '▶ Ouvir / ⏹'),
         h('button', { class: 'btn ghost', type: 'button', onclick: () => { k.notes = []; draw(); changed(); } }, 'Limpar'),
         h('button', { class: 'btn ghost', type: 'button', onclick: () => { delete k.notes; save(); close(); toast('Voltou para a composição automática'); } }, 'Voltar ao automático')),
       h('div', { class: 'rollwrap' }, labels, h('div', { class: 'rollscroll' }, grid))));
@@ -1940,7 +1965,7 @@ function clipEl(c, trackIdx) {
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
-  el.addEventListener('dblclick', () => timeline.audition(c));
+  el.addEventListener('dblclick', () => auditionToggle(c));
   return el;
 }
 const fmtPrecise = (s) => { const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); };
@@ -2001,7 +2026,7 @@ function fxTab(c, ch) {
       h('div', { class: 'grid2' }, g.items.map((k) => slider(k.label, fx[k.key], k.min, k.max, k.step, (v) => { set(k.key, v); ch(); }, FXFMT[k.fmt]))))),
     toggle('⏪ Tocar ao contrário (reverso)', !!fx.reverse, (v) => { set('reverse', v); ch(true); }),
     h('div', { class: 'row' },
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => timeline.audition(c) }, '🎧 Ouvir com efeitos'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => auditionToggle(c) }, '🎧 Ouvir com efeitos'),
       fxOn(c.fx) ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { c.fx = fx.pan ? { pan: fx.pan } : null; ch(true); } }, '↺ Tirar os efeitos') : null),
   ];
 }

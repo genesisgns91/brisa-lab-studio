@@ -725,3 +725,17 @@ Arquivos em `samples/nat/` (MP3 estéreo 80 kbps, trecho da gravação original;
 | `aguaFio.mp3` | [water trickling](https://freesound.org/s/381202/) | kaydinhamby | CC0 | github.com/EternityForest/Free-SFX (`Freesound/Nature`) |
 
 Sons sintéticos que não soaram naturais (gotas, poça, marolas, bolhas, bambuzal, sinos de bambu, sabiá, bem-te-vi, pardais, rolinha, patos, fonte de jardim) saíram das listas; os que tinham equivalente real (chuva leve, riacho, riacho calmo, fonte suave, vento nas folhas, vento no capim, chuva na janela) agora tocam a gravação real.
+
+## Versão 1.14 — mais gravações reais (archive.org / radio aporee e Wikimedia Commons)
+
+Arquivos em `samples/nat/`, recortados e convertidos para MP3 80 kbps (ffmpeg; filtro passa-altas leve em alguns).
+As gravações do radio aporee foram publicadas pelos próprios autores com a marca **Domínio Público (Public Domain Mark 1.0)**, sem nenhuma restrição de uso.
+
+| Arquivo | Gravação original | Autor | Licença | Origem |
+|---|---|---|---|---|
+| `bambuzal.mp3` | Wind on bambou leaves [Landrellec] | Yponomeutaneko | Domínio público (PDM 1.0) | https://archive.org/details/aporee_44996_51126 |
+| `bambuRangendo.mp3` | Bamboo canes in a light wind (contact mic) | Peter Cusack | Domínio público (PDM 1.0) | https://archive.org/details/aporee_38840_44366 |
+| `ventoCapim.mp3` | Wind blowing in the countryside, Tall Grass Prairie | Felix Blume | Domínio público (PDM 1.0) | https://archive.org/details/aporee_38613_44126 |
+| `amanhecerMinas.mp3` | Birds in the countryside at dawn, Rio Acima (MG) | Felix Blume | Domínio público (PDM 1.0) | https://archive.org/details/aporee_37000_42398 |
+| `patosLago.mp3` | Ducks and swans @ garden, Almada | Carlos Santos | Domínio público (PDM 1.0) | https://archive.org/details/aporee_39108_44674 |
+| `sinosKoshi.mp3` | Windglockenspiel.Koshi.ogg | Membeth | CC0 | https://commons.wikimedia.org/wiki/File:Windglockenspiel.Koshi.ogg |

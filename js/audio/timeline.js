@@ -401,7 +401,9 @@ export class Timeline {
     const ctx = this.engine.ensureCtx();
     await ctx.resume();
     const token = (this.audTok = {});
-    const [a, b] = await this.data(c);
+    this.onAud?.(true);
+    let a, b;
+    try { [a, b] = await this.data(c); } catch (e) { if (this.audTok === token) { this.audTok = null; this.onAud?.(false); } throw e; }
     if (this.audTok !== token) return;
     const buf = ctx.createBuffer(2, a.length, SR);
     buf.copyToChannel(a, 0); buf.copyToChannel(b, 1);
@@ -412,9 +414,10 @@ export class Timeline {
     g.gain.setValueAtTime(0.8, now + Math.max(0, dur - 0.6)); g.gain.linearRampToValueAtTime(0, now + dur);
     src.start(now); src.stop(now + dur);
     this.aud = src;
-    return new Promise((res) => { src.onended = () => { if (this.aud === src) this.aud = null; res(); }; });
+    return new Promise((res) => { src.onended = () => { if (this.aud === src) { this.aud = null; this.audTok = null; this.onAud?.(false); } res(); }; });
   }
-  stopAudition() { this.audTok = null; try { this.aud?.stop(); } catch {} this.aud = null; }
+  get auditioning() { return !!(this.audTok || this.aud); }
+  stopAudition() { const was = this.auditioning; this.audTok = null; try { this.aud?.stop(); } catch {} this.aud = null; if (was) this.onAud?.(false); }
 
   /** Entrada da faixa com a automação agendada (volume, filtro, reverb). */
   trackIn(tr, ctx, from, t0) {

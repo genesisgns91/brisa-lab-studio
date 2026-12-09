@@ -200,3 +200,8 @@ tools/build_samples.py                     script que preparou as gravações
 - Geração em paralelo: sons de natureza nos workers ao mesmo tempo que os instrumentos (Tone.js em fila única); texturas iguais são geradas uma vez só.
 - 16 gravações reais CC0/domínio público em samples/nat (js/audio/nature3.js): o app monta loops circulares com trechos de pontos diferentes da gravação e crossfades longos. Sons sintéticos ruins foram escondidos (continuam tocando em projetos antigos) ou trocados pela gravação equivalente. Cache de renderização mudou para 'r2|'.
 - O Compositor agora usa as gravações reais.
+
+## Versão 1.14 (parar prévias e mais gravações reais)
+- Botão flutuante **⏹ Parar prévia** aparece sempre que um som está sendo ouvido (biblioteca, bloco selecionado, efeitos, Sons do mundo), inclusive enquanto ainda está gerando. A tecla **Esc** também para (o primeiro Esc para o som; o segundo fecha a janela aberta). O botão 🎧 Ouvir do bloco funciona como liga/desliga, e tocar a mistura ou a linha do tempo para a prévia.
+- 6 gravações reais novas (archive.org / radio aporee em domínio público e Wikimedia Commons CC0): bambuzal ao vento, bambus rangendo, vento no capim, amanhecer na roça em Minas Gerais, patos e cisnes no lago, sinos de vento Koshi. "Bambuzal", "Patos no lago" e "Vento no capim" antigos agora tocam essas gravações. O Compositor reconhece bambu, capim, patos, roça/bem-te-vi e sinos de vento.
+- Rede do ambiente: commons.wikimedia.org, upload.wikimedia.org e alguns servidores do archive.org liberados em 09/12/2026. O archive.org entrega cada item por um servidor próprio (campo `server` em archive.org/metadata/<id>); baixar direto de https://<server><dir>/<arquivo>.

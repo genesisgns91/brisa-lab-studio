@@ -551,3 +551,38 @@ kbd { background: rgba(255, 255, 255, 0.1); border: 1px solid var(--line); borde
   .preview[data-aspect="1:1"] { max-height: 34vh; }
 }
 .vtransport > * { white-space: nowrap; }
+
+/* ===== v1.8.1: celular sem rolagem lateral ===== */
+html, body { max-width: 100%; overflow-x: clip; }
+main, .tab, .card, .studio, .sttop, .stinsp, .vright, .vpanel { min-width: 0; max-width: 100%; }
+@media (max-width: 999px) {
+  .top { position: sticky; }
+  .top .brand { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .busy { position: absolute; right: 12px; top: calc(100% + 6px); padding: 4px 10px; border-radius: 999px; background: rgba(15, 21, 36, 0.92); border: 1px solid var(--line); pointer-events: none; z-index: 12; }
+}
+@media (max-width: 380px) {
+  .top { padding-left: 12px; padding-right: 12px; }
+  .brand { font-size: 17px; }
+  .hbtns { margin-left: 6px; }
+  .hbtns .icon-btn { width: 30px; height: 30px; }
+  .vtransport { flex-wrap: wrap; }
+  .vtransport .grow { display: none; }
+  .srcchip { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+  main { padding-left: 10px; padding-right: 10px; }
+}
+@media (max-width: 700px) {
+  /* nada escondido para o lado: listas viram grade */
+  .presets { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); overflow: visible; scroll-snap-type: none; }
+  .preset, .preset.niche { width: auto; min-width: 0; }
+  .medialib { flex-wrap: wrap; overflow: visible; }
+  .tbarcard { position: static; }
+  .tbar { flex-wrap: wrap; overflow: visible; gap: 6px; }
+  .tgroup { flex: 1 1 auto; }
+  .tgbody { flex-wrap: wrap; }
+  .tool { min-width: 42px; flex: 1 0 auto; }
+  .tsend { flex-basis: 100%; }
+  .tsend .btn.primary { width: 100%; }
+  .vcats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); overflow: visible; }
+  .vcat { min-width: 0; }
+  .vcat small { font-size: 10.5px; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+}

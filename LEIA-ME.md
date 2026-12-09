@@ -140,3 +140,11 @@ tools/build_samples.py                     script que preparou as gravações
 
 - Nova aba **🌍 Sons do mundo** no Editor: busca gravações reais no **Wikimedia Commons** direto do navegador, sem conta e sem download manual. Há atalhos para tigela tibetana, tingsha, damaru, dungchen, tabla, sitar, harmônio, santoor, sarangi, mridangam, flauta nativa, quena, siku, didgeridoo, handpan, steel tongue drum, sinos de vento, pau de chuva, ocean drum e outros.
 - Só aparecem arquivos **CC0** ou de **domínio público**. Ao salvar (＋), o app grava junto o autor, a licença e o link da página do arquivo, e tudo entra em "Licenças do projeto" (aba Exportar). Depois de salvo, o som funciona offline e pode ser arrastado para a linha do tempo.
+
+## Novidades da versão 1.7 (mais rápido)
+
+- O app abre mais rápido: o exportador de vídeo e os processadores de efeitos só carregam quando são usados.
+- A música e os sons prontos ficam guardados no aparelho (até 60 trechos / 400 MB, os mais antigos saem sozinhos). Do segundo play em diante, toca na hora (nos testes: de ~49 s para 0,1 s), mesmo depois de fechar o app.
+- Na primeira vez, os sons de natureza começam imediatamente e a música entra suavemente assim que fica pronta.
+- Ao abrir, o app prepara a música atual em segundo plano, quando o aparelho está ocioso.
+- Tudo continua sendo processado no próprio navegador: processar "online" exigiria um servidor pago ou com conta.

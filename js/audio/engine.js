@@ -1,14 +1,20 @@
 // Brisa Lab Studio — motor de áudio: camadas em loop sincronizadas, timer e mixagem.
 import { SR, renderMusic, loopSeconds } from './music.js';
 import { filt } from './dsp.js';
+import { cached } from './rcache.js';
 
 const Tone = globalThis.Tone;
 
 class WorkerPool {
   constructor(size) {
-    this.workers = Array.from({ length: size }, () => new Worker(new URL('./nature-worker.js', import.meta.url), { type: 'module' }));
+    // os workers só são criados quando o primeiro som precisa ser gerado (abertura mais rápida)
+    this.size = size; this.workers = [];
     this.queue = []; this.busy = new Set(); this.pending = new Map(); this.seq = 0;
-    this.workers.forEach((w) => {
+  }
+  spawn() {
+    const w = new Worker(new URL('./nature-worker.js', import.meta.url), { type: 'module' });
+    this.workers.push(w);
+    [w].forEach((w) => {
       w.onmessage = (e) => {
         const p = this.pending.get(e.data.reqId);
         this.pending.delete(e.data.reqId); this.busy.delete(w);
@@ -17,13 +23,16 @@ class WorkerPool {
       };
       w.onerror = (e) => { console.error(e); };
     });
+    return w;
   }
   run(job) {
     return new Promise((resolve, reject) => { this.queue.push({ job, resolve, reject }); this.next(); });
   }
   next() {
-    const free = this.workers.find((w) => !this.busy.has(w));
-    if (!free || !this.queue.length) return;
+    if (!this.queue.length) return;
+    let free = this.workers.find((w) => !this.busy.has(w));
+    if (!free && this.workers.length < this.size) free = this.spawn();
+    if (!free) return;
     const { job, resolve, reject } = this.queue.shift();
     const reqId = ++this.seq;
     this.pending.set(reqId, { resolve, reject });
@@ -77,17 +86,13 @@ export class AudioEngine {
 
   async getStem(id, s, n, seed) {
     const key = this.stemKey(id, s, n, seed);
-    if (!this.cache.has(key)) {
-      this.cache.set(key, this.pool.run({ id, n, sr: SR, seed, params: s.params || {} }));
-    }
-    try { return { key, data: await this.cache.get(key) }; }
+    try { return { key, data: await cached(this.cache, key, () => this.pool.run({ id, n, sr: SR, seed, params: s.params || {} })) }; }
     catch (e) { this.cache.delete(key); throw e; }
   }
 
   async getMusic(m) {
     const key = this.musicKey(m);
-    if (!this.cache.has(key)) this.cache.set(key, renderMusic(m).then((x) => [x.l, x.r]));
-    try { return { key, data: await this.cache.get(key) }; }
+    try { const data = await cached(this.cache, key, () => renderMusic(m).then((x) => [x.l, x.r])); (this.ready ||= new Set()).add(key); return { key, data }; }
     catch (e) { this.cache.delete(key); throw e; }
   }
 
@@ -96,7 +101,7 @@ export class AudioEngine {
   }
 
   /** Garante que todas as camadas ativas estão geradas. Retorna lista de camadas. */
-  async prepare(state) {
+  async prepare(state, opt = {}) {
     const n = this.loopSamples(state);
     const jobs = [];
     const seed = state.seed || 1;
@@ -104,7 +109,7 @@ export class AudioEngine {
       if (!s.on || s.vol <= 0) continue;
       jobs.push(this.getStem(id, s, n, seed).then((r) => ({ layer: id, ...r, vol: s.vol })));
     }
-    if (state.music?.on) jobs.push(this.getMusic(state.music).then((r) => ({ layer: 'music', ...r, vol: state.music.vol })));
+    if (state.music?.on && !opt.skipMusic) jobs.push(this.getMusic(state.music).then((r) => ({ layer: 'music', ...r, vol: state.music.vol })));
     this.busy++; this.emit('busy', this.busy);
     try {
       const layers = await Promise.all(jobs);
@@ -115,6 +120,13 @@ export class AudioEngine {
   }
 
   recentKeys() { return []; }
+
+  /** Gera (ou lê do cache do aparelho) em segundo plano, para o play ser imediato. */
+  warm(state) {
+    const n = this.loopSamples(state), seed = state.seed || 1;
+    for (const [id, s] of Object.entries(state.stems)) if (s.on && s.vol > 0) this.getStem(id, s, n, seed).catch(() => {});
+    if (state.music?.on && Tone) this.getMusic(state.music).catch(() => {});
+  }
 
   toAudioBuffer([l, r]) {
     const ctx = this.ensureCtx();
@@ -132,9 +144,9 @@ export class AudioEngine {
   }
 
   /** Aplica o estado: gera o que falta e troca as fontes mantendo a sincronia. */
-  async apply(state) {
+  async apply(state, opt = {}) {
     const token = (this.applyToken = (this.applyToken || 0) + 1);
-    const layers = await this.prepare(state);
+    const layers = await this.prepare(state, opt);
     if (token !== this.applyToken) return layers;
     const ctx = this.ensureCtx();
     const lengthChanged = this.lastN && this.lastN !== this.n;
@@ -152,7 +164,7 @@ export class AudioEngine {
       if (!cur || cur.key !== l.key || !this.sources.has(l.layer)) {
         const buf = this.toAudioBuffer(l.data);
         this.buffers.set(l.layer, { key: l.key, buf });
-        if (this.playing) this.startLayer(l.layer, buf, g, l.vol, !!cur);
+        if (this.playing) this.startLayer(l.layer, buf, g, l.vol, cur ? true : 'late');
       } else {
         g.gain.setTargetAtTime(l.vol, ctx.currentTime, 0.06);
       }
@@ -179,6 +191,7 @@ export class AudioEngine {
       old.g.gain.setValueAtTime(1, now); old.g.gain.linearRampToValueAtTime(0, now + 0.6);
       old.src.stop(now + 0.7);
     } else if (old) old.src.stop();
+    else if (crossfade === 'late') { sg.gain.setValueAtTime(0, now); sg.gain.linearRampToValueAtTime(1, now + 2.5); } // camada que chegou depois (música)
     g.gain.setTargetAtTime(vol, now, 0.06);
     this.sources.set(layer, { src, g: sg });
   }
@@ -188,10 +201,19 @@ export class AudioEngine {
     this.sources.delete(layer);
   }
 
+  /** A música deste estado já está gerada (memória ou cache do aparelho)? */
+  musicReady(state) { return !state.music?.on || !!this.ready?.has(this.musicKey(state.music)); }
+
   async play(state, fadeIn = 2) {
     const ctx = this.ensureCtx();
     await ctx.resume();
-    await this.apply(state);
+    // se a música ainda está sendo gerada, os sons começam já e a música entra suavemente depois
+    const late = !this.musicReady(state) && Object.values(state.stems).some((s) => s.on && s.vol > 0);
+    await this.apply(state, { skipMusic: late });
+    if (late) {
+      this.emit('musicLater');
+      setTimeout(() => { if (this.playing) this.apply(state).catch((e) => console.warn(e)); }, 0);
+    }
     if (this.playing) return;
     this.playing = true;
     this.t0 = ctx.currentTime + 0.08 - (this.pausedAt || 0);

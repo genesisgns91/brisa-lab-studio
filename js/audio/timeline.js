@@ -5,6 +5,7 @@ import { renderInst, instLoopSeconds, THEMES } from './instruments.js';
 import { effectById, effectLen, defaultFxParams } from './effects.js';
 import { biquadCoefs, reverb as dspReverb } from './dsp.js';
 import { sampleFxData } from './samples.js';
+import { cached } from './rcache.js';
 import { db } from '../db.js';
 
 // ---------- automação por faixa (volume, filtro, reverb)
@@ -117,12 +118,11 @@ export class Timeline {
 
   async data(c) {
     const k = this.key(c);
-    if (!this.cache.has(k)) {
-      const p = this.render(c);
-      this.cache.set(k, p);
-      p.catch(() => this.cache.delete(k));
+    if (c.kind === 'audio') { // já está salvo no aparelho; só decodifica
+      if (!this.cache.has(k)) { const p = this.render(c); this.cache.set(k, p); p.catch(() => this.cache.delete(k)); }
+      return this.cache.get(k);
     }
-    return this.cache.get(k);
+    return cached(this.cache, k, () => this.render(c));
   }
 
   async render(c) {

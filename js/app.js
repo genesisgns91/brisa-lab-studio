@@ -8,7 +8,7 @@ import { analyze, frameAt } from './video/analysis.js';
 import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, newLayer, drawScene } from './video/visuals.js';
 import { VFX_TYPES, VFX_GROUPS, newVfx } from './video/vfx.js';
 import { Background } from './video/background.js';
-import { FORMATS } from './video/export.js';
+import { FORMATS } from './video/formats.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
 import { masterBlocks, MASTER_DEFAULTS, TARGETS } from './audio/master.js';
 import { db, persist } from './db.js';
@@ -129,6 +129,7 @@ async function togglePlay() {
 
 engine.on((ev, data) => {
   if (ev === 'busy') $('#busy').classList.toggle('show', data > 0);
+  if (ev === 'musicLater') toast('Tocando os sons; a música entra suavemente assim que ficar pronta (só na primeira vez).');
   if (ev === 'timer') $('#timerLeft').textContent = data > 0 ? fmtTime(data) : '';
   if (ev === 'stop' || ev === 'play') updatePlayer();
   if (ev === 'applied') schedulePreviewAnalysis(300);
@@ -1893,6 +1894,9 @@ async function init() {
     navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
   }
   if (!globalThis.Tone) toast('Tone.js não carregou — a música não vai funcionar.');
+  // prepara os sons do projeto em segundo plano: quando você tocar ▶ já está pronto
+  const idle = globalThis.requestIdleCallback || ((f) => setTimeout(f, 800));
+  idle(() => engine.warm(state), { timeout: 2500 });
   if (!(await db.get('kv', 'tourDone').catch(() => true)) && !navigator.webdriver) setTimeout(() => startTour(0), 600);
 }
 

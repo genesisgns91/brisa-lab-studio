@@ -48,6 +48,7 @@ const NATURE_RULES = [
   [/floresta|mata\b/, 'rFloresta', 'floresta'],
   [/patos?\b|cisnes?/, 'rPatosLago', 'patos'],
   [/roca|fazenda|interior|minas gerais|sitio|bem-te-vi|bem te vi/, 'rAmanhecerMinas', 'aves'],
+  [/sabia/, 'rSabia', 'aves'],
   [/pardal|pardais|estorninho/, 'rPardais', 'aves'],
   [/passaro|\baves\b|passarinho|sabia|rouxinol|amanhecer|bem-te-vi/, 'rPassarosFloresta', 'aves'],
   [/noite de verao|noite/, 'rNoiteVerao', 'grilos'],

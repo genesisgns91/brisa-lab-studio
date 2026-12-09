@@ -217,3 +217,4 @@ tools/build_samples.py                     script que preparou as gravações
 - Nova categoria **🎥 Movimento**: parado, zoom in, zoom out, zoom vai e volta, mover →/←, subir/descer, vai e volta, flutuar em círculo, balançar, respirar, tremer e terremoto, com intensidade e velocidade. O movimento repete um número inteiro de vezes por loop; os de um sentido só fazem uma emenda suave no fim do ciclo. "Câmera na mão", Ken Burns, pulso e vibração com os graves continuam e somam.
 - Prévia maior no PC (coluna da direita mais estreita), botão **⛶ Tela grande** (Esc fecha), formato num seletor compacto e lista de Camadas recolhível no topo da coluna de ajustes (fechada por padrão no celular).
 - Corrigido: imagem de fundo podia ser desenhada antes de terminar de carregar.
+- v1.16.2: sabiá-laranjeira real (Wikimedia CC0); o antigo 'Sabiá' sintético toca a gravação. Rolinha ficou de fora (gravação disponível com ruído forte demais).

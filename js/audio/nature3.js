@@ -78,6 +78,7 @@ export const SOUNDS3 = [
   { id: 'rOrgaoIgreja', rec: 'orgaoIgreja', name: REAL + 'Órgão de igreja (início da missa)', group: 'Mantras e templos', icon: '⛪', db: -27 },
   { id: 'rFogueira', rec: 'fogueira', name: REAL + 'Fogueira ao ar livre (anoitecer)', group: 'Fogo', icon: '🏕️', db: -25 },
   { id: 'rFonteJardim', rec: 'fonteJardim', name: REAL + 'Fonte de jardim (Roma)', group: 'Água', icon: '⛲', db: -24 },
+  { id: 'rSabia', rec: 'sabia', name: REAL + 'Sabiá-laranjeira cantando', group: 'Pássaros', icon: '🐦', db: -27 },
   { id: 'rPardais', rec: 'pardais', name: REAL + 'Pardais e estorninhos no jardim', group: 'Pássaros', icon: '🐦', db: -26 },
 ].map((s) => ({ ...s, real: true, controls: [amt('Intensidade', 0.6)] }));
 
@@ -102,8 +103,8 @@ export const GEN3 = Object.fromEntries(SOUNDS3.map((s) => [s.id, (n, sr, L, r, p
  * antigos) ou passam a usar uma gravação real parecida.
  */
 export const HIDE_SYNTH = ['chuvaFolhasGotas', 'chuvaPoca', 'gotasAgua', 'lagoMarolas', 'bolhas', 'sinosBambu',
-  'avSabia', 'avBemtevi', 'avRolinha'];
+  'avBemtevi', 'avRolinha'];
 export const REMAP_TO_REAL = {
   chuvaLeve: 'chuvaTelha', riacho: 'rio', riachoCalmo: 'riachoGluckose', fonteSuave: 'aguaFio',
-  ventoFolhasSuave: 'ventoArbustos', ventoCampo: 'ventoCapim', bambuzal: 'bambuzal', avPatos: 'patosLago', fonteJardim: 'fonteJardim', avPardal: 'pardais', chuvaJanela: 'chuvaJanela',
+  ventoFolhasSuave: 'ventoArbustos', ventoCampo: 'ventoCapim', bambuzal: 'bambuzal', avPatos: 'patosLago', fonteJardim: 'fonteJardim', avPardal: 'pardais', avSabia: 'sabia', chuvaJanela: 'chuvaJanela',
 };

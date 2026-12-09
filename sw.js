@@ -1,5 +1,5 @@
 // Service Worker: guarda o app inteiro para funcionar offline.
-const VERSION = 'brisa-v1.16.1';
+const VERSION = 'brisa-v1.16.2';
 // Amostras reais (samples/) ficam num cache próprio, que não é apagado a cada versão.
 const SAMPLES = 'brisa-samples-v1';
 const FILES = [

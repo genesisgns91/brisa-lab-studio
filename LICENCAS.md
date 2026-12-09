@@ -761,3 +761,9 @@ Todas publicadas pelos próprios autores no radio aporee com a marca **Domínio 
 | `pardais.mp3` | Sparrows - Moineaux, jardim em Bruxelas | Flavien Gillié | https://archive.org/details/aporee_66054_77440 |
 
 Observação: são gravações de campo de cerimônias reais. O uso é livre, mas nos títulos e descrições evite dizer que é uma gravação "oficial" do templo ou do grupo.
+
+## Versão 1.16.2 — sabiá (Wikimedia Commons)
+
+| Arquivo | Gravação original | Autor | Licença | Origem |
+|---|---|---|---|---|
+| `sabia.mp3` | Turdus rufiventris brasilian.ogg (sabiá-laranjeira, Curitiba) | Icoeng | CC0 | https://commons.wikimedia.org/wiki/File:Turdus_rufiventris_brasilian.ogg |

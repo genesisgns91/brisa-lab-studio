@@ -3,6 +3,7 @@ import {
   rng, TAU, qf, white, pink, brown, circ, filt, filtVar, onePoleLP, smoothMod,
   addWrap, addWrapStereo, normRms, reverb, scale, resampleCirc,
 } from './dsp.js';
+import { SOUNDS2, GEN2 } from './nature2.js';
 
 export const FREQS = [
   { v: 174, t: '174 Hz' }, { v: 285, t: '285 Hz' }, { v: 396, t: '396 Hz' }, { v: 417, t: '417 Hz' },
@@ -18,18 +19,18 @@ export const BEATS = [
 const amt = (label = 'Intensidade') => ({ key: 'amt', label, type: 'range', def: 0.5 });
 
 export const SOUNDS = [
-  { id: 'chuva', name: 'Chuva', group: 'Água', icon: '🌧️', controls: [amt('Intensidade')] },
-  { id: 'chuvaTelhado', name: 'Chuva no telhado', group: 'Água', icon: '🏠', controls: [amt('Intensidade')] },
-  { id: 'trovoes', name: 'Trovões', group: 'Água', icon: '⛈️', controls: [amt('Frequência')] },
+  { id: 'chuva', name: 'Chuva', group: 'Chuva', icon: '🌧️', controls: [amt('Intensidade')] },
+  { id: 'chuvaTelhado', name: 'Chuva no telhado', group: 'Chuva', icon: '🏠', controls: [amt('Intensidade')] },
+  { id: 'trovoes', name: 'Trovões', group: 'Chuva', icon: '⛈️', controls: [amt('Frequência')] },
   { id: 'ondas', name: 'Ondas do mar', group: 'Água', icon: '🌊', controls: [amt('Tamanho')] },
   { id: 'riacho', name: 'Riacho', group: 'Água', icon: '🏞️', controls: [amt('Correnteza')] },
   { id: 'gotas', name: 'Gotas na caverna', group: 'Água', icon: '💧', controls: [amt('Quantidade')] },
-  { id: 'vento', name: 'Vento', group: 'Ar', icon: '🌬️', controls: [amt('Força')] },
-  { id: 'folhas', name: 'Vento nas árvores', group: 'Ar', icon: '🌳', controls: [amt('Força')] },
+  { id: 'vento', name: 'Vento', group: 'Vento', icon: '🌬️', controls: [amt('Força')] },
+  { id: 'folhas', name: 'Vento nas árvores', group: 'Vento', icon: '🌳', controls: [amt('Força')] },
   { id: 'lareira', name: 'Fogo / lareira', group: 'Fogo', icon: '🔥', controls: [amt('Estalos')] },
-  { id: 'passaros', name: 'Pássaros', group: 'Vida', icon: '🐦', controls: [amt('Quantidade')] },
-  { id: 'grilos', name: 'Grilos (noite)', group: 'Vida', icon: '🦗', controls: [amt('Quantidade')] },
-  { id: 'coracao', name: 'Batimento cardíaco', group: 'Vida', icon: '🫀', controls: [amt('Ritmo')] },
+  { id: 'passaros', name: 'Pássaros', group: 'Pássaros', icon: '🐦', controls: [amt('Quantidade')] },
+  { id: 'grilos', name: 'Grilos (noite)', group: 'Insetos', icon: '🦗', controls: [amt('Quantidade')] },
+  { id: 'coracao', name: 'Batimento cardíaco', group: 'Meditação', icon: '🫀', controls: [amt('Ritmo')] },
   { id: 'branco', name: 'Ruído branco', group: 'Ruídos', icon: '⚪', controls: [] },
   { id: 'rosa', name: 'Ruído rosa', group: 'Ruídos', icon: '🌸', controls: [] },
   { id: 'marrom', name: 'Ruído marrom', group: 'Ruídos', icon: '🟤', controls: [amt('Profundidade')] },
@@ -565,16 +566,16 @@ function filtEvent(ev, f, sr) {
 // ------------------------------------------------------------------
 // Sons adicionais (v2)
 SOUNDS.push(
-  { id: 'garoa', name: 'Garoa fina', group: 'Água', icon: '🌦️', controls: [amt('Intensidade')] },
-  { id: 'chuvaFloresta', name: 'Chuva na floresta', group: 'Água', icon: '🌲', controls: [amt('Intensidade')] },
+  { id: 'garoa', name: 'Garoa fina', group: 'Chuva', icon: '🌦️', controls: [amt('Intensidade')] },
+  { id: 'chuvaFloresta', name: 'Chuva na floresta', group: 'Chuva', icon: '🌲', controls: [amt('Intensidade')] },
   { id: 'cachoeira', name: 'Cachoeira', group: 'Água', icon: '💦', controls: [amt('Força')] },
-  { id: 'baleias', name: 'Canto de baleias', group: 'Água', icon: '🐋', controls: [amt('Quantidade')] },
-  { id: 'paudechuva', name: 'Pau de chuva', group: 'Água', icon: '🎋', controls: [amt('Velocidade')] },
-  { id: 'nevasca', name: 'Nevasca', group: 'Ar', icon: '❄️', controls: [amt('Força')] },
-  { id: 'sapos', name: 'Sapos na lagoa', group: 'Vida', icon: '🐸', controls: [amt('Quantidade')] },
-  { id: 'corujas', name: 'Corujas', group: 'Vida', icon: '🦉', controls: [amt('Quantidade')] },
-  { id: 'cigarras', name: 'Cigarras (verão)', group: 'Vida', icon: '☀️', controls: [amt('Quantidade')] },
-  { id: 'gaivotas', name: 'Gaivotas', group: 'Vida', icon: '🕊️', controls: [amt('Quantidade')] },
+  { id: 'baleias', name: 'Canto de baleias', group: 'Animais', icon: '🐋', controls: [amt('Quantidade')] },
+  { id: 'paudechuva', name: 'Pau de chuva', group: 'Meditação', icon: '🎋', controls: [amt('Velocidade')] },
+  { id: 'nevasca', name: 'Nevasca', group: 'Vento', icon: '❄️', controls: [amt('Força')] },
+  { id: 'sapos', name: 'Sapos na lagoa', group: 'Sapos e rãs', icon: '🐸', controls: [amt('Quantidade')] },
+  { id: 'corujas', name: 'Corujas', group: 'Pássaros', icon: '🦉', controls: [amt('Quantidade')] },
+  { id: 'cigarras', name: 'Cigarras (verão)', group: 'Insetos', icon: '☀️', controls: [amt('Quantidade')] },
+  { id: 'gaivotas', name: 'Gaivotas', group: 'Pássaros', icon: '🕊️', controls: [amt('Quantidade')] },
   { id: 'azul', name: 'Ruído azul', group: 'Ruídos', icon: '🔵', controls: [] },
   { id: 'violeta', name: 'Ruído violeta', group: 'Ruídos', icon: '🟣', controls: [] },
   { id: 'cinza', name: 'Ruído cinza', group: 'Ruídos', icon: '🩶', controls: [] },
@@ -583,7 +584,7 @@ SOUNDS.push(
   { id: 'aviao', name: 'Cabine de avião', group: 'Viagem e cidade', icon: '✈️', controls: [amt('Potência')] },
   { id: 'cidade', name: 'Cidade ao longe', group: 'Viagem e cidade', icon: '🌃', controls: [amt('Movimento')] },
   { id: 'teclado', name: 'Teclado digitando', group: 'Foco', icon: '⌨️', controls: [amt('Velocidade')] },
-  { id: 'sinosVento', name: 'Sinos de vento', group: 'Meditação', icon: '🎐', controls: [amt('Vento')] },
+  { id: 'sinosVento', name: 'Sinos de vento', group: 'Sinos', icon: '🎐', controls: [amt('Vento')] },
   { id: 'gongo', name: 'Gongo', group: 'Meditação', icon: '🪘', controls: [amt('Toques')] },
   { id: 'tanpura', name: 'Tanpura (drone indiano)', group: 'Meditação', icon: '🪕', controls: [{ key: 'freq', label: 'Nota base', type: 'select', def: 136.1, options: FREQS }] },
   { id: 'tambor', name: 'Tambor xamânico', group: 'Meditação', icon: '🥁', controls: [amt('Ritmo')] },
@@ -891,6 +892,13 @@ Object.assign(GEN, {
     return normRms([a, b], 0.11, 0.9);
   },
 });
+
+// biblioteca ampliada (v1.9)
+SOUNDS.push(...SOUNDS2);
+Object.assign(GEN, GEN2);
+/** Ordem dos grupos na interface. */
+export const SOUND_GROUPS = ['Chuva', 'Água', 'Vento', 'Fogo', 'Pássaros', 'Sapos e rãs', 'Insetos', 'Animais', 'Sinos', 'Meditação', 'Frequências', 'Ruídos', 'Foco', 'Viagem e cidade'];
+SOUNDS.sort((a, b) => SOUND_GROUPS.indexOf(a.group) - SOUND_GROUPS.indexOf(b.group));
 
 /** Ajustes que todo som tem (aplicados depois da geração, mantendo o loop circular). */
 export const COMMON_CONTROLS = [

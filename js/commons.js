@@ -27,6 +27,12 @@ export const WORLD_GROUPS = [
     ['Gongo', 'gong'], ['Sinos de vento', 'wind chimes'], ['Sinos de templo', 'temple bell'], ['Carrilhão', 'chimes'],
     ['Pau de chuva', 'rainstick'], ['Ocean drum', 'ocean drum'], ['Tambor xamânico', 'shaman drum'],
   ] },
+  { name: 'Natureza (gravações reais)', items: [
+    ['Canto de pássaro', 'bird song'], ['Sabiá / tordo', 'thrush song'], ['Rouxinol', 'nightingale'], ['Melro', 'blackbird song'],
+    ['Pássaros ao amanhecer', 'dawn chorus'], ['Coruja', 'owl call'], ['Rã', 'frog call'], ['Sapo', 'toad call'], ['Grilo', 'cricket chirp'],
+    ['Cigarra', 'cicada'], ['Chuva leve', 'light rain'], ['Chuva', 'rain sound'], ['Vento nas folhas', 'wind leaves'], ['Riacho', 'stream water'],
+    ['Fonte de água', 'fountain water'], ['Ondas do mar', 'ocean waves'], ['Fogueira', 'campfire'], ['Trovão', 'thunder'],
+  ] },
 ];
 
 const stripHtml = (s) => String(s || '').replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();

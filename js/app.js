@@ -1,7 +1,7 @@
 // Brisa Lab Studio — interface principal.
 import { WORLD_GROUPS, searchCommons, downloadCommons } from './commons.js';
 import { AudioEngine, applyGain, crossfadeInto } from './audio/engine.js';
-import { SOUNDS, controlsFor, defaultParams } from './audio/nature.js';
+import { SOUNDS, SOUND_GROUPS, controlsFor, defaultParams } from './audio/nature.js';
 import { STYLES, INSTRUMENTS, FX_PRESETS, PART_NAMES, KEYS, SR, SCALES, defaultMusic, loopSeconds } from './audio/music.js';
 import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
@@ -16,6 +16,7 @@ import { AUTO_PARAMS, autoAt, lpFreq, Timeline, emptyTimeline, newSoundClip, new
 import { CLIP_FX_DEF, CLIP_FX_CONTROLS, CLIP_FX_PRESETS, cleanFx, fxOn, lpHz, hpHz } from './audio/clipfx.js';
 import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, presetById, instFromPreset, instName, localOptions, notesFromAuto } from './audio/instruments.js';
 import { EFFECTS, FX_CONTROLS, effectLen } from './audio/effects.js';
+import { availableTypes, variantsFor } from './audio/inst-types.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const engine = new AudioEngine();
@@ -149,6 +150,7 @@ function tickProgress() {
 }
 
 // ------------------------------------------------------------------ MIXER
+let mixGroup = 'Chuva';
 function renderMixer() {
   const root = $('#tab-mixer'); root.innerHTML = '';
   const tags = [...new Set(PRESETS.map((p) => p.tag))];
@@ -160,10 +162,14 @@ function renderMixer() {
   );
   root.append(userPresetsCard());
 
-  const groups = [...new Set(SOUNDS.map((s) => s.group))];
-  for (const g of groups) {
-    root.append(card(g, h('div', { class: 'sounds' }, SOUNDS.filter((s) => s.group === g).map(soundTile))));
-  }
+  const on = SOUNDS.filter((s) => state.stems[s.id]?.on);
+  const groups = SOUND_GROUPS.filter((g) => SOUNDS.some((s) => s.group === g));
+  if (!groups.includes(mixGroup) && mixGroup !== '_on') mixGroup = 'Chuva';
+  const shown = mixGroup === '_on' ? on : SOUNDS.filter((s) => s.group === mixGroup);
+  root.append(card('Sons (' + SOUNDS.length + ')',
+    h('p', { class: 'hint' }, 'Escolha um grupo e ligue os sons que quiser misturar. Cada som tem variações em 🎲 e ajustes finos.'),
+    chips([{ v: '_on', t: `✅ Ligados (${on.length})` }, ...groups.map((g) => ({ v: g, t: `${g} ${SOUNDS.filter((s) => s.group === g).length}` }))], mixGroup, (v) => { mixGroup = v; renderMixer(); }, 'small groupchips'),
+    shown.length ? h('div', { class: 'sounds' }, shown.map(soundTile)) : h('p', { class: 'hint' }, 'Nenhum som ligado ainda.')));
   root.append(card('Loop e variação',
     state.music.on ? h('p', { class: 'hint' }, `Com música ligada, o loop acompanha os compassos (${fmtTime(loopSeconds(state.music))}).`)
       : select('Duração do loop', [30, 45, 60, 90, 120, 180, 240].map((v) => ({ v, t: fmtTime(v) })), state.loopSec, (v) => { state.loopSec = +v; audioChanged(); }),
@@ -191,12 +197,13 @@ function soundTile(snd) {
 const FMT = {
   st: (v) => (v > 0 ? '+' : '') + v + ' st', db: (v) => (v > 0 ? '+' : '') + v + ' dB',
   pan: (v) => (Math.abs(v) < 0.03 ? 'centro' : v < 0 ? 'E ' + Math.round(-v * 100) + '%' : 'D ' + Math.round(v * 100) + '%'),
+  hz: (v) => v.toFixed(1).replace('.0', '') + ' Hz',
 };
 
 /** Controles de edição de um som (próprios + altura, graves, agudos, posição, abertura, variação). */
 function soundControls(id, params, onChange) {
   const els = controlsFor(id).map((c) => c.type === 'select'
-    ? select(c.label, c.options, params[c.key], (v) => { params[c.key] = parseFloat(v); onChange(); })
+    ? select(c.label, c.options, params[c.key], (v) => { params[c.key] = isNaN(+v) ? v : parseFloat(v); onChange(); })
     : slider(c.label, params[c.key] ?? c.def, c.min ?? 0, c.max ?? 1, c.step ?? 0.05, (v) => { params[c.key] = v; onChange(); }, FMT[c.fmt]));
   els.push(h('div', { class: 'row' },
     h('button', { class: 'btn ghost', type: 'button', onclick: () => { params.v = ((params.v | 0) + 1) % 1000; onChange(); toast('Nova variação deste som'); } }, '🎲 Variação'),
@@ -679,6 +686,7 @@ function renderEditor() {
   requestAnimationFrame(() => { const l = $('.blist', root); if (l) l.scrollTop = listY; });
   updateTlButtons();
   queueWaves(tl);
+  initTimelineGestures();
 }
 
 // ---------- barra de ferramentas (agrupada por função, como num estúdio)
@@ -729,7 +737,6 @@ function toolbar(tl) {
   const instClips = tl.clips.filter((x) => x.kind === 'inst');
   const mismatch = instClips.some((x) => x.inst.key !== tl.key || x.inst.bpm !== tl.bpm);
   const snap = tl.snap !== false;
-  const zoomBy = (k) => { tl.zoom = Math.max(1, Math.min(60, tl.zoom * k)); tlChanged(); };
   const bar = h('div', { class: 'tbar' },
     tgroup('Reproduzir',
       tool('⏮', 'Início', () => { const was = timeline.playing; tlStop(); playhead = 0; if (was) tlPlay(0); else renderEditor(); }, { title: 'Voltar ao início (Home)' }),
@@ -744,8 +751,8 @@ function toolbar(tl) {
       tool('🗑', 'Apagar', () => c && deleteClip(c), { disabled: !c, title: 'Apagar o bloco (Delete)', cls: 'danger' })),
     tgroup('Ver',
       tool('🧲', 'Ímã', () => { tl.snap = !snap; tlChanged(); toast(tl.snap ? 'Ímã ligado: blocos grudam nas bordas, no cursor e nas batidas' : 'Ímã desligado: movimento livre'); }, { on: snap, toggle: true, title: 'Ímã (grudar nas bordas e batidas)' }),
-      tool('−', 'Zoom', () => zoomBy(1 / 1.4), { title: 'Diminuir o zoom (−)' }),
-      tool('＋', 'Zoom', () => zoomBy(1.4), { title: 'Aumentar o zoom (+)' }),
+      tool('−', 'Afastar', () => zoomBy(1 / 1.5), { title: 'Diminuir o zoom (−)' }),
+      tool('＋', 'Aproximar', () => zoomBy(1.5), { title: 'Aumentar o zoom (+)' }),
       tool('↔', 'Ajustar', () => { fitZoom(tl); tlChanged(); }, { title: 'Mostrar tudo na tela' }),
       tool('〰', 'Automação', () => { ed.auto = ed.auto ? null : 'vol'; renderEditor(); }, { on: !!ed.auto, toggle: true, title: 'Curvas de volume, filtro e reverb da faixa' })),
     tgroup('Projeto',
@@ -818,17 +825,18 @@ function timelineCard(tl, scrollX) {
   heads.append(h('div', { class: 'trackhead newhead', style: `height:${nl}px` }));
   const head = h('div', { id: 'tlHead', class: 'tlhead', style: `left:${playhead * Z}px` });
   const scroll = h('div', { class: 'tlscroll' }, h('div', { class: 'tlinner', style: `width:${width}px` }, ruler, lanes, head));
-  // Ctrl + roda do mouse = zoom
+  // Ctrl + roda do mouse (ou pinça no trackpad) = zoom; roda sobre a régua também
   scroll.addEventListener('wheel', (e) => {
-    if (!e.ctrlKey && !e.metaKey) return;
+    const onRuler = !!e.target.closest?.('.ruler');
+    if (!e.ctrlKey && !e.metaKey && !onRuler) return;
+    if (onRuler && !e.ctrlKey && !e.metaKey && Math.abs(e.deltaX) > Math.abs(e.deltaY)) return;
     e.preventDefault();
-    const r = scroll.getBoundingClientRect(), x = e.clientX - r.left, tAt = (scroll.scrollLeft + x) / tl.zoom;
-    tl.zoom = Math.max(1, Math.min(60, tl.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
-    save(); renderEditor();
-    const sc = $('#tab-editor .tlscroll'); if (sc) sc.scrollLeft = tAt * tl.zoom - x;
+    const x = e.clientX - scroll.getBoundingClientRect().left;
+    const k = Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006);
+    zoomBy(k, x);
   }, { passive: false });
   requestAnimationFrame(() => { scroll.scrollLeft = scrollX; });
-  return h('section', { class: 'card tlcard' }, h('div', { class: 'tlgrid' }, heads, scroll),
+  return h('section', { class: 'card tlcard' }, zoomBar(tl), h('div', { class: 'tlgrid' }, heads, scroll),
     h('p', { class: 'hint tlhint' }, tl.clips.length ? 'Toque num bloco para editar volume e efeitos. Arraste o meio para mover, as bordas para aparar, e as bolinhas no topo para o fade.' : 'Arraste sons do painel para uma faixa, ou toque ＋ num som.'));
 }
 
@@ -928,7 +936,7 @@ function trackCard(tl) {
 }
 
 // ---------- painel de sons (navegador estilo estúdio)
-const ed = { auto: null, cat: 'amb', group: 'Água', theme: 'meditacao', fxGroup: 'Meditação', q: '', options: [], optQ: '', optBusy: null, optSrc: '' };
+const ed = { instMode: 'tipo', itype: 'flautas', iinst: null, auto: null, cat: 'amb', group: 'Chuva', theme: 'meditacao', fxGroup: 'Meditação', q: '', options: [], optQ: '', optBusy: null, optSrc: '' };
 const libSeeds = new Map();
 const rowH = () => (innerWidth >= 1000 ? 84 : 66);
 
@@ -947,14 +955,25 @@ function browserPanel(tl) {
     const q = norm(ed.q.trim());
     if (q) { for (const it of allLibItems(tl)) if (norm(it.name + ' ' + (it.sub || '') + ' ' + (it.tags || '')).includes(q)) list.append(libItem(it)); if (!list.children.length) list.append(h('p', { class: 'hint' }, 'Nada encontrado. Experimente o Assistente para criar um som novo.')); return; }
     if (ed.cat === 'amb') {
-      sub.append(chips([...new Set(SOUNDS.map((s) => s.group))].map((g) => ({ v: g, t: g })), ed.group, (v) => { ed.group = v; fillList(); }, 'small'));
+      if (!SOUNDS.some((s) => s.group === ed.group)) ed.group = 'Chuva';
+      sub.append(chips(SOUND_GROUPS.filter((g) => SOUNDS.some((s) => s.group === g)).map((g) => ({ v: g, t: g + ' ' + SOUNDS.filter((s) => s.group === g).length })), ed.group, (v) => { ed.group = v; fillList(); }, 'small'));
       list.append(h('p', { class: 'hint' }, 'Loops longos e contínuos: chuva, mar, vento, ruídos… Ficam ótimos repetidos por horas.'));
       for (const it of ambItems(ed.group)) list.append(libItem(it));
     } else if (ed.cat === 'fx') {
       sub.append(chips([...new Set(EFFECTS.map((s) => s.group))].map((g) => ({ v: g, t: g })), ed.fxGroup, (v) => { ed.fxGroup = v; fillList(); }, 'small'));
       list.append(h('p', { class: 'hint' }, 'Sons pontuais que aparecem poucas vezes: um gongo a cada minuto, um trovão distante, uma transição.'));
       for (const it of fxItems(ed.fxGroup)) list.append(libItem(it));
+    } else if (ed.cat === 'inst' && ed.instMode !== 'estilo') {
+      const types = availableTypes();
+      const ty = types.find((t) => t.id === ed.itype) || types[0];
+      if (!ty.insts.includes(ed.iinst)) ed.iinst = ty.insts[0];
+      sub.append(chips([{ v: 'tipo', t: '🎻 Por instrumento' }, { v: 'estilo', t: '🎨 Por estilo' }], 'tipo', (v) => { ed.instMode = v; fillList(); }, 'small modechips'),
+        h('div', { class: 'typegrid' }, types.map((t) => h('button', { type: 'button', class: 'typetile' + (t.id === ty.id ? ' on' : ''), onclick: () => { ed.itype = t.id; ed.iinst = null; fillList(); } }, h('span', {}, t.icon), h('small', {}, t.name)))),
+        chips(ty.insts.map((i) => ({ v: i, t: INSTRUMENTS[i] })), ed.iinst, (v) => { ed.iinst = v; fillList(); }, 'small'));
+      list.append(h('p', { class: 'hint' }, `Variações de ${INSTRUMENTS[ed.iinst].replace('🎙️ ', '')} no tom ${KEYS[tl.key]} e ${tl.bpm} BPM do projeto. ▶ ouve, 🎲 sorteia outra frase, ＋ adiciona. 🎙️ = gravação real.`));
+      for (const it of typeItems(tl, ty.id, ed.iinst)) list.append(libItem(it));
     } else if (ed.cat === 'inst') {
+      sub.append(chips([{ v: 'tipo', t: '🎻 Por instrumento' }, { v: 'estilo', t: '🎨 Por estilo' }], 'estilo', (v) => { ed.instMode = v; fillList(); }, 'small modechips'));
       sub.append(chips([{ v: '_real', t: '🎙️ Instrumentos reais' }, ...Object.entries(THEMES).map(([v, t]) => ({ v, t: t.icon + ' ' + t.name }))], ed.theme, (v) => { ed.theme = v; fillList(); }, 'small'));
       if (ed.theme === '_real') list.append(h('p', { class: 'hint' }, '🎙️ Gravações de instrumentos de verdade (domínio público, CC0): sinos, taças, gongos, piano, sax, cordas, sopros e percussão. Já vêm dentro do app, sem conta e sem download manual.'));
       list.append(h('p', { class: 'hint' }, `Frases em loop no tom ${KEYS[tl.key]} e ${tl.bpm} BPM do projeto, para tudo combinar. Use 🎲 para ouvir outra variação.`));
@@ -993,6 +1012,13 @@ function instItems(tl, theme) {
       make: (t, st) => newInstClip(instFromPreset({ ...p, theme }, tl, libSeed(key)), t, st) };
   });
 }
+function typeItems(tl, typeId, inst) {
+  return variantsFor(typeId, inst).map((p) => {
+    const key = 'tipo:' + p.id;
+    return { key, icon: THEMES[p.theme]?.icon || '🎵', name: p.vname, sub: INSTRUMENTS[inst].replace('🎙️ ', '') + ' · ' + PATTERNS[p.pat], tags: INSTRUMENTS[inst] + ' instrumento ' + typeId, reroll: true, real: /^r[A-Z]/.test(inst),
+      make: (t, st) => newInstClip(instFromPreset({ ...p, name: p.name }, tl, libSeed(key)), t, st) };
+  });
+}
 function musItems() {
   const out = Object.entries(STYLES).map(([id, st]) => ({ key: 'mus:' + id, icon: '🎹', name: st.name, sub: st.uso, tags: 'música completa', reroll: true,
     make: (t, s) => newMusicClip(defaultMusic(id, libSeed('mus:' + id)), t, s) }));
@@ -1001,7 +1027,8 @@ function musItems() {
   return out;
 }
 function allLibItems(tl) {
-  return [...ambItems(), ...fxItems(), ...Object.keys(LIBRARY).flatMap((th) => instItems(tl, th)), ...musItems()];
+  const types = availableTypes();
+  return [...ambItems(), ...fxItems(), ...Object.keys(LIBRARY).flatMap((th) => instItems(tl, th)), ...types.flatMap((t) => t.insts.flatMap((i) => typeItems(tl, t.id, i))), ...musItems()];
 }
 
 let auditionBtn = null;
@@ -1385,6 +1412,100 @@ function optionsPanel(tl) {
     out);
 }
 
+// ---------- zoom da linha do tempo ----------
+const ZMIN = 1, ZMAX = 60;
+const zToSlider = (z) => Math.round((Math.log(z / ZMIN) / Math.log(ZMAX / ZMIN)) * 100);
+const sliderToZ = (v) => ZMIN * Math.pow(ZMAX / ZMIN, v / 100);
+let zoomRaf = 0, zoomPend = null;
+// muda o zoom mantendo fixo o instante que está sob anchorX (px dentro da área visível)
+function setZoom(z, anchorX) {
+  const tl = tlState();
+  const sc = $('#tab-editor .tlscroll');
+  const vw = sc?.clientWidth || 300;
+  if (anchorX == null) {
+    // âncora: o cursor, se estiver visível; senão o meio da tela
+    const hx = playhead * tl.zoom - (sc?.scrollLeft || 0);
+    anchorX = hx >= 0 && hx <= vw ? hx : vw / 2;
+  }
+  const base = zoomPend || { t: ((sc?.scrollLeft || 0) + anchorX) / tl.zoom };
+  zoomPend = { t: base.t, x: anchorX };
+  tl.zoom = Math.max(ZMIN, Math.min(ZMAX, z));
+  if (zoomRaf) return;
+  zoomRaf = requestAnimationFrame(() => {
+    zoomRaf = 0;
+    const p = zoomPend; zoomPend = null;
+    save(); renderTimelineOnly();
+    const sc2 = $('#tab-editor .tlscroll');
+    if (sc2 && p) sc2.scrollLeft = Math.max(0, p.t * tl.zoom - p.x);
+  });
+}
+// redesenha só a linha do tempo (não interrompe o arrasto do controle de zoom)
+function renderTimelineOnly() {
+  const root = $('#tab-editor'); const card = root && $('.tlcard', root);
+  if (!card) return renderEditor();
+  const tl = tlState();
+  const fresh = timelineCard(tl, $('.tlscroll', card)?.scrollLeft || 0);
+  $('.tlgrid', card).replaceWith($('.tlgrid', fresh));
+  const rng = $('.zoombar input', card);
+  if (rng && document.activeElement !== rng) rng.value = zToSlider(tl.zoom);
+  const lbl = $('.zlbl', card); if (lbl) lbl.textContent = zoomLabel(tl.zoom);
+  queueWaves(tl);
+}
+const zoomBy = (k, anchorX) => setZoom(tlState().zoom * k, anchorX);
+function zoomLabel(z) {
+  const sc = $('#tab-editor .tlscroll');
+  const secs = (sc?.clientWidth || Math.min(innerWidth, 900) - 120) / z;
+  return secs >= 90 ? `${Math.round(secs / 60)} min na tela` : `${Math.round(secs)} s na tela`;
+}
+function zoomBar(tl) {
+  const lbl = h('span', { class: 'zlbl' }, zoomLabel(tl.zoom));
+  const rng = h('input', { type: 'range', min: 0, max: 100, step: 1, value: zToSlider(tl.zoom), 'aria-label': 'Zoom da linha do tempo',
+    oninput: (e) => { setZoom(sliderToZ(+e.target.value)); } });
+  return h('div', { class: 'zoombar' },
+    h('span', { class: 'zic', title: 'Zoom' }, '🔍'),
+    h('button', { type: 'button', class: 'zbtn', title: 'Afastar (−)', 'aria-label': 'Diminuir o zoom', onclick: () => zoomBy(1 / 1.5) }, '−'),
+    rng,
+    h('button', { type: 'button', class: 'zbtn', title: 'Aproximar (+)', 'aria-label': 'Aumentar o zoom', onclick: () => zoomBy(1.5) }, '＋'),
+    h('button', { type: 'button', class: 'zbtn wide', title: 'Mostrar tudo na tela', onclick: () => { fitZoom(tl); save(); renderEditor(); const sc = $('#tab-editor .tlscroll'); if (sc) sc.scrollLeft = 0; } }, '↔ Tudo'),
+    lbl);
+}
+// pinça com dois dedos (celular/tablet) e roda do mouse
+let pinch = null;
+function initTimelineGestures() {
+  const root = $('#tab-editor'); if (!root || root.dataset.zg) return;
+  root.dataset.zg = '1';
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  // durante a pinça a linha do tempo só é esticada (sem redesenhar, para não perder os dedos); ao soltar, aplica o zoom
+  root.addEventListener('touchstart', (e) => {
+    const sc = e.target.closest?.('.tlscroll');
+    if (!sc || e.touches.length !== 2) return;
+    const r = sc.getBoundingClientRect();
+    const x = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left;
+    const inner = $('.tlinner', sc);
+    pinch = { d: dist(e.touches), z: tlState().zoom, k: 1, x, inner };
+    inner.style.transformOrigin = `${sc.scrollLeft + x}px 0`;
+    window.__brisaPinch = true;
+  }, { passive: true });
+  root.addEventListener('touchmove', (e) => {
+    if (!pinch || e.touches.length !== 2) return;
+    e.preventDefault();
+    const z = Math.max(ZMIN, Math.min(ZMAX, pinch.z * dist(e.touches) / Math.max(10, pinch.d)));
+    pinch.k = z / pinch.z;
+    pinch.inner.style.transform = `scaleX(${pinch.k})`;
+    const lbl = $('#tab-editor .zlbl'); if (lbl) lbl.textContent = zoomLabel(z);
+  }, { passive: false });
+  const end = (e) => {
+    if (!pinch || e.touches.length >= 2) return;
+    const p = pinch; pinch = null;
+    p.inner.style.transform = ''; p.inner.style.transformOrigin = '';
+    if (Math.abs(p.k - 1) > 0.01) setZoom(p.z * p.k, p.x);
+    setTimeout(() => { window.__brisaPinch = false; }, 150);
+  };
+  root.addEventListener('touchend', end); root.addEventListener('touchcancel', end);
+  // Safari (trackpad/gesture)
+  root.addEventListener('gesturestart', (e) => { if (e.target.closest?.('.tlscroll')) e.preventDefault(); });
+}
+
 // ajusta o zoom para a linha do tempo inteira caber na tela
 function fitZoom(tl) {
   const w = Math.max(240, (document.querySelector('#tab-editor .tlscroll')?.clientWidth || (document.querySelector('#tab-editor')?.clientWidth || innerWidth) - 150) - 20);
@@ -1549,10 +1670,12 @@ function clipEl(c, trackIdx) {
     e.preventDefault(); el.setPointerCapture(e.pointerId);
     const cl = e.target.classList;
     const mode = cl.contains('grip') ? 'trimR' : cl.contains('trimL') ? 'trimL' : cl.contains('fin') ? 'fadeIn' : cl.contains('fout') ? 'fadeOut' : 'move';
-    drag = { x: e.clientX, y: e.clientY, start: c.start, dur: clipDur(c), off: c.off || 0, fi: c.fadeIn, fo: c.fadeOut, ti: trackIdx, mode, moved: false };
+    drag = { x: e.clientX, y: e.clientY, start: c.start, dur: clipDur(c), off: c.off || 0, fi: c.fadeIn, fo: c.fadeOut, ti: trackIdx, mode, moved: false, snap: { ...c } };
   });
   el.addEventListener('pointermove', (e) => {
     if (!drag) return;
+    // segundo dedo na tela = pinça de zoom: desfaz o arrasto
+    if (window.__brisaPinch) { for (const k of Object.keys(c)) if (!(k in drag.snap)) delete c[k]; Object.assign(c, drag.snap); drag = null; el.classList.remove('dragging'); el.style.transform = ''; return; }
     const dx = (e.clientX - drag.x) / Z, dy = e.clientY - drag.y;
     if (!drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(dy) < 5) return;
     if (!drag.moved) { drag.moved = true; el.classList.add('dragging'); }
@@ -2300,8 +2423,8 @@ function onKey(e) {
   else if (mod && e.key.toLowerCase() === 'd' && sel) { e.preventDefault(); duplicateClip(sel); }
   else if (!mod && e.key.toLowerCase() === 's') { e.preventDefault(); splitAtPlayhead(); }
   else if (!mod && e.key.toLowerCase() === 'm' && sel) { sel.mute = !sel.mute; tlChanged(); replaySoon(100); }
-  else if (e.key === '+' || e.key === '=') { tl.zoom = Math.min(40, tl.zoom * 1.25); tlChanged(); }
-  else if (e.key === '-') { tl.zoom = Math.max(1, tl.zoom / 1.25); tlChanged(); }
+  else if (e.key === '+' || e.key === '=') zoomBy(1.25);
+  else if (e.key === '-') zoomBy(1 / 1.25);
   else if (e.key === 'Home') { const was = timeline.playing; tlStop(); playhead = 0; if (was) tlPlay(0); else renderEditor(); }
   else if (e.key === 'Escape') { selClipId = null; renderEditor(); }
 }

@@ -34,6 +34,13 @@ export const GEN_INST = {
   flautaPa: { name: 'Flauta de pã', fam: 'Sopros', type: 'synth', osc: [1, 0.07, 0.02], env: [0.07, 0.3, 0.7, 0.6], breath: [0.02, 2200], vib: [5.2, 0.05], vol: -8 },
   shakuhachi: { name: 'Shakuhachi', fam: 'Sopros', type: 'synth', osc: [1, 0.22, 0.1, 0.04], env: [0.18, 0.5, 0.7, 0.9], breath: [0.03, 1100], vib: [3.8, 0.16], vol: -8 },
   gaita: { name: 'Gaita (harmônica)', fam: 'Sopros', type: 'synth', osc: [1, 0.75, 0.55, 0.42, 0.3, 0.2], env: [0.04, 0.3, 0.8, 0.25], lp: 2000, peak: [1400, 5], vib: [6, 0.1], trem: [6, 0.15], vol: -12 },
+  acordeon: { name: 'Acordeon (musette)', fam: 'Foles', type: 'synth', osc: 'fatsawtooth', fat: [3, 16], env: [0.05, 0.2, 0.9, 0.18], lp: 2600, peak: [1250, 4], vib: [5.5, 0.02], vol: -20 },
+  acordeonSuave: { name: 'Acordeon suave', fam: 'Foles', type: 'synth', osc: 'fatsquare', fat: [2, 7], env: [0.09, 0.3, 0.85, 0.3], lp: 1700, peak: [900, 3], vol: -19 },
+  bandoneon: { name: 'Bandoneón (tango)', fam: 'Foles', type: 'synth', osc: 'fatsawtooth', fat: [2, 6], env: [0.07, 0.25, 0.85, 0.25], lp: 1900, peak: [700, 4], trem: [5, 0.06], vol: -19 },
+  melodica: { name: 'Escaleta (melódica)', fam: 'Foles', type: 'synth', osc: [1, 0.6, 0.45, 0.32, 0.22, 0.14], env: [0.03, 0.2, 0.85, 0.15], lp: 3400, breath: [0.008, 2400], vol: -13 },
+  ocarina: { name: 'Ocarina suave', fam: 'Sopros', type: 'synth', osc: [1, 0.03, 0.02], env: [0.05, 0.2, 0.85, 0.3], breath: [0.012, 1500], vib: [5, 0.06], vol: -8 },
+  flautaDoce: { name: 'Flauta doce', fam: 'Sopros', type: 'synth', osc: [1, 0.12, 0.18, 0.03, 0.02], env: [0.03, 0.2, 0.85, 0.2], breath: [0.016, 2800], vib: [5.5, 0.04], vol: -9 },
+  saxSoprano: { name: 'Sax soprano', fam: 'Sopros', type: 'synth', osc: [1, 0.5, 0.36, 0.25, 0.16, 0.1], env: [0.05, 0.3, 0.8, 0.3], lp: 3200, breath: [0.01, 2200], vib: [5.5, 0.12], vol: -12 },
   harmonium: { name: 'Harmônio', fam: 'Teclas', type: 'synth', osc: [1, 0.8, 0.6, 0.48, 0.38, 0.28, 0.2], env: [0.18, 0.3, 0.9, 0.5], lp: 1900, trem: [4.5, 0.12], chorus: 0.25, vol: -14 },
   orgaoIgreja: { name: 'Órgão de igreja', fam: 'Teclas', type: 'synth', osc: [1, 0.6, 0.85, 0.25, 0.55, 0.1, 0.35, 0.05, 0.3, 0, 0.1, 0.18], env: [0.09, 0.3, 1, 0.9], lp: 4200, vol: -16 },
   // ---- vozes e sintetizadores

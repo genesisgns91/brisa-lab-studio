@@ -167,3 +167,10 @@ tools/build_samples.py                     script que preparou as gravações
 
 ## Versão 1.8.1 (celular)
 - Nada mais vaza para o lado no celular (testado de 320 a 430 px de largura): o aviso "gerando…" não empurra mais a tela, e listas de modelos, presets, fundos, categorias de vídeo e ferramentas do Editor viram grade em vez de rolar para o lado. Só a linha do tempo rola para o lado, como em qualquer editor.
+
+## Versão 1.9 (sons e zoom)
+- 60 sons naturais novos gerados por código (js/audio/nature2.js): chuvas leves e espaçadas, vento suave nas folhas, fontes, sinos dos ventos suaves, variações de fogo e água, pássaros solo sem ambiente de fundo, várias rãs, sapos, grilos e insetos, e frequências (Hz livre de 20 a 1500 Hz, Schumann, tigela, pulsos).
+- Sons organizados em grupos (Chuva, Água, Vento, Fogo, Pássaros, Sapos e rãs, Insetos, Sinos, Frequências…) no Mixer e no Editor.
+- Instrumentos por tipo (js/audio/inst-types.js): flautas, ocarina, acordeon e foles, sax, metais, baixo, harpa, piano, violão, cordas, sinos, drones, mundo e vozes, cada um com várias variações. Novos sintetizados: acordeon, bandoneon, melódica, ocarina, flauta doce e sax soprano.
+- Zoom da linha do tempo: barra com − / controle deslizante / ＋ / "Tudo"; pinça com dois dedos no celular; Ctrl + roda (ou roda sobre a régua) no PC; teclas + e −.
+- "Sons do mundo" ganhou o grupo "Natureza (gravações reais)" para buscar gravações CC0 no Wikimedia Commons.

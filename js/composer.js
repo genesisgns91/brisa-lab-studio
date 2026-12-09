@@ -525,15 +525,22 @@ export function compose(brief, { seed = Date.now() } = {}) {
   // leads: revezam; a cada seção um instrumento, registro e frase novos
   if (leads.length) {
     const tidA = track('Melodia', '#f5b6d0');
-    const tidB = leads.length > 1 || softs.length ? track('Segunda voz', '#ffb38a') : null;
+    const AR = brief.arranjo || {};
+    const pres = AR.presenca ?? 1;
+    const tidB = AR.segundaVoz !== false && (leads.length > 1 || softs.length) ? track('Segunda voz', '#ffb38a') : null;
     for (let s = 0; s < nSec; s++) {
+      // pouca presença: a melodia aparece em algumas seções e deixa espaço (silêncio de melodia) nas outras
+      if (pres < 1 && nSec > 1 && s > 0 && (pres <= 0.5 ? s % 2 === 1 : s % 4 === 3)) continue;
       const L = leads[s % leads.length];
       const sty = styleOf(L.inst, 'lead');
       const e = energy(s) * (s === pauseSec ? 0.5 : 1);
       let [st, end] = span(s, 1, leadStart);
       if (s === nSec - 1) end = T - Math.min(40, G.endFade * 0.3);
+      if (pres < 1) { const keep = (end - st) * (0.45 + 0.4 * pres); st += (end - st - keep) * 0.35; end = st + keep; }
       const c = newInstClip(instCfg(L.inst, sty.pats[Math.floor(s / leads.length) % sty.pats.length], +(G.dens * e).toFixed(2), sty.oct[s % sty.oct.length]), tidA, st);
-      lv(c, -22 + dbOf(0.9 + 0.15 * e)); c.fadeIn = s === 0 ? 20 : X; c.fadeOut = s === nSec - 1 ? Math.min(G.endFade, (end - st) * 0.4) : X;
+      lv(c, -22 + (AR.leadDb || 0) + dbOf(0.9 + 0.15 * e));
+      c.fadeIn = s === 0 ? 20 : pres < 1 ? Math.min(30, (end - st) * 0.25) : X;
+      c.fadeOut = s === nSec - 1 ? Math.min(G.endFade, (end - st) * 0.4) : pres < 1 ? Math.min(35, (end - st) * 0.3) : X;
       c.fx = { ...leadFx, pan: +((s % 2 ? 0.12 : -0.12)).toFixed(2) };
       place(c, st, end - st);
       // segunda voz: poucas notas, em seções alternadas, outro registro
@@ -578,6 +585,30 @@ export function compose(brief, { seed = Date.now() } = {}) {
     notas.push(`Batida: ${KITS[BT.kit].name}${tidBx ? ' com baixo' : ''}, a ${bpm} BPM. Entra depois da introdução${pauseSec >= 0 ? ', some na pausa' : ''} e sai antes do final.`);
   }
   if (pauseSec >= 0) notas.push(`História da música: introdução, desenvolvimento, variações a cada seção, uma pausa mais leve na seção ${pauseSec + 1}, retorno e encerramento suave.`);
+  // frequências do questionário: tom puro, binaural e/ou isocrônico; a "jornada" muda a onda aos poucos
+  const FQ = brief.freq;
+  if (FQ) {
+    let car = typeof FQ.portadora === 'number' ? FQ.portadora : FQ.portadora?.midi ? a4 * Math.pow(2, (FQ.portadora.midi - 69) / 12) : (tonicHz(110, 240)[0] || 200);
+    car = +car.toFixed(2);
+    const base = FQ.nivel === 'medio' ? -27 : -31;
+    const kinds = FQ.tipo === 'ambos' ? ['binaural', 'isocronico'] : [FQ.tipo];
+    const seq = FQ.beats.length > 1 ? FQ.beats : [FQ.beats[0]];
+    for (const kind of kinds) {
+      const tid = track(kind === 'binaural' ? 'Binaural' : kind === 'isocronico' ? 'Isocrônico' : 'Tom puro', '#9ad0ff');
+      const pieces = kind === 'tom' ? 1 : seq.length;
+      const len = T / pieces;
+      for (let k = 0; k < pieces; k++) {
+        const st = Math.max(0, k * len - (k ? X : 0)), end = Math.min(T, (k + 1) * len + (k < pieces - 1 ? X : 0));
+        const c = newSoundClip(kind, tid, st);
+        c.params = kind === 'tom' ? { ...defaultParams('tom'), freq: car } : { ...defaultParams(kind), freq: kind === 'isocronico' ? +(car * 2).toFixed(2) : car, beat: seq[k] };
+        c.loopSec = 60; lv(c, base + (kind === 'isocronico' ? -3 : 0) + (brief.objetivo === 'sono' ? -2 : 0));
+        c.fadeIn = k === 0 ? 30 : X; c.fadeOut = k === pieces - 1 ? Math.min(G.endFade, (end - st) * 0.4) : X;
+        place(c, st, end - st);
+      }
+    }
+    const ond = seq.length > 1 ? `de ${seq[0]} Hz até ${seq[seq.length - 1]} Hz aos poucos` : `${seq[0]} Hz`;
+    notas.push(`Frequência: ${kinds.map((k) => ({ binaural: 'binaural (use fones)', isocronico: 'isocrônico', tom: 'tom puro' }[k])).join(' + ')}, portadora ${car} Hz${FQ.tipo !== 'tom' ? ', pulso ' + ond : ''}. Uso estético: não há promessa de efeito no corpo ou na mente.`);
+  }
   // tigelas e toques longos: espaçados, mais presentes no começo e nas transições
   bowls.forEach((bw, i) => {
     const tid = track(i ? 'Toques 2' : 'Tigelas', '#ffe08a');
@@ -614,7 +645,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
     natureza: nat.map((n) => (n.generico ? 'Pássaros (gravações reais: floresta e manhã)' : SOUNDS.find((s) => s.id === n.id).name) + (n.distante ? ' (distante)' : '')),
     instrumentos: instNames, faixas: tracks.length, blocos: clips.length,
   };
-  if (!insts.length) notas.push('Nenhum instrumento foi citado: a composição ficou só com sons e frequências. Cite instrumentos (ex.: piano, handpan, flauta) para ter melodia.');
+  if (!insts.length && !brief.soFrequencias) notas.push('Nenhum instrumento foi citado: a composição ficou só com sons e frequências. Cite instrumentos (ex.: piano, handpan, flauta) para ter melodia.');
   if (T >= 20 * 60) notas.push('Peças longas levam mais tempo para gerar na primeira vez; depois ficam guardadas no aparelho.');
   return { tl, resumo, notas, meta: { S, nSec, T, X, pauseSec, levels: Object.fromEntries(LV) } };
 }

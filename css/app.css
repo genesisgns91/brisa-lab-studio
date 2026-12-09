@@ -763,5 +763,5 @@ body.vbig-open .player, body.vbig-open nav.tabs, body.vbig-open .stopPrev { visi
 .qchips .chip.meh:not(.on) { opacity: .6; }
 .qgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
 .qgrid .mini-ctl { display: grid; gap: 4px; }
-.qgrid select { width: 100%; min-height: 36px; }
+.qgrid select, .qgrid input { width: 100%; min-height: 36px; box-sizing: border-box; }
 .qwarn { margin: 0; }

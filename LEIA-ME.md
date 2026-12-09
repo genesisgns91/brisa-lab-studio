@@ -233,3 +233,11 @@ tools/build_samples.py                     script que preparou as gravações
 - **Ambientes internos reais** (domínio público, conferidos sem música de fundo): café movimentado, café calmo, cafezinho em Tóquio, biblioteca silenciosa, sala de leitura e cabana de retiro budista. No questionário aparecem como "Café" e "Biblioteca".
 - As culturas do questionário agora usam esses instrumentos reais; os substitutos que ainda existem (koto, shamisen, oud, mbira, charango) aparecem no aviso.
 - Ferramenta: `tools/build_world.py` (e `sf2x.py` para extrair SoundFonts).
+
+## Versão 1.19 (criador por IA mais preciso)
+- Cada objetivo define quantos elementos entram: sono e estresse usam o nível **mínimo** (1 melodia que aparece e some, 1 som de natureza, sem segunda voz nem tigelas, volume final -24 LUFS).
+- Novos controles no passo 5: **Elementos** (mínimo, pouco, médio, rico), **BPM** (40–140) e **Volume final** (LUFS da exportação).
+- Passo 6, **Frequências**: tom puro, binaural (fones), isocrônico ou ambos; ondas delta, theta, alfa, beta, gama, Hz livre ou jornadas (alfa → delta, theta → beta); portadora no tom da música, em Hz ou por nota (Dó2 a Si4, em 440 ou 432 Hz).
+- Passo 7, **Detalhes em texto**: entende "minimalista", "sem batida", "sem canto", "sem pássaros", "55 bpm", "drone em 136,1 Hz", nomes de instrumentos, ondas etc.
+- Estilo "Só frequências e sons" (sem instrumentos).
+- As frequências são uso estético; o app não promete efeito terapêutico.

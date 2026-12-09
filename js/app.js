@@ -930,6 +930,7 @@ async function runCompose(desc, useAi, ui, pre = null) {
   const res = C.compose(brief);
   if (pre) {
     res.notas.unshift(...pre.notas);
+    if (brief.loud) { exp.loud = brief.loud; state.exp = { ...(state.exp || {}), loud: brief.loud }; res.notas.push(`Volume final do vídeo ajustado para ${brief.loud} LUFS na exportação.`); }
     // questionário: os sons já vêm das regras; a IA (opcional) só dá nome, título e descrição
     if (useAi) {
       ui('Pedindo à IA um nome, título e descrição…', 0.1);
@@ -1042,7 +1043,23 @@ async function renderQuiz(box) {
         h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Batida'), h('select', { onchange: (e) => set('batida', e.target.value) }, Object.entries(R.BATIDAS).map(([v, t]) => h('option', { value: v, selected: q.batida === v }, t)))),
         h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Cantos'), h('select', { onchange: (e) => set('vozes', e.target.value) }, Object.entries(R.VOZES).map(([v, t]) => h('option', { value: v, selected: q.vozes === v }, t)))),
         h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Duração'), h('select', { onchange: (e) => set('minutos', +e.target.value) }, [5, 10, 15, 20, 30, 45, 60, 90, 120].map((m) => h('option', { value: m, selected: +q.minutos === m }, m < 60 ? m + ' min' : m / 60 + (m === 60 ? ' hora' : ' horas'))))),
-        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Afinação'), h('select', { onchange: (e) => set('afinacao', +e.target.value) }, [440, 432].map((f) => h('option', { value: f, selected: +q.afinacao === f }, f + ' Hz')))))),
+        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Afinação'), h('select', { onchange: (e) => set('afinacao', +e.target.value) }, [440, 432].map((f) => h('option', { value: f, selected: +q.afinacao === f }, f + ' Hz')))),
+        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Elementos'), h('select', { onchange: (e) => set('elementos', e.target.value) }, [h('option', { value: 'auto', selected: q.elementos === 'auto' }, 'Automático (' + R.ELEMENTOS[P.elementos].name.split(' (')[0].toLowerCase() + ')'), ...Object.entries(R.ELEMENTOS).map(([v, o]) => h('option', { value: v, selected: q.elementos === v }, o.name))])),
+        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'BPM'), h('input', { type: 'number', min: 40, max: 140, step: 1, placeholder: `auto (${P.bpm[0]}–${P.bpm[1]})`, value: q.bpm === 'auto' ? '' : q.bpm, onchange: (e) => set('bpm', e.target.value === '' ? 'auto' : Math.max(40, Math.min(140, Math.round(+e.target.value)))) })),
+        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Volume final'), h('select', { onchange: (e) => set('volume', e.target.value) }, Object.entries(R.VOLUMES).map(([v, t]) => h('option', { value: v, selected: String(q.volume) === v }, v === 'auto' ? `Automático (${P.loud} LUFS)` : t)))))),
+    step(6, 'Frequências', 'opcional; binaural só funciona com fones',
+      h('div', { class: 'chips qchips' }, ...Object.entries(R.FREQ_TIPOS).map(([v, t]) => h('button', { class: 'chip' + (q.freqTipo === v ? ' on' : ''), type: 'button', onclick: () => set('freqTipo', v) }, t))),
+      q.freqTipo !== 'nenhuma' ? h('div', { class: 'qgrid' },
+        q.freqTipo !== 'tom' ? h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Onda / pulso'), h('select', { onchange: (e) => set('onda', e.target.value) }, Object.entries(R.ONDAS).map(([v, o]) => h('option', { value: v, selected: q.onda === v }, o.name)))) : null,
+        q.freqTipo !== 'tom' && q.onda === 'livre' ? h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Pulso (Hz)'), h('input', { type: 'number', min: 0.5, max: 45, step: 0.1, value: q.ondaHz, onchange: (e) => set('ondaHz', Math.max(0.5, Math.min(45, +e.target.value || 6))) })) : null,
+        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Tom (portadora)'), h('select', { onchange: (e) => set('portadora', e.target.value) },
+          h('option', { value: 'auto', selected: q.portadora === 'auto' }, 'No tom da música'),
+          h('option', { value: 'hz', selected: q.portadora === 'hz' }, 'Hz que eu escolher'),
+          ...[2, 3, 4].flatMap((o) => R.NOTAS_PT.map((n, k) => { const m = 12 * (o + 1) + k; return h('option', { value: 'n' + m, selected: q.portadora === 'n' + m }, `${n}${o} (${(+q.afinacao === 432 ? 432 : 440) * Math.pow(2, (m - 69) / 12) >= 100 ? ((+q.afinacao === 432 ? 432 : 440) * Math.pow(2, (m - 69) / 12)).toFixed(1) : ((+q.afinacao === 432 ? 432 : 440) * Math.pow(2, (m - 69) / 12)).toFixed(2)} Hz)`); })))),
+        q.portadora === 'hz' ? h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Portadora (Hz)'), h('input', { type: 'number', min: 40, max: 1500, step: 0.01, value: q.portadoraHz, onchange: (e) => set('portadoraHz', Math.max(40, Math.min(1500, +e.target.value || 200))) })) : null,
+        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Volume da frequência'), h('select', { onchange: (e) => set('freqNivel', e.target.value) }, [['baixo', 'Baixo (por baixo da música)'], ['medio', 'Médio']].map(([v, t]) => h('option', { value: v, selected: q.freqNivel === v }, t))))) : null),
+    step(7, 'Detalhes em texto (opcional)', 'soma às respostas acima',
+      h('textarea', { rows: 3, class: 'composeta qextra', placeholder: 'Ex.: bem minimalista, piano com pouquíssimas notas, sem pássaros, drone em 136,1 Hz, 55 bpm, chuva bem distante…', value: q.extra || '', oninput: (e) => { q.extra = e.target.value; delete q.receita; save(); } })),
     ...warn.map((w) => h('p', { class: 'hint qwarn' }, 'ℹ️ ' + w)),
     h('p', { class: 'hint' }, 'O que ficar em 🎲 é sorteado dentro das regras do objetivo, e o app evita repetir combinações que você já usou. As frequências são só estética, sem promessa de efeito terapêutico.'));
 }
@@ -1064,7 +1081,8 @@ function openComposer() {
     let desc = '', pre = null;
     if (mode === 'quiz') {
       const R = await import('./recipes.js');
-      pre = R.buildBrief(state.quiz, { seed: Date.now(), history: R.loadHistory() });
+      const C = await import('./composer.js');
+      pre = R.buildBrief(state.quiz, { seed: Date.now(), history: R.loadHistory(), extra: state.quiz.extra?.trim() ? C.parseLocal(state.quiz.extra) : null });
       desc = R.describeAnswers(state.quiz, pre.brief);
     } else {
       desc = ta.value.trim(); if (desc.length < 8) { toast('Descreva a composição que você quer.'); return; }

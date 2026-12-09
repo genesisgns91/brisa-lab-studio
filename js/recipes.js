@@ -8,44 +8,44 @@ const rngOf = (seed) => { let s = seed >>> 0 || 1; return () => ((s = (s * 16645
 // ---------------------------------------------------------------- A) objetivo
 // beats: 'nunca' (só percussão ritual, e só se pedirem) | 'opcional' | 'sim'
 export const PURPOSES = {
-  sono: { name: 'Sono profundo', icon: '🌙', goal: 'sono', bpm: [50, 58], dens: 0.2, section: 4, reverb: 0.78, endFade: 150, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 0,
+  sono: { name: 'Sono profundo', icon: '🌙', elementos: 'minimo', loud: -24, goal: 'sono', bpm: [50, 58], dens: 0.2, section: 4, reverb: 0.78, endFade: 150, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 0,
     estilos: ['ambient', 'piano', 'drone'], culturas: ['nenhuma', 'nenhuma', 'japones', 'tibetano', 'espacial'], sons: ['chuva', 'vento', 'rio', 'mar'],
     forbid: ['synth', 'rSax', 'rTrompeteSurdina', 'rGuitarraJazz', 'baixoEletrico', 'rMarimba', 'rPizz', 'sarod', 'rShehnai', 'gyaling', 'siku', 'rGaitaFoles', 'rSanfona', 'rBalafon', 'rUkulele'], forbidSons: ['tempestade', 'sapos'],
     dica: 'Poucas notas, sem batidas, tudo vai ficando mais calmo até o fim.' },
-  relax: { name: 'Relaxamento', icon: '🌿', goal: 'relax', bpm: [58, 68], dens: 0.34, section: 3, reverb: 0.62, endFade: 60, beats: 'opcional', beatDefault: 'sem', drone: false, leads: 2, chants: 0,
+  relax: { name: 'Relaxamento', icon: '🌿', elementos: 'pouco', loud: -18, goal: 'relax', bpm: [58, 68], dens: 0.34, section: 3, reverb: 0.62, endFade: 60, beats: 'opcional', beatDefault: 'sem', drone: false, leads: 2, chants: 0,
     estilos: ['ambient', 'piano', 'acustico', 'classica'], culturas: ['nenhuma', 'nenhuma', 'japones', 'brasileiro', 'celta', 'andino'], sons: ['chuva', 'rio', 'passaros', 'vento', 'mar', 'fonte'], forbid: ['rSax'], forbidSons: ['tempestade'],
     dica: 'Clima leve e acolhedor, melodias espaçadas.' },
-  estresse: { name: 'Aliviar o estresse', icon: '🫧', goal: 'relax', bpm: [54, 64], dens: 0.26, section: 4, reverb: 0.7, endFade: 90, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 0,
+  estresse: { name: 'Aliviar o estresse', icon: '🫧', elementos: 'minimo', loud: -22, goal: 'relax', bpm: [54, 64], dens: 0.26, section: 4, reverb: 0.7, endFade: 90, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 0,
     estilos: ['ambient', 'drone', 'piano'], culturas: ['nenhuma', 'japones', 'tibetano'], sons: ['chuva', 'rio', 'mar', 'vento', 'fonte'], forbid: ['rGaitaFoles', 'synth', 'rSax', 'rTrompeteSurdina', 'rGuitarraJazz', 'rShehnai'], forbidSons: ['tempestade', 'sapos'],
     dica: 'Respiração lenta: sem picos, sem surpresas, fim bem suave.' },
-  meditacao: { name: 'Meditação', icon: '🧘', goal: 'meditacao', bpm: [50, 62], dens: 0.26, section: 4, reverb: 0.75, endFade: 90, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 0.4, bowls: true,
+  meditacao: { name: 'Meditação', icon: '🧘', elementos: 'pouco', loud: -20, goal: 'meditacao', bpm: [50, 62], dens: 0.26, section: 4, reverb: 0.75, endFade: 90, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 0.4, bowls: true,
     estilos: ['drone', 'ambient', 'tradicional'], culturas: ['tibetano', 'japones', 'indiano', 'nenhuma', 'nativo'], sons: ['vento', 'sinos', 'fonte', 'rio'], forbid: ['synth', 'rSax', 'rGuitarraJazz', 'baixoEletrico', 'rTrompeteSurdina'], forbidSons: ['tempestade'],
     dica: 'Drone contínuo, toques longos e espaçados, transições muito suaves.' },
-  mantra: { name: 'Mantra', icon: '🕉️', goal: 'meditacao', bpm: [50, 60], dens: 0.24, section: 4, reverb: 0.78, endFade: 90, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 1, bowls: true,
+  mantra: { name: 'Mantra', icon: '🕉️', elementos: 'pouco', loud: -20, goal: 'meditacao', bpm: [50, 60], dens: 0.24, section: 4, reverb: 0.78, endFade: 90, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 1, bowls: true,
     estilos: ['tradicional', 'drone'], culturas: ['indiano', 'tibetano', 'japones', 'igreja'], sons: ['fonte', 'vento', 'sinos'], forbid: ['synth', 'rSax', 'rGuitarraJazz', 'baixoEletrico', 'rTrompeteSurdina'], forbidSons: ['tempestade'],
     dica: 'Os cantos reais entram e saem sobre o drone; instrumentos bem discretos.' },
-  yoga: { name: 'Yoga', icon: '🪷', goal: 'meditacao', bpm: [58, 70], dens: 0.32, section: 3, reverb: 0.65, endFade: 60, beats: 'opcional', beatDefault: 'sem', drone: true, leads: 2, chants: 0.3, bowls: true,
+  yoga: { name: 'Yoga', icon: '🪷', elementos: 'pouco', loud: -19, goal: 'meditacao', bpm: [58, 70], dens: 0.32, section: 3, reverb: 0.65, endFade: 60, beats: 'opcional', beatDefault: 'sem', drone: true, leads: 2, chants: 0.3, bowls: true,
     estilos: ['tradicional', 'ambient', 'acustico'], culturas: ['indiano', 'tibetano', 'nenhuma', 'japones'], sons: ['fonte', 'passaros', 'rio', 'vento'], forbid: ['rSax', 'rGuitarraJazz', 'rTrompeteSurdina'], forbidSons: ['tempestade'],
     dica: 'Fluxo constante e orgânico; percussão de mão só se você pedir.' },
-  spa: { name: 'Spa e massagem', icon: '💆', goal: 'relax', bpm: [56, 66], dens: 0.28, section: 3, reverb: 0.7, endFade: 60, beats: 'nunca', beatDefault: 'sem', drone: false, leads: 2, chants: 0,
+  spa: { name: 'Spa e massagem', icon: '💆', elementos: 'pouco', loud: -20, goal: 'relax', bpm: [56, 66], dens: 0.28, section: 3, reverb: 0.7, endFade: 60, beats: 'nunca', beatDefault: 'sem', drone: false, leads: 2, chants: 0,
     estilos: ['ambient', 'piano', 'tradicional'], culturas: ['japones', 'nenhuma', 'chines', 'indiano'], sons: ['fonte', 'rio', 'bambu', 'passaros'], forbid: ['rGaitaFoles', 'synth', 'rSax', 'rGuitarraJazz', 'rTrompeteSurdina', 'rShehnai'], forbidSons: ['tempestade', 'sapos'],
     dica: 'Água, cristais e cordas suaves; nada que chame atenção.' },
-  foco: { name: 'Foco profundo', icon: '🎯', goal: 'foco', bpm: [66, 78], dens: 0.38, section: 3, reverb: 0.45, endFade: 30, beats: 'opcional', beatDefault: 'suave', drone: false, leads: 2, chants: 0,
+  foco: { name: 'Foco profundo', icon: '🎯', elementos: 'medio', loud: -17, goal: 'foco', bpm: [66, 78], dens: 0.38, section: 3, reverb: 0.45, endFade: 30, beats: 'opcional', beatDefault: 'suave', drone: false, leads: 2, chants: 0,
     estilos: ['ambient', 'lofi', 'piano', 'eletronico', 'classica'], culturas: ['nenhuma', 'nenhuma', 'nenhuma', 'japones'], sons: ['biblioteca', 'chuva', 'rio', 'fogo'], forbid: ['rGaitaFoles', 'rShehnai', 'gyaling', 'dungchen'], forbidSons: ['tempestade', 'passaros', 'sapos', 'sabia'],
     dica: 'Constante e previsível: nada de solos chamativos ou mudanças bruscas.' },
-  estudo: { name: 'Estudo', icon: '📚', goal: 'foco', bpm: [70, 86], dens: 0.42, section: 3, reverb: 0.4, endFade: 30, beats: 'sim', beatDefault: 'suave', drone: false, leads: 2, chants: 0,
+  estudo: { name: 'Estudo', icon: '📚', elementos: 'medio', loud: -16, goal: 'foco', bpm: [70, 86], dens: 0.42, section: 3, reverb: 0.4, endFade: 30, beats: 'sim', beatDefault: 'suave', drone: false, leads: 2, chants: 0,
     estilos: ['lofi', 'lofi', 'piano', 'jazz', 'acustico'], culturas: ['nenhuma', 'nenhuma', 'nenhuma', 'japones', 'brasileiro'], sons: ['biblioteca', 'chuva', 'fogo'], forbid: ['rShehnai', 'gyaling', 'dungchen'], forbidSons: ['tempestade', 'sapos'],
     dica: 'Batida leve e contínua (lo-fi), melodias simples que não distraem.' },
-  leitura: { name: 'Leitura', icon: '📖', goal: 'foco', bpm: [60, 72], dens: 0.32, section: 3, reverb: 0.5, endFade: 40, beats: 'nunca', beatDefault: 'sem', drone: false, leads: 2, chants: 0,
+  leitura: { name: 'Leitura', icon: '📖', elementos: 'pouco', loud: -18, goal: 'foco', bpm: [60, 72], dens: 0.32, section: 3, reverb: 0.5, endFade: 40, beats: 'nunca', beatDefault: 'sem', drone: false, leads: 2, chants: 0,
     estilos: ['piano', 'classica', 'ambient', 'acustico'], culturas: ['nenhuma', 'nenhuma', 'celta'], sons: ['biblioteca', 'chuva', 'fogo'], forbid: ['rGaitaFoles', 'synth', 'rSax', 'rShehnai', 'gyaling', 'dungchen'], forbidSons: ['tempestade', 'passaros', 'sapos'],
     dica: 'Fundo discreto, sem batidas, para não competir com as palavras.' },
-  criatividade: { name: 'Criatividade', icon: '💡', goal: 'foco', bpm: [76, 96], dens: 0.46, section: 3, reverb: 0.45, endFade: 30, beats: 'sim', beatDefault: 'suave', drone: false, leads: 3, chants: 0,
+  criatividade: { name: 'Criatividade', icon: '💡', elementos: 'medio', loud: -16, goal: 'foco', bpm: [76, 96], dens: 0.46, section: 3, reverb: 0.45, endFade: 30, beats: 'sim', beatDefault: 'suave', drone: false, leads: 3, chants: 0,
     estilos: ['lofi', 'jazz', 'eletronico', 'acustico'], culturas: ['nenhuma', 'nenhuma', 'brasileiro', 'africano', 'andino'], sons: ['chuva', 'passaros', 'rio'], forbid: [], forbidSons: ['tempestade'],
     dica: 'Mais movimento e variação entre as seções.' },
-  cafe: { name: 'Café / lounge', icon: '☕', goal: 'foco', bpm: [80, 104], dens: 0.46, section: 3, reverb: 0.35, endFade: 30, beats: 'sim', beatDefault: 'suave', drone: false, leads: 3, chants: 0,
+  cafe: { name: 'Café / lounge', icon: '☕', elementos: 'medio', loud: -16, goal: 'foco', bpm: [80, 104], dens: 0.46, section: 3, reverb: 0.35, endFade: 30, beats: 'sim', beatDefault: 'suave', drone: false, leads: 3, chants: 0,
     estilos: ['jazz', 'jazz', 'lofi', 'acustico'], culturas: ['nenhuma', 'nenhuma', 'brasileiro'], sons: ['cafe', 'cafe', 'chuva', 'fogo'], forbid: [], forbidSons: ['tempestade', 'sapos', 'passaros'],
     dica: 'Clima de café: escovinha de jazz, baixo caminhante, piano e sax.' },
-  contemplacao: { name: 'Contemplação / cinema', icon: '🌌', goal: 'relax', bpm: [56, 70], dens: 0.3, section: 4, reverb: 0.8, endFade: 90, beats: 'opcional', beatDefault: 'sem', drone: true, leads: 2, chants: 0,
+  contemplacao: { name: 'Contemplação / cinema', icon: '🌌', elementos: 'pouco', loud: -18, goal: 'relax', bpm: [56, 70], dens: 0.3, section: 4, reverb: 0.8, endFade: 90, beats: 'opcional', beatDefault: 'sem', drone: true, leads: 2, chants: 0,
     estilos: ['cinematico', 'ambient', 'drone'], culturas: ['espacial', 'nenhuma', 'igreja', 'celta'], sons: ['vento', 'mar'], forbid: ['rSax', 'rGuitarraJazz'], forbidSons: ['sapos'],
     dica: 'Camadas amplas, crescimento lento e uma pausa antes do retorno.' },
 };
@@ -61,6 +61,7 @@ export const STYLES = {
   cinematico: { name: 'Cinematográfico', icon: '🎬', theme: 'orquestra', leads: ['rViolino', 'rCello', 'rTrompa', 'rPiano'], soft: ['rHarpa', 'celesta'], pads: ['rCordas', 'rCoroVoz', 'rPadArco'], bowls: ['rSinosTub'], kits: ['taiko'] },
   acustico: { name: 'Acústico', icon: '🪕', theme: 'acustico', leads: ['rViolao', 'rViolaoNylon', 'rFlauta', 'rOcarina', 'rMarimba'], soft: ['rKalimba', 'rUkulele', 'rGlock'], pads: ['padEspacial'], bowls: [], kits: ['cajonReal', 'tambReal', 'maosReal'], baixo: ['rBaixo', 'baixo'] },
   eletronico: { name: 'Eletrônico suave', icon: '🌀', theme: 'ambiente', leads: ['synth', 'rVibra', 'celesta', 'rRhodes'], soft: ['rGlock'], pads: ['rPadNewAge', 'rPadCoral', 'padEspacial'], bowls: [], kits: ['lofi', 'shaker'], baixo: ['baixoEletrico', 'baixo'] },
+  frequencias: { name: 'Só frequências e sons', icon: '〰️', theme: 'meditacao', leads: [], soft: [], pads: [], bowls: [], kits: [] },
   tradicional: { name: 'Tradicional da cultura', icon: '🌍', theme: null, leads: [], soft: [], pads: [], bowls: [], kits: [] },
 };
 
@@ -106,6 +107,23 @@ export const SONS = {
   biblioteca: { name: 'Biblioteca', icon: '📚', ids: ['rBibliotecaSilenciosa', 'rBibliotecaLeitura'] },
 };
 
+// quantidade de elementos: quanto "cabe" na música ao mesmo tempo
+export const ELEMENTOS = {
+  minimo: { name: 'Mínimo (bem vazio)', leads: 1, soft: false, bowls: false, nature: 1, dens: 0.45, presenca: 0.5, leadDb: -4 },
+  pouco: { name: 'Poucos', leads: 2, soft: false, bowls: true, nature: 2, dens: 0.7, presenca: 0.75, leadDb: -2 },
+  medio: { name: 'Médio', leads: 2, soft: true, bowls: true, nature: 2, dens: 1, presenca: 1, leadDb: 0 },
+  rico: { name: 'Rico (bem cheio)', leads: 3, soft: true, bowls: true, nature: 3, dens: 1.15, presenca: 1, leadDb: 0 },
+};
+// frequências (uso estético; binaural só funciona com fones)
+export const FREQ_TIPOS = { nenhuma: 'Nenhuma', tom: 'Tom puro', binaural: 'Binaural (fones)', isocronico: 'Isocrônico', ambos: 'Binaural + isocrônico' };
+export const ONDAS = {
+  delta: { name: 'Delta (2 Hz)', hz: 2 }, theta: { name: 'Theta (6 Hz)', hz: 6 }, alfa: { name: 'Alfa (10 Hz)', hz: 10 },
+  beta: { name: 'Beta (16 Hz)', hz: 16 }, gama: { name: 'Gama (40 Hz)', hz: 40 },
+  descer: { name: 'Jornada: alfa → theta → delta', seq: [10, 8, 6, 4, 3, 2] }, subir: { name: 'Jornada: theta → alfa → beta', seq: [6, 8, 10, 12, 14, 16] },
+  livre: { name: 'Outra (Hz)', hz: null },
+};
+export const NOTAS_PT = ['Dó', 'Dó#', 'Ré', 'Mi♭', 'Mi', 'Fá', 'Fá#', 'Sol', 'Lá♭', 'Lá', 'Si♭', 'Si'];
+export const VOLUMES = { auto: 'Automático (pelo objetivo)', '-14': 'Alto (−14 LUFS)', '-16': 'Equilibrado (−16)', '-18': 'Suave (−18)', '-20': 'Baixo (−20)', '-24': 'Bem baixo para dormir (−24)' };
 export const BATIDAS = { auto: 'Automático', sem: 'Sem batida', suave: 'Suave', marcada: 'Marcada' };
 export const VOZES = { auto: 'Automático', sem: 'Sem cantos', com: 'Com cantos reais' };
 
@@ -123,7 +141,8 @@ export const RECIPES = [
   { id: 'space', name: 'Espaço cinematográfico', icon: '🪐', a: { objetivo: 'contemplacao', estilo: 'cinematico', cultura: 'espacial', sons: [], batida: 'sem', vozes: 'sem', minutos: 30, afinacao: 440 } },
 ];
 
-export const DEFAULT_ANSWERS = { objetivo: 'relax', estilo: 'auto', cultura: 'auto', sons: ['auto'], batida: 'auto', vozes: 'auto', minutos: 30, afinacao: 440 };
+export const DEFAULT_ANSWERS = { objetivo: 'relax', estilo: 'auto', cultura: 'auto', sons: ['auto'], batida: 'auto', vozes: 'auto', minutos: 30, afinacao: 440,
+  elementos: 'auto', bpm: 'auto', volume: 'auto', freqTipo: 'nenhuma', onda: 'theta', ondaHz: 6, portadora: 'auto', portadoraHz: 200, freqNivel: 'baixo', extra: '' };
 
 // ---------------------------------------------------------------- memória de combinações
 const HIST_KEY = 'brisa-receitas-usadas';
@@ -145,10 +164,23 @@ export function describeAnswers(a, brief) {
  * Sorteia o que ficou em "automático" dentro das regras do objetivo e evita repetir
  * combinações recentes (history = lista de combinações já usadas).
  */
-export function buildBrief(ans, { seed = Date.now(), history = [] } = {}) {
+export function buildBrief(ans, { seed = Date.now(), history = [], extra = null } = {}) {
   const a = { ...DEFAULT_ANSWERS, ...ans };
   const P = PURPOSES[a.objetivo] || PURPOSES.relax;
   const notas = [];
+  // o texto extra pode ajustar respostas antes de montar (ex.: "bem minimalista", "60 bpm", "binaural theta")
+  const tx = ' ' + norm(a.extra) + ' ';
+  if (tx.trim()) {
+    if (/minimalista|poucos elementos|bem vazio|pouquissim|quase nada|bem simples/.test(tx)) a.elementos = 'minimo';
+    else if (/bem cheio|muitos elementos|rico em camadas/.test(tx)) a.elementos = 'rico';
+    const bm = tx.match(/(\d{2,3}) ?bpm/); if (bm) a.bpm = +bm[1];
+    if (/\bsem (batida|bateria|percuss)/.test(tx)) a.batida = 'sem';
+    if (/\bsem (canto|voz|vozes|mantra)/.test(tx)) a.vozes = 'sem';
+    if (/binaural/.test(tx) && /isocron/.test(tx)) a.freqTipo = 'ambos'; else if (/binaural/.test(tx)) a.freqTipo = 'binaural'; else if (/isocron/.test(tx)) a.freqTipo = 'isocronico';
+    const on = tx.match(/\b(delta|theta|teta|alfa|alpha|beta|gama|gamma)\b/);
+    if (on) { a.onda = { teta: 'theta', alpha: 'alfa', gamma: 'gama' }[on[1]] || on[1]; if (a.freqTipo === 'nenhuma') a.freqTipo = 'binaural'; }
+  }
+  const E = ELEMENTOS[a.elementos] || ELEMENTOS[P.elementos] || ELEMENTOS.medio;
   let best = null;
   // até 8 tentativas para fugir de uma combinação já usada
   for (let tryN = 0; tryN < 8; tryN++) {
@@ -166,19 +198,19 @@ export function buildBrief(ans, { seed = Date.now(), history = [] } = {}) {
     const cl = shuffle(Cu.leads || []).filter(ok), sl = shuffle(St.leads).filter(ok);
     // com cultura: o primeiro solista é da cultura; o segundo, do estilo (se o estilo não for "tradicional")
     const leadPool = uniq(cu ? (estilo === 'tradicional' ? cl : [cl[0], sl[0], ...cl.slice(1), ...sl.slice(1)]) : sl);
-    const nLeads = Math.min(leadPool.length, P.leads);
+    const nLeads = Math.min(leadPool.length, P.leads, E.leads);
     const leads = leadPool.slice(0, nLeads);
     const softPool = uniq([...(cu ? Cu.soft || [] : []), ...St.soft]).filter((i) => ok(i) && !leads.includes(i));
     const padPool = uniq([...(cu ? Cu.pads || [] : []), ...St.pads]).filter(ok);
     const instrumentos = leads.map((inst) => ({ inst, papel: 'lead' }));
-    if (softPool.length && P.dens >= 0.24) instrumentos.push({ inst: pick(softPool), papel: 'soft' });
+    if (softPool.length && P.dens >= 0.24 && E.soft) instrumentos.push({ inst: pick(softPool), papel: 'soft' });
     if (padPool.length) instrumentos.push({ inst: cu && Cu.pads?.length ? Cu.pads[0] : pick(padPool), papel: 'pad' });
     const bowlPool = uniq([...(cu ? Cu.bowls || [] : []), ...St.bowls]).filter((i) => ok(i) && !instrumentos.some((x) => x.inst === i));
-    if (bowlPool.length && (P.bowls || estilo === 'drone' || cultura === 'tibetano')) instrumentos.push({ inst: pick(bowlPool), papel: 'bowl' });
+    if (bowlPool.length && E.bowls && (P.bowls || estilo === 'drone' || cultura === 'tibetano')) instrumentos.push({ inst: pick(bowlPool), papel: 'bowl' });
 
     // sons de fundo
     const sonsAuto = !Array.isArray(a.sons) || a.sons.includes('auto');
-    let sons = sonsAuto ? uniq(shuffle(uniq([...(cu ? Cu.nature || [] : []), ...P.sons])).slice(0, P.goal === 'foco' ? 1 : 2)) : a.sons.filter((s) => SONS[s]);
+    let sons = sonsAuto ? uniq(shuffle(uniq([...(cu ? Cu.nature || [] : []), ...P.sons])).slice(0, Math.min(E.nature, P.goal === 'foco' ? 1 : 3))) : a.sons.filter((s) => SONS[s]);
     const barrados = sons.filter((s) => P.forbidSons.includes(s));
     if (barrados.length && sonsAuto) sons = sons.filter((s) => !barrados.includes(s));
     const natureza = sons.map((s) => { const S = SONS[s]; return { id: pick(S.ids), distante: ['passaros', 'sabia', 'sinos', 'noite'].includes(s), generico: !!S.generico }; });
@@ -212,14 +244,17 @@ export function buildBrief(ans, { seed = Date.now(), history = [] } = {}) {
       }
     }
 
-    const bpm = Math.round(P.bpm[0] + r() * (P.bpm[1] - P.bpm[0]));
+    const bpm = Number.isFinite(+a.bpm) && a.bpm !== 'auto' && +a.bpm > 0 ? Math.max(40, Math.min(140, Math.round(+a.bpm))) : Math.round(P.bpm[0] + r() * (P.bpm[1] - P.bpm[0]));
     const tom = [2, 9, 7, 0, 4, 5, 10][Math.floor(r() * 7)];
     const combo = [a.objetivo, estilo, cultura, ...leads.slice().sort(), batidas?.kit || '-', canto || '-'].join('|');
     const brief = {
       titulo: `${P.name} · ${cu && estilo === 'tradicional' ? Cu.name : St.name + (cu ? ' · ' + Cu.name : '')}`, minutos: Math.max(1, Math.min(120, +a.minutos || 30)), objetivo: P.goal, tom, afinacao: +a.afinacao === 432 ? 432 : 440,
       droneHz: [], droneFaixa: null, camadasHz: [], natureza, instrumentos, reverb: P.reverb, eco: P.goal === 'sono' || P.goal === 'meditacao' ? 0.28 : null,
       batidas, tema: theme, drone: P.drone || estilo === 'drone', arco: true,
-      ajustes: { name: P.name, bpm, dens: +(P.dens * (St.dens || 1)).toFixed(2), section: P.section, reverb: P.reverb, endFade: P.endFade },
+      ajustes: { name: P.name, bpm, dens: +(P.dens * (St.dens || 1) * E.dens).toFixed(2), section: P.section, reverb: P.reverb, endFade: P.endFade },
+      arranjo: { presenca: E.presenca, leadDb: E.leadDb, segundaVoz: E.soft },
+      loud: a.volume === 'auto' || !Number.isFinite(+a.volume) ? P.loud : +a.volume,
+      freq: freqOf(a), soFrequencias: estilo === 'frequencias',
       temaNome: Cu.temaNome || (cu ? Cu.name : null),
       _estilo: estilo, _cultura: cultura, _combo: combo,
     };
@@ -227,7 +262,9 @@ export function buildBrief(ans, { seed = Date.now(), history = [] } = {}) {
     if (!history.includes(combo)) break;
   }
   const Cu = CULTURES[best._cultura];
-  if (Cu.subs) notas.push(Cu.subs);
+  if (Cu.subs && best._estilo !== 'frequencias') notas.push(Cu.subs);
+  if (Number.isFinite(+a.bpm) && a.bpm !== 'auto' && (+a.bpm < P.bpm[0] - 8 || +a.bpm > P.bpm[1] + 8)) notas.push(`Você pediu ${a.bpm} BPM; para ${P.name.toLowerCase()} o comum é ${P.bpm[0]} a ${P.bpm[1]}. Usei o que você pediu.`);
+  if (extra) applyExtra(best, extra, tx, notas);
   if (a.sons?.some((s) => P.forbidSons.includes(s))) notas.push(`Você escolheu ${a.sons.filter((s) => P.forbidSons.includes(s)).map((s) => SONS[s].name.toLowerCase()).join(', ')}, que costuma atrapalhar ${P.name.toLowerCase()}. Mantive, mas bem ao fundo.`);
   if (best.batidas && P.beats === 'nunca') notas.push('A percussão ficou ritual e bem baixa, como pede este objetivo.');
   const fundo = new Set((a.sons || []).filter((s) => P.forbidSons.includes(s)).flatMap((s) => SONS[s].ids));
@@ -242,4 +279,53 @@ Música: ${brief.ajustes?.name || ''}; clima ${resumo.tema}; ${Math.round(resumo
 Sons: ${resumo.natureza.join(', ') || 'nenhum'}. Instrumentos: ${resumo.instrumentos.join(', ')}.
 Não prometa cura nem efeitos médicos; frequências são só estética. Seja honesto e atraente.
 Responda APENAS com JSON: {"titulo":"nome curto e bonito","titulo_youtube":"...","descricao_youtube":"2 a 4 frases","tags":["..."]}`;
+}
+
+const norm = (x) => String(x || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+
+/** Frequências pedidas no questionário → { tipo, beats: [Hz por trecho], portadora: Hz | null, nivel }. */
+function freqOf(a) {
+  if (!a.freqTipo || a.freqTipo === 'nenhuma') return null;
+  const O = ONDAS[a.onda] || ONDAS.theta;
+  const beats = O.seq ? O.seq : [O.hz ?? Math.max(0.5, Math.min(45, +a.ondaHz || 6))];
+  let portadora = null;
+  if (a.portadora === 'hz') portadora = Math.max(40, Math.min(1500, +a.portadoraHz || 200));
+  else if (/^n\d+$/.test(a.portadora || '')) portadora = { midi: +a.portadora.slice(1) };
+  return { tipo: a.freqTipo, beats, onda: a.onda, portadora, nivel: a.freqNivel || 'baixo' };
+}
+
+const SEM = { chuva: /chuva|tempestade/, rio: /\brio|riacho/, mar: /\bmar\b|ondas/, fonte: /fonte|agua/, vento: /vento/, bambu: /bambu/, fogo: /fogo|lareira|fogueira/,
+  passaros: /passaro|aves|pardal|sabia/, noite: /grilo|noite|inseto/, sapos: /sapo|\bra\b/, sinos: /sinos/, cafe: /cafe/, biblioteca: /biblioteca/ };
+/** Soma o texto extra ao briefing: sons e instrumentos citados entram, "sem X" tira, números (Hz, tom, 432) valem. */
+function applyExtra(b, x, tx, notas) {
+  const got = [];
+  for (const [k, re] of Object.entries(SEM)) {
+    const m = tx.match(new RegExp('\\bsem (o |a |os |as )?(' + re.source + ')'));
+    if (!m) continue;
+    const before = b.natureza.length;
+    b.natureza = b.natureza.filter((n) => !SONS[k].ids.includes(n.id) && !(k === 'passaros' && /^r(Passaros|Sabia|Pardais|Amanhecer|Floresta)/.test(n.id)));
+    if (b.natureza.length < before) got.push('tirei ' + SONS[k].name.toLowerCase());
+  }
+  if (/\bsem (drone|zumbido)/.test(tx)) { b.drone = false; got.push('sem drone'); }
+  if (/\bsem (melodia|instrumento)/.test(tx)) { b.instrumentos = b.instrumentos.filter((i) => i.papel === 'pad'); got.push('sem melodia'); }
+  for (const n of x.natureza || []) if (!b.natureza.some((y) => y.id === n.id)) { b.natureza.push(n); got.push('+ ' + n.id.replace(/^r/, '')); }
+  const cited = (x.instrumentos || []);
+  if (cited.length) {
+    const leads = cited.filter((i) => i.papel === 'lead' || i.papel === 'soft');
+    if (leads.length) b.instrumentos = [...leads.map((i, k) => ({ inst: i.inst, papel: k === 0 || i.papel === 'lead' ? 'lead' : 'soft' })), ...b.instrumentos.filter((i) => i.papel !== 'lead' && i.papel !== 'soft')];
+    for (const i of cited.filter((i) => i.papel === 'pad' || i.papel === 'bowl')) {
+      b.instrumentos = b.instrumentos.filter((y) => y.papel !== i.papel || i.papel === 'bowl');
+      if (!b.instrumentos.some((y) => y.inst === i.inst)) b.instrumentos.push(i);
+    }
+    got.push('instrumentos citados no texto entraram no lugar dos sugeridos');
+  }
+  if (x.droneHz?.length) { b.droneHz = x.droneHz; b.drone = true; }
+  if (x.droneFaixa) { b.droneFaixa = x.droneFaixa; b.drone = true; }
+  if (x.camadasHz?.length) b.camadasHz = x.camadasHz;
+  if (x.afinacao === 432) b.afinacao = 432;
+  if (x.tom !== null && x.tom !== undefined) b.tom = x.tom;
+  if (x.reverb !== null && x.reverb !== undefined) b.reverb = x.reverb;
+  if (x.eco !== null && x.eco !== undefined) b.eco = x.eco;
+  if (/(\d+)\s*(min|minutos?|h\b|horas?)/.test(tx)) b.minutos = x.minutos;
+  if (got.length) notas.push('Do seu texto: ' + got.join('; ') + '.');
 }

@@ -396,8 +396,18 @@ function mixHex(a, b, k, alpha) {
 }
 
 /** Desenha um quadro completo. */
+/** Sensibilidade ao som (aba Vídeo → Áudio). */
+function reactFd(fd, re) {
+  if (!re || (re.gain === 1 && re.band !== 'tudo')) return fd;
+  const g = re.gain ?? 1, sc = (arr) => { const o = new Float32Array(arr.length); for (let i = 0; i < arr.length; i++) o[i] = Math.min(1.2, arr[i] * g); return o; };
+  const level = Math.min(1, fd.level * g);
+  const bass = re.band === 'tudo' ? Math.min(1, Math.max(fd.bass * 0.4, level * 2.2) * g) : Math.min(1, fd.bass * g);
+  return { ...fd, bands: sc(fd.bands), peaks: sc(fd.peaks), wave: fd.wave.map((v) => v * g), level, bass };
+}
+
 export function drawScene(ctx, W, H, t, L, fd, scene, bgLayers) {
   const S = Math.min(W, H) / 1080;
+  fd = reactFd(fd, scene.react);
   ctx.save();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);

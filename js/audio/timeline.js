@@ -6,6 +6,7 @@ import { effectById, effectLen, defaultFxParams } from './effects.js';
 import { biquadCoefs, reverb as dspReverb } from './dsp.js';
 import { sampleFxData } from './samples.js';
 import { cached } from './rcache.js';
+import { cleanFx } from './clipfx.js';
 import { db } from '../db.js';
 
 // ---------- automação por faixa (volume, filtro, reverb)
@@ -23,6 +24,11 @@ export function autoAt(pts, t, def) {
 }
 const hasAuto = (tr, k) => !!tr.auto?.[k]?.length && tr.auto[k].some((p) => Math.abs(p.v - AUTO_PARAMS[k].def) > 0.001);
 export const trackHasAuto = (tr) => ['vol', 'lp', 'rev'].some((k) => hasAuto(tr, k));
+
+/** Solo: se alguma faixa estiver em solo, só as faixas em solo tocam. */
+export const trackAudible = (tl, tr) => !tr.mute && (!tl.tracks.some((t) => t.solo) || !!tr.solo);
+/** Pan por balanço (-1 esquerda … 1 direita). */
+export const panGains = (p = 0) => [p > 0 ? 1 - p : 1, p < 0 ? 1 + p : 1];
 
 let uid = 0;
 export const newId = () => Date.now().toString(36) + (uid++).toString(36);
@@ -96,13 +102,41 @@ export function unitLen(c) {
   if (c.kind === 'efeito') return Math.round(Math.max(c.every || 0, Math.ceil(effectLen(c.ref, c.params))) * SR) / SR;
   return Math.round(c.loopSec * SR) / SR;
 }
-export const clipEnd = (c) => c.start + unitLen(c) * c.reps;
+/** Duração total do bloco na linha do tempo (repetições ou corte livre). */
+export const clipDur = (c) => (c.dur > 0 ? c.dur : unitLen(c) * c.reps);
+export const clipEnd = (c) => c.start + clipDur(c);
+/** Define a duração livre (aparar) e mantém "reps" coerente. */
+export function setClipDur(c, d) {
+  const u = unitLen(c);
+  d = Math.max(0.1, d);
+  const k = Math.round(d / u);
+  if (!(c.off > 0) && Math.abs(d - k * u) < 1e-3 && k >= 1) { c.reps = k; delete c.dur; return; }
+  c.dur = d; c.reps = Math.max(1, Math.ceil(d / u - 1e-6));
+}
+/** Muda as repetições (volta ao comprimento "inteiro"). */
+export function setClipReps(c, k) { c.reps = Math.max(1, k); delete c.dur; if (c.off > 0) c.dur = unitLen(c) * c.reps; }
+/** Corta o bloco no tempo t (segundos absolutos). Devolve o novo bloco da direita ou null. */
+export function splitClip(c, t) {
+  const s = c.start, e = clipEnd(c);
+  if (t <= s + 0.05 || t >= e - 0.05) return null;
+  const u = unitLen(c);
+  const right = JSON.parse(JSON.stringify(c));
+  right.id = newId(); right.start = t;
+  right.off = (((c.off || 0) + (t - s)) % u + u) % u;
+  right.fadeIn = Math.min(0.05, c.fadeIn); // corte limpo, sem clique
+  setClipDur(right, e - t); if (right.off > 0) right.dur = e - t;
+  c.fadeOut = Math.min(0.05, c.fadeOut);
+  setClipDur(c, t - s); if (c.off > 0) c.dur = t - s;
+  return right;
+}
 export const totalLen = (tl) => tl.clips.reduce((m, c) => Math.max(m, clipEnd(c)), 0);
 
 export class Timeline {
   constructor(engine) {
     this.engine = engine;
     this.cache = new Map();
+    this.fxCache = new Map(); // áudio com efeitos de clipe (só memória)
+    this.done = new Map(); // chave final -> [l, r] já resolvido
     this.nodes = [];
     this.playing = false;
   }
@@ -116,7 +150,31 @@ export class Timeline {
     return `mix|${c.loopSec}|${c.seed}|${JSON.stringify(c.stems)}|${JSON.stringify(c.music && { ...c.music, vol: 0 })}`;
   }
 
+  /** Chave do áudio final do bloco (som + efeitos do clipe). */
+  fullKey(c) { const fx = cleanFx(c.fx); return this.key(c) + (fx ? '|cfx|' + JSON.stringify(fx) : ''); }
+
+  /** Áudio já pronto na memória (para desenhar a forma de onda), ou null. */
+  peek(c) { return this.done.get(this.fullKey(c)) || null; }
+
   async data(c) {
+    const fx = cleanFx(c.fx);
+    const fk = this.fullKey(c);
+    if (this.done.has(fk)) return this.done.get(fk);
+    let p;
+    if (!fx) p = this.raw(c);
+    else {
+      if (!this.fxCache.has(fk)) {
+        const q = this.raw(c).then(([l, r]) => this.engine.pool.run({ clipfx: fx, sr: SR, l: l.slice(), r: r.slice() }));
+        this.fxCache.set(fk, q); q.catch(() => this.fxCache.delete(fk));
+      }
+      p = this.fxCache.get(fk);
+    }
+    const out = await p;
+    this.done.set(fk, out);
+    return out;
+  }
+
+  async raw(c) {
     const k = this.key(c);
     if (c.kind === 'audio') { // já está salvo no aparelho; só decodifica
       if (!this.cache.has(k)) { const p = this.render(c); this.cache.set(k, p); p.catch(() => this.cache.delete(k)); }
@@ -166,14 +224,22 @@ export class Timeline {
       res.set(c.id, await this.data(c));
     }
     // limpa cache de blocos que não existem mais
-    const keys = new Set(tl.clips.map((c) => this.key(c)));
-    for (const key of this.cache.keys()) if (!keys.has(key)) this.cache.delete(key);
+    this.prune(tl);
     return res;
+  }
+
+  /** Libera da memória o áudio de blocos que não existem mais. */
+  prune(tl) {
+    const keys = new Set(tl.clips.map((c) => this.key(c)));
+    const full = new Set(tl.clips.map((c) => this.fullKey(c)));
+    for (const key of this.cache.keys()) if (!keys.has(key)) this.cache.delete(key);
+    for (const key of this.fxCache.keys()) if (!full.has(key)) this.fxCache.delete(key);
+    for (const key of this.done.keys()) if (!full.has(key)) this.done.delete(key);
   }
 
   gainAt(c, tl, t) {
     // envelope do bloco no tempo t relativo ao início do bloco
-    const dur = unitLen(c) * c.reps;
+    const dur = clipDur(c);
     let g = c.vol * (tl.tracks.find((x) => x.id === c.track)?.vol ?? 1);
     if (c.fadeIn > 0 && t < c.fadeIn) g *= Math.sin((t / c.fadeIn) * Math.PI / 2) ** 2;
     if (c.fadeOut > 0 && t > dur - c.fadeOut) g *= Math.sin(Math.max(0, (dur - t) / c.fadeOut) * Math.PI / 2) ** 2;
@@ -187,27 +253,32 @@ export class Timeline {
     const N = Math.max(1, Math.round(T * SR));
     const l = new Float32Array(N), r = new Float32Array(N);
     for (const tr of tl.tracks) {
-      if (tr.mute) continue;
+      if (!trackAudible(tl, tr)) continue;
       const auto = trackHasAuto(tr);
-      const tl_ = auto ? new Float32Array(N) : l, tr_ = auto ? new Float32Array(N) : r;
+      const [pl, pr] = panGains(tr.pan);
+      const own = auto || pl !== 1 || pr !== 1;
+      const tl_ = own ? new Float32Array(N) : l, tr_ = own ? new Float32Array(N) : r;
       for (const c of tl.clips) {
-        if (c.track !== tr.id) continue;
+        if (c.track !== tr.id || c.mute) continue;
         const [a, b] = datas.get(c.id);
-        const u = a.length, s0 = Math.round(c.start * SR), len = u * c.reps;
+        const u = a.length, s0 = Math.round(c.start * SR), len = Math.round(clipDur(c) * SR);
+        const o0 = Math.round((c.off || 0) * SR) % u;
         let g = 0;
         for (let i = 0; i < len; i++) {
           const j = s0 + i; if (j >= N) break;
           if ((i & 63) === 0) g = this.gainAt(c, tl, i / SR);
-          tl_[j] += a[i % u] * g; tr_[j] += b[i % u] * g;
+          const k = (i + o0) % u;
+          tl_[j] += a[k] * g; tr_[j] += b[k] * g;
         }
       }
-      if (auto) this.applyAuto(tr, tl_, tr_, l, r);
+      if (auto) this.applyAuto(tr, tl_, tr_, l, r, pl, pr);
+      else if (own) for (let i = 0; i < N; i++) { l[i] += tl_[i] * pl; r[i] += tr_[i] * pr; }
     }
     return [l, r];
   }
 
   /** Aplica a automação de uma faixa e soma no mix. */
-  applyAuto(tr, a, b, outL, outR) {
+  applyAuto(tr, a, b, outL, outR, pl = 1, pr = 1) {
     const N = a.length, A = tr.auto || {};
     if (hasAuto(tr, 'lp')) {
       for (const x of [a, b]) {
@@ -230,8 +301,8 @@ export class Timeline {
     let g = 1;
     for (let i = 0; i < N; i++) {
       if (vAuto && (i & 63) === 0) g = autoAt(A.vol, i / SR, 1);
-      outL[i] += (a[i] + (wetL ? wetL[i] * 0.6 : 0)) * g;
-      outR[i] += (b[i] + (wetR ? wetR[i] * 0.6 : 0)) * g;
+      outL[i] += (a[i] + (wetL ? wetL[i] * 0.6 : 0)) * g * pl;
+      outR[i] += (b[i] + (wetR ? wetR[i] * 0.6 : 0)) * g * pr;
     }
   }
 
@@ -250,7 +321,7 @@ export class Timeline {
     this.chains = new Map();
     for (const c of tl.clips) {
       const tr = tl.tracks.find((x) => x.id === c.track);
-      if (!tr || tr.mute) continue;
+      if (!tr || !trackAudible(tl, tr) || c.mute) continue;
       const end = clipEnd(c);
       if (end <= from) continue;
       const [a, b] = datas.get(c.id);
@@ -260,10 +331,10 @@ export class Timeline {
       src.buffer = buf; src.loop = true;
       const g = ctx.createGain();
       src.connect(g).connect(this.trackIn(tr, ctx, from, t0));
-      const u = unitLen(c), dur = u * c.reps;
+      const u = a.length / SR, dur = clipDur(c);
       const startAt = Math.max(from, c.start);
       const when = t0 + (startAt - from);
-      const off = (startAt - c.start) % u;
+      const off = ((c.off || 0) + startAt - c.start) % u;
       // envelope
       g.gain.setValueAtTime(this.gainAt(c, tl, startAt - c.start), when);
       for (let k = 0; k <= 24; k++) {
@@ -310,11 +381,21 @@ export class Timeline {
   /** Entrada da faixa com a automação agendada (volume, filtro, reverb). */
   trackIn(tr, ctx, from, t0) {
     if (this.chains.has(tr.id)) return this.chains.get(tr.id);
-    if (!trackHasAuto(tr)) { this.chains.set(tr.id, this.out); return this.out; }
+    let dest = this.out;
+    if (tr.pan) {
+      const [pl, pr] = panGains(tr.pan);
+      const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
+      const gl = ctx.createGain(), gr = ctx.createGain(); gl.gain.value = pl; gr.gain.value = pr;
+      split.connect(gl, 0).connect(merge, 0, 0); split.connect(gr, 1).connect(merge, 0, 1);
+      merge.connect(this.out);
+      this.nodes.push({ stop() { try { split.disconnect(); merge.disconnect(); } catch {} } });
+      dest = split;
+    }
+    if (!trackHasAuto(tr)) { this.chains.set(tr.id, dest); return dest; }
     const A = tr.auto || {};
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.707;
     const vol = ctx.createGain();
-    lp.connect(vol).connect(this.out);
+    lp.connect(vol).connect(dest);
     const sched = (param, pts, def, map) => {
       param.setValueAtTime(map(autoAt(pts, from, def)), t0);
       for (const p of pts || []) if (p.t > from) param.linearRampToValueAtTime(map(p.v), t0 + (p.t - from));

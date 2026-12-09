@@ -148,3 +148,19 @@ tools/build_samples.py                     script que preparou as gravações
 - Na primeira vez, os sons de natureza começam imediatamente e a música entra suavemente assim que fica pronta.
 - Ao abrir, o app prepara a música atual em segundo plano, quando o aparelho está ocioso.
 - Tudo continua sendo processado no próprio navegador: processar "online" exigiria um servidor pago ou com conta.
+
+## Novidades da versão 1.8 (editor de estúdio e de vídeo)
+
+**Editor de áudio**
+- Barra de ferramentas organizada por função: **Reproduzir** (início, tocar, repetir), **Editar** (dividir ✂, duplicar, silenciar, apagar), **Ver** (ímã, zoom, ajustar, automação) e **Projeto** (tom e BPM).
+- Cada faixa tem um cabeçalho de mixer: **M** (mudo), **S** (solo), volume, e no painel da faixa: pan, cor e ordem.
+- Os blocos mostram a **forma de onda** e o fade. Arraste o meio para mover, as **bordas para aparar** (corte livre) e as **bolinhas do topo para o fade**. O ímã gruda nas bordas, no cursor e nas batidas.
+- Toque num bloco para abrir o painel com três abas: **Bloco** (volume em dB, pan, fades, início, duração, repetições), **Efeitos** (equalizador de graves/médios/agudos, abafar, cortar graves, reverb, eco, saturação, largura estéreo, reverso e 14 efeitos prontos como Catedral, Rádio antigo e Debaixo d'água) e **Som** (os ajustes do som em si).
+- Arraste na régua para mover o cursor. Atalhos novos: **S** divide, **M** silencia, **Ctrl + roda do mouse** dá zoom.
+- **🎬 Usar no vídeo** manda o som do Editor para a aba Vídeo com um toque.
+
+**Editor de vídeo**
+- Prévia grande com ▶ próprio e barra de categorias: Modelos, Fundo, Filtros (com miniaturas), Efeitos, Visualizador, Texto, Ajustes e Áudio.
+- Lista de **camadas** com mostrar/esconder, ordem e remover. Toque numa camada para ajustar cor, força, reação ao som, posição e tamanho; **arraste na prévia** para posicionar.
+- Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
+- Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.

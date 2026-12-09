@@ -174,3 +174,10 @@ tools/build_samples.py                     script que preparou as gravações
 - Instrumentos por tipo (js/audio/inst-types.js): flautas, ocarina, acordeon e foles, sax, metais, baixo, harpa, piano, violão, cordas, sinos, drones, mundo e vozes, cada um com várias variações. Novos sintetizados: acordeon, bandoneon, melódica, ocarina, flauta doce e sax soprano.
 - Zoom da linha do tempo: barra com − / controle deslizante / ＋ / "Tudo"; pinça com dois dedos no celular; Ctrl + roda (ou roda sobre a régua) no PC; teclas + e −.
 - "Sons do mundo" ganhou o grupo "Natureza (gravações reais)" para buscar gravações CC0 no Wikimedia Commons.
+
+## Versão 1.10 (editor mais prático)
+- A barra de baixo segue a tela: no Editor (e no Vídeo quando o som vem do Editor) ela toca e mostra o tempo da linha do tempo; nas abas Sons/Música continua tocando a mistura.
+- Painel de edição colado na linha do tempo: tocar, início, repetir, desfazer/refazer, dividir, ímã, curvas e zoom, sem precisar rolar a tela.
+- Ao tocar num som da linha do tempo aparece logo acima das faixas a barra do bloco (Efeitos, Ouvir, Duplicar, Silenciar, Apagar, Fechar) e um botão 🎛 no próprio bloco.
+- Janela de efeitos do som com "Só neste bloco" ou "Em todas as cópias" (blocos do mesmo som); no celular abre como painel de baixo.
+- Tom/BPM e "Usar no vídeo" ficam numa barra logo abaixo da linha do tempo.

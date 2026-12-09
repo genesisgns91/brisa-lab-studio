@@ -26,37 +26,26 @@ const NATURE_ROLE = (id) => {
 
 // palavras → sons (a primeira regra que casar vence para cada família)
 const NATURE_RULES = [
-  [/chuva (muito )?(leve|fina|suave|espacad)|garoa|chuvisco/, 'chuvaLeve', 'chuva'],
-  [/gota(s)? (pingando|das folhas)|pingando/, 'chuvaFolhasGotas', 'gotas'],
-  [/chuva (na|de) janela/, 'chuvaJanela', 'chuva'],
-  [/chuva (no|de) telhado/, 'chuvaTelhado', 'chuva'],
-  [/chuva (na )?floresta/, 'chuvaFloresta', 'chuva'],
-  [/chuva (distante|longe|abafada)/, 'chuvaDistante', 'chuva'],
-  [/chuva forte|tempestade/, 'chuvaForte', 'chuva'],
-  [/chuva/, 'chuvaLeve', 'chuva'],
-  [/trovao|trovoes|trovoada/, 'trovoes', 'trovao'],
-  [/vento (suave )?(nas|sobre|entre)( as)? (folhas|arvores)|folhas ao vento/, 'ventoFolhasSuave', 'vento'],
-  [/pinheiro/, 'ventoPinheiros', 'vento'],
-  [/bambu(zal)? ao vento|bambuzal/, 'bambuzal', 'vento'],
-  [/brisa|vento (muito )?(suave|leve|calmo)/, 'brisaSuave', 'vento'],
-  [/vento/, 'brisaSuave', 'vento'],
-  [/agua corrente|riacho|corrego|rio\b/, 'riachoCalmo', 'agua'],
-  [/fonte/, 'fonteSuave', 'agua'],
-  [/cachoeira|cascata/, 'cachoeira', 'agua'],
-  [/mar calmo|mar ao longe/, 'marCalmo', 'mar'],
-  [/ondas|\bmar\b|oceano|praia/, 'marCalmo', 'mar'],
-  [/lago/, 'lagoMarolas', 'agua'],
-  [/gotas|caverna/, 'gotasAgua', 'gotas'],
-  [/lareira|fogueira|fogo|brasas/, 'fogueiraCalma', 'fogo'],
-  [/vela/, 'vela', 'fogo'],
+  [/chuva (muito )?(leve|fina|suave|espacad)|garoa|chuvisco/, 'rChuvaTelha', 'chuva'],
+  [/gota(s)? (pingando|das folhas)|pingando/, 'rChuvaTelha', 'chuva'],
+  [/chuva (na|de) janela/, 'rChuvaJanela', 'chuva'],
+  [/chuva (no|de) telhado/, 'rChuvaTelha', 'chuva'],
+  [/chuva forte|tempestade|trovao|trovoes|trovoada/, 'rTempestade', 'chuva'],
+  [/chuva/, 'rChuvaTelha', 'chuva'],
+  [/vento (suave )?(nas|sobre|entre)( as)? (folhas|arvores)|folhas ao vento|arbusto|bambu/, 'rVentoArbustos', 'vento'],
+  [/brisa|vento/, 'rVento', 'vento'],
+  [/agua corrente|\brio\b|correnteza|cachoeira|cascata/, 'rRio', 'agua'],
+  [/riacho|corrego|lago/, 'rRiacho', 'agua'],
+  [/fonte|fio de agua|gotas|caverna/, 'rAguaFio', 'agua'],
+  [/ondas|\bmar\b|oceano|praia/, 'rOndas', 'mar'],
+  [/lareira|fogueira|fogo|brasas|vela/, 'rLareira', 'fogo'],
   [/coruja/, 'corujas', 'coruja'],
-  [/sabia/, 'avSabia', 'aves'],
-  [/rouxinol/, 'avRouxinol', 'aves'],
-  [/amanhecer/, 'avAmanhecer', 'aves'],
-  [/passaro|\baves\b|passarinho/, 'avSabia', 'aves'],
-  [/grilo/, 'coroGrilos', 'grilos'],
+  [/floresta|mata\b/, 'rFloresta', 'floresta'],
+  [/passaro|\baves\b|passarinho|sabia|rouxinol|amanhecer|bem-te-vi|pardal/, 'rPassarosFloresta', 'aves'],
+  [/noite de verao|noite/, 'rNoiteVerao', 'grilos'],
+  [/grilo/, 'rGrilos', 'grilos'],
   [/cigarra/, 'cigarras', 'cigarras'],
-  [/sapo|\bras?\b|perereca/, 'coroSapos', 'sapos'],
+  [/sapo|\bras?\b|perereca/, 'rRa', 'sapos'],
   [/baleia/, 'baleias', 'baleia'],
   [/sinos? dos ventos|sinos de vento|mensageiro dos ventos/, 'sinosVentoSuave', 'sinosv'],
   [/ruido marrom/, 'marrom', 'ruido'],
@@ -171,7 +160,7 @@ export function parseLocal(text) {
     const rest = t.slice(m.index + m[0].length, m.index + m[0].length + 50);
     const cut = rest.search(/[,.;:]| e | com /);
     const near = cut >= 0 ? rest.slice(0, cut) : rest;
-    b.natureza.push({ id, distante: /distante|longe|ao fundo|baixinho|abafad/.test(near), generico: f === 'aves' && id === 'avSabia' && !/sabia/.test(t) });
+    b.natureza.push({ id, distante: /distante|longe|ao fundo|baixinho|abafad/.test(near), generico: f === 'aves' });
   }
   // instrumentos
   const ifam = new Set();
@@ -195,12 +184,12 @@ export function parseLocal(text) {
 // ---------------------------------------------------------------- IA (opcional)
 export function buildComposerPrompt(text) {
   const groups = {};
-  for (const s of SOUNDS) (groups[s.group] ||= []).push(`${s.id}=${s.name}`);
+  for (const s of SOUNDS) if (!s.hidden) (groups[s.group] ||= []).push(`${s.id}=${s.name.replace('🎙️ ', '')}${s.real ? ' (gravação real)' : ''}`);
   const sounds = Object.entries(groups).filter(([g]) => !['Ruídos', 'Foco', 'Viagem e cidade', 'Frequências'].includes(g)).map(([g, l]) => `${g}: ${l.join('; ')}`).join('\n');
   const insts = Object.entries(INSTRUMENTS).filter(([k]) => k !== 'kit').map(([k, v]) => `${k}=${v.replace('🎙️ ', '')}`).join('; ');
   return `Você é produtor musical especialista em música ambiente para dormir, meditar e relaxar (vídeos longos do YouTube).
 Pedido do usuário: """${text}"""
-Escolha SOMENTE ids destes catálogos (gerados por síntese no aparelho; ids com prefixo r são gravações reais, preferíveis quando existirem).
+Escolha SOMENTE ids destes catálogos. Para natureza, prefira SEMPRE as gravações reais (ids com prefixo r). Instrumentos com prefixo r também são gravações reais.
 SONS NATURAIS:
 ${sounds}
 INSTRUMENTOS: ${insts}
@@ -222,7 +211,7 @@ export function mergeAi(local, j) {
   if (b.eco === null && Number.isFinite(+j.eco)) b.eco = clamp(j.eco, 0, 0.6, null);
   const famOf = (id) => SOUNDS.find((s) => s.id === id)?.group;
   for (const n of Array.isArray(j.natureza) ? j.natureza : []) {
-    if (!SOUND_IDS.has(n?.id) || b.natureza.length >= 6) continue;
+    if (!SOUND_IDS.has(n?.id) || SOUNDS.find((x) => x.id === n.id)?.hidden || b.natureza.length >= 6) continue;
     const ex = b.natureza.find((x) => x.id === n.id || famOf(x.id) === famOf(n.id));
     if (ex) { if (n.id !== ex.id && famOf(n.id) === famOf(ex.id) && local.natureza.length === 0) ex.id = n.id; if (Number.isFinite(+n.nivel)) ex.nivel = clamp(n.nivel, 0.05, 0.6, null); continue; }
     if (local.natureza.length) continue; // a pessoa listou os sons: não acrescenta outros
@@ -359,7 +348,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
   const otherNat = nat.filter((n) => NATURE_ROLE(n.id) !== 'base');
   baseNat.forEach((n, i) => {
     const nseed = Math.floor(r() * 1e6); // mesma semente em todos os trechos: gera uma vez só
-    const tid = track(SOUNDS.find((s) => s.id === n.id).name.split(' ')[0], '#8fd3c7');
+    const tid = track(SOUNDS.find((s) => s.id === n.id).name.replace('🎙️ ', '').split(' ')[0], '#8fd3c7');
     const lvl = (i === 0 ? -27 : -30) + (n.nivel ? dbOf(n.nivel / 0.25) : 0) + (n.distante ? -4 : 0);
     const fxs = fx({ lp: n.distante ? 0.6 : 0.82, low: -2, rev: n.distante ? 0.45 : 0.15, revSize: 0.8 });
     if (i === 0) {
@@ -367,7 +356,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
       for (let s = 0; s < nSec; s++) {
         const [st, end] = span(s), dur = end - st;
         const c = newSoundClip(n.id, tid, st); c.seed = nseed;
-        c.params = { ...defaultParams(n.id), amt: n.distante ? 0.3 : 0.4 };
+        c.params = { ...defaultParams(n.id), amt: n.distante ? 0.35 : 0.75 };
         c.loopSec = 120; lv(c, lvl + dbOf(0.85 + 0.3 * r()));
         c.fadeIn = s === 0 ? 30 : X; c.fadeOut = s === nSec - 1 ? Math.min(G.endFade, dur * 0.5) : X;
         c.fx = fxs; place(c, st, dur);
@@ -378,7 +367,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
         const st = Math.max(intro * 0.4, s * S - X * 2);
         const dur = Math.min(T - st, S + X * 3);
         const c = newSoundClip(n.id, tid, st); c.seed = nseed;
-        c.params = { ...defaultParams(n.id), amt: 0.35 };
+        c.params = { ...defaultParams(n.id), amt: n.distante ? 0.35 : 0.6 };
         c.loopSec = 120; lv(c, lvl);
         c.fadeIn = Math.min(45, dur * 0.3); c.fadeOut = Math.min(s >= nSec - 2 ? G.endFade : 45, dur * 0.35);
         c.fx = fxs; place(c, st, dur);
@@ -387,7 +376,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
   });
   otherNat.forEach((n) => {
     const role = NATURE_ROLE(n.id);
-    const tid = track(n.generico ? 'Pássaros' : SOUNDS.find((s) => s.id === n.id).name.split(' ')[0], role === 'aves' ? '#ffe08a' : '#9be38f');
+    const tid = track(n.generico ? 'Pássaros' : SOUNDS.find((s) => s.id === n.id).name.replace('🎙️ ', '').split(' ')[0], role === 'aves' ? '#ffe08a' : '#9be38f');
     const lvl = (role === 'aves' ? -32 : -31) + (n.nivel ? dbOf(n.nivel / 0.25) : 0) + (n.distante ? -4 : 0);
     // aparições curtas e espaçadas, cada uma com uma variação diferente
     const win = Math.min(S * 0.55, 110);
@@ -397,9 +386,9 @@ export function compose(brief, { seed = Date.now() } = {}) {
       const st = s * S + S * (0.15 + 0.35 * r());
       const dur = Math.min(win, T - st - 5);
       if (dur < 20) continue;
-      const vid = n.generico ? ['avSabia', 'avRouxinol', 'avAmanhecer'][Math.floor(s / 2) % 3] : n.id;
+      const vid = n.generico ? ['rPassarosFloresta', 'rPassarosManha', 'rFloresta'][Math.floor(s / 2) % 3] : n.id;
       const c = newSoundClip(vid, tid, st);
-      c.params = { ...defaultParams(vid), amt: 0.3, pan: +((r() - 0.5) * 0.8).toFixed(2) };
+      c.params = { ...defaultParams(vid), amt: n.distante ? 0.4 : 0.6, pan: +((r() - 0.5) * 0.8).toFixed(2) };
       c.loopSec = 60; lv(c, lvl);
       c.fadeIn = Math.min(20, dur * 0.35); c.fadeOut = Math.min(25, dur * 0.4);
       c.fx = fx(n.distante || role === 'aves' ? { lp: 0.5, rev: 0.6, revSize: 0.85, low: -4, high: -2 } : { lp: 0.75, rev: 0.3 });
@@ -429,7 +418,8 @@ export function compose(brief, { seed = Date.now() } = {}) {
     const st0 = styleOf(p.inst, 'pad');
     for (let s = 0; s < nSec; s += 2) {
       const [st, end] = span(s, 2, intro * 0.3);
-      const c = newInstClip(instCfg(p.inst, st0.pats[(s / 2) % st0.pats.length], 0.3, st0.oct[0]), tid, st);
+      const pc = instCfg(p.inst, st0.pats[(s / 2) % st0.pats.length], 0.3, st0.oct[0]); pc.seed = 777 + i; // mesma textura: gera uma vez só
+      const c = newInstClip(pc, tid, st);
       lv(c, i ? -30 : -27); c.fadeIn = s === 0 ? 40 : X; c.fadeOut = end >= T ? Math.min(G.endFade, (end - st) * 0.4) : X;
       c.fx = fx({ lp: 0.7, rev: +(0.4 + rev * 0.4).toFixed(2), revSize: 0.95, width: 1.5, low: -3 });
       place(c, st, end - st);
@@ -495,7 +485,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
   const resumo = {
     titulo: brief.titulo || `${G.name} · ${KEY_PT[key]}${a4 === 432 ? ' (432 Hz)' : ''}`,
     duracao: T, secoes: nSec, secaoSeg: Math.round(S), tom: `${KEY_PT[key]} (${KEYS[key]})`, escala: scaleName, afinacao: a4, bpm, tema: th.name,
-    natureza: nat.map((n) => (n.generico ? 'Pássaros (sabiá, rouxinol e coro do amanhecer)' : SOUNDS.find((s) => s.id === n.id).name) + (n.distante ? ' (distante)' : '')),
+    natureza: nat.map((n) => (n.generico ? 'Pássaros (gravações reais: floresta e manhã)' : SOUNDS.find((s) => s.id === n.id).name) + (n.distante ? ' (distante)' : '')),
     instrumentos: instNames, faixas: tracks.length, blocos: clips.length,
   };
   if (!insts.length) notas.push('Nenhum instrumento foi citado: a composição ficou só com sons e frequências. Cite instrumentos (ex.: piano, handpan, flauta) para ter melodia.');

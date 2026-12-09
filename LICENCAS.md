@@ -700,3 +700,28 @@ O script que fez a seleção e a conversão está em `tools/build_samples.py` (c
 ## Versão 1.6.1 — Sons do mundo (Wikimedia Commons)
 - `js/commons.js`: código próprio. Consulta a API pública do Wikimedia Commons e aceita **somente** arquivos cuja licença informada pelo Commons seja CC0 ou domínio público.
 - Os áudios baixados por essa busca ficam só no aparelho do usuário (não fazem parte do repositório). Cada um é registrado com autor, licença e link da página original em "Licenças do projeto". Antes de publicar, vale abrir o link e conferir a licença na página do arquivo.
+
+## Versão 1.13 — gravações reais de natureza (CC0 / domínio público)
+
+Arquivos em `samples/nat/` (MP3 estéreo 80 kbps, trecho da gravação original; o app monta loops com crossfade e ajusta o nível). Todas as gravações são **CC0** ou **domínio público**, conforme indicado pelos projetos de onde foram copiadas e pela página original.
+
+| Arquivo | Gravação original | Autor | Licença | Copiado de |
+|---|---|---|---|---|
+| `chuvaTelha.mp3` | [Soft rain on a tile roof](https://freesound.org/s/466241/) | richwise | CC0 | github.com/funcoder/omarchy-ambient (`sounds/rain.ogg`, CREDITS.md) |
+| `chuvaJanela.mp3` | [Rain from Half Open Window 2](https://freesound.org/s/158689/) | RutgerMuller | CC0 | omarchy-ambient (`sounds/window.ogg`) |
+| `tempestade.mp3` | [Rain and Thunder Ambience Tübingen](https://freesound.org/s/369547/) | Sheyvan | CC0 | omarchy-ambient (`sounds/storm.ogg`) |
+| `ventoArbustos.mp3` | [Wind on bushes with muffled gust of wind…](https://freesound.org/s/711106/) | felix.blume | CC0 | omarchy-ambient (`sounds/wind.ogg`) |
+| `passarosFloresta.mp3` | [Forest quiet atmosphere with some birds](https://freesound.org/s/414098/) | felix.blume | CC0 | omarchy-ambient (`sounds/birds.ogg`) |
+| `ondasPacifico.mp3` | [Crashing Waves - Pacific Ocean](https://freesound.org/s/817075/) | SecureSubset | CC0 | omarchy-ambient (`sounds/waves.ogg`) |
+| `rio.mp3` | [Relaxing River Sound](https://freesound.org/s/722875/) | IceVFX | CC0 | omarchy-ambient (`sounds/stream.ogg`) |
+| `grilosPerto.mp3` | [Crickets (close recording)](https://freesound.org/s/476672/) | felix.blume | CC0 | omarchy-ambient (`sounds/crickets.ogg`) |
+| `passarosManha.mp3` | [Birds](https://freesound.org/people/kvgarlic/sounds/156826/) | kvgarlic | CC0 | github.com/rafaelmardojai/blanket (`SOUNDS_LICENSING.md`) |
+| `riachoGluckose.mp3` | [Stream](https://freesound.org/people/gluckose/sounds/333987/) | gluckose | CC0 | blanket |
+| `noiteVerao.mp3` | [Crickets Chirping At Night](https://soundbible.com/2083-Crickets-Chirping-At-Night.html) | Lisa Redfern | Domínio público | blanket |
+| `lareiraInchadney.mp3` | [Fireplace](http://www.freesound.org/people/inchadney/sounds/132534/) | inchadney | CC0 | github.com/Muges/ambientsounds (readme) |
+| `ventoFelix.mp3` | [Wind](http://www.freesound.org/people/felix.blume/sounds/139337/) | felix.blume | CC0 | Muges/ambientsounds |
+| `floresta.mp3` | [Forest](https://freesound.org/s/202989/) | sinewave1kHz | CC0 | github.com/codybrom/Blankie (`Resources/sounds.json`) |
+| `ra.mp3` | [frog Croaks.wav](https://freesound.org/people/D.jones/sounds/527846/) | D.jones | CC0 | arquivo de github.com/remvze/moodist; origem CC0 confirmada em github.com/Giuig/auraninja (ATTRIBUTIONS.md) |
+| `aguaFio.mp3` | [water trickling](https://freesound.org/s/381202/) | kaydinhamby | CC0 | github.com/EternityForest/Free-SFX (`Freesound/Nature`) |
+
+Sons sintéticos que não soaram naturais (gotas, poça, marolas, bolhas, bambuzal, sinos de bambu, sabiá, bem-te-vi, pardais, rolinha, patos, fonte de jardim) saíram das listas; os que tinham equivalente real (chuva leve, riacho, riacho calmo, fonte suave, vento nas folhas, vento no capim, chuva na janela) agora tocam a gravação real.

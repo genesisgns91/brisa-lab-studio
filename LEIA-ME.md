@@ -194,3 +194,9 @@ tools/build_samples.py                     script que preparou as gravações
 - O projeto aberto é salvo sozinho a cada mudança (IndexedDB, chaves kv 'proj:<id>', índice em 'projIndex', aberto em 'curProj'). Trocar de projeto guarda o atual do jeito que está.
 - O backup completo (aba Exportar) agora leva todos os projetos.
 - Uma composição feita com "Compor com IA" dá o seu título a um projeto que ainda se chama "Novo projeto"/"Meu projeto".
+
+## Versão 1.13 (mais leve e sons reais)
+- Tocar a linha do tempo não espera mais gerar tudo: começa quando os blocos dos primeiros segundos ficam prontos e gera o resto enquanto toca, na ordem em que vai entrar (blocos que ficarem prontos atrasados entram com fade).
+- Geração em paralelo: sons de natureza nos workers ao mesmo tempo que os instrumentos (Tone.js em fila única); texturas iguais são geradas uma vez só.
+- 16 gravações reais CC0/domínio público em samples/nat (js/audio/nature3.js): o app monta loops circulares com trechos de pontos diferentes da gravação e crossfades longos. Sons sintéticos ruins foram escondidos (continuam tocando em projetos antigos) ou trocados pela gravação equivalente. Cache de renderização mudou para 'r2|'.
+- O Compositor agora usa as gravações reais.

@@ -31,6 +31,25 @@ export function loadBuffer(path) {
   return cache.get(path);
 }
 
+/** Gravação de natureza (samples/nat/<rec>.mp3) decodificada em estéreo na taxa pedida. */
+const natCache = new Map();
+export function natSampleData(rec, sr = 48000) {
+  const key = rec + '|' + sr;
+  if (!natCache.has(key)) {
+    const p = (async () => {
+      const buf = await loadBuffer(`nat/${rec}.mp3`);
+      const len = Math.ceil(buf.duration * sr);
+      const off = new OfflineAudioContext(2, len, sr);
+      const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+      const out = await off.startRendering();
+      cache.delete(`nat/${rec}.mp3`); // o AudioBuffer original não é mais necessário
+      return [out.getChannelData(0).slice(), out.getChannelData(1).slice()];
+    })();
+    natCache.set(key, p); p.catch(() => natCache.delete(key));
+  }
+  return natCache.get(key);
+}
+
 const loaded = new Map(); // id → { notas → AudioBuffer }
 export const isSampleInst = (id) => !!SAMPLE_INST[id];
 

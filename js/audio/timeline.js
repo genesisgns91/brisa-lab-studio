@@ -131,6 +131,18 @@ export function splitClip(c, t) {
 }
 export const totalLen = (tl) => tl.clips.reduce((m, c) => Math.max(m, clipEnd(c)), 0);
 
+// Renderizações com Tone.js usam o contexto global: uma de cada vez (os sons da natureza
+// vão para os workers e rodam em paralelo com elas).
+let toneQ = Promise.resolve();
+function toneSerial(fn) { const p = toneQ.then(fn, fn); toneQ = p.catch(() => {}); return p; }
+
+/** Roda tarefas com no máximo `n` ao mesmo tempo, na ordem dada. */
+async function runLimited(items, n, fn) {
+  let i = 0;
+  const workers = Array.from({ length: Math.min(n, items.length) }, async () => { while (i < items.length) { const k = i++; await fn(items[k], k); } });
+  await Promise.all(workers);
+}
+
 export class Timeline {
   constructor(engine) {
     this.engine = engine;
@@ -188,8 +200,8 @@ export class Timeline {
     if (c.kind === 'som') {
       return pool.run({ id: c.ref, n: Math.round(c.loopSec * SR), sr: SR, seed: c.seed, params: c.params });
     }
-    if (c.kind === 'musica') { const m = await renderMusic(c.music); return [m.l, m.r]; }
-    if (c.kind === 'inst') return renderInst(c.inst);
+    if (c.kind === 'musica') return toneSerial(async () => { const m = await renderMusic(c.music); return [m.l, m.r]; });
+    if (c.kind === 'inst') return toneSerial(() => renderInst(c.inst));
     if (c.kind === 'audio') {
       const [a, b] = await decodeStored(c.ref);
       const n = Math.round(unitLen(c) * SR);
@@ -208,7 +220,7 @@ export class Timeline {
     }
     const n = Math.round(unitLen(c) * SR);
     const jobs = Object.entries(c.stems).map(async ([id, s]) => ({ vol: s.vol, d: await pool.run({ id, n, sr: SR, seed: c.seed, params: s.params }) }));
-    if (c.music) jobs.push(renderMusic(c.music).then((m) => ({ vol: c.music.vol, d: [m.l, m.r] })));
+    if (c.music) jobs.push(toneSerial(() => renderMusic(c.music)).then((m) => ({ vol: c.music.vol, d: [m.l, m.r] })));
     const parts = await Promise.all(jobs);
     const l = new Float32Array(n), r = new Float32Array(n);
     for (const { vol, d } of parts) for (let i = 0; i < n; i++) { l[i] += d[0][i] * vol; r[i] += d[1][i] * vol; }
@@ -219,10 +231,12 @@ export class Timeline {
   async prepare(tl, onStep) {
     let k = 0;
     const res = new Map();
-    for (const c of tl.clips) {
-      onStep?.(++k, tl.clips.length, c);
+    // em ordem de início; várias ao mesmo tempo (natureza nos workers, instrumentos em fila)
+    const list = [...tl.clips].sort((a, b) => a.start - b.start);
+    await runLimited(list, 4, async (c) => {
+      onStep?.(++k, list.length, c);
       res.set(c.id, await this.data(c));
-    }
+    });
     // limpa cache de blocos que não existem mais
     this.prune(tl);
     return res;
@@ -306,55 +320,79 @@ export class Timeline {
     }
   }
 
-  // -------- reprodução ao vivo
-  async play(tl, from = 0, onEnd) {
+  // -------- reprodução ao vivo (progressiva: começa quando o início está pronto)
+  async play(tl, from = 0, onEnd, { lead = 8, onWait } = {}) {
     this.stop();
+    const token = (this.playTok = {});
     const ctx = this.engine.ensureCtx();
     await ctx.resume();
-    const datas = await this.prepare(tl);
     if (!this.out) { this.out = ctx.createGain(); this.out.connect(this.engine.limiter); }
     this.out.gain.value = this.engine.master.gain.value || 0.85;
     const T = totalLen(tl);
     if (T <= 0) return;
+    const audible = tl.clips.filter((c) => { const tr = tl.tracks.find((x) => x.id === c.track); return tr && trackAudible(tl, tr) && !c.mute && clipEnd(c) > from; })
+      .sort((a, b) => Math.max(a.start, from) - Math.max(b.start, from));
+    // 1) só o que toca nos primeiros segundos precisa estar pronto para começar
+    const first = audible.filter((c) => c.start < from + lead);
+    let k = 0;
+    await runLimited(first, 4, async (c) => { await this.data(c); onWait?.(++k, first.length, c); });
+    if (this.playTok !== token) return;
     const t0 = ctx.currentTime + 0.08;
     this.t0 = t0 - from; this.T = T; this.playing = true;
     this.chains = new Map();
-    for (const c of tl.clips) {
-      const tr = tl.tracks.find((x) => x.id === c.track);
-      if (!tr || !trackAudible(tl, tr) || c.mute) continue;
-      const end = clipEnd(c);
-      if (end <= from) continue;
-      const [a, b] = datas.get(c.id);
-      const buf = ctx.createBuffer(2, a.length, SR);
-      buf.copyToChannel(a, 0); buf.copyToChannel(b, 1);
-      const src = ctx.createBufferSource();
-      src.buffer = buf; src.loop = true;
-      const g = ctx.createGain();
-      src.connect(g).connect(this.trackIn(tr, ctx, from, t0));
-      const u = a.length / SR, dur = clipDur(c);
-      const startAt = Math.max(from, c.start);
-      const when = t0 + (startAt - from);
-      const off = ((c.off || 0) + startAt - c.start) % u;
-      // envelope
-      g.gain.setValueAtTime(this.gainAt(c, tl, startAt - c.start), when);
-      for (let k = 0; k <= 24; k++) {
-        const rel = (k / 24) * c.fadeIn;
-        if (c.fadeIn > 0 && c.start + rel > startAt) g.gain.linearRampToValueAtTime(this.gainAt(c, tl, rel), t0 + (c.start + rel - from));
-      }
-      const foStart = dur - c.fadeOut;
-      if (c.fadeOut > 0) {
-        if (c.start + foStart > startAt) g.gain.setValueAtTime(this.gainAt(c, tl, foStart), t0 + (c.start + foStart - from));
-        for (let k = 1; k <= 24; k++) {
-          const rel = foStart + (k / 24) * c.fadeOut;
-          if (c.start + rel > startAt) g.gain.linearRampToValueAtTime(this.gainAt(c, tl, Math.min(rel, dur - 1e-4)), t0 + (c.start + rel - from));
-        }
-      }
-      src.start(when, off);
-      src.stop(t0 + (end - from));
-      this.nodes.push(src);
-    }
+    this.ready = 0; this.pending = audible.length;
+    for (const c of first) this.schedule(tl, c, this.done.get(this.fullKey(c)), from, t0);
     clearTimeout(this.endT);
-    this.endT = setTimeout(() => { this.playing = false; this.nodes = []; onEnd?.(); }, (T - from) * 1000 + 150);
+    this.endT = setTimeout(() => { if (this.playTok !== token) return; this.playing = false; this.nodes = []; onEnd?.(); }, (T - from) * 1000 + 150);
+    // 2) o resto é gerado enquanto toca, na ordem em que vai entrar
+    const rest = audible.filter((c) => !first.includes(c));
+    runLimited(rest, 3, async (c) => {
+      if (this.playTok !== token) return;
+      const d = await this.data(c).catch((e) => { console.warn(e); return null; });
+      if (this.playTok !== token || !d || !this.playing) return;
+      this.schedule(tl, c, d, from, t0);
+    });
+  }
+
+  /** Agenda um bloco já gerado (se já devia ter começado, entra suave a partir de agora). */
+  schedule(tl, c, data, from, t0) {
+    const ctx = this.engine.ctx;
+    const tr = tl.tracks.find((x) => x.id === c.track);
+    if (!tr || !data) return;
+    const end = clipEnd(c);
+    const now = ctx.currentTime - t0 + from + 0.12; // posição (s) em que dá para entrar
+    let startAt = Math.max(from, c.start);
+    const late = startAt < now - 0.05 && c.start < now;
+    if (late) startAt = now;
+    if (end <= startAt + 0.05) return;
+    const [a, b] = data;
+    const buf = ctx.createBuffer(2, a.length, SR);
+    buf.copyToChannel(a, 0); buf.copyToChannel(b, 1);
+    const src = ctx.createBufferSource();
+    src.buffer = buf; src.loop = true;
+    const g = ctx.createGain();
+    src.connect(g).connect(this.trackIn(tr, ctx, from, t0));
+    const u = a.length / SR, dur = clipDur(c);
+    const when = t0 + (startAt - from);
+    const off = ((c.off || 0) + startAt - c.start) % u;
+    // envelope
+    if (late) { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(this.gainAt(c, tl, startAt - c.start + 1.5), when + 1.5); }
+    else g.gain.setValueAtTime(this.gainAt(c, tl, startAt - c.start), when);
+    for (let k = 0; k <= 24; k++) {
+      const rel = (k / 24) * c.fadeIn;
+      if (c.fadeIn > 0 && c.start + rel > startAt + (late ? 1.5 : 0)) g.gain.linearRampToValueAtTime(this.gainAt(c, tl, rel), t0 + (c.start + rel - from));
+    }
+    const foStart = dur - c.fadeOut;
+    if (c.fadeOut > 0) {
+      if (c.start + foStart > startAt + (late ? 1.5 : 0)) g.gain.setValueAtTime(this.gainAt(c, tl, foStart), t0 + (c.start + foStart - from));
+      for (let k = 1; k <= 24; k++) {
+        const rel = foStart + (k / 24) * c.fadeOut;
+        if (c.start + rel > startAt) g.gain.linearRampToValueAtTime(this.gainAt(c, tl, Math.min(rel, dur - 1e-4)), t0 + (c.start + rel - from));
+      }
+    }
+    src.start(when, off);
+    src.stop(t0 + (end - from));
+    this.nodes.push(src);
   }
 
   /** Toca um bloco sozinho para ouvir antes de usar (prévia). */
@@ -427,6 +465,7 @@ export class Timeline {
   }
 
   stop() {
+    this.playTok = null;
     clearTimeout(this.endT);
     for (const n of this.nodes) { try { n.stop(); } catch {} }
     this.nodes = [];

@@ -5,7 +5,7 @@ import { db } from '../db.js';
 
 const MAX_ITEMS = 60;
 const MAX_BYTES = 400 * 1024 * 1024;
-const VER = 'r1|'; // mude se o algoritmo de síntese mudar (invalida o cache antigo)
+const VER = 'r2|'; // mude se o algoritmo de síntese mudar (invalida o cache antigo)
 
 function hash(str) {
   let h1 = 0x811c9dc5, h2 = 0x01000193;

@@ -1,7 +1,8 @@
 // Brisa Lab Studio — interface principal.
 import { WORLD_GROUPS, searchCommons, downloadCommons } from './commons.js';
 import { AudioEngine, applyGain, crossfadeInto } from './audio/engine.js';
-import { SOUNDS, SOUND_GROUPS, controlsFor, defaultParams } from './audio/nature.js';
+import { SOUNDS, SOUND_GROUPS, controlsFor, defaultParams, visibleSounds } from './audio/nature.js';
+const VSOUNDS = visibleSounds();
 import { STYLES, INSTRUMENTS, FX_PRESETS, PART_NAMES, KEYS, SR, SCALES, defaultMusic, loopSeconds } from './audio/music.js';
 import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
@@ -191,12 +192,12 @@ function renderMixer() {
   root.append(userPresetsCard());
 
   const on = SOUNDS.filter((s) => state.stems[s.id]?.on);
-  const groups = SOUND_GROUPS.filter((g) => SOUNDS.some((s) => s.group === g));
+  const groups = SOUND_GROUPS.filter((g) => VSOUNDS.some((s) => s.group === g));
   if (!groups.includes(mixGroup) && mixGroup !== '_on') mixGroup = 'Chuva';
-  const shown = mixGroup === '_on' ? on : SOUNDS.filter((s) => s.group === mixGroup);
-  root.append(card('Sons (' + SOUNDS.length + ')',
+  const shown = mixGroup === '_on' ? on : SOUNDS.filter((s) => s.group === mixGroup && (!s.hidden || state.stems[s.id]?.on));
+  root.append(card('Sons (' + VSOUNDS.length + ')',
     h('p', { class: 'hint' }, 'Escolha um grupo e ligue os sons que quiser misturar. Cada som tem variações em 🎲 e ajustes finos.'),
-    chips([{ v: '_on', t: `✅ Ligados (${on.length})` }, ...groups.map((g) => ({ v: g, t: `${g} ${SOUNDS.filter((s) => s.group === g).length}` }))], mixGroup, (v) => { mixGroup = v; renderMixer(); }, 'small groupchips'),
+    chips([{ v: '_on', t: `✅ Ligados (${on.length})` }, ...groups.map((g) => ({ v: g, t: `${g} ${VSOUNDS.filter((s) => s.group === g).length}` }))], mixGroup, (v) => { mixGroup = v; renderMixer(); }, 'small groupchips'),
     shown.length ? h('div', { class: 'sounds' }, shown.map(soundTile)) : h('p', { class: 'hint' }, 'Nenhum som ligado ainda.')));
   root.append(card('Loop e variação',
     state.music.on ? h('p', { class: 'hint' }, `Com música ligada, o loop acompanha os compassos (${fmtTime(loopSeconds(state.music))}).`)
@@ -853,7 +854,7 @@ async function runCompose(desc, useAi, ui) {
     const db = res.meta.levels[c.id], m = msMap.get(c.id);
     if (db === undefined || !(m > 1e-9)) continue;
     // sem picos: nenhum bloco passa de ~-6 dBFS sozinho
-    c.vol = +Math.min(1.5, 0.5 / Math.max(1e-3, pkMap.get(c.id) || 0), Math.max(0.01, Math.pow(10, db / 20) / Math.sqrt(m))).toFixed(4);
+    c.vol = +Math.min(1.5, 0.42 / Math.max(1e-3, pkMap.get(c.id) || 0), Math.max(0.01, Math.pow(10, db / 20) / Math.sqrt(m))).toFixed(4);
   }
   C.levelSections(res.tl, res.meta, (c) => msMap.get(c.id));
   save();
@@ -1165,8 +1166,8 @@ function browserPanel(tl) {
     const q = norm(ed.q.trim());
     if (q) { for (const it of allLibItems(tl)) if (norm(it.name + ' ' + (it.sub || '') + ' ' + (it.tags || '')).includes(q)) list.append(libItem(it)); if (!list.children.length) list.append(h('p', { class: 'hint' }, 'Nada encontrado. Experimente o Assistente para criar um som novo.')); return; }
     if (ed.cat === 'amb') {
-      if (!SOUNDS.some((s) => s.group === ed.group)) ed.group = 'Chuva';
-      sub.append(chips(SOUND_GROUPS.filter((g) => SOUNDS.some((s) => s.group === g)).map((g) => ({ v: g, t: g + ' ' + SOUNDS.filter((s) => s.group === g).length })), ed.group, (v) => { ed.group = v; fillList(); }, 'small'));
+      if (!VSOUNDS.some((s) => s.group === ed.group)) ed.group = 'Chuva';
+      sub.append(chips(SOUND_GROUPS.filter((g) => VSOUNDS.some((s) => s.group === g)).map((g) => ({ v: g, t: g + ' ' + VSOUNDS.filter((s) => s.group === g).length })), ed.group, (v) => { ed.group = v; fillList(); }, 'small'));
       list.append(h('p', { class: 'hint' }, 'Loops longos e contínuos: chuva, mar, vento, ruídos… Ficam ótimos repetidos por horas.'));
       for (const it of ambItems(ed.group)) list.append(libItem(it));
     } else if (ed.cat === 'fx') {
@@ -1206,7 +1207,7 @@ function browserPanel(tl) {
 const norm = (s) => s.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '');
 
 function ambItems(group) {
-  return SOUNDS.filter((s) => !group || s.group === group).map((s) => ({ key: 'amb:' + s.id, icon: s.icon, name: s.name, sub: s.group + ' · loop', tags: 'ambiente natureza',
+  return VSOUNDS.filter((s) => !group || s.group === group).map((s) => ({ key: 'amb:' + s.id, icon: s.icon, name: s.name, sub: s.group + ' · loop', tags: 'ambiente natureza',
     make: (t, st) => { const c = newSoundClip(s.id, t, st); c.seed = libSeed('amb:' + s.id) % 1e6; return c; } }));
 }
 function fxItems(group) {

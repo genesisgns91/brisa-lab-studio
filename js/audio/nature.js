@@ -4,6 +4,7 @@ import {
   addWrap, addWrapStereo, normRms, reverb, scale, resampleCirc,
 } from './dsp.js';
 import { SOUNDS2, GEN2 } from './nature2.js';
+import { SOUNDS3, GEN3, HIDE_SYNTH, REMAP_TO_REAL } from './nature3.js';
 
 export const FREQS = [
   { v: 174, t: '174 Hz' }, { v: 285, t: '285 Hz' }, { v: 396, t: '396 Hz' }, { v: 417, t: '417 Hz' },
@@ -894,11 +895,23 @@ Object.assign(GEN, {
 });
 
 // biblioteca ampliada (v1.9)
-SOUNDS.push(...SOUNDS2);
-Object.assign(GEN, GEN2);
+SOUNDS.push(...SOUNDS2); Object.assign(GEN, GEN2);
+SOUNDS.push(...SOUNDS3); Object.assign(GEN, GEN3);
+// sintéticos que não soaram naturais: escondidos das listas ou trocados por gravação real
+for (const s of SOUNDS) {
+  if (HIDE_SYNTH.includes(s.id)) s.hidden = true;
+  const rec = REMAP_TO_REAL[s.id];
+  if (rec) {
+    s.rec = rec; s.real = true; s.hidden = true; // a versão real já aparece na lista
+    GEN[s.id] = (n, sr, L, r, p, smp) => GEN3[SOUNDS3.find((x) => x.rec === rec).id](n, sr, L, r, p, smp);
+  }
+}
+/** Sons que aparecem nas listas (os escondidos continuam tocando em projetos antigos). */
+export const visibleSounds = () => SOUNDS.filter((s) => !s.hidden);
+
 /** Ordem dos grupos na interface. */
 export const SOUND_GROUPS = ['Chuva', 'Água', 'Vento', 'Fogo', 'Pássaros', 'Sapos e rãs', 'Insetos', 'Animais', 'Sinos', 'Meditação', 'Frequências', 'Ruídos', 'Foco', 'Viagem e cidade'];
-SOUNDS.sort((a, b) => SOUND_GROUPS.indexOf(a.group) - SOUND_GROUPS.indexOf(b.group));
+SOUNDS.sort((a, b) => SOUND_GROUPS.indexOf(a.group) - SOUND_GROUPS.indexOf(b.group) || (b.real ? 1 : 0) - (a.real ? 1 : 0));
 
 /** Ajustes que todo som tem (aplicados depois da geração, mantendo o loop circular). */
 export const COMMON_CONTROLS = [
@@ -920,7 +933,7 @@ export function defaultParams(id) {
 }
 
 /** Gera um som circular. Retorna [esquerda, direita] Float32Array de tamanho n. */
-export function generateSound(id, { n, sr, seed = 1, params = {} }) {
+export function generateSound(id, { n, sr, seed = 1, params = {}, smp = null }) {
   const fn = GEN[id];
   if (!fn) throw new Error('Som desconhecido: ' + id);
   const p = {};
@@ -929,7 +942,7 @@ export function generateSound(id, { n, sr, seed = 1, params = {} }) {
   // altura: gera mais longo/curto e reamostra (como mudar a rotação de uma fita)
   const ratio = Math.pow(2, (p.pitch || 0) / 12);
   const nGen = Math.max(1024, Math.round(n * ratio));
-  let [l, r] = fn(nGen, sr, nGen / sr, rng(hash), p);
+  let [l, r] = fn(nGen, sr, nGen / sr, rng(hash), p, smp);
   if (nGen !== n) { l = resampleCirc(l, n); r = resampleCirc(r, n); }
   if (p.bass) { l = filt(l, 'ls', 220, 0.7, sr, p.bass); r = filt(r, 'ls', 220, 0.7, sr, p.bass); }
   if (p.treble) { l = filt(l, 'hs', 3500, 0.7, sr, p.treble); r = filt(r, 'hs', 3500, 0.7, sr, p.treble); }

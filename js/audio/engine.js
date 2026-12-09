@@ -2,6 +2,8 @@
 import { SR, renderMusic, loopSeconds } from './music.js';
 import { filt } from './dsp.js';
 import { cached } from './rcache.js';
+import { soundById } from './nature.js';
+import { natSampleData } from './samples.js';
 
 const Tone = globalThis.Tone;
 
@@ -25,7 +27,12 @@ class WorkerPool {
     });
     return w;
   }
-  run(job) {
+  async run(job) {
+    // sons feitos de gravação real: manda a gravação decodificada junto
+    if (job.id && !job.fx && !job.clipfx && !job.smp) {
+      const rec = soundById(job.id)?.rec;
+      if (rec) job = { ...job, smp: await natSampleData(rec, job.sr || 48000) };
+    }
     return new Promise((resolve, reject) => { this.queue.push({ job, resolve, reject }); this.next(); });
   }
   next() {

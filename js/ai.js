@@ -43,7 +43,7 @@ export async function ask(prompt, { signal, timeout = 40000 } = {}) {
 }
 
 export function buildPrompt(desc, target) {
-  const sounds = SOUNDS.map((s) => `${s.id} (${s.name})`).join(', ');
+  const sounds = SOUNDS.filter((s) => !s.hidden).map((s) => `${s.id} (${s.name})`).join(', ');
   const styles = Object.entries(STYLES).map(([id, s]) => `${id} (${s.name}: ${s.uso})`).join(', ');
   return `Você é um produtor musical especialista em música para relaxar, meditar, dormir e estudar, para vídeos longos do YouTube.
 O usuário quer: "${desc}".

@@ -4,6 +4,7 @@ import { soundById, defaultParams } from './nature.js';
 import { renderInst, instLoopSeconds, THEMES } from './instruments.js';
 import { effectById, effectLen, defaultFxParams } from './effects.js';
 import { biquadCoefs, reverb as dspReverb } from './dsp.js';
+import { sampleFxData } from './samples.js';
 import { db } from '../db.js';
 
 // ---------- automação por faixa (volume, filtro, reverb)
@@ -140,7 +141,8 @@ export class Timeline {
       return [l, r];
     }
     if (c.kind === 'efeito') {
-      const [a, b] = await pool.run({ fx: true, id: c.ref, sr: SR, seed: c.seed, params: c.params });
+      const smp = effectById(c.ref)?.sample ? await sampleFxData(c.ref, SR) : null;
+      const [a, b] = await pool.run({ fx: true, id: c.ref, sr: SR, seed: c.seed, params: c.params, smp });
       const n = Math.round(unitLen(c) * SR);
       const l = new Float32Array(n), r = new Float32Array(n);
       l.set(a.subarray(0, n)); r.set(b.subarray(0, n));

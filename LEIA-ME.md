@@ -79,6 +79,9 @@ js/ai.js                                   assistente de composição (Workers G
 js/video/analysis.js, visuals.js           análise do som e efeitos visuais
 js/video/background.js, export.js          fundo (imagem/GIF/clipe) e MP4 (Mediabunny)
 vendor/                                    Tone.js e Mediabunny (sem CDN)
+js/audio/samples.js, sample-data.js        sampler dos instrumentos reais (v1.5)
+samples/                                   gravações CC0 (instrumentos, percussão, efeitos)
+tools/build_samples.py                     script que preparou as gravações
 ```
 
 ## Para desenvolver
@@ -115,3 +118,13 @@ vendor/                                    Tone.js e Mediabunny (sem CDN)
 - **Modelos por nicho** (aba Sons): 8 h de chuva, lo-fi 2 h, meditação 432 Hz, raga 3 h, ruído marrom 10 h, floresta, jazz de café, ruído branco para bebê, ondas delta e dark ambient. Afinação 432 Hz disponível na aba Música.
 - **Fila de exportação** e **backup/restauração** (com imagens e áudios) na aba Exportar.
 - **Desfazer/refazer** (↶ ↷ ou Ctrl+Z / Ctrl+Shift+Z), atalhos (tecla ?) e tutorial na primeira abertura.
+
+## Novidades da versão 1.5 (instrumentos reais, CC0)
+
+- **Gravações de instrumentos de verdade dentro do app** (pasta `samples/`, ~11 MB), todas em domínio público (CC0): nada de conta, cadastro ou download manual. Cada som é baixado só quando é usado pela primeira vez e depois fica guardado para uso offline.
+- **28 instrumentos reais:** taças de cristal, sinos de mão, sinos tubulares, vibrafone com arco, saltério com arco, kalimba, harpa, ocarina, flauta, piano de cauda, vibrafone, sax tenor, trompete com surdina, trombone, guitarra jazz, baixo elétrico, contrabaixo, gaita de blues, violino, naipe de violinos, violoncelos, pizzicato, clarinete, oboé, trompa, marimba, glockenspiel e cravo.
+- **24 peças de percussão real** (bumbo, caixa, chimbal, prato, conga, bongô, darbuka, tambor de moldura, cajón, chocalho, pandeirola, triângulo, claves, tambor de fenda…) em 10 kits novos.
+- **21 efeitos gravados:** gongos (toque, suave e rufo), sinos nepaleses, tingsha, sino tubular, taça friccionada, didgeridoo, carrilhão de vento, árvore de sinos, prato com arco e em crescendo, rufo de tímpano, ocean drum (ondas) e mais.
+- No Editor → Instrumentos, o filtro **🎙️ Instrumentos reais** mostra só as gravações. Novos temas **Reggae** e **Clássica**.
+- Na aba Música: estilos novos **Mantra (sinos e taças reais)**, **Jazz acústico**, **Blues**, **Reggae** e **Clássica**. Em qualquer estilo dá para trocar a parte por um instrumento 🎙️ real.
+- Origem e licença de cada arquivo: `LICENCAS.md` (seção Versão 1.5).

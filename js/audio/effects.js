@@ -1,7 +1,8 @@
 // Brisa Lab Studio — efeitos pontuais (one-shots): sons que aparecem poucas vezes
 // ao longo do áudio, como um gongo, um trovão distante ou o canto de um pássaro.
-// Tudo é sintetizado por código (sem samples).
+// Os sintetizados são gerados por código; os marcados com 🎙️ usam gravações CC0 de samples/fx/.
 import { rng, biquadCoefs, reverb } from './dsp.js';
+import { SAMPLE_FX } from './sample-data.js';
 
 const TAU = Math.PI * 2;
 
@@ -26,6 +27,8 @@ export const EFFECTS = [
   { id: 'lobo', name: 'Uivo distante', icon: '🐺', group: 'Natureza', dur: 7 },
   { id: 'coracao', name: 'Batida de coração', icon: '❤️', group: 'Corpo', dur: 3 },
   { id: 'respiro', name: 'Respiração', icon: '🫁', group: 'Corpo', dur: 6 },
+  // gravações reais (CC0) — ficam em samples/fx/
+  ...SAMPLE_FX.map((e) => ({ ...e, name: '🎙️ ' + e.name, group: e.group === 'Meditação' ? 'Meditação (real)' : e.group })),
 ];
 export const effectById = (id) => EFFECTS.find((e) => e.id === id);
 
@@ -196,15 +199,31 @@ const GEN = {
   },
 };
 
+/** Gravação real: muda a altura (velocidade) e encurta/alonga o decaimento. */
+function fromSample(smp, n, sr, p, f0) {
+  const y = new Float32Array(n);
+  const len = smp.length;
+  for (let i = 0; i < n; i++) {
+    const pos = i * f0; const k = Math.floor(pos);
+    if (k + 1 >= len) break;
+    const fr = pos - k; y[i] = smp[k] * (1 - fr) + smp[k + 1] * fr;
+  }
+  if (p.decay < 0.99) { // duração menor: fade exponencial mais cedo
+    const keep = (len / f0) * p.decay;
+    for (let i = 0; i < n; i++) { const t = i / keep; if (t > 0.5) y[i] *= Math.exp(-(t - 0.5) * 6); }
+  }
+  return y;
+}
+
 /** Gera um efeito pontual. Retorna [l, r] com `dur` segundos (+ cauda). */
-export function renderEffect(id, params = {}, seed = 1, sr = 48000) {
-  const meta = effectById(id); if (!meta || !GEN[id]) throw new Error('efeito ' + id);
+export function renderEffect(id, params = {}, seed = 1, sr = 48000, smp = null) {
+  const meta = effectById(id); if (!meta || !(GEN[id] || (meta.sample && smp))) throw new Error('efeito ' + id);
   const p = { ...defaultFxParams(), ...params };
-  const dur = meta.dur * Math.max(1, p.decay) + p.space * 2;
+  const dur = meta.dur * Math.max(1, p.decay) * (meta.sample ? 2 ** (Math.max(0, -p.pitch) / 12) : 1) + p.space * 2;
   const n = Math.round(dur * sr);
   const r = rng(seed * 7919 + 13);
   const f0 = 2 ** (p.pitch / 12);
-  let x = GEN[id](n, sr, r, p, f0);
+  let x = meta.sample ? fromSample(smp, n, sr, p, f0) : GEN[id](n, sr, r, p, f0);
   // timbre: inclinação grave/agudo
   const tilt = (p.tone - 0.5) * 2;
   if (Math.abs(tilt) > 0.02) {
@@ -229,4 +248,4 @@ export function renderEffect(id, params = {}, seed = 1, sr = 48000) {
   return [l, rr];
 }
 
-export const effectLen = (id, params = {}) => { const m = effectById(id); const p = { ...defaultFxParams(), ...params }; return m ? m.dur * Math.max(1, p.decay) + p.space * 2 : 4; };
+export const effectLen = (id, params = {}) => { const m = effectById(id); const p = { ...defaultFxParams(), ...params }; return m ? m.dur * Math.max(1, p.decay) * (m.sample ? 2 ** (Math.max(0, -p.pitch) / 12) : 1) + p.space * 2 : 4; };

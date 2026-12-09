@@ -1,6 +1,6 @@
 // Brisa Lab Studio — definições de instrumentos sintetizados (Tone.js).
 // Cada instrumento é uma receita: tipo de síntese + envelope + filtros + efeitos.
-// Tudo é gerado por código (sem samples), então não há questão de licença.
+// Tudo aqui é gerado por código (as gravações reais CC0 ficam em samples.js).
 
 /** Afinação global usada na renderização (Lá = 440 Hz ou 432 Hz). */
 export const TUNING = { a4: 440 };

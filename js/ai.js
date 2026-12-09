@@ -105,7 +105,7 @@ export function buildOptionsPrompt(desc, project, count = 4) {
 Crie ${count} OPÇÕES DIFERENTES entre si (timbre, padrão, registro ou clima), todas fiéis ao pedido, para um app que sintetiza tudo por código.
 Projeto atual: tom ${KEYS[project.key || 0]}, ${project.bpm || 70} BPM.
 Use SOMENTE estes valores:
-- instrumento: ${insts}, ou "kit" para percussão
+- instrumento: ${insts}, ou "kit" para percussão (ids que começam com "r" são gravações reais de instrumentos; prefira-os quando o pedido falar em som real, acústico, natural ou orgânico)
 - kit (só se instrumento = kit): ${Object.entries(KITS).map(([id, k]) => `${id} (${k.name})`).join(', ')}
 - padrao: ${Object.entries(PATTERNS).map(([id, n]) => `${id} (${n})`).join(', ')} (kit usa sempre "ritmo")
 - tema: ${Object.entries(THEMES).map(([id, t]) => `${id} (${t.name})`).join(', ')}

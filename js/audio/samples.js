@@ -1,0 +1,119 @@
+// Brisa Lab Studio — instrumentos com amostras reais (CC0 / domínio público).
+// Os arquivos ficam em samples/ dentro do próprio app: nada de conta, nada de download manual.
+// Cada instrumento tem algumas notas gravadas; as outras são obtidas mudando a velocidade
+// da amostra mais próxima (como um sampler clássico).
+import { SAMPLE_INST, SAMPLE_FX, SAMPLE_KIT } from './sample-data.js';
+import { TUNING } from './inst-defs.js';
+
+export { SAMPLE_INST, SAMPLE_FX, SAMPLE_KIT };
+
+const BASE = new URL('../../samples/', import.meta.url).href;
+const cache = new Map(); // caminho → Promise<AudioBuffer>
+let decoder = null;
+
+function decodeCtx() {
+  if (!decoder) decoder = new OfflineAudioContext(1, 1, 44100);
+  return decoder;
+}
+
+/** Baixa (uma vez) e decodifica um arquivo de samples/. */
+export function loadBuffer(path) {
+  if (!cache.has(path)) {
+    const p = (async () => {
+      const res = await fetch(BASE + path);
+      if (!res.ok) throw new Error('Amostra não encontrada: ' + path);
+      const ab = await res.arrayBuffer();
+      return decodeCtx().decodeAudioData(ab);
+    })();
+    cache.set(path, p);
+    p.catch(() => cache.delete(path));
+  }
+  return cache.get(path);
+}
+
+const loaded = new Map(); // id → { notas → AudioBuffer }
+export const isSampleInst = (id) => !!SAMPLE_INST[id];
+
+/** Garante que os instrumentos (e peças de percussão) estejam na memória antes de renderizar. */
+export async function preloadSamples(ids = [], drums = []) {
+  const jobs = [];
+  for (const id of new Set(ids)) {
+    const def = SAMPLE_INST[id];
+    if (!def || loaded.has(id)) continue;
+    jobs.push(Promise.all(def.notes.map((n) => loadBuffer(`${id}/${n}.mp3`).then((b) => [n, b])))
+      .then((list) => loaded.set(id, Object.fromEntries(list))));
+  }
+  for (const d of new Set(drums)) {
+    if (!SAMPLE_KIT[d] || loaded.has(d)) continue;
+    jobs.push(Promise.all(Array.from({ length: SAMPLE_KIT[d] }, (_, i) => loadBuffer(`kit/${d}_${i}.mp3`)))
+      .then((list) => loaded.set(d, list)));
+  }
+  await Promise.all(jobs);
+}
+
+// instrumentos percutidos que "abafam" quando a nota acaba (piano, cordas dedilhadas)
+const DAMP = new Set(['rPiano', 'rCravo', 'rGuitarraJazz', 'rBaixo', 'rContrabaixo', 'rPizz', 'rMarimba']);
+const LEVEL = { rBaixo: 1.3, rContrabaixo: 1.3, rTacas: 0.8, rSinosMao: 0.8, rSinosTub: 0.7, rGlock: 0.6, rVibArco: 0.9 };
+
+/** Toca um buffer no contexto atual do Tone (funciona dentro de Tone.Offline). */
+function voice(Tone, out, buf, t, rate, gain, end, rel) {
+  const ctx = Tone.getContext();
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = rate;
+  const g = ctx.createGain();
+  g.gain.setValueAtTime(gain, t);
+  src.connect(g);
+  Tone.connect(g, out);
+  src.start(t);
+  const natural = t + buf.duration / rate;
+  if (end != null && end < natural) {
+    g.gain.setValueAtTime(gain, end);
+    g.gain.setTargetAtTime(0, end, Math.max(0.02, rel / 4));
+    src.stop(Math.min(natural, end + rel));
+  }
+}
+
+/** Instrumento com amostras: retorna play(nota, tempo, duração, intensidade). */
+export function makeSampler(Tone, id, out) {
+  const def = SAMPLE_INST[id];
+  const bufs = loaded.get(id);
+  if (!def || !bufs) throw new Error('Amostras não carregadas: ' + id);
+  const notes = def.notes;
+  const lvl = LEVEL[id] ?? 1;
+  return (n, t, d, v = 0.7) => {
+    let best = notes[0];
+    for (const s of notes) if (Math.abs(s - n) < Math.abs(best - n) || (Math.abs(s - n) === Math.abs(best - n) && s < best)) best = s;
+    const rate = Math.pow(2, (n - best) / 12) * (TUNING.a4 / 440);
+    const gain = Math.pow(Math.max(0.05, v), 1.3) * lvl;
+    let end = null, rel = 0.3;
+    if (def.mode === 'sus') { end = t + Math.max(0.15, d); rel = 0.45; }
+    else if (DAMP.has(id)) { end = t + Math.max(0.25, d * 1.15); rel = id === 'rPiano' ? 0.5 : 0.25; }
+    voice(Tone, out, bufs[best], t, rate, gain, end, rel);
+  };
+}
+
+/** Percussão real: retorna d(peça, tempo, intensidade). Peças com nome começando por "r". */
+export function makeSampleDrums(Tone, out) {
+  const rr = {};
+  const lvl = { rKick: 1, rSnare: 0.7, rRim: 0.55, rHat: 0.35, rHatO: 0.35, rRide: 0.35, rShaker: 0.35, rTamb: 0.4, rTriang: 0.35, rClaves: 0.45, rCowbell: 0.4, rWood: 0.45 };
+  return (drum, t, vel = 0.8) => {
+    const list = loaded.get(drum);
+    if (!list) return;
+    const k = (rr[drum] = ((rr[drum] ?? -1) + 1) % list.length);
+    const gain = Math.pow(vel, 1.4) * (lvl[drum] ?? 0.8);
+    voice(Tone, out, list[k], t, 1, gain, drum === 'rHatO' ? t + 0.9 : null, 0.15);
+  };
+}
+
+/** Efeitos pontuais com amostra: devolve o áudio mono a 48 kHz (para o worker processar). */
+export async function sampleFxData(id, sr = 48000) {
+  const buf = await loadBuffer(`fx/${id}.mp3`);
+  const len = Math.ceil(buf.duration * sr);
+  const off = new OfflineAudioContext(1, len, sr);
+  const src = off.createBufferSource(); src.buffer = buf; src.connect(off.destination); src.start();
+  const out = await off.startRendering();
+  return out.getChannelData(0).slice();
+}
+
+export const sampleFxById = (id) => SAMPLE_FX.find((e) => e.id === id);

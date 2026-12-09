@@ -12,7 +12,7 @@ import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState }
 import { masterBlocks, MASTER_DEFAULTS, TARGETS } from './audio/master.js';
 import { db, persist } from './db.js';
 import { AUTO_PARAMS, autoAt, lpFreq, Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, newInstClip, newFxClip, newAudioClip, clipName, unitLen, clipEnd, totalLen, newId } from './audio/timeline.js';
-import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, instFromPreset, instName, localOptions, notesFromAuto } from './audio/instruments.js';
+import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, presetById, instFromPreset, instName, localOptions, notesFromAuto } from './audio/instruments.js';
 import { EFFECTS, FX_CONTROLS, effectLen } from './audio/effects.js';
 
 const $ = (s, el = document) => el.querySelector(s);
@@ -248,7 +248,7 @@ function renderMusic() {
   const changed = (d = 700) => { state.presetName = null; audioChanged(d); };
   root.append(card(null,
     toggle('Música ligada', m.on, (v) => { m.on = v; changed(100); renderMusic(); renderMixer(); }, 'big'),
-    h('p', { class: 'hint' }, 'A música é composta por código a cada variação (original, sem samples de terceiros) e renderizada em loop perfeito.')));
+    h('p', { class: 'hint' }, 'A música é composta por código a cada variação e renderizada em loop perfeito. Os instrumentos 🎙️ usam gravações reais em domínio público (CC0).')));
   root.append(card('Estilo',
     h('div', { class: 'styles' }, Object.entries(STYLES).map(([id, st]) => h('button', { type: 'button', class: 'style' + (m.style === id ? ' on' : ''),
       onclick: () => { const keep = { vol: m.vol, on: true }; state.music = { ...defaultMusic(id), ...keep }; changed(100); renderMusic(); } },
@@ -602,8 +602,8 @@ function startCard(tl) {
       const [t1, t2, t3, t4] = tl.tracks.map((t) => t.id);
       tl.key = 2; tl.bpm = 64;
       const rain = newSoundClip('chuva', t1, 0); rain.reps = 6; rain.fadeIn = 5; rain.fadeOut = 8;
-      const pad = newInstClip(instFromPreset({ ...LIBRARY.meditacao[5], theme: 'meditacao' }, tl, 11), t2, 0); pad.reps = 8; pad.fadeIn = 6;
-      const fl = newInstClip(instFromPreset({ ...LIBRARY.indiano[0], theme: 'indiano' }, tl, 7), t3, 30); fl.reps = 4; fl.fadeIn = 3;
+      const pad = newInstClip(instFromPreset({ ...presetById('med-pad'), theme: 'meditacao' }, tl, 11), t2, 0); pad.reps = 8; pad.fadeIn = 6;
+      const fl = newInstClip(instFromPreset({ ...presetById('ind-bansuri-alap'), theme: 'indiano' }, tl, 7), t3, 30); fl.reps = 4; fl.fadeIn = 3;
       const gong = newFxClip('tigelaFx', t4 || t3, 0); gong.every = 45; gong.reps = 4;
       tl.clips.push(rain, pad, fl, gong); fitZoom(tl); tlChanged(); toast('Exemplo carregado. Toque ▶ Tocar.');
     } }, '✨ Carregar exemplo'));
@@ -648,7 +648,8 @@ function browserPanel(tl) {
       list.append(h('p', { class: 'hint' }, 'Sons pontuais que aparecem poucas vezes: um gongo a cada minuto, um trovão distante, uma transição.'));
       for (const it of fxItems(ed.fxGroup)) list.append(libItem(it));
     } else if (ed.cat === 'inst') {
-      sub.append(chips(Object.entries(THEMES).map(([v, t]) => ({ v, t: t.icon + ' ' + t.name })), ed.theme, (v) => { ed.theme = v; fillList(); }, 'small'));
+      sub.append(chips([{ v: '_real', t: '🎙️ Instrumentos reais' }, ...Object.entries(THEMES).map(([v, t]) => ({ v, t: t.icon + ' ' + t.name }))], ed.theme, (v) => { ed.theme = v; fillList(); }, 'small'));
+      if (ed.theme === '_real') list.append(h('p', { class: 'hint' }, '🎙️ Gravações de instrumentos de verdade (domínio público, CC0): sinos, taças, gongos, piano, sax, cordas, sopros e percussão. Já vêm dentro do app, sem conta e sem download manual.'));
       list.append(h('p', { class: 'hint' }, `Frases em loop no tom ${KEYS[tl.key]} e ${tl.bpm} BPM do projeto, para tudo combinar. Use 🎲 para ouvir outra variação.`));
       for (const it of instItems(tl, ed.theme)) list.append(libItem(it));
     } else if (ed.cat === 'mus') {
@@ -674,10 +675,12 @@ function fxItems(group) {
   return EFFECTS.filter((e) => !group || e.group === group).map((e) => ({ key: 'fx:' + e.id, icon: e.icon, name: e.name, sub: `${e.group} · ${e.dur} s · pontual`, tags: 'efeito',
     make: (t, st) => { const c = newFxClip(e.id, t, st); c.seed = libSeed('fx:' + e.id) % 1e6; return c; } }));
 }
+const isRealPreset = (p) => /^r[A-Z]/.test(p.inst) || (p.inst === 'kit' && /^r[A-Z]/.test(Object.keys(KITS[p.kit]?.p[0] || {})[0] || ''));
 function instItems(tl, theme) {
+  if (theme === '_real') return Object.keys(LIBRARY).flatMap((th) => instItems(tl, th).filter((it) => it.real));
   return LIBRARY[theme].map((p) => {
     const key = 'inst:' + p.id;
-    return { key, icon: THEMES[theme].icon, name: p.name, sub: instName(p) + ' · ' + PATTERNS[p.pat], tags: THEMES[theme].name + ' instrumento', reroll: true,
+    return { key, icon: THEMES[theme].icon, name: p.name, sub: instName(p) + ' · ' + PATTERNS[p.pat], tags: THEMES[theme].name + ' instrumento' + (isRealPreset(p) ? ' real gravado amostra' : ''), reroll: true, real: isRealPreset(p),
       make: (t, st) => newInstClip(instFromPreset({ ...p, theme }, tl, libSeed(key)), t, st) };
   });
 }
@@ -876,10 +879,19 @@ function myAudioPanel() {
   return wrap;
 }
 
+/** O projeto usa gravações reais (CC0) da pasta samples/? */
+function usesRealSamples() {
+  const js = JSON.stringify({ tl: state.timeline, m: state.music });
+  const realKits = Object.entries(KITS).filter(([, k]) => /^r[A-Z]/.test(Object.keys(k.p[0])[0])).map(([id]) => id);
+  return /"inst":"r[A-Z]|"ref":"s[A-Z]/.test(js) || realKits.some((k) => js.includes(`"kit":"${k}"`)) || /"style":"(mantra|jazzReal|bluesReal|reggae|classica)"/.test(js);
+}
+const SAMPLES_NOTE = 'Gravações de instrumentos 🎙️: bibliotecas CC0 (domínio público) VCSL e VSCO 2 CE (Versilian Studios) e FreePats — uso livre, inclusive comercial, sem atribuição obrigatória.';
+
 async function licenseText() {
   const items = await db.all('audio');
   const lines = ['REGISTRO DE LICENÇAS — ' + (state.presetName || 'Projeto Brisa Lab'), '',
-    'Música, instrumentos, sons de natureza e efeitos: gerados por síntese no Brisa Lab Studio (código original, sem samples de terceiros).', ''];
+    'Música, instrumentos, sons de natureza e efeitos: gerados por síntese no Brisa Lab Studio (código original).', ''];
+  if (usesRealSamples()) lines.push(SAMPLES_NOTE, '');
   if (items.length) lines.push('Áudios gravados ou importados:');
   for (const [, it] of items) lines.push(`- "${it.name}" (${fmtTime(it.duration)}) — ${LICENSES[it.license] || it.license}; origem: ${it.source || '—'}; autor: ${it.author || '—'}; adicionado em ${new Date(it.added).toLocaleDateString('pt-BR')}`);
   const media = await db.all('media');
@@ -1489,7 +1501,7 @@ function descriptionText() {
     (Object.entries(state.stems).some(([id, v]) => v.on && /binaural|isocronico/.test(id)) || /fones/i.test(pub.purpose || '')) ? '🎧 Use fones de ouvido para o efeito binaural.' : null,
     ch ? '\n📍 Capítulos\n' + ch : null,
     '',
-    '🎼 Música e sons criados por síntese original (sem samples de terceiros) no Brisa Lab Studio.',
+    usesRealSamples() ? '🎼 Música criada no Brisa Lab Studio com síntese original e gravações de instrumentos em domínio público (CC0).' : '🎼 Música e sons criados por síntese original (sem samples de terceiros) no Brisa Lab Studio.',
     '',
     tags.slice(0, 3).map((t) => '#' + t.replace(/\s+/g, '')).join(' '),
   ].filter((x) => x !== null).join('\n');

@@ -3,6 +3,7 @@
 // que continuam soando) é somada de volta ao começo, então o loop fica sem emenda.
 import { rng, TAU, filt, scale, peak } from './dsp.js';
 import { GEN_INST, BASE_INST_NAMES, makeGenInst, TUNING, midiHz } from './inst-defs.js';
+import { SAMPLE_INST, makeSampler, makeSampleDrums, preloadSamples } from './samples.js';
 export { TUNING };
 
 const Tone = globalThis.Tone;
@@ -23,7 +24,10 @@ export const SCALES = {
   harmMinor: [0, 2, 3, 5, 7, 8, 11], phrygian: [0, 1, 3, 5, 7, 8, 10], japones: [0, 1, 5, 7, 8], hirajoshi: [0, 2, 3, 7, 8], mixolydian: [0, 2, 4, 5, 7, 9, 10],
 };
 
-export const INSTRUMENTS = { ...BASE_INST_NAMES, ...Object.fromEntries(Object.entries(GEN_INST).map(([k, d]) => [k, d.name])) };
+export const INSTRUMENTS = { ...BASE_INST_NAMES, ...Object.fromEntries(Object.entries(GEN_INST).map(([k, d]) => [k, d.name])),
+  ...Object.fromEntries(Object.entries(SAMPLE_INST).map(([k, d]) => [k, '🎙️ ' + d.name])) };
+/** Instrumentos com amostras reais (para listas separadas na interface). */
+export const REAL_INSTRUMENTS = Object.fromEntries(Object.entries(SAMPLE_INST).map(([k, d]) => [k, d.name]));
 
 export const FX_PRESETS = {
   lofi: { name: 'Lo-fi', lofi: 0.6, space: 0.35, warmth: 0.5, bright: 0.45 },
@@ -151,6 +155,37 @@ export const STYLES = {
     drums: 'trap', bass: '808', comp: 'rap',
     parts: { drums: P(true, 0.75), bass: P(true, 0.75), chords: P(true, 0.5, 'padEscuro'), melody: P(true, 0.4, 'celesta'), pad: P(false, 0.3, 'pad'), extra: P(false, 0.3, 'sinos') },
   },
+  // ---- estilos com instrumentos reais (amostras CC0)
+  mantra: {
+    name: 'Mantra (sinos e taças reais)', uso: 'meditação / mantras / yoga', bpm: [54, 64], swing: 0, scale: 'penta', fx: 'sonho', bars: 16, chordBars: 4,
+    progs: [[[0, 'sus2'], [0, 'sus2'], [5, 'sus2'], [0, 'sus2']], [[0, '5'], [7, 'sus4']]],
+    drums: null, bass: 'drone', comp: 'sustain',
+    parts: { drums: P(false, 0.3), bass: P(true, 0.4), chords: P(true, 0.4, 'rVibArco'), melody: P(true, 0.3, 'rSinosMao'), pad: P(true, 0.3, 'padEspacial'), extra: P(true, 0.35, 'rTacas') },
+  },
+  jazzReal: {
+    name: 'Jazz acústico (real)', uso: 'café / estudo / bar', bpm: [84, 116], swing: 0.6, swing8: true, scale: 'dorian', fx: 'limpo', bars: 16,
+    progs: [[[2, 'm9'], [7, '13'], [0, 'maj9'], [0, '6']], [[0, 'maj9'], [9, '7b9'], [2, 'm9'], [7, '13']], [[4, 'm7'], [9, '7'], [2, 'm9'], [7, '13']]],
+    drums: 'jazzReal', bass: 'walk', comp: 'jazz',
+    parts: { drums: P(true, 0.5), bass: P(true, 0.75, 'rContrabaixo'), chords: P(true, 0.6, 'rPiano'), melody: P(true, 0.5, 'rSax'), pad: P(false, 0.3, 'rCordas'), extra: P(false, 0.3, 'rVibra') },
+  },
+  bluesReal: {
+    name: 'Blues (real)', uso: 'relaxar / estrada', bpm: [66, 88], swing: 0.66, swing8: true, scale: 'blues', fx: 'limpo', bars: 12, fixedBars: [12, 24],
+    progs: [[[0, '7'], [0, '7'], [0, '7'], [0, '7'], [5, '9'], [5, '9'], [0, '7'], [0, '7'], [7, '9'], [5, '9'], [0, '7'], [7, '7']]],
+    drums: 'shuffleReal', bass: 'walk', comp: 'blues',
+    parts: { drums: P(true, 0.5), bass: P(true, 0.7, 'rBaixo'), chords: P(true, 0.55, 'rGuitarraJazz'), melody: P(true, 0.5, 'rGaita'), pad: P(false, 0.35, 'orgao'), extra: P(false, 0.3, 'rPiano') },
+  },
+  reggae: {
+    name: 'Reggae (real)', uso: 'relaxar / good vibes', bpm: [66, 80], swing: 0.2, scale: 'major', fx: 'limpo', bars: 16,
+    progs: [[[0, 'M'], [5, 'M'], [0, 'M'], [7, 'M']], [[9, 'm'], [5, 'M'], [0, 'M'], [7, 'M']], [[0, 'M'], [9, 'm'], [5, 'M'], [7, 'M']]],
+    drums: 'onedrop', bass: 'reggae', comp: 'skank',
+    parts: { drums: P(true, 0.55), bass: P(true, 0.8, 'rBaixo'), chords: P(true, 0.5, 'rGuitarraJazz'), melody: P(true, 0.4, 'rGaita'), pad: P(false, 0.3, 'orgao'), extra: P(false, 0.25, 'rVibra') },
+  },
+  classica: {
+    name: 'Clássica (câmara, real)', uso: 'estudo / leitura / elegância', bpm: [60, 76], swing: 0, scale: 'major', fx: 'sonho', bars: 16,
+    progs: [[[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], [[0, 'M'], [5, 'M'], [7, 'M'], [0, 'M']], [[9, 'm'], [2, 'm'], [7, 'M'], [0, 'M']]],
+    drums: null, bass: 'root', comp: 'arpeggio',
+    parts: { drums: P(false, 0.3), bass: P(true, 0.5, 'rCello'), chords: P(true, 0.55, 'rPiano'), melody: P(true, 0.5, 'rViolino'), pad: P(true, 0.3, 'rCordas'), extra: P(false, 0.3, 'rHarpa') },
+  },
 };
 
 export const PART_NAMES = { drums: 'Bateria', bass: 'Baixo', chords: 'Acordes', melody: 'Melodia', pad: 'Pad / textura', extra: 'Brilhos / arpejo' };
@@ -190,6 +225,10 @@ const DRUMS = {
   taiko: [{ taiko: 'x.......x.x.....', timp: '....x.......x...', frame: '..x...x...x...x.' }],
   trap: [{ kick: 'x......x..x.....', clap: '....x.......x...', hat: 'x.x.x.xxx.x.x.xx' }, { kick: 'x.....x...x..x..', clap: '....x.......x...', hat: 'x.xxx.x.x.x.xxxx' }],
   latino: [{ bongo: 'x.x..x.xx.x..x.x', maraca: 'x.x.x.x.x.x.x.x.', kick: 'x.......x.......' }],
+  // percussão real (amostras)
+  onedrop: [{ rKick: '........x.......', rRim: '........x.......', rHat: 'x.x.x.x.x.x.x.x.' }, { rKick: '........x.......', rRim: '........x.......', rHat: 'x.x.x.x.x.x.x.x.', rHatO: '..............x.' }],
+  jazzReal: [{ rRide: 'x...x.x.x...x.x.', rHat: '....x.......x...', rKick: 'x.......x.......' }],
+  shuffleReal: [{ rHat: 'x.x.x.x.x.x.x.x.', rSnare: '....x.......x...', rKick: 'x.......x.x.....' }],
 };
 
 function voiceChord(pcs, prev, lo, hi) {
@@ -281,6 +320,9 @@ export function compose(m) {
       for (let s = 0; s < 16; s += 2) add(s, s === 12 && r() < 0.4 ? root + 7 : root, 0.45, s % 4 === 0 ? 0.85 : 0.65);
     } else if (bassStyle === 'pulse') {
       for (let s = 0; s < 16; s += 2) add(s, s % 4 === 0 ? root : root + 12, 0.4, 0.6 + (s % 4 === 0 ? 0.2 : 0));
+    } else if (bassStyle === 'reggae') {
+      add(0, root, 1.4, 0.85); add(6, root + 7, 0.4, 0.6); add(8, root + 12 > 52 ? root : root + 12, 0.9, 0.7);
+      if (r() < 0.6) add(12, root + c.iv[1], 0.5, 0.65); if (r() < 0.5) add(14, next.root - 12 + (r() < 0.5 ? 2 : -1), 0.4, 0.6);
     } else if (bassStyle === 'drone') {
       if (b % chordBars === 0) ev.bass.push({ t: b * bar, n: root - 12 + 12, d: bar * chordBars + beat, vel: 0.55 });
     }
@@ -293,7 +335,7 @@ export function compose(m) {
     const c = chords[b];
     let pcs = c.iv.map((i) => (c.root + i) % 12);
     if (c.iv.length >= 5) pcs = pcs.slice(1); // sem fundamental (o baixo toca)
-    const guitar = ['violao', 'guitarra'].includes(m.parts.chords.inst);
+    const guitar = ['violao', 'guitarra', 'rGuitarraJazz'].includes(m.parts.chords.inst);
     const v = guitar ? guitarVoicing(c) : voiceChord([...new Set(pcs)], prev, 55, 77);
     prev = v;
     const chord = (step, durBeats, vel = 0.7, strum = 0.012) => v.forEach((n, k) => ev.chords.push({ t: tStep(b, step) + k * strum + hum(0.005), n, d: durBeats * beat, vel: vel * (0.85 + r() * 0.15) }));
@@ -302,6 +344,7 @@ export function compose(m) {
     else if (comp === 'blues') { [2, 6, 10, 14].forEach((s) => chord(s, 0.5, 0.55, 0.008)); }
     else if (comp === 'rap') { chord(0, 2, 0.65, 0.006); chord(8, 2, 0.55, 0.006); }
     else if (comp === 'rnb') { chord(0, 2.5, 0.65, 0.02); chord(11, 1.5, 0.5, 0.02); }
+    else if (comp === 'skank') { [4, 12].forEach((s) => chord(s, 0.35, 0.62, 0.006)); if (r() < 0.5) chord(14, 0.25, 0.4, 0.006); }
     else if (comp === 'sustain') { if (b % chordBars === 0) chord(0, 4 * chordBars, 0.45, 0.06); }
     else if (comp === 'arpeggio') {
       const low = c.root - 12;
@@ -482,6 +525,7 @@ export function makeInstrument(kind, L, out) {
     }
     default:
       if (GEN_INST[kind]) return makeGenInst(Tone, GEN_INST[kind], L, out);
+      if (SAMPLE_INST[kind]) return makeSampler(Tone, kind, out);
       throw new Error('instrumento ' + kind);
   }
   if (!play) play = (n, t, d, v) => node.triggerAttackRelease(midi(n), d, t, v);
@@ -571,6 +615,15 @@ export function makeDrums(out) {
   }
 }
 
+/** Bateria que mistura peças sintetizadas e peças reais (nomes com "r", ex.: rKick). */
+export function drumsFor(out) {
+  let syn = null, real = null;
+  return (drum, t, vel) => {
+    if (/^r[A-Z]/.test(drum)) (real ||= makeSampleDrums(Tone, out))(drum, t, vel);
+    else (syn ||= makeDrums(out))(drum, t, vel);
+  };
+}
+
 /** Renderiza a música. Retorna { l, r, L } com Float32Array circulares a 48 kHz. */
 export async function renderMusic(m) {
   if (!Tone) throw new Error('Tone.js não carregou');
@@ -578,6 +631,7 @@ export async function renderMusic(m) {
   const { L, ev } = compose(m);
   const n = Math.round(L * SR);
   const fx = m.fx;
+  await preloadSamples(Object.values(m.parts).map((p) => p.on && p.inst).filter(Boolean), ev.drums.map((e) => e.drum));
   // cauda: reverb + releases mais longos (pad 3,5 s, sinos 2,5 s)
   const tail = Math.min(L * 3, 1.5 + fx.space * 7 + 5);
   const buf = await Tone.Offline(async () => {
@@ -602,8 +656,8 @@ export async function renderMusic(m) {
       all.sort((a, b) => a.t - b.t);
       for (const e of all) fn(e);
     };
-    if (parts.drums) { const d = makeDrums(parts.drums); sched(ev.drums, (e) => d(e.drum, e.t, e.vel)); }
-    if (parts.bass) { const b = makeBass(st.bass, parts.bass); let lastT = -1; sched(ev.bass, (e) => { if (e.t <= lastT) return; lastT = e.t; b(e.n, e.t, e.d, e.vel); }); }
+    if (parts.drums) { const d = drumsFor(parts.drums); sched(ev.drums, (e) => d(e.drum, e.t, e.vel)); }
+    if (parts.bass) { const b = m.parts.bass.inst ? makeInstrument(m.parts.bass.inst, L, parts.bass) : makeBass(st.bass, parts.bass); let lastT = -1; sched(ev.bass, (e) => { if (e.t <= lastT) return; lastT = e.t; b(e.n, e.t, e.d, e.vel); }); }
     for (const name of ['chords', 'melody', 'pad', 'extra']) {
       if (!parts[name]) continue;
       const inst = name === 'pad' ? (m.parts.pad.inst || 'pad') : m.parts[name].inst || 'piano';

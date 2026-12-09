@@ -378,7 +378,7 @@ function renderVideo() {
       h('span', { class: 'grow' }),
       h('select', { class: 'fmtsel', 'aria-label': 'Formato do vídeo', title: 'Formato do vídeo', onchange: (e) => { state.aspect = e.target.value; save(); setPreviewAspect(); renderVideo(); } },
         Object.keys(FORMATS).map((v) => h('option', { value: v, selected: v === (state.aspect || '16:9') }, { '16:9': '▭ 16:9', '9:16': '▯ 9:16', '1:1': '◻ 1:1' }[v] || v))),
-      h('button', { type: 'button', class: 'chip small bigbtn', title: vid.big ? 'Voltar (Esc)' : 'Ver a prévia em tela grande', 'aria-label': vid.big ? 'Sair da tela grande' : 'Tela grande', onclick: () => setBig(!vid.big) }, vid.big ? '✕ Fechar' : '⛶ Tela grande')));
+      h('button', { type: 'button', class: 'chip small bigbtn', title: vid.big ? 'Voltar (Esc)' : 'Ver a prévia em tela grande', 'aria-label': vid.big ? 'Sair da tela grande' : 'Tela grande', onclick: () => setBig(!vid.big) }, vid.big ? '✕' : '⛶', h('span', { class: 'bbtxt' }, vid.big ? ' Fechar' : ' Tela grande'))));
   if (vid.big) stage.classList.add('vbig');
   const panel = h('div', { class: 'vpanel' });
   const it = selItem();

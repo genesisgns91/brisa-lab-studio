@@ -739,8 +739,13 @@ body.vbig-open .player, body.vbig-open nav.tabs, body.vbig-open .stopPrev { visi
 }
 @media (max-width: 420px) {
   .vtransport .srcchip { max-width: 92px; overflow: hidden; text-overflow: ellipsis; }
-  .bigbtn { font-size: 0; padding: 4px 9px; } .bigbtn::before { content: '⛶'; font-size: 16px; }
-  .vstage.vbig .bigbtn::before { content: '✕'; }
 }
 @media (max-width: 999px) { .vright > .vlayers { order: 0; } .vright > .vcats { order: 1; } .vright > .vpanel { order: 2; } }
 @media (min-width: 1000px) { .vright .vcats { flex-wrap: wrap; } .vright .vcat { flex: 1 0 18%; min-width: 0; } }
+@media (max-width: 420px) {
+  .vtransport { gap: 4px; }
+  .vtransport .srcchip { max-width: 40px; padding: 4px 8px; }
+  .fmtsel { padding: 4px 4px; font-size: 12px; }
+  .bigbtn { padding: 4px 8px; }
+}
+@media (max-width: 520px) { .bigbtn .bbtxt { display: none; } .vtransport .srcchip { max-width: 40px; padding: 4px 8px; overflow: hidden; } }

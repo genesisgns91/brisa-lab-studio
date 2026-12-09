@@ -80,6 +80,13 @@ export const SOUNDS3 = [
   { id: 'rFonteJardim', rec: 'fonteJardim', name: REAL + 'Fonte de jardim (Roma)', group: 'Água', icon: '⛲', db: -24 },
   { id: 'rSabia', rec: 'sabia', name: REAL + 'Sabiá-laranjeira cantando', group: 'Pássaros', icon: '🐦', db: -27 },
   { id: 'rPardais', rec: 'pardais', name: REAL + 'Pardais e estorninhos no jardim', group: 'Pássaros', icon: '🐦', db: -26 },
+  // v1.18 — ambientes internos (radio aporee, domínio público; conferidos sem música de fundo)
+  { id: 'rCafeMovimentado', rec: 'cafeMovimentado', name: REAL + 'Café movimentado (conversas e xícaras)', group: 'Viagem e cidade', icon: '☕', db: -27 },
+  { id: 'rCafeCalmo', rec: 'cafeCalmo', name: REAL + 'Café calmo de manhã', group: 'Viagem e cidade', icon: '☕', db: -27 },
+  { id: 'rCafeToquio', rec: 'cafeToquio', name: REAL + 'Cafezinho em Tóquio (relógios)', group: 'Viagem e cidade', icon: '🕰️', db: -28 },
+  { id: 'rBibliotecaSilenciosa', rec: 'bibliotecaSilenciosa', name: REAL + 'Biblioteca silenciosa', group: 'Foco', icon: '📚', db: -30 },
+  { id: 'rBibliotecaLeitura', rec: 'bibliotecaLeitura', name: REAL + 'Sala de leitura (páginas e passos)', group: 'Foco', icon: '📖', db: -29 },
+  { id: 'rSalaMeditacao', rec: 'salaMeditacao', name: REAL + 'Cabana de retiro budista (silêncio)', group: 'Meditação', icon: '🛖', db: -30 },
 ].map((s) => ({ ...s, real: true, controls: [amt('Intensidade', 0.6)] }));
 
 /** Geradores: o loop da gravação; "intensidade" baixa abafa e abaixa um pouco (soa mais distante). */
@@ -106,5 +113,5 @@ export const HIDE_SYNTH = ['chuvaFolhasGotas', 'chuvaPoca', 'gotasAgua', 'lagoMa
   'avBemtevi', 'avRolinha'];
 export const REMAP_TO_REAL = {
   chuvaLeve: 'chuvaTelha', riacho: 'rio', riachoCalmo: 'riachoGluckose', fonteSuave: 'aguaFio',
-  ventoFolhasSuave: 'ventoArbustos', ventoCampo: 'ventoCapim', bambuzal: 'bambuzal', avPatos: 'patosLago', fonteJardim: 'fonteJardim', avPardal: 'pardais', avSabia: 'sabia', chuvaJanela: 'chuvaJanela',
+  ventoFolhasSuave: 'ventoArbustos', ventoCampo: 'ventoCapim', bambuzal: 'bambuzal', avPatos: 'patosLago', fonteJardim: 'fonteJardim', avPardal: 'pardais', avSabia: 'sabia', chuvaJanela: 'chuvaJanela', biblioteca: 'bibliotecaLeitura',
 };

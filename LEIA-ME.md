@@ -226,3 +226,10 @@ tools/build_samples.py                     script que preparou as gravações
 - O Compositor ganhou **batida e baixo** (kits do app, inclusive os reais) no BPM do objetivo, e a **história da música**: introdução sem batida, desenvolvimento, variação a cada seção, uma pausa mais leve perto de 60% (sem batida e com menos notas), retorno e encerramento suave.
 - Instrumentos que não existem no catálogo (shamisen, guzheng, erhu, oud, ney, kora, balafon, charango, gaita de foles…) usam o substituto mais próximo, e a tela avisa qual.
 - No questionário a IA online só dá nome, título e descrição do YouTube; os sons seguem as regras. Frequências são tratadas só como estética, sem promessa de efeito terapêutico.
+
+## Versão 1.18 (instrumentos do mundo)
+- **26 instrumentos reais novos** (bibliotecas CC0): handpan/hang, bansuri, harmônio, erhu, dizi, xiao, taishōgoto (cítara japonesa), đàn tranh (no lugar do guzheng), khim (saltério tailandês), kora, balafon, gaita de foles, sanfona, ukulele (no lugar de charango e cavaquinho), violão nylon, harpa celta, flauta doce/tin whistle, lira medieval, órgão de tubos, coro "ooh" com voz real, piano Rhodes, flauta de bambu, flauta de pã e 3 pads amostrados. Mais o **pandeiro real** como batida.
+- **5 climas novos** na biblioteca de instrumentos e no questionário: Chinês, Celta, Africano, Brasileiro (bossa) e Árabe (escala hijaz).
+- **Ambientes internos reais** (domínio público, conferidos sem música de fundo): café movimentado, café calmo, cafezinho em Tóquio, biblioteca silenciosa, sala de leitura e cabana de retiro budista. No questionário aparecem como "Café" e "Biblioteca".
+- As culturas do questionário agora usam esses instrumentos reais; os substitutos que ainda existem (koto, shamisen, oud, mbira, charango) aparecem no aviso.
+- Ferramenta: `tools/build_world.py` (e `sf2x.py` para extrair SoundFonts).

@@ -767,3 +767,395 @@ Observação: são gravações de campo de cerimônias reais. O uso é livre, ma
 | Arquivo | Gravação original | Autor | Licença | Origem |
 |---|---|---|---|---|
 | `sabia.mp3` | Turdus rufiventris brasilian.ogg (sabiá-laranjeira, Curitiba) | Icoeng | CC0 | https://commons.wikimedia.org/wiki/File:Turdus_rufiventris_brasilian.ogg |
+
+## v1.18 — instrumentos do mundo (CC0)
+
+Todos os arquivos abaixo vêm de bibliotecas publicadas sob **CC0 1.0** (domínio público). O harmônio vem da gravação CC0 de donyaquick no Freesound (330410), mapeada pelo projeto euterpea-harmonium (CC0). Gerados por `tools/build_world.py`.
+
+| Pasta | Fonte | Licença | Link |
+|---|---|---|---|
+| `samples/rHang/` (9 arquivos) | FreePats — Hang em ré menor (Mar, gravação de Gonzalo e Roberto) | CC0 1.0 | https://github.com/freepats/hang-D-minor |
+| `samples/rBansuri/` (5 arquivos) | pattingthestar (Freesound, CC0) — conversão de Yingchun Soul / NeoSoundFonts | CC0 1.0 | https://github.com/NeoSoundFonts/pattingthestar-instruments |
+| `samples/rDizi/` (7 arquivos) | pattingthestar (Freesound, CC0) — conversão de Yingchun Soul / NeoSoundFonts | CC0 1.0 | https://github.com/NeoSoundFonts/pattingthestar-instruments |
+| `samples/rXiao/` (8 arquivos) | pattingthestar (Freesound, CC0) — conversão de Yingchun Soul / NeoSoundFonts | CC0 1.0 | https://github.com/NeoSoundFonts/pattingthestar-instruments |
+| `samples/rTaisho/` (10 arquivos) | pattingthestar (Freesound, CC0) — conversão de Yingchun Soul / NeoSoundFonts | CC0 1.0 | https://github.com/NeoSoundFonts/pattingthestar-instruments |
+| `samples/rKhim/` (11 arquivos) | pattingthestar (Freesound, CC0) — conversão de Yingchun Soul / NeoSoundFonts | CC0 1.0 | https://github.com/NeoSoundFonts/pattingthestar-instruments |
+| `samples/rFlautaPa/` (9 arquivos) | pattingthestar (Freesound, CC0) — conversão de Yingchun Soul / NeoSoundFonts | CC0 1.0 | https://github.com/NeoSoundFonts/pattingthestar-instruments |
+| `samples/rFlautaBambu/` (12 arquivos) | Simone Piervergili — SP Bamboo Flute (NeoSoundFonts) | CC0 1.0 | https://github.com/NeoSoundFonts/SP-Bamboo-Flute |
+| `samples/rCoroVoz/` (4 arquivos) | Simone Piervergili — Voice Oohs (NeoSoundFonts) | CC0 1.0 | https://github.com/NeoSoundFonts/SimonePiervergili-VoiceOohs |
+| `samples/rErhu/` (10 arquivos) | sfzinstruments — Aliexpress Erhu | CC0 1.0 | https://github.com/sfzinstruments/aliexpress-erhu |
+| `samples/rLira/` (10 arquivos) | sfzinstruments — Cithara Barbarica | CC0 1.0 | https://github.com/sfzinstruments/cithara-barbarica |
+| `samples/rHarmonio/` (18 arquivos) | donyaquick (Freesound 330410, CC0) — Euterpea Harmonium | CC0 1.0 | https://github.com/evanyerburgh/euterpea-harmonium |
+| `samples/rGaitaFoles/` (13 arquivos) | FreePats — Bagpipe in G (Gilles Sadowski) | CC0 1.0 | https://github.com/freepats/bagpipe |
+| `samples/rSanfona/` (17 arquivos) | FreePats — Button Accordion HN (Jeff Stauffer) | CC0 1.0 | https://github.com/freepats/button-accordion-HN |
+| `samples/rUkulele/` (13 arquivos) | FreePats — Ukulele (Mateusz Dąbrowski) | CC0 1.0 | https://github.com/freepats/ukulele1 |
+| `samples/rViolaoNylon/` (26 arquivos) | FreePats — Spanish Classical Guitar | CC0 1.0 | https://github.com/freepats/spanish-classical-guitar |
+| `samples/rRhodes/` (15 arquivos) | Discord SFZ GM Bank — jRhodes GM (Jeff Learman) | CC0 1.0 | https://github.com/sfzinstruments/Discord-SFZ-GM-Bank |
+| `samples/rPadNewAge/` (16 arquivos) | FreePats — New Age | CC0 1.0 | https://github.com/freepats/new-age |
+| `samples/rPadArco/` (16 arquivos) | FreePats — Synth Pad Bowed | CC0 1.0 | https://github.com/freepats/synth-pad-bowed |
+| `samples/rPadCoral/` (12 arquivos) | FreePats — Synth Pad Choir | CC0 1.0 | https://github.com/freepats/synth-pad-choir |
+| `samples/rDanTranh/` (16 arquivos) | VCSL — Versilian Community Sample Library (Versilian Studios / Sam Gossner) | CC0 1.0 | https://github.com/sgossner/VCSL |
+| `samples/rBalafon/` (6 arquivos) | VCSL — Versilian Community Sample Library (Versilian Studios / Sam Gossner) | CC0 1.0 | https://github.com/sgossner/VCSL |
+| `samples/rHarpaCelta/` (29 arquivos) | VCSL — Versilian Community Sample Library (Versilian Studios / Sam Gossner) | CC0 1.0 | https://github.com/sgossner/VCSL |
+| `samples/rFlautaDoce/` (13 arquivos) | VCSL — Versilian Community Sample Library (Versilian Studios / Sam Gossner) | CC0 1.0 | https://github.com/sgossner/VCSL |
+| `samples/rOrgaoTubos/` (21 arquivos) | VCSL — Versilian Community Sample Library (Versilian Studios / Sam Gossner) | CC0 1.0 | https://github.com/sgossner/VCSL |
+| `samples/kit/` (8 arquivos) | NasreddinHodja — pandeiro de couro | CC0 1.0 | https://github.com/NasreddinHodja/musescore-pandeiro-kit |
+| `samples/rKora/` (4 arquivos) | Simone Piervergili — SP Kora (NeoSoundFonts) | CC0 1.0 | https://github.com/NeoSoundFonts/SP-Kora |
+
+<details><summary>Arquivo por arquivo (v1.18)</summary>
+
+| Arquivo | Original |
+|---|---|
+| `samples/rHang/57.mp3` | `world/freepats_hang-D-minor/samples/A3_03.flac` |
+| `samples/rHang/62.mp3` | `world/freepats_hang-D-minor/samples/D4_03.flac` |
+| `samples/rHang/64.mp3` | `world/freepats_hang-D-minor/samples/E4_03.flac` |
+| `samples/rHang/65.mp3` | `world/freepats_hang-D-minor/samples/F4_03.flac` |
+| `samples/rHang/67.mp3` | `world/freepats_hang-D-minor/samples/G4_03.flac` |
+| `samples/rHang/69.mp3` | `world/freepats_hang-D-minor/samples/A4_03.flac` |
+| `samples/rHang/70.mp3` | `world/freepats_hang-D-minor/samples/Bb4_03.flac` |
+| `samples/rHang/72.mp3` | `world/freepats_hang-D-minor/samples/C5_03.flac` |
+| `samples/rHang/74.mp3` | `world/freepats_hang-D-minor/samples/D5_03.flac` |
+| `samples/rBansuri/68.mp3` | `world/sf2x/BansuriRaw/006_p068_Bansuri_G#4L.wav` |
+| `samples/rBansuri/70.mp3` | `world/sf2x/BansuriRaw/000_p070_Bansuri_A#4L.wav` |
+| `samples/rBansuri/72.mp3` | `world/sf2x/BansuriRaw/004_p072_Bansuri_C5L.wav` |
+| `samples/rBansuri/74.mp3` | `world/sf2x/BansuriRaw/002_p074_Bansuri_C#5L.wav` |
+| `samples/rBansuri/79.mp3` | `world/sf2x/BansuriRaw/008_p079_Bansuri_G5L.wav` |
+| `samples/rDizi/69.mp3` | `world/sf2x/QudiRaw/000_p069_Qudi_A4L.wav` |
+| `samples/rDizi/71.mp3` | `world/sf2x/QudiRaw/002_p071_Qudi_B4L.wav` |
+| `samples/rDizi/73.mp3` | `world/sf2x/QudiRaw/004_p073_Qudi_C#5L.wav` |
+| `samples/rDizi/74.mp3` | `world/sf2x/QudiRaw/006_p074_Qudi_D5L.wav` |
+| `samples/rDizi/76.mp3` | `world/sf2x/QudiRaw/008_p076_Qudi_E5L.wav` |
+| `samples/rDizi/78.mp3` | `world/sf2x/QudiRaw/010_p078_Qudi_F#5L.wav` |
+| `samples/rDizi/79.mp3` | `world/sf2x/QudiRaw/012_p079_Qudi_G#5L.wav` |
+| `samples/rXiao/60.mp3` | `world/sf2x/Beixiao-Raw/012_p060_Beixiao_C4L.wav` |
+| `samples/rXiao/62.mp3` | `world/sf2x/Beixiao-Raw/000_p062_Beixiao_D4L.wav` |
+| `samples/rXiao/67.mp3` | `world/sf2x/Beixiao-Raw/002_p067_Beixiao_G4L.wav` |
+| `samples/rXiao/69.mp3` | `world/sf2x/Beixiao-Raw/004_p069_Beixiao_A4L.wav` |
+| `samples/rXiao/71.mp3` | `world/sf2x/Beixiao-Raw/008_p071_Beixiao_B4L.wav` |
+| `samples/rXiao/73.mp3` | `world/sf2x/Beixiao-Raw/010_p073_Beixiao_C#5L.wav` |
+| `samples/rXiao/74.mp3` | `world/sf2x/Beixiao-Raw/014_p074_Beixiao_D#5L.wav` |
+| `samples/rXiao/81.mp3` | `world/sf2x/Beixiao-Raw/006_p081_Beixiao_A5L.wav` |
+| `samples/rTaisho/55.mp3` | `world/sf2x/TaishoKoto/004_p055_Taishogoto_G3L.wav` |
+| `samples/rTaisho/58.mp3` | `world/sf2x/TaishoKoto/018_p058_Taishogoto_A#3L.wav` |
+| `samples/rTaisho/61.mp3` | `world/sf2x/TaishoKoto/013_p061_Taishogoto_C#4L.wav` |
+| `samples/rTaisho/64.mp3` | `world/sf2x/TaishoKoto/009_p064_Taishogoto_E4L.wav` |
+| `samples/rTaisho/67.mp3` | `world/sf2x/TaishoKoto/002_p067_Taishogoto_G4L.wav` |
+| `samples/rTaisho/70.mp3` | `world/sf2x/TaishoKoto/017_p070_Taishogoto_A#4L.wav` |
+| `samples/rTaisho/73.mp3` | `world/sf2x/TaishoKoto/011_p073_Taishogoto_C#5L.wav` |
+| `samples/rTaisho/76.mp3` | `world/sf2x/TaishoKoto/008_p076_Taishogoto_E5L.wav` |
+| `samples/rTaisho/79.mp3` | `world/sf2x/TaishoKoto/000_p079_Taishogoto_G5L.wav` |
+| `samples/rTaisho/82.mp3` | `world/sf2x/TaishoKoto/015_p082_Taishogoto_A#5L.wav` |
+| `samples/rKhim/57.mp3` | `world/sf2x/Khim/012_p057_Khim_A3L.wav` |
+| `samples/rKhim/60.mp3` | `world/sf2x/Khim/010_p060_Khim_C4L.wav` |
+| `samples/rKhim/63.mp3` | `world/sf2x/Khim/016_p063_Khim_D#4L.wav` |
+| `samples/rKhim/66.mp3` | `world/sf2x/Khim/020_p066_Khim_F#4L.wav` |
+| `samples/rKhim/69.mp3` | `world/sf2x/Khim/014_p069_Khim_A4L.wav` |
+| `samples/rKhim/72.mp3` | `world/sf2x/Khim/000_p072_Khim_C5L.wav` |
+| `samples/rKhim/75.mp3` | `world/sf2x/Khim/018_p075_Khim_D#5L.wav` |
+| `samples/rKhim/78.mp3` | `world/sf2x/Khim/002_p078_Khim_F#5L.wav` |
+| `samples/rKhim/81.mp3` | `world/sf2x/Khim/004_p081_Khim_A5L.wav` |
+| `samples/rKhim/84.mp3` | `world/sf2x/Khim/006_p084_Khim_C6L.wav` |
+| `samples/rKhim/87.mp3` | `world/sf2x/Khim/008_p087_Khim_D#6L.wav` |
+| `samples/rFlautaPa/55.mp3` | `world/sf2x/PanFlute/012_p055_Pan_Flute_G3L.wav` |
+| `samples/rFlautaPa/62.mp3` | `world/sf2x/PanFlute/004_p062_Pan_Flute_D4L.wav` |
+| `samples/rFlautaPa/64.mp3` | `world/sf2x/PanFlute/008_p064_Pan_Flute_E4L.wav` |
+| `samples/rFlautaPa/67.mp3` | `world/sf2x/PanFlute/014_p067_Pan_Flute_G4L.wav` |
+| `samples/rFlautaPa/71.mp3` | `world/sf2x/PanFlute/000_p071_Pan_Flute_B4L.wav` |
+| `samples/rFlautaPa/74.mp3` | `world/sf2x/PanFlute/006_p074_Pan_Flute_D5L.wav` |
+| `samples/rFlautaPa/76.mp3` | `world/sf2x/PanFlute/010_p076_Pan_Flute_E5L.wav` |
+| `samples/rFlautaPa/79.mp3` | `world/sf2x/PanFlute/016_p079_Pan_Flute_G5L.wav` |
+| `samples/rFlautaPa/83.mp3` | `world/sf2x/PanFlute/002_p083_Pan_Flute_B5L.wav` |
+| `samples/rFlautaBambu/72.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 072L.wav` |
+| `samples/rFlautaBambu/74.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 074L.wav` |
+| `samples/rFlautaBambu/76.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 076L.wav` |
+| `samples/rFlautaBambu/77.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 077L.wav` |
+| `samples/rFlautaBambu/79.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 079L.wav` |
+| `samples/rFlautaBambu/81.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 081L.wav` |
+| `samples/rFlautaBambu/82.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 082L.wav` |
+| `samples/rFlautaBambu/84.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 084L.wav` |
+| `samples/rFlautaBambu/86.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 086L.wav` |
+| `samples/rFlautaBambu/87.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 087L.wav` |
+| `samples/rFlautaBambu/89.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 089L.wav` |
+| `samples/rFlautaBambu/90.mp3` | `world/NeoSoundFonts_SP-Bamboo-Flute/samples/BambooFlute 090L.wav` |
+| `samples/rCoroVoz/47.mp3` | `world/NeoSoundFonts_SimonePiervergili-VoiceOohs/samples/Voice Oohs b2 rr1.wav` |
+| `samples/rCoroVoz/55.mp3` | `world/NeoSoundFonts_SimonePiervergili-VoiceOohs/samples/Voice Oohs g3 rr1.wav` |
+| `samples/rCoroVoz/62.mp3` | `world/NeoSoundFonts_SimonePiervergili-VoiceOohs/samples/Voice Oohs d4 rr1.wav` |
+| `samples/rCoroVoz/69.mp3` | `world/NeoSoundFonts_SimonePiervergili-VoiceOohs/samples/Voice Oohs a4 rr1.wav` |
+| `samples/rErhu/62.mp3` | `world/sfzinstruments_aliexpress-erhu/Samples/sus/erhu_d5_sus_rr1.wav` |
+| `samples/rErhu/64.mp3` | `world/sfzinstruments_aliexpress-erhu/Samples/sus/erhu_e5_sus_rr1.wav` |
+| `samples/rErhu/66.mp3` | `world/sfzinstruments_aliexpress-erhu/Samples/sus/erhu_gb5_sus_rr1.wav` |
+| `samples/rErhu/68.mp3` | `world/sfzinstruments_aliexpress-erhu/Samples/sus/erhu_ab5_sus_rr1.wav` |
+| `samples/rErhu/70.mp3` | `world/sfzinstruments_aliexpress-erhu/Samples/sus/erhu_bb5_sus_rr1.wav` |
+| `samples/rErhu/72.mp3` | `world/sfzinstruments_aliexpress-erhu/Samples/sus/erhu_c6_sus_rr1.wav` |
+| `samples/rErhu/74.mp3` | `world/sfzinstruments_aliexpress-erhu/Samples/sus/erhu_d6_sus_rr1.wav` |
+| `samples/rErhu/76.mp3` | `world/sfzinstruments_aliexpress-erhu/Samples/sus/erhu_e6_sus_rr1.wav` |
+| `samples/rErhu/78.mp3` | `world/sfzinstruments_aliexpress-erhu/Samples/sus/erhu_gb6_sus_rr1.wav` |
+| `samples/rErhu/80.mp3` | `world/sfzinstruments_aliexpress-erhu/Samples/sus/erhu_ab6_sus_rr1.wav` |
+| `samples/rLira/64.mp3` | `world/sfzinstruments_cithara-barbarica/Samples/finger/cithara_e4_finger_rr1.wav` |
+| `samples/rLira/66.mp3` | `world/sfzinstruments_cithara-barbarica/Samples/finger/cithara_gb4_finger_rr1.wav` |
+| `samples/rLira/68.mp3` | `world/sfzinstruments_cithara-barbarica/Samples/finger/cithara_ab4_finger_rr1.wav` |
+| `samples/rLira/71.mp3` | `world/sfzinstruments_cithara-barbarica/Samples/finger/cithara_b4_finger_rr1.wav` |
+| `samples/rLira/73.mp3` | `world/sfzinstruments_cithara-barbarica/Samples/finger/cithara_db5_finger_rr1.wav` |
+| `samples/rLira/75.mp3` | `world/sfzinstruments_cithara-barbarica/Samples/finger/cithara_eb5_finger_rr1.wav` |
+| `samples/rLira/76.mp3` | `world/sfzinstruments_cithara-barbarica/Samples/finger/cithara_e5_finger_rr1.wav` |
+| `samples/rLira/78.mp3` | `world/sfzinstruments_cithara-barbarica/Samples/finger/cithara_gb5_finger_rr1.wav` |
+| `samples/rLira/80.mp3` | `world/sfzinstruments_cithara-barbarica/Samples/finger/cithara_ab5_finger_rr1.wav` |
+| `samples/rLira/83.mp3` | `world/sfzinstruments_cithara-barbarica/Samples/finger/cithara_b5_finger_rr1.wav` |
+| `samples/rHarmonio/36.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_C1.wav` |
+| `samples/rHarmonio/38.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_D1.wav` |
+| `samples/rHarmonio/40.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_E1.wav` |
+| `samples/rHarmonio/42.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_F#1.wav` |
+| `samples/rHarmonio/45.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_A1.wav` |
+| `samples/rHarmonio/47.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_B1.wav` |
+| `samples/rHarmonio/49.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_C#2.wav` |
+| `samples/rHarmonio/51.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_D#2.wav` |
+| `samples/rHarmonio/53.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_F2.wav` |
+| `samples/rHarmonio/56.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_Drone_G#2.wav` |
+| `samples/rHarmonio/58.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_A#2.wav` |
+| `samples/rHarmonio/60.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_C3.wav` |
+| `samples/rHarmonio/62.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_D3.wav` |
+| `samples/rHarmonio/64.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_E3.wav` |
+| `samples/rHarmonio/66.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_F#3.wav` |
+| `samples/rHarmonio/69.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_A3.wav` |
+| `samples/rHarmonio/71.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_B3.wav` |
+| `samples/rHarmonio/73.mp3` | `world/evanyerburgh_euterpea-harmonium/euterpea harmonium/Samples/Harmonium_C#4.wav` |
+| `samples/rGaitaFoles/65.mp3` | `world/freepats_bagpipe/samples/F4_31.flac` |
+| `samples/rGaitaFoles/67.mp3` | `world/freepats_bagpipe/samples/G4_31.flac` |
+| `samples/rGaitaFoles/69.mp3` | `world/freepats_bagpipe/samples/A4_31.flac` |
+| `samples/rGaitaFoles/70.mp3` | `world/freepats_bagpipe/samples/A#4_31.flac` |
+| `samples/rGaitaFoles/71.mp3` | `world/freepats_bagpipe/samples/B4_31.flac` |
+| `samples/rGaitaFoles/72.mp3` | `world/freepats_bagpipe/samples/C5_31.flac` |
+| `samples/rGaitaFoles/73.mp3` | `world/freepats_bagpipe/samples/C#5_31.flac` |
+| `samples/rGaitaFoles/74.mp3` | `world/freepats_bagpipe/samples/D5_31.flac` |
+| `samples/rGaitaFoles/75.mp3` | `world/freepats_bagpipe/samples/D#5_31.flac` |
+| `samples/rGaitaFoles/76.mp3` | `world/freepats_bagpipe/samples/E5_31.flac` |
+| `samples/rGaitaFoles/77.mp3` | `world/freepats_bagpipe/samples/F5_31.flac` |
+| `samples/rGaitaFoles/78.mp3` | `world/freepats_bagpipe/samples/F#5_31.flac` |
+| `samples/rGaitaFoles/79.mp3` | `world/freepats_bagpipe/samples/G5_31.flac` |
+| `samples/rSanfona/47.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN B3.flac` |
+| `samples/rSanfona/50.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN D4.flac` |
+| `samples/rSanfona/54.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN F#4.flac` |
+| `samples/rSanfona/55.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN G4.flac` |
+| `samples/rSanfona/57.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN A4.flac` |
+| `samples/rSanfona/59.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN B4.flac` |
+| `samples/rSanfona/60.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN C5.flac` |
+| `samples/rSanfona/62.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN D5.flac` |
+| `samples/rSanfona/64.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN E5.flac` |
+| `samples/rSanfona/66.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN F#5.flac` |
+| `samples/rSanfona/67.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN G5.flac` |
+| `samples/rSanfona/69.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN A5.flac` |
+| `samples/rSanfona/71.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN B5.flac` |
+| `samples/rSanfona/72.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN C6.flac` |
+| `samples/rSanfona/74.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN D6.flac` |
+| `samples/rSanfona/76.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN E6.flac` |
+| `samples/rSanfona/79.mp3` | `world/freepats_button-accordion-HN/Button Accordion HN G6.flac` |
+| `samples/rUkulele/60.mp3` | `world/freepats_ukulele1/samples/C4.flac` |
+| `samples/rUkulele/62.mp3` | `world/freepats_ukulele1/samples/D4.flac` |
+| `samples/rUkulele/64.mp3` | `world/freepats_ukulele1/samples/E4.flac` |
+| `samples/rUkulele/66.mp3` | `world/freepats_ukulele1/samples/F#4.flac` |
+| `samples/rUkulele/67.mp3` | `world/freepats_ukulele1/samples/G4.flac` |
+| `samples/rUkulele/69.mp3` | `world/freepats_ukulele1/samples/A4.flac` |
+| `samples/rUkulele/71.mp3` | `world/freepats_ukulele1/samples/B4.flac` |
+| `samples/rUkulele/73.mp3` | `world/freepats_ukulele1/samples/C#5.flac` |
+| `samples/rUkulele/75.mp3` | `world/freepats_ukulele1/samples/D#5.flac` |
+| `samples/rUkulele/77.mp3` | `world/freepats_ukulele1/samples/F5.flac` |
+| `samples/rUkulele/79.mp3` | `world/freepats_ukulele1/samples/G5.flac` |
+| `samples/rUkulele/81.mp3` | `world/freepats_ukulele1/samples/A5.flac` |
+| `samples/rUkulele/84.mp3` | `world/freepats_ukulele1/samples/C6.flac` |
+| `samples/rViolaoNylon/31.mp3` | `world/freepats_spanish-classical-guitar/samples/G1.flac` |
+| `samples/rViolaoNylon/33.mp3` | `world/freepats_spanish-classical-guitar/samples/A1.flac` |
+| `samples/rViolaoNylon/35.mp3` | `world/freepats_spanish-classical-guitar/samples/B1.flac` |
+| `samples/rViolaoNylon/37.mp3` | `world/freepats_spanish-classical-guitar/samples/C#2.flac` |
+| `samples/rViolaoNylon/39.mp3` | `world/freepats_spanish-classical-guitar/samples/D#2.flac` |
+| `samples/rViolaoNylon/41.mp3` | `world/freepats_spanish-classical-guitar/samples/F2.flac` |
+| `samples/rViolaoNylon/43.mp3` | `world/freepats_spanish-classical-guitar/samples/G2.flac` |
+| `samples/rViolaoNylon/45.mp3` | `world/freepats_spanish-classical-guitar/samples/A2.flac` |
+| `samples/rViolaoNylon/47.mp3` | `world/freepats_spanish-classical-guitar/samples/B2.flac` |
+| `samples/rViolaoNylon/50.mp3` | `world/freepats_spanish-classical-guitar/samples/D3.flac` |
+| `samples/rViolaoNylon/52.mp3` | `world/freepats_spanish-classical-guitar/samples/E3.flac` |
+| `samples/rViolaoNylon/54.mp3` | `world/freepats_spanish-classical-guitar/samples/F#3.flac` |
+| `samples/rViolaoNylon/56.mp3` | `world/freepats_spanish-classical-guitar/samples/G#3.flac` |
+| `samples/rViolaoNylon/58.mp3` | `world/freepats_spanish-classical-guitar/samples/A#3.flac` |
+| `samples/rViolaoNylon/60.mp3` | `world/freepats_spanish-classical-guitar/samples/C4.flac` |
+| `samples/rViolaoNylon/62.mp3` | `world/freepats_spanish-classical-guitar/samples/D4.flac` |
+| `samples/rViolaoNylon/64.mp3` | `world/freepats_spanish-classical-guitar/samples/E4.flac` |
+| `samples/rViolaoNylon/66.mp3` | `world/freepats_spanish-classical-guitar/samples/F#4.flac` |
+| `samples/rViolaoNylon/69.mp3` | `world/freepats_spanish-classical-guitar/samples/A4.flac` |
+| `samples/rViolaoNylon/71.mp3` | `world/freepats_spanish-classical-guitar/samples/B4.flac` |
+| `samples/rViolaoNylon/73.mp3` | `world/freepats_spanish-classical-guitar/samples/C#5.flac` |
+| `samples/rViolaoNylon/75.mp3` | `world/freepats_spanish-classical-guitar/samples/D#5.flac` |
+| `samples/rViolaoNylon/77.mp3` | `world/freepats_spanish-classical-guitar/samples/F5.flac` |
+| `samples/rViolaoNylon/79.mp3` | `world/freepats_spanish-classical-guitar/samples/G5.flac` |
+| `samples/rViolaoNylon/81.mp3` | `world/freepats_spanish-classical-guitar/samples/A5.flac` |
+| `samples/rViolaoNylon/83.mp3` | `world/freepats_spanish-classical-guitar/samples/B5.flac` |
+| `samples/rRhodes/29.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_029__F1_3.wav` |
+| `samples/rRhodes/35.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_035__B1_3.wav` |
+| `samples/rRhodes/40.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_040__E2_3.wav` |
+| `samples/rRhodes/45.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_045__A2_3.wav` |
+| `samples/rRhodes/50.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_050__D3_3.wav` |
+| `samples/rRhodes/55.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_055__G3_3.wav` |
+| `samples/rRhodes/59.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_059__B3_3.wav` |
+| `samples/rRhodes/62.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_062__D4_3.wav` |
+| `samples/rRhodes/65.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_065__F4_3.wav` |
+| `samples/rRhodes/71.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_071__B4_4.wav` |
+| `samples/rRhodes/76.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_076__E5_4.wav` |
+| `samples/rRhodes/81.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_081__A5_4.wav` |
+| `samples/rRhodes/86.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_086__D6_4.wav` |
+| `samples/rRhodes/91.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_091__G6_4.wav` |
+| `samples/rRhodes/96.mp3` | `gmb/Discord GM/Melodic/005-Electric Piano 1/A_096__C7_4.wav` |
+| `samples/rPadNewAge/36.mp3` | `world/freepats_new-age/samples/C2.flac` |
+| `samples/rPadNewAge/40.mp3` | `world/freepats_new-age/samples/E2.flac` |
+| `samples/rPadNewAge/44.mp3` | `world/freepats_new-age/samples/G#2.flac` |
+| `samples/rPadNewAge/48.mp3` | `world/freepats_new-age/samples/C3.flac` |
+| `samples/rPadNewAge/52.mp3` | `world/freepats_new-age/samples/E3.flac` |
+| `samples/rPadNewAge/56.mp3` | `world/freepats_new-age/samples/G#3.flac` |
+| `samples/rPadNewAge/60.mp3` | `world/freepats_new-age/samples/C4.flac` |
+| `samples/rPadNewAge/64.mp3` | `world/freepats_new-age/samples/E4.flac` |
+| `samples/rPadNewAge/68.mp3` | `world/freepats_new-age/samples/G#4.flac` |
+| `samples/rPadNewAge/72.mp3` | `world/freepats_new-age/samples/C5.flac` |
+| `samples/rPadNewAge/76.mp3` | `world/freepats_new-age/samples/E5.flac` |
+| `samples/rPadNewAge/80.mp3` | `world/freepats_new-age/samples/G#5.flac` |
+| `samples/rPadNewAge/84.mp3` | `world/freepats_new-age/samples/C6.flac` |
+| `samples/rPadNewAge/88.mp3` | `world/freepats_new-age/samples/E6.flac` |
+| `samples/rPadNewAge/92.mp3` | `world/freepats_new-age/samples/G#6.flac` |
+| `samples/rPadNewAge/96.mp3` | `world/freepats_new-age/samples/C7.flac` |
+| `samples/rPadArco/36.mp3` | `world/freepats_synth-pad-bowed/samples/C2L.flac` |
+| `samples/rPadArco/40.mp3` | `world/freepats_synth-pad-bowed/samples/E2L.flac` |
+| `samples/rPadArco/44.mp3` | `world/freepats_synth-pad-bowed/samples/Ab2L.flac` |
+| `samples/rPadArco/48.mp3` | `world/freepats_synth-pad-bowed/samples/C3L.flac` |
+| `samples/rPadArco/52.mp3` | `world/freepats_synth-pad-bowed/samples/E3L.flac` |
+| `samples/rPadArco/56.mp3` | `world/freepats_synth-pad-bowed/samples/Ab3L.flac` |
+| `samples/rPadArco/60.mp3` | `world/freepats_synth-pad-bowed/samples/C4L.flac` |
+| `samples/rPadArco/64.mp3` | `world/freepats_synth-pad-bowed/samples/E4L.flac` |
+| `samples/rPadArco/68.mp3` | `world/freepats_synth-pad-bowed/samples/Ab4L.flac` |
+| `samples/rPadArco/72.mp3` | `world/freepats_synth-pad-bowed/samples/C5L.flac` |
+| `samples/rPadArco/76.mp3` | `world/freepats_synth-pad-bowed/samples/E5L.flac` |
+| `samples/rPadArco/80.mp3` | `world/freepats_synth-pad-bowed/samples/Ab5L.flac` |
+| `samples/rPadArco/84.mp3` | `world/freepats_synth-pad-bowed/samples/C6L.flac` |
+| `samples/rPadArco/88.mp3` | `world/freepats_synth-pad-bowed/samples/E6L.flac` |
+| `samples/rPadArco/92.mp3` | `world/freepats_synth-pad-bowed/samples/Ab6L.flac` |
+| `samples/rPadArco/96.mp3` | `world/freepats_synth-pad-bowed/samples/C7L.flac` |
+| `samples/rPadCoral/36.mp3` | `world/freepats_synth-pad-choir/samples/C2.flac` |
+| `samples/rPadCoral/42.mp3` | `world/freepats_synth-pad-choir/samples/F#2.flac` |
+| `samples/rPadCoral/48.mp3` | `world/freepats_synth-pad-choir/samples/C3.flac` |
+| `samples/rPadCoral/54.mp3` | `world/freepats_synth-pad-choir/samples/F#3.flac` |
+| `samples/rPadCoral/60.mp3` | `world/freepats_synth-pad-choir/samples/C4.flac` |
+| `samples/rPadCoral/66.mp3` | `world/freepats_synth-pad-choir/samples/F#4.flac` |
+| `samples/rPadCoral/72.mp3` | `world/freepats_synth-pad-choir/samples/C5.flac` |
+| `samples/rPadCoral/78.mp3` | `world/freepats_synth-pad-choir/samples/F#5.flac` |
+| `samples/rPadCoral/84.mp3` | `world/freepats_synth-pad-choir/samples/C6.flac` |
+| `samples/rPadCoral/90.mp3` | `world/freepats_synth-pad-choir/samples/F#6.flac` |
+| `samples/rPadCoral/96.mp3` | `world/freepats_synth-pad-choir/samples/C7.flac` |
+| `samples/rPadCoral/102.mp3` | `world/freepats_synth-pad-choir/samples/F#7.flac` |
+| `samples/rDanTranh/47.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/B1_mf_1.wav` |
+| `samples/rDanTranh/49.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/C#2_mf_1.wav` |
+| `samples/rDanTranh/51.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/D#2_mf_1.wav` |
+| `samples/rDanTranh/54.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/F#2_mf_1.wav` |
+| `samples/rDanTranh/56.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/G#2_mf_1.wav` |
+| `samples/rDanTranh/59.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/b2_mf_1.wav` |
+| `samples/rDanTranh/61.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/C#3_mf_1.wav` |
+| `samples/rDanTranh/63.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/D#3_mf_1.wav` |
+| `samples/rDanTranh/66.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/F#3_mf_1.wav` |
+| `samples/rDanTranh/68.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/G#3_mf_1.wav` |
+| `samples/rDanTranh/71.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/B3_mf_1.wav` |
+| `samples/rDanTranh/73.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/C#4_mf_1.wav` |
+| `samples/rDanTranh/75.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/D#4_mf_1.wav` |
+| `samples/rDanTranh/78.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/F#4_mf_1.wav` |
+| `samples/rDanTranh/80.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/G#4_mf_1.wav` |
+| `samples/rDanTranh/83.mp3` | `vcsl/Chordophones/Zithers/Dan Tranh/Normal/B4_mf_1.wav` |
+| `samples/rBalafon/61.mp3` | `vcsl/Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_C#3_vl2_rr1_Mid.wav` |
+| `samples/rBalafon/65.mp3` | `vcsl/Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_F3_vl2_rr1_Mid.wav` |
+| `samples/rBalafon/72.mp3` | `vcsl/Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_C4_vl2_rr1_Mid.wav` |
+| `samples/rBalafon/77.mp3` | `vcsl/Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_F4_vl2_rr1_Mid.wav` |
+| `samples/rBalafon/84.mp3` | `vcsl/Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_C5_vl2_rr1_Mid.wav` |
+| `samples/rBalafon/89.mp3` | `vcsl/Idiophones/Struck Idiophones/Balafon/Traditional Mallet/EthnicXylo_tradM_F5_vl2_rr1_Mid.wav` |
+| `samples/rHarpaCelta/36.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C1_v2_RR1.wav` |
+| `samples/rHarpaCelta/38.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D1_v2_RR1.wav` |
+| `samples/rHarpaCelta/40.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E1_v2_RR1.wav` |
+| `samples/rHarpaCelta/42.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#1_v2_RR1.wav` |
+| `samples/rHarpaCelta/44.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#1_v2_RR1.wav` |
+| `samples/rHarpaCelta/46.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#1_v2_RR1.wav` |
+| `samples/rHarpaCelta/48.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C2_v2_RR1.wav` |
+| `samples/rHarpaCelta/50.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D2_v2_RR1.wav` |
+| `samples/rHarpaCelta/52.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E2_v2_RR1.wav` |
+| `samples/rHarpaCelta/54.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#2_v2_RR1.wav` |
+| `samples/rHarpaCelta/56.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#2_v2_RR1.wav` |
+| `samples/rHarpaCelta/58.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#2_v2_RR1.wav` |
+| `samples/rHarpaCelta/60.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C3_v2_RR1.wav` |
+| `samples/rHarpaCelta/62.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D3_v2_RR1.wav` |
+| `samples/rHarpaCelta/64.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E3_v2_RR1.wav` |
+| `samples/rHarpaCelta/66.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#3_v2_RR1.wav` |
+| `samples/rHarpaCelta/68.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#3_v2_RR1.wav` |
+| `samples/rHarpaCelta/70.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#3_v2_RR1.wav` |
+| `samples/rHarpaCelta/72.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C4_v2_RR1.wav` |
+| `samples/rHarpaCelta/74.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D4_v2_RR1.wav` |
+| `samples/rHarpaCelta/76.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E4_v2_RR1.wav` |
+| `samples/rHarpaCelta/78.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#4_v2_RR1.wav` |
+| `samples/rHarpaCelta/80.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#4_v2_RR1.wav` |
+| `samples/rHarpaCelta/82.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_A#4_v2_RR1.wav` |
+| `samples/rHarpaCelta/84.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_C5_v2_RR1.wav` |
+| `samples/rHarpaCelta/86.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_D5_v2_RR1.wav` |
+| `samples/rHarpaCelta/88.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_E5_v2_RR1.wav` |
+| `samples/rHarpaCelta/90.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_F#5_v2_RR1.wav` |
+| `samples/rHarpaCelta/92.mp3` | `vcsl/Chordophones/Composite Chordophones/Folk Harp/EWHarp_Normal_G#5_v2_RR1.wav` |
+| `samples/rFlautaDoce/72.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_C4_rr1_Main.wav` |
+| `samples/rFlautaDoce/74.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_D4_rr1_Main.wav` |
+| `samples/rFlautaDoce/76.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_E4_rr1_Main.wav` |
+| `samples/rFlautaDoce/78.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_F#4_rr1_Main.wav` |
+| `samples/rFlautaDoce/80.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_G#4_rr1_Main.wav` |
+| `samples/rFlautaDoce/82.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_A#4_rr1_Main.wav` |
+| `samples/rFlautaDoce/84.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_C5_rr1_Main.wav` |
+| `samples/rFlautaDoce/86.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_D5_rr1_Main.wav` |
+| `samples/rFlautaDoce/88.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_E5_rr1_Main.wav` |
+| `samples/rFlautaDoce/90.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_F#5_rr1_Main.wav` |
+| `samples/rFlautaDoce/91.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_G5_rr1_Main.wav` |
+| `samples/rFlautaDoce/94.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_A#5_rr1_Main.wav` |
+| `samples/rFlautaDoce/96.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Baroque Soprano Recorder/Sustain/SopRecorder_Sus_C6_rr1_Main.wav` |
+| `samples/rOrgaoTubos/36.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C1_rr1.wav` |
+| `samples/rOrgaoTubos/39.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#1_rr1.wav` |
+| `samples/rOrgaoTubos/42.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#1_rr1.wav` |
+| `samples/rOrgaoTubos/45.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A1_rr1.wav` |
+| `samples/rOrgaoTubos/48.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C2_rr1.wav` |
+| `samples/rOrgaoTubos/51.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#2_rr1.wav` |
+| `samples/rOrgaoTubos/54.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#2_rr1.wav` |
+| `samples/rOrgaoTubos/57.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A2_rr1.wav` |
+| `samples/rOrgaoTubos/60.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C3_rr1.wav` |
+| `samples/rOrgaoTubos/63.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#3_rr1.wav` |
+| `samples/rOrgaoTubos/66.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#3_rr1.wav` |
+| `samples/rOrgaoTubos/69.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A3_rr1.wav` |
+| `samples/rOrgaoTubos/72.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C4_rr1.wav` |
+| `samples/rOrgaoTubos/75.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#4_rr1.wav` |
+| `samples/rOrgaoTubos/78.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#4_rr1.wav` |
+| `samples/rOrgaoTubos/81.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A4_rr1.wav` |
+| `samples/rOrgaoTubos/84.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C5_rr1.wav` |
+| `samples/rOrgaoTubos/87.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_D#5_rr1.wav` |
+| `samples/rOrgaoTubos/90.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_F#5_rr1.wav` |
+| `samples/rOrgaoTubos/93.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_A5_rr1.wav` |
+| `samples/rOrgaoTubos/96.mp3` | `vcsl/Aerophones/Edge-blown Aerophones/Pipe Organ/Quiet/NT5_Man3Quiet_C6_rr1.wav` |
+| `samples/kit/rPandG_0.mp3` | `world/NasreddinHodja_musescore-pandeiro-kit/hits/grave_03.wav` |
+| `samples/kit/rPandG_1.mp3` | `world/NasreddinHodja_musescore-pandeiro-kit/hits/grave_04.wav` |
+| `samples/kit/rPandA_0.mp3` | `world/NasreddinHodja_musescore-pandeiro-kit/hits/grave_abafado_05.wav` |
+| `samples/kit/rPandA_1.mp3` | `world/NasreddinHodja_musescore-pandeiro-kit/hits/grave_seco_05.wav` |
+| `samples/kit/rPandP_0.mp3` | `world/NasreddinHodja_musescore-pandeiro-kit/hits/platinela_03.wav` |
+| `samples/kit/rPandP_1.mp3` | `world/NasreddinHodja_musescore-pandeiro-kit/hits/platinela_04.wav` |
+| `samples/kit/rPandT_0.mp3` | `world/NasreddinHodja_musescore-pandeiro-kit/hits/tapa_03.wav` |
+| `samples/kit/rPandT_1.mp3` | `world/NasreddinHodja_musescore-pandeiro-kit/hits/tapa_04.wav` |
+| `samples/rKora/42.mp3` | `world/NeoSoundFonts_SP-Kora/samples/Kora F#2.wav` |
+| `samples/rKora/43.mp3` | `world/NeoSoundFonts_SP-Kora/samples/Kora 2 043.wav` |
+| `samples/rKora/48.mp3` | `world/NeoSoundFonts_SP-Kora/samples/Kora C3.wav` |
+| `samples/rKora/49.mp3` | `world/NeoSoundFonts_SP-Kora/samples/Kora 2 049.wav` |
+
+</details>
+
+## v1.18 — ambientes internos (domínio público)
+
+Gravações do projeto radio aporee no archive.org, marcadas com **Public Domain Mark 1.0**. Antes de entrar no app, cada trecho passou por uma checagem automática de música de fundo (linhas tonais contínuas no espectro); nenhum teve. Trechos de 150 s, passa-altas em 70 Hz e loudness em −26 LUFS.
+
+| Arquivo | Original | Autor / local | Licença | Link |
+|---|---|---|---|---|
+| `samples/nat/cafeMovimentado.mp3` | TurkishCafeMalvern4719.mp3 (a partir de 3:20) | Cafe Voices, Great Malvern, UK | Public Domain Mark 1.0 | https://archive.org/details/aporee_53593_61252 |
+| `samples/nat/cafeCalmo.mp3` | RSCCafe19423.mp3 (a partir de 6:40) | Theatre Cafe, Stratford-upon-Avon, UK | Public Domain Mark 1.0 | https://archive.org/details/aporee_59970_68874 |
+| `samples/nat/cafeToquio.mp3` | toast20181108112631.mp3 (a partir de 1:00) | Café em Asakusa, Tóquio | Public Domain Mark 1.0 | https://archive.org/details/aporee_41777_47628 |
+| `samples/nat/bibliotecaSilenciosa.mp3` | BrookesLibrarySilentSpace040219.mp3 (a partir de 3:20) | Oxford Brookes University Library | Public Domain Mark 1.0 | https://archive.org/details/aporee_43021_49044 |
+| `samples/nat/bibliotecaLeitura.mp3` | prostoriTisineNUK17april201316051.wav (a partir de 1:40) | Biblioteca Nacional e Universitária, Liubliana | Public Domain Mark 1.0 | https://archive.org/details/aporee_17582_20460 |
+| `samples/nat/salaMeditacao.mp3` | RBPRetreatCabin300118.mp3 (a partir de 2:00) | Reading Buddhist Priory, UK | Public Domain Mark 1.0 | https://archive.org/details/aporee_39144_44710 |

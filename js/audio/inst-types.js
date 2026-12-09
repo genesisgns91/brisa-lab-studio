@@ -3,27 +3,27 @@
 import { INSTRUMENTS } from './music.js';
 
 export const INST_TYPES = [
-  { id: 'flautas', name: 'Flautas', icon: '🪈', insts: ['rFlauta', 'flauta', 'flautaDoce', 'bansuri', 'flautaNativa', 'flautaPa', 'shakuhachi', 'quena', 'siku', 'flautaBambu'] },
+  { id: 'flautas', name: 'Flautas', icon: '🪈', insts: ['rFlauta', 'flauta', 'flautaDoce', 'bansuri', 'flautaNativa', 'flautaPa', 'shakuhachi', 'quena', 'siku', 'flautaBambu', 'rBansuri', 'rFlautaBambu', 'rDizi', 'rXiao', 'rFlautaPa', 'rFlautaDoce'] },
   { id: 'ocarina', name: 'Ocarina', icon: '🥚', insts: ['rOcarina', 'ocarina'] },
-  { id: 'foles', name: 'Acordeon e gaita', icon: '🪗', insts: ['acordeon', 'acordeonSuave', 'bandoneon', 'melodica', 'rGaita', 'gaita', 'harmonium'] },
+  { id: 'foles', name: 'Acordeon e gaita', icon: '🪗', insts: ['acordeon', 'acordeonSuave', 'bandoneon', 'melodica', 'rGaita', 'gaita', 'harmonium', 'rSanfona', 'rHarmonio', 'rGaitaFoles'] },
   { id: 'sax', name: 'Saxofone', icon: '🎷', insts: ['rSax', 'sax', 'saxSoprano'] },
   { id: 'metais', name: 'Trompete e metais', icon: '🎺', insts: ['rTrompeteSurdina', 'trompete', 'rTrombone', 'rTrompa', 'trompa', 'dungchen'] },
   { id: 'madeiras', name: 'Clarinete e oboé', icon: '🎶', insts: ['rClarinete', 'clarinete', 'rOboe', 'rShehnai', 'gyaling'] },
   { id: 'baixo', name: 'Baixo', icon: '🎸', bass: true, insts: ['rBaixo', 'rContrabaixo', 'contrabaixo', 'baixoEletrico', 'baixo808', 'rCello', 'violoncelo'] },
-  { id: 'harpa', name: 'Harpa', icon: '🪉', insts: ['rHarpa', 'harpa', 'harpaDrone', 'koto', 'rSalterio'] },
-  { id: 'piano', name: 'Piano e teclas', icon: '🎹', insts: ['rPiano', 'piano', 'epiano', 'rCravo', 'cravo', 'orgao', 'orgaoIgreja'] },
-  { id: 'violao', name: 'Violão e guitarra', icon: '🎸', insts: ['rViolao', 'violao', 'rGuitarraJazz', 'guitarra', 'guitarraBlues'] },
-  { id: 'cordas', name: 'Violino e cordas', icon: '🎻', insts: ['rViolino', 'violino', 'rCordas', 'cordas', 'rPizz', 'pizzicato', 'sarangi'] },
+  { id: 'harpa', name: 'Harpa', icon: '🪉', insts: ['rHarpa', 'rHarpaCelta', 'harpa', 'harpaDrone', 'koto', 'rSalterio', 'rLira', 'rKora'] },
+  { id: 'piano', name: 'Piano e teclas', icon: '🎹', insts: ['rPiano', 'piano', 'rRhodes', 'epiano', 'rCravo', 'cravo', 'orgao', 'orgaoIgreja', 'rOrgaoTubos'] },
+  { id: 'violao', name: 'Violão e guitarra', icon: '🎸', insts: ['rViolao', 'rViolaoNylon', 'rUkulele', 'violao', 'rGuitarraJazz', 'guitarra', 'guitarraBlues'] },
+  { id: 'cordas', name: 'Violino e cordas', icon: '🎻', insts: ['rViolino', 'rErhu', 'violino', 'rCordas', 'cordas', 'rPizz', 'pizzicato', 'sarangi'] },
   { id: 'sinos', name: 'Sinos e kalimba', icon: '🔔', insts: ['rKalimba', 'kalimba', 'rSinosMao', 'rSinosTub', 'sinosTub', 'sinos', 'celesta', 'caixinhaMusica', 'rGlock'] },
-  { id: 'metalofones', name: 'Vibrafone e marimba', icon: '🎼', insts: ['rVibra', 'vibrafone', 'rVibArco', 'rMarimba', 'marimba'] },
-  { id: 'meditativos', name: 'Handpan e tigelas', icon: '🧘', insts: ['handpan', 'hang', 'steelTongue', 'tigela', 'tigelaHimalaia', 'tigelaCristal', 'rTacas'] },
+  { id: 'metalofones', name: 'Vibrafone e marimba', icon: '🎼', insts: ['rVibra', 'vibrafone', 'rVibArco', 'rMarimba', 'rBalafon', 'marimba'] },
+  { id: 'meditativos', name: 'Handpan e tigelas', icon: '🧘', insts: ['rHang', 'handpan', 'hang', 'steelTongue', 'tigela', 'tigelaHimalaia', 'tigelaCristal', 'rTacas'] },
   { id: 'drones', name: 'Drones e tanpura', icon: '🕉️', drone: true, insts: ['tanpura', 'monocordio', 'didg', 'harmonium', 'padEscuro'] },
-  { id: 'mundo', name: 'Sitar, santoor e mundo', icon: '🪕', insts: ['rSitar', 'sitar', 'santoor', 'sarod', 'rudraVeena', 'koto'] },
-  { id: 'vozes', name: 'Vozes e pads', icon: '🎤', insts: ['coro', 'coroGrave', 'pad', 'padEspacial', 'padEscuro', 'synth'] },
+  { id: 'mundo', name: 'Sitar, santoor e mundo', icon: '🪕', insts: ['rSitar', 'sitar', 'santoor', 'sarod', 'rudraVeena', 'rTaisho', 'rDanTranh', 'rKhim', 'koto'] },
+  { id: 'vozes', name: 'Vozes e pads', icon: '🎤', insts: ['rCoroVoz', 'rPadNewAge', 'rPadArco', 'rPadCoral', 'coro', 'coroGrave', 'pad', 'padEspacial', 'padEscuro', 'synth'] },
 ];
 
 // instrumentos que tocam bem acordes (polifônicos)
-const POLY = new Set(['rPiano', 'piano', 'epiano', 'rCravo', 'cravo', 'orgao', 'orgaoIgreja', 'rHarpa', 'harpa', 'koto', 'rViolao', 'violao', 'rGuitarraJazz', 'guitarra',
+const POLY = new Set(['rRhodes', 'rViolaoNylon', 'rUkulele', 'rHarmonio', 'rSanfona', 'rOrgaoTubos', 'rHarpaCelta', 'rLira', 'rKora', 'rDanTranh', 'rKhim', 'rTaisho', 'rHang', 'rCoroVoz', 'rPadNewAge', 'rPadArco', 'rPadCoral', 'rPiano', 'piano', 'epiano', 'rCravo', 'cravo', 'orgao', 'orgaoIgreja', 'rHarpa', 'harpa', 'koto', 'rViolao', 'violao', 'rGuitarraJazz', 'guitarra',
   'guitarraBlues', 'acordeon', 'acordeonSuave', 'bandoneon', 'harmonium', 'rCordas', 'cordas', 'rPizz', 'pizzicato', 'rKalimba', 'kalimba', 'rVibra', 'vibrafone', 'rMarimba', 'marimba',
   'celesta', 'caixinhaMusica', 'santoor', 'rSitar', 'sitar', 'rSalterio', 'handpan', 'hang', 'steelTongue', 'coro', 'pad', 'padEspacial', 'rSinosMao']);
 

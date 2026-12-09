@@ -31,6 +31,33 @@ export const SAMPLE_INST = {
   rSitar: { name: "Sitar (real)", fam: "Indiano", mode: 'hold', notes: [36, 38, 40, 43, 45, 47, 50, 52, 55, 57, 59, 62, 64, 67, 69, 71, 74, 76, 79] },
   rShehnai: { name: "Shehnai (real)", fam: "Indiano", mode: 'sus', notes: [48, 50, 52, 55, 57, 59, 62, 64, 67, 69, 71, 74, 76, 79, 81, 83] },
   rViolao: { name: "Violão de aço (real)", fam: "Acústico", mode: 'hold', notes: [40, 43, 46, 49, 52, 55, 58, 61, 64, 68, 71, 74, 77, 80, 83] },
+  // v1.18 — instrumentos do mundo (tools/build_world.py)
+  rHang: { name: "Handpan / hang (real)", fam: "Meditação", mode: 'hold', notes: [57,  62,  64,  65,  67,  69,  70,  72,  74] },
+  rBansuri: { name: "Bansuri (real)", fam: "Indiano", mode: 'sus', notes: [68,  70,  72,  74,  79] },
+  rDizi: { name: "Dizi / qudi — flauta chinesa (real)", fam: "Chinês", mode: 'sus', notes: [69,  71,  73,  74,  76,  78,  79] },
+  rXiao: { name: "Xiao — flauta vertical chinesa (real)", fam: "Chinês", mode: 'sus', notes: [60,  62,  67,  69,  71,  73,  74,  81] },
+  rTaisho: { name: "Taishōgoto — cítara japonesa (real)", fam: "Japonês", mode: 'hold', notes: [55,  58,  61,  64,  67,  70,  73,  76,  79,  82] },
+  rKhim: { name: "Khim — saltério tailandês (real)", fam: "Asiático", mode: 'hold', notes: [57,  60,  63,  66,  69,  72,  75,  78,  81,  84,  87] },
+  rFlautaPa: { name: "Flauta de pã (real)", fam: "Andino", mode: 'sus', notes: [55,  62,  64,  67,  71,  74,  76,  79,  83] },
+  rKora: { name: "Kora (real)", fam: "Africano", mode: 'hold', notes: [42,  43,  48,  49] },
+  rFlautaBambu: { name: "Flauta de bambu (real)", fam: "Meditação", mode: 'sus', notes: [72,  74,  76,  77,  79,  81,  82,  84,  86,  87,  89,  90] },
+  rCoroVoz: { name: "Coro \"ooh\" (voz real)", fam: "Vozes", mode: 'sus', notes: [47,  55,  62,  69] },
+  rErhu: { name: "Erhu (real)", fam: "Chinês", mode: 'sus', notes: [62,  64,  66,  68,  70,  72,  74,  76,  78,  80] },
+  rLira: { name: "Lira medieval (real)", fam: "Celta", mode: 'hold', notes: [64,  66,  68,  71,  73,  75,  76,  78,  80,  83] },
+  rHarmonio: { name: "Harmônio (real)", fam: "Indiano", mode: 'sus', notes: [36,  38,  40,  42,  45,  47,  49,  51,  53,  56,  58,  60,  62,  64,  66,  69,  71,  73] },
+  rGaitaFoles: { name: "Gaita de foles (real)", fam: "Celta", mode: 'sus', notes: [65,  67,  69,  70,  71,  72,  73,  74,  75,  76,  77,  78,  79] },
+  rSanfona: { name: "Sanfona / acordeão (real)", fam: "Brasileiro", mode: 'sus', notes: [47,  50,  54,  55,  57,  59,  60,  62,  64,  66,  67,  69,  71,  72,  74,  76,  79] },
+  rUkulele: { name: "Ukulele (real)", fam: "Acústico", mode: 'hold', notes: [60,  62,  64,  66,  67,  69,  71,  73,  75,  77,  79,  81,  84] },
+  rViolaoNylon: { name: "Violão nylon (real)", fam: "Acústico", mode: 'hold', notes: [31,  33,  35,  37,  39,  41,  43,  45,  47,  50,  52,  54,  56,  58,  60,  62,  64,  66,  69,  71,  73,  75,  77,  79,  81,  83] },
+  rRhodes: { name: "Piano elétrico Rhodes (real)", fam: "Teclas", mode: 'hold', notes: [29,  35,  40,  45,  50,  55,  59,  62,  65,  71,  76,  81,  86,  91,  96] },
+  rPadNewAge: { name: "Pad new age (amostrado)", fam: "Pads", mode: 'sus', notes: [36,  40,  44,  48,  52,  56,  60,  64,  68,  72,  76,  80,  84,  88,  92,  96] },
+  rPadArco: { name: "Pad com arco (amostrado)", fam: "Pads", mode: 'sus', notes: [36,  40,  44,  48,  52,  56,  60,  64,  68,  72,  76,  80,  84,  88,  92,  96] },
+  rPadCoral: { name: "Pad coral (amostrado)", fam: "Pads", mode: 'sus', notes: [36,  42,  48,  54,  60,  66,  72,  78,  84,  90,  96,  102] },
+  rDanTranh: { name: "Đàn tranh — cítara vietnamita (real)", fam: "Asiático", mode: 'hold', notes: [47,  49,  51,  54,  56,  59,  61,  63,  66,  68,  71,  73,  75,  78,  80,  83] },
+  rBalafon: { name: "Balafon (real)", fam: "Africano", mode: 'hold', notes: [61,  65,  72,  77,  84,  89] },
+  rHarpaCelta: { name: "Harpa celta (real)", fam: "Celta", mode: 'hold', notes: [36,  38,  40,  42,  44,  46,  48,  50,  52,  54,  56,  58,  60,  62,  64,  66,  68,  70,  72,  74,  76,  78,  80,  82,  84,  86,  88,  90,  92] },
+  rFlautaDoce: { name: "Flauta doce / tin whistle (real)", fam: "Celta", mode: 'sus', notes: [72,  74,  76,  78,  80,  82,  84,  86,  88,  90,  91,  94,  96] },
+  rOrgaoTubos: { name: "Órgão de tubos (real)", fam: "Sacro", mode: 'sus', notes: [36,  39,  42,  45,  48,  51,  54,  57,  60,  63,  66,  69,  72,  75,  78,  81,  84,  87,  90,  93,  96] },
 };
 export const SAMPLE_FX = [
   { id: 'sGongo', name: "Gongo real", icon: '🔔', group: "Meditação", dur: 14.0, sample: true },
@@ -55,4 +82,4 @@ export const SAMPLE_FX = [
   { id: 'sBumboRolo', name: "Rufo de bumbo sinfônico", icon: '🌩️', group: "Transições", dur: 8.0, sample: true },
   { id: 'sOceanDrum', name: "Ocean drum (ondas)", icon: '🌊', group: "Natureza", dur: 12.0, sample: true },
 ];
-export const SAMPLE_KIT = {"rKick": 2, "rSnare": 2, "rRim": 2, "rHat": 2, "rHatO": 1, "rRide": 1, "rConga": 2, "rCongaG": 2, "rBongo": 2, "rBongoG": 2, "rDarbDum": 2, "rDarbTek": 2, "rFrame": 2, "rFrameM": 2, "rCajon": 2, "rCajonS": 2, "rShaker": 2, "rTamb": 2, "rTriang": 1, "rClaves": 1, "rCowbell": 1, "rWood": 2, "rLog": 1, "rLogH": 1};
+export const SAMPLE_KIT = {"rKick": 2, "rSnare": 2, "rRim": 2, "rHat": 2, "rHatO": 1, "rRide": 1, "rConga": 2, "rCongaG": 2, "rBongo": 2, "rBongoG": 2, "rDarbDum": 2, "rDarbTek": 2, "rFrame": 2, "rFrameM": 2, "rCajon": 2, "rCajonS": 2, "rShaker": 2, "rTamb": 2, "rTriang": 1, "rClaves": 1, "rCowbell": 1, "rWood": 2, "rLog": 1, "rLogH": 1, "rPandG": 2, "rPandA": 2, "rPandP": 2, "rPandT": 2};

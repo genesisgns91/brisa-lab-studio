@@ -22,6 +22,7 @@ export const SCALES = {
   bhupali: [0, 2, 4, 7, 9], yaman: [0, 2, 4, 6, 7, 9, 11], bhairavi: [0, 1, 3, 5, 7, 8, 10], kafi: [0, 2, 3, 5, 7, 9, 10], malkauns: [0, 3, 5, 8, 10],
   penta: [0, 2, 4, 7, 9], minorPenta: [0, 3, 5, 7, 10], blues: [0, 3, 5, 6, 7, 10], lydian: [0, 2, 4, 6, 7, 9, 11],
   harmMinor: [0, 2, 3, 5, 7, 8, 11], phrygian: [0, 1, 3, 5, 7, 8, 10], japones: [0, 1, 5, 7, 8], hirajoshi: [0, 2, 3, 7, 8], mixolydian: [0, 2, 4, 5, 7, 9, 10],
+  hijaz: [0, 1, 4, 5, 7, 8, 10],
 };
 
 export const INSTRUMENTS = { ...BASE_INST_NAMES, ...Object.fromEntries(Object.entries(GEN_INST).map(([k, d]) => [k, d.name])),

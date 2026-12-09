@@ -22,6 +22,11 @@ export const THEMES = {
   tibetano: { name: 'Tibetano / budista', icon: '☸️', scale: 'penta', bpm: 56, prog: [[0, '5'], [0, '5'], [0, 'sus2'], [0, '5']], space: 0.9, bright: 0.5, lofi: 0 },
   reggae: { name: 'Reggae', icon: '🇯🇲', scale: 'major', bpm: 74, swing: 0.2, prog: [[0, 'M'], [5, 'M'], [0, 'M'], [7, 'M']], space: 0.3, bright: 0.6, lofi: 0 },
   classica: { name: 'Clássica', icon: '🎼', scale: 'major', bpm: 68, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], space: 0.6, bright: 0.6, lofi: 0 },
+  chines: { name: 'Chinês', icon: '🏮', scale: 'penta', bpm: 62, prog: [[0, 'sus2'], [9, 'm'], [7, 'sus2'], [0, '5']], space: 0.75, bright: 0.6, lofi: 0 },
+  celta: { name: 'Celta', icon: '☘️', scale: 'mixolydian', bpm: 72, prog: [[0, 'M'], [10, 'M'], [5, 'M'], [0, 'M']], space: 0.6, bright: 0.6, lofi: 0 },
+  africano: { name: 'Africano', icon: '🌍', scale: 'penta', bpm: 76, prog: [[0, 'M'], [5, 'M'], [7, 'M'], [5, 'M']], space: 0.45, bright: 0.65, lofi: 0 },
+  brasileiro: { name: 'Brasileiro (bossa)', icon: '🇧🇷', scale: 'major', bpm: 72, swing: 0.15, prog: [[0, 'maj7'], [2, 'm7'], [7, '9'], [0, 'maj7']], space: 0.4, bright: 0.6, lofi: 0 },
+  arabe: { name: 'Árabe / deserto', icon: '🏜️', scale: 'hijaz', bpm: 66, prog: [[0, 'M'], [1, 'M'], [0, 'M'], [10, 'm']], space: 0.6, bright: 0.55, lofi: 0 },
   acustico: { name: 'Acústico', icon: '🪕', scale: 'major', bpm: 78, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], space: 0.35, bright: 0.65, lofi: 0 },
 };
 
@@ -59,6 +64,7 @@ export const KITS = {
   mridangam: { name: 'Mridangam', p: [{ mThom: 'x.....x...x.....', mTa: '..x.x..x..x.x.x.' }, { mThom: 'x..x......x.....', mTa: '.x.x.xx.x.x..xx.' }] },
   damaru: { name: 'Damaru (ritual tibetano)', p: [{ damaru: 'x.......x.......', frame: 'x...............' }, { damaru: 'x...x...x...x...' }] },
   cerimonial: { name: 'Tambores cerimoniais', p: [{ frame: 'x...x...x...x...', taiko: 'x...............', maraca: '..x...x...x...x.' }, { frame: 'x.x.....x.x.....', taiko: 'x.......x.......' }] },
+  pandeiroReal: { name: 'Pandeiro brasileiro (real)', p: [{ rPandG: 'x.......x.......', rPandP: '.xx.xxx..xx.xxx.', rPandT: '....x.......x...' }, { rPandG: 'x......xx.......', rPandA: '...x.......x....', rPandP: '.x.x.x.x.x.x.x.x', rPandT: '....x.......x...' }] },
   tambReal: { name: 'Pandeirola e triângulo (real)', p: [{ rTamb: '....x.......x...', rTriang: 'x.......x.......', rShaker: 'x.x.x.x.x.x.x.x.' }] },
 };
 
@@ -240,6 +246,77 @@ LIBRARY.tibetano = [
   PR('tib-canto', 'Canto grave de monges', 'coroGrave', 'drone', -1, 0.5),
   PR('tib-damaru', 'Damaru', 'kit', 'ritmo', 0, 0.4, { kit: 'damaru' }),
   PR('tib-r-frame', '🎙️ Tambor de moldura (real)', 'kit', 'ritmo', 0, 0.3, { kit: 'frameReal' }),
+];
+// v1.18 — instrumentos do mundo (gravações reais CC0)
+LIBRARY.meditacao.push(
+  PR('med-r-hang', '🎙️ Handpan / hang (real)', 'rHang', 'melodia', 0, 0.35),
+  PR('med-r-hang-g', '🎙️ Handpan em gotas (real)', 'rHang', 'gotas', 0, 0.3),
+  PR('med-r-bambu', '🎙️ Flauta de bambu (real)', 'rFlautaBambu', 'lenta', -1, 0.3),
+  PR('med-r-coro', '🎙️ Coro "ooh" (voz real)', 'rCoroVoz', 'acordes', 0, 0.35),
+  PR('med-r-padna', '🎙️ Pad new age (amostrado)', 'rPadNewAge', 'acordes', 0, 0.4),
+  PR('med-r-padarco', '🎙️ Pad com arco (amostrado)', 'rPadArco', 'acordes', 0, 0.4));
+LIBRARY.indiano.push(
+  PR('ind-r-bansuri', '🎙️ Bansuri alap (real)', 'rBansuri', 'lenta', 0, 0.3),
+  PR('ind-r-bansuri-m', '🎙️ Bansuri melodia (real)', 'rBansuri', 'melodia', 0, 0.4),
+  PR('ind-r-harmonio', '🎙️ Harmônio (real)', 'rHarmonio', 'acordes', 0, 0.4),
+  PR('ind-r-harmonio-d', '🎙️ Harmônio em drone (real)', 'rHarmonio', 'drone', -1, 0.5));
+LIBRARY.oriental.push(
+  PR('or-r-taisho', '🎙️ Taishōgoto (japonês, real)', 'rTaisho', 'dedilhado', 0, 0.45),
+  PR('or-r-xiao', '🎙️ Xiao — flauta vertical (real)', 'rXiao', 'lenta', 0, 0.3),
+  PR('or-r-dantranh', '🎙️ Đàn tranh — cítara (real)', 'rDanTranh', 'cascata', 0, 0.4),
+  PR('or-r-khim', '🎙️ Khim — saltério (real)', 'rKhim', 'gotas', 0, 0.35));
+LIBRARY.jazz.push(PR('jz-r-rhodes', '🎙️ Piano Rhodes (real)', 'rRhodes', 'acordes', 0, 0.55));
+LIBRARY.hiphop.push(PR('hh-r-rhodes', '🎙️ Rhodes lo-fi (real)', 'rRhodes', 'acordes', 0, 0.55), PR('hh-r-nylon', '🎙️ Violão nylon lo-fi (real)', 'rViolaoNylon', 'dedilhado', 0, 0.45));
+LIBRARY.acustico.push(
+  PR('ac-r-nylon', '🎙️ Violão nylon (real)', 'rViolaoNylon', 'dedilhado', 0, 0.55),
+  PR('ac-r-ukulele', '🎙️ Ukulele (real)', 'rUkulele', 'dedilhado', 0, 0.5),
+  PR('ac-r-sanfona', '🎙️ Sanfona (real)', 'rSanfona', 'melodia', 0, 0.4));
+LIBRARY.indigena.push(
+  PR('indg-r-pa', '🎙️ Flauta de pã (real)', 'rFlautaPa', 'melodia', 0, 0.4),
+  PR('indg-r-charango', '🎙️ Ukulele (no lugar do charango, real)', 'rUkulele', 'dedilhado', 0, 0.5));
+LIBRARY.gotico.push(PR('go-r-orgao', '🎙️ Órgão de tubos (real)', 'rOrgaoTubos', 'acordes', 0, 0.4), PR('go-r-coro', '🎙️ Coro "ooh" (voz real)', 'rCoroVoz', 'acordes', 0, 0.4));
+LIBRARY.orquestra.push(PR('orq-r-coro', '🎙️ Coro "ooh" (voz real)', 'rCoroVoz', 'acordes', 0, 0.4), PR('orq-r-orgao', '🎙️ Órgão de tubos (real)', 'rOrgaoTubos', 'acordes', -1, 0.35));
+LIBRARY.ambiente.push(
+  PR('amb-r-padna', '🎙️ Pad new age (amostrado)', 'rPadNewAge', 'acordes', 0, 0.4),
+  PR('amb-r-padarco', '🎙️ Pad com arco (amostrado)', 'rPadArco', 'acordes', 0, 0.4),
+  PR('amb-r-padcoral', '🎙️ Pad coral (amostrado)', 'rPadCoral', 'acordes', 0, 0.4),
+  PR('amb-r-hang', '🎙️ Handpan (real)', 'rHang', 'gotas', 0, 0.3));
+LIBRARY.chines = [
+  PR('ch-r-erhu', '🎙️ Erhu (real)', 'rErhu', 'lenta', 0, 0.35),
+  PR('ch-r-erhu-m', '🎙️ Erhu melodia (real)', 'rErhu', 'melodia', 0, 0.4),
+  PR('ch-r-dizi', '🎙️ Dizi — flauta (real)', 'rDizi', 'melodia', 0, 0.4),
+  PR('ch-r-xiao', '🎙️ Xiao — flauta vertical (real)', 'rXiao', 'lenta', 0, 0.3),
+  PR('ch-r-guzheng', '🎙️ Đàn tranh (no lugar do guzheng, real)', 'rDanTranh', 'cascata', 0, 0.45),
+  PR('ch-r-khim', '🎙️ Khim (no lugar do yangqin, real)', 'rKhim', 'gotas', 0, 0.4),
+];
+LIBRARY.celta = [
+  PR('ce-r-harpa', '🎙️ Harpa celta (real)', 'rHarpaCelta', 'arpejo', 0, 0.5),
+  PR('ce-r-gaita', '🎙️ Gaita de foles (real)', 'rGaitaFoles', 'melodia', 0, 0.35),
+  PR('ce-r-whistle', '🎙️ Flauta doce / tin whistle (real)', 'rFlautaDoce', 'melodia', 0, 0.4),
+  PR('ce-r-lira', '🎙️ Lira medieval (real)', 'rLira', 'dedilhado', 0, 0.45),
+  PR('ce-r-violino', '🎙️ Violino (real)', 'rViolino', 'melodia', 0, 0.4),
+  PR('ce-r-pandeirola', '🎙️ Pandeirola (real)', 'kit', 'ritmo', 0, 0.4, { kit: 'tambReal' }),
+];
+LIBRARY.africano = [
+  PR('af-r-kora', '🎙️ Kora (real)', 'rKora', 'arpejo', 0, 0.45),
+  PR('af-r-balafon', '🎙️ Balafon (real)', 'rBalafon', 'ostinato', 0, 0.5),
+  PR('af-r-kalimba', '🎙️ Kalimba (real)', 'rKalimba', 'gotas', 0, 0.4),
+  PR('af-r-maos', '🎙️ Percussão de mão (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'maosReal' }),
+  PR('af-cerimonial', 'Tambores cerimoniais', 'kit', 'ritmo', 0, 0.5, { kit: 'cerimonial' }),
+];
+LIBRARY.brasileiro = [
+  PR('br-r-nylon', '🎙️ Violão de bossa (nylon, real)', 'rViolaoNylon', 'dedilhado', 0, 0.55),
+  PR('br-r-sanfona', '🎙️ Sanfona (real)', 'rSanfona', 'melodia', 0, 0.4),
+  PR('br-r-flauta', '🎙️ Flauta (real)', 'rFlauta', 'melodia', 0, 0.4),
+  PR('br-r-cavaco', '🎙️ Ukulele (no lugar do cavaquinho, real)', 'rUkulele', 'dedilhado', 0, 0.5),
+  PR('br-r-marimba', '🎙️ Marimba (real)', 'rMarimba', 'gotas', 0, 0.4),
+  PR('br-r-pandeiro', '🎙️ Pandeiro (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'pandeiroReal' }),
+];
+LIBRARY.arabe = [
+  PR('ar-r-ney', '🎙️ Flauta de bambu (no lugar do ney, real)', 'rFlautaBambu', 'lenta', -1, 0.3),
+  PR('ar-sarod', 'Sarod (no lugar do oud)', 'sarod', 'melodia', -1, 0.45),
+  PR('ar-r-qanun', '🎙️ Khim (no lugar do qanun, real)', 'rKhim', 'cascata', 0, 0.4),
+  PR('ar-r-darbuka', '🎙️ Darbuka (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'darbuka' }),
 ];
 LIBRARY.reggae = [
   PR('rg-skank', '🎙️ Guitarra skank (real)', 'rGuitarraJazz', 'contratempo', 0, 0.5),

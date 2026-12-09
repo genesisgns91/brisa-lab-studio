@@ -71,8 +71,8 @@ export async function preloadSamples(ids = [], drums = []) {
 }
 
 // instrumentos percutidos que "abafam" quando a nota acaba (piano, cordas dedilhadas)
-const DAMP = new Set(['rPiano', 'rCravo', 'rGuitarraJazz', 'rBaixo', 'rContrabaixo', 'rPizz', 'rMarimba']);
-const LEVEL = { rBaixo: 1.3, rContrabaixo: 1.3, rTacas: 0.8, rSinosMao: 0.8, rSinosTub: 0.7, rGlock: 0.6, rVibArco: 0.9 };
+const DAMP = new Set(['rPiano', 'rRhodes', 'rViolaoNylon', 'rUkulele', 'rBalafon', 'rCravo', 'rGuitarraJazz', 'rBaixo', 'rContrabaixo', 'rPizz', 'rMarimba']);
+const LEVEL = { rPadNewAge: 0.8, rPadArco: 0.8, rPadCoral: 0.8, rGaitaFoles: 0.7, rOrgaoTubos: 0.8, rBaixo: 1.3, rContrabaixo: 1.3, rTacas: 0.8, rSinosMao: 0.8, rSinosTub: 0.7, rGlock: 0.6, rVibArco: 0.9 };
 
 /** Toca um buffer no contexto atual do Tone (funciona dentro de Tone.Offline). */
 function voice(Tone, out, buf, t, rate, gain, end, rel) {
@@ -115,7 +115,7 @@ export function makeSampler(Tone, id, out) {
 /** Percussão real: retorna d(peça, tempo, intensidade). Peças com nome começando por "r". */
 export function makeSampleDrums(Tone, out) {
   const rr = {};
-  const lvl = { rKick: 1, rSnare: 0.7, rRim: 0.55, rHat: 0.35, rHatO: 0.35, rRide: 0.35, rShaker: 0.35, rTamb: 0.4, rTriang: 0.35, rClaves: 0.45, rCowbell: 0.4, rWood: 0.45 };
+  const lvl = { rKick: 1, rSnare: 0.7, rRim: 0.55, rHat: 0.35, rHatO: 0.35, rRide: 0.35, rShaker: 0.35, rTamb: 0.4, rTriang: 0.35, rClaves: 0.45, rCowbell: 0.4, rWood: 0.45, rPandG: 0.8, rPandA: 0.6, rPandP: 0.35, rPandT: 0.55 };
   return (drum, t, vel = 0.8) => {
     const list = loaded.get(drum);
     if (!list) return;

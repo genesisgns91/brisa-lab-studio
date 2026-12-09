@@ -5,7 +5,7 @@
 // Todo o áudio continua sendo gerado por código no aparelho.
 import { SOUNDS, defaultParams } from './audio/nature.js';
 import { INSTRUMENTS } from './audio/music.js';
-import { THEMES, instFromPreset } from './audio/instruments.js';
+import { THEMES, KITS, instFromPreset } from './audio/instruments.js';
 import { newSoundClip, newInstClip, newFxClip, newId, unitLen } from './audio/timeline.js';
 
 const KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
@@ -128,6 +128,26 @@ const INST_STYLE = {
   padEspacial: { pats: ['acordes'], oct: [0] },
   coro: { pats: ['acordes', 'drone'], oct: [0] },
   rCordas: { pats: ['acordes'], oct: [0] },
+  tanpura: { pats: ['drone'], oct: [0] },
+  coroGrave: { pats: ['drone'], oct: [0] },
+  harmonium: { pats: ['acordes'], oct: [0] },
+  orgaoIgreja: { pats: ['acordes'], oct: [0] },
+  epiano: { pats: ['acordes'], oct: [0] },
+  rViolao: { pats: ['dedilhado', 'gotas'], oct: [0] },
+  koto: { pats: ['dedilhado', 'gotas'], oct: [0, 1] },
+  rMarimba: { pats: ['gotas', 'arpejo'], oct: [0, 1] },
+  santoor: { pats: ['gotas', 'cascata'], oct: [0, 1] },
+  synth: { pats: ['arpejo', 'gotas'], oct: [0, 1] },
+  celesta: { pats: ['gotas'], oct: [1, 0] },
+  rGlock: { pats: ['gotas'], oct: [0, 1] },
+  rSinosMao: { pats: ['gotas'], oct: [0] },
+  rTacas: { pats: ['lenta'], oct: [0, 1] },
+  rViolino: { pats: ['lenta', 'melodia'], oct: [0, 1] },
+  rCello: { pats: ['lenta'], oct: [-1, 0] },
+  rTrompa: { pats: ['lenta'], oct: [-1] },
+  rSitar: { pats: ['melodia', 'lenta'], oct: [0] },
+  rVibra: { pats: ['melodia', 'gotas'], oct: [0, 1] },
+  rSax: { pats: ['melodia', 'lenta'], oct: [-1, 0] },
 };
 const styleOf = (inst, role) => INST_STYLE[inst] || (role === 'pad' ? { pats: ['acordes'], oct: [0] } : role === 'bowl' ? { pats: ['gotas'], oct: [0] } : { pats: ['lenta', 'gotas', 'melodia'], oct: [0, 1] });
 
@@ -276,7 +296,8 @@ const rngOf = (seed) => { let s = seed >>> 0 || 1; return () => ((s = (s * 16645
  */
 export function compose(brief, { seed = Date.now() } = {}) {
   const r = rngOf(seed);
-  const G = GOALS[brief.objetivo] || GOALS.relax;
+  // o questionário pode ajustar andamento, densidade, seções e final (brief.ajustes)
+  const G = { ...(GOALS[brief.objetivo] || GOALS.relax), ...(brief.ajustes || {}) };
   const theme = brief.tema && THEMES[brief.tema] ? brief.tema : G.theme;
   const th = THEMES[theme];
   const scaleName = th.scale in SCALES_IV ? th.scale : 'penta';
@@ -320,6 +341,8 @@ export function compose(brief, { seed = Date.now() } = {}) {
   const X = Math.min(18, S * 0.15); // sobreposição das transições (crossfade)
   // trecho de uma seção (ou de k seções) com crossfade exato de X segundos nas bordas
   const span = (s, k = 1, first = 0) => [s === 0 ? first : s * S - X / 2, s + k >= nSec ? T : (s + k) * S + X / 2];
+  // história da música: introdução → desenvolvimento → variação → pausa → retorno → encerramento
+  const pauseSec = brief.arco && nSec >= 4 ? Math.min(nSec - 2, Math.round(nSec * 0.6)) : -1;
 
   // ---- faixas
   const tracks = [];
@@ -457,7 +480,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
     for (let s = 0; s < nSec; s++) {
       const L = leads[s % leads.length];
       const sty = styleOf(L.inst, 'lead');
-      const e = energy(s);
+      const e = energy(s) * (s === pauseSec ? 0.5 : 1);
       let [st, end] = span(s, 1, leadStart);
       if (s === nSec - 1) end = T - Math.min(40, G.endFade * 0.3);
       const c = newInstClip(instCfg(L.inst, sty.pats[Math.floor(s / leads.length) % sty.pats.length], +(G.dens * e).toFixed(2), sty.oct[s % sty.oct.length]), tidA, st);
@@ -465,7 +488,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
       c.fx = { ...leadFx, pan: +((s % 2 ? 0.12 : -0.12)).toFixed(2) };
       place(c, st, end - st);
       // segunda voz: poucas notas, em seções alternadas, outro registro
-      if (tidB && s % 2 === 1 && s < nSec - 1) {
+      if (tidB && s % 2 === 1 && s < nSec - 1 && s !== pauseSec) {
         const pool = softs.length ? softs : leads.filter((x) => x !== L);
         const B = pool[Math.floor(s / 2) % pool.length];
         const sb = styleOf(B.inst, 'soft');
@@ -477,6 +500,35 @@ export function compose(brief, { seed = Date.now() } = {}) {
       }
     }
   }
+  // batidas (questionário): entram depois da introdução, somem na pausa e antes do fim
+  const BT = brief.batidas && typeof brief.batidas === 'object' && KITS[brief.batidas.kit] ? brief.batidas : null;
+  if (BT) {
+    const tid = track('Batida', '#ffd27f');
+    const tidBx = BT.baixo && INSTRUMENTS[BT.baixo] ? track('Baixo', '#d9b48f') : null;
+    const kseeds = [Math.floor(r() * 1e9), Math.floor(r() * 1e9)];
+    const bseed = Math.floor(r() * 1e9);
+    for (let s = 0; s < nSec; s++) {
+      if (s === pauseSec) continue;
+      let [st, end] = span(s);
+      if (s === 0) st = nSec === 1 ? Math.min(30, T * 0.15) : Math.max(intro, S * 0.4);
+      if (s === nSec - 1) end = T - Math.max(25, Math.min(G.endFade, (T - st) * 0.5));
+      if (s === pauseSec + 1) st = s * S; // volta seca depois da pausa, sem esperar o crossfade
+      if (end - st < 16) continue;
+      const kc = instFromPreset({ name: KITS[BT.kit].name, theme, inst: 'kit', kit: BT.kit, pat: 'ritmo', dens: 0.5, oct: 0, bars: 4 }, proj, kseeds[s % 2]);
+      const c = newInstClip(kc, tid, st);
+      lv(c, BT.db); c.fadeIn = s === 0 || s === pauseSec + 1 ? 10 : X; c.fadeOut = s === nSec - 1 || s === pauseSec - 1 ? 14 : X;
+      c.fx = fx({ rev: 0.18, revSize: 0.5, lp: BT.db < -26 ? 0.7 : undefined });
+      place(c, st, end - st);
+      if (tidBx) {
+        const bc = instCfg(BT.baixo, BT.baixoPat || 'baixo', 0.5, -1, 4); bc.seed = bseed;
+        const c2 = newInstClip(bc, tidBx, st);
+        lv(c2, BT.db - 2); c2.fadeIn = c.fadeIn; c2.fadeOut = c.fadeOut; c2.fx = fx({ rev: 0.12, lp: 0.6 });
+        place(c2, st, end - st);
+      }
+    }
+    notas.push(`Batida: ${KITS[BT.kit].name}${tidBx ? ' com baixo' : ''}, a ${bpm} BPM. Entra depois da introdução${pauseSec >= 0 ? ', some na pausa' : ''} e sai antes do final.`);
+  }
+  if (pauseSec >= 0) notas.push(`História da música: introdução, desenvolvimento, variações a cada seção, uma pausa mais leve na seção ${pauseSec + 1}, retorno e encerramento suave.`);
   // tigelas e toques longos: espaçados, mais presentes no começo e nas transições
   bowls.forEach((bw, i) => {
     const tid = track(i ? 'Toques 2' : 'Tigelas', '#ffe08a');
@@ -509,13 +561,13 @@ export function compose(brief, { seed = Date.now() } = {}) {
   const instNames = insts.map((i) => (INSTRUMENTS[i.inst] || i.inst).replace('🎙️ ', ''));
   const resumo = {
     titulo: brief.titulo || `${G.name} · ${KEY_PT[key]}${a4 === 432 ? ' (432 Hz)' : ''}`,
-    duracao: T, secoes: nSec, secaoSeg: Math.round(S), tom: `${KEY_PT[key]} (${KEYS[key]})`, escala: scaleName, afinacao: a4, bpm, tema: th.name,
+    duracao: T, secoes: nSec, secaoSeg: Math.round(S), tom: `${KEY_PT[key]} (${KEYS[key]})`, escala: scaleName, afinacao: a4, bpm, tema: brief.temaNome || th.name,
     natureza: nat.map((n) => (n.generico ? 'Pássaros (gravações reais: floresta e manhã)' : SOUNDS.find((s) => s.id === n.id).name) + (n.distante ? ' (distante)' : '')),
     instrumentos: instNames, faixas: tracks.length, blocos: clips.length,
   };
   if (!insts.length) notas.push('Nenhum instrumento foi citado: a composição ficou só com sons e frequências. Cite instrumentos (ex.: piano, handpan, flauta) para ter melodia.');
   if (T >= 20 * 60) notas.push('Peças longas levam mais tempo para gerar na primeira vez; depois ficam guardadas no aparelho.');
-  return { tl, resumo, notas, meta: { S, nSec, T, X, levels: Object.fromEntries(LV) } };
+  return { tl, resumo, notas, meta: { S, nSec, T, X, pauseSec, levels: Object.fromEntries(LV) } };
 }
 
 /**
@@ -536,7 +588,7 @@ export function levelSections(tl, meta, ms) {
   };
   const powerAt = (t) => tl.clips.reduce((a, c) => a + (c.kind === 'efeito' ? 0 : env(c, t) ** 2 * (ms(c) || 0)), 0);
   const secPower = (s) => { let a = 0, k = 0; const t0 = Math.max(s * S + S * 0.15, 60), t1 = Math.min((s + 1) * S - S * 0.1, T - 60); for (let t = t0; t <= t1; t += 5) { a += powerAt(t); k++; } return k ? a / k : 0; };
-  const body = [...Array(nSec - 1).keys()]; // a última seção é a saída (fade), fica fora
+  const body = [...Array(nSec - 1).keys()].filter((s) => s !== meta.pauseSec); // a saída (fade) e a pausa ficam fora
   const movable = (c) => c.kind === 'inst' && !/Textura/.test(tl.tracks.find((t) => t.id === c.track)?.name || '');
   let changed = 0;
   for (let it = 0; it < 3; it++) {

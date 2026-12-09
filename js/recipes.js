@@ -1,0 +1,244 @@
+// Brisa Lab Studio — Questionário da música: objetivo + estilo + cultura + sons → receita.
+// Cada objetivo tem regras próprias (andamento, densidade, batidas, o que combina e o que evitar).
+// O motor sorteia dentro das regras e lembra as combinações já usadas para não repetir.
+// Frequências e sons são escolhas estéticas: nada aqui promete efeito terapêutico.
+
+const rngOf = (seed) => { let s = seed >>> 0 || 1; return () => ((s = (s * 1664525 + 1013904223) >>> 0) / 4294967296); };
+
+// ---------------------------------------------------------------- A) objetivo
+// beats: 'nunca' (só percussão ritual, e só se pedirem) | 'opcional' | 'sim'
+export const PURPOSES = {
+  sono: { name: 'Sono profundo', icon: '🌙', goal: 'sono', bpm: [50, 58], dens: 0.2, section: 4, reverb: 0.78, endFade: 150, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 0,
+    estilos: ['ambient', 'piano', 'drone'], culturas: ['nenhuma', 'nenhuma', 'japones', 'tibetano', 'espacial'], sons: ['chuva', 'vento', 'rio', 'mar'],
+    forbid: ['synth', 'rSax', 'rTrompeteSurdina', 'rGuitarraJazz', 'baixoEletrico', 'rMarimba', 'rPizz', 'sarod', 'rShehnai', 'gyaling', 'siku'], forbidSons: ['tempestade', 'sapos'],
+    dica: 'Poucas notas, sem batidas, tudo vai ficando mais calmo até o fim.' },
+  relax: { name: 'Relaxamento', icon: '🌿', goal: 'relax', bpm: [58, 68], dens: 0.34, section: 3, reverb: 0.62, endFade: 60, beats: 'opcional', beatDefault: 'sem', drone: false, leads: 2, chants: 0,
+    estilos: ['ambient', 'piano', 'acustico', 'classica'], culturas: ['nenhuma', 'nenhuma', 'japones', 'brasileiro', 'celta', 'andino'], sons: ['chuva', 'rio', 'passaros', 'vento', 'mar', 'fonte'], forbid: ['rSax'], forbidSons: ['tempestade'],
+    dica: 'Clima leve e acolhedor, melodias espaçadas.' },
+  estresse: { name: 'Aliviar o estresse', icon: '🫧', goal: 'relax', bpm: [54, 64], dens: 0.26, section: 4, reverb: 0.7, endFade: 90, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 0,
+    estilos: ['ambient', 'drone', 'piano'], culturas: ['nenhuma', 'japones', 'tibetano'], sons: ['chuva', 'rio', 'mar', 'vento', 'fonte'], forbid: ['synth', 'rSax', 'rTrompeteSurdina', 'rGuitarraJazz', 'rShehnai'], forbidSons: ['tempestade', 'sapos'],
+    dica: 'Respiração lenta: sem picos, sem surpresas, fim bem suave.' },
+  meditacao: { name: 'Meditação', icon: '🧘', goal: 'meditacao', bpm: [50, 62], dens: 0.26, section: 4, reverb: 0.75, endFade: 90, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 0.4, bowls: true,
+    estilos: ['drone', 'ambient', 'tradicional'], culturas: ['tibetano', 'japones', 'indiano', 'nenhuma', 'nativo'], sons: ['vento', 'sinos', 'fonte', 'rio'], forbid: ['synth', 'rSax', 'rGuitarraJazz', 'baixoEletrico', 'rTrompeteSurdina'], forbidSons: ['tempestade'],
+    dica: 'Drone contínuo, toques longos e espaçados, transições muito suaves.' },
+  mantra: { name: 'Mantra', icon: '🕉️', goal: 'meditacao', bpm: [50, 60], dens: 0.24, section: 4, reverb: 0.78, endFade: 90, beats: 'nunca', beatDefault: 'sem', drone: true, leads: 2, chants: 1, bowls: true,
+    estilos: ['tradicional', 'drone'], culturas: ['indiano', 'tibetano', 'japones', 'igreja'], sons: ['fonte', 'vento', 'sinos'], forbid: ['synth', 'rSax', 'rGuitarraJazz', 'baixoEletrico', 'rTrompeteSurdina'], forbidSons: ['tempestade'],
+    dica: 'Os cantos reais entram e saem sobre o drone; instrumentos bem discretos.' },
+  yoga: { name: 'Yoga', icon: '🪷', goal: 'meditacao', bpm: [58, 70], dens: 0.32, section: 3, reverb: 0.65, endFade: 60, beats: 'opcional', beatDefault: 'sem', drone: true, leads: 2, chants: 0.3, bowls: true,
+    estilos: ['tradicional', 'ambient', 'acustico'], culturas: ['indiano', 'tibetano', 'nenhuma', 'japones'], sons: ['fonte', 'passaros', 'rio', 'vento'], forbid: ['rSax', 'rGuitarraJazz', 'rTrompeteSurdina'], forbidSons: ['tempestade'],
+    dica: 'Fluxo constante e orgânico; percussão de mão só se você pedir.' },
+  spa: { name: 'Spa e massagem', icon: '💆', goal: 'relax', bpm: [56, 66], dens: 0.28, section: 3, reverb: 0.7, endFade: 60, beats: 'nunca', beatDefault: 'sem', drone: false, leads: 2, chants: 0,
+    estilos: ['ambient', 'piano', 'tradicional'], culturas: ['japones', 'nenhuma', 'chines', 'indiano'], sons: ['fonte', 'rio', 'bambu', 'passaros'], forbid: ['synth', 'rSax', 'rGuitarraJazz', 'rTrompeteSurdina', 'rShehnai'], forbidSons: ['tempestade', 'sapos'],
+    dica: 'Água, cristais e cordas suaves; nada que chame atenção.' },
+  foco: { name: 'Foco profundo', icon: '🎯', goal: 'foco', bpm: [66, 78], dens: 0.38, section: 3, reverb: 0.45, endFade: 30, beats: 'opcional', beatDefault: 'suave', drone: false, leads: 2, chants: 0,
+    estilos: ['ambient', 'lofi', 'piano', 'eletronico', 'classica'], culturas: ['nenhuma', 'nenhuma', 'nenhuma', 'japones'], sons: ['chuva', 'rio', 'fogo'], forbid: ['rShehnai', 'gyaling', 'dungchen'], forbidSons: ['tempestade', 'passaros', 'sapos', 'sabia'],
+    dica: 'Constante e previsível: nada de solos chamativos ou mudanças bruscas.' },
+  estudo: { name: 'Estudo', icon: '📚', goal: 'foco', bpm: [70, 86], dens: 0.42, section: 3, reverb: 0.4, endFade: 30, beats: 'sim', beatDefault: 'suave', drone: false, leads: 2, chants: 0,
+    estilos: ['lofi', 'lofi', 'piano', 'jazz', 'acustico'], culturas: ['nenhuma', 'nenhuma', 'nenhuma', 'japones', 'brasileiro'], sons: ['chuva', 'fogo'], forbid: ['rShehnai', 'gyaling', 'dungchen'], forbidSons: ['tempestade', 'sapos'],
+    dica: 'Batida leve e contínua (lo-fi), melodias simples que não distraem.' },
+  leitura: { name: 'Leitura', icon: '📖', goal: 'foco', bpm: [60, 72], dens: 0.32, section: 3, reverb: 0.5, endFade: 40, beats: 'nunca', beatDefault: 'sem', drone: false, leads: 2, chants: 0,
+    estilos: ['piano', 'classica', 'ambient', 'acustico'], culturas: ['nenhuma', 'nenhuma', 'celta'], sons: ['chuva', 'fogo'], forbid: ['synth', 'rSax', 'rShehnai', 'gyaling', 'dungchen'], forbidSons: ['tempestade', 'passaros', 'sapos'],
+    dica: 'Fundo discreto, sem batidas, para não competir com as palavras.' },
+  criatividade: { name: 'Criatividade', icon: '💡', goal: 'foco', bpm: [76, 96], dens: 0.46, section: 3, reverb: 0.45, endFade: 30, beats: 'sim', beatDefault: 'suave', drone: false, leads: 3, chants: 0,
+    estilos: ['lofi', 'jazz', 'eletronico', 'acustico'], culturas: ['nenhuma', 'nenhuma', 'brasileiro', 'africano', 'andino'], sons: ['chuva', 'passaros', 'rio'], forbid: [], forbidSons: ['tempestade'],
+    dica: 'Mais movimento e variação entre as seções.' },
+  cafe: { name: 'Café / lounge', icon: '☕', goal: 'foco', bpm: [80, 104], dens: 0.46, section: 3, reverb: 0.35, endFade: 30, beats: 'sim', beatDefault: 'suave', drone: false, leads: 3, chants: 0,
+    estilos: ['jazz', 'jazz', 'lofi', 'acustico'], culturas: ['nenhuma', 'nenhuma', 'brasileiro'], sons: ['chuva', 'fogo'], forbid: [], forbidSons: ['tempestade', 'sapos', 'passaros'],
+    dica: 'Clima de café: escovinha de jazz, baixo caminhante, piano e sax.' },
+  contemplacao: { name: 'Contemplação / cinema', icon: '🌌', goal: 'relax', bpm: [56, 70], dens: 0.3, section: 4, reverb: 0.8, endFade: 90, beats: 'opcional', beatDefault: 'sem', drone: true, leads: 2, chants: 0,
+    estilos: ['cinematico', 'ambient', 'drone'], culturas: ['espacial', 'nenhuma', 'igreja', 'celta'], sons: ['vento', 'mar'], forbid: ['rSax', 'rGuitarraJazz'], forbidSons: ['sapos'],
+    dica: 'Camadas amplas, crescimento lento e uma pausa antes do retorno.' },
+};
+
+// ---------------------------------------------------------------- B) estilo
+export const STYLES = {
+  ambient: { name: 'Ambient', icon: '☁️', theme: 'ambiente', leads: ['handpan', 'rKalimba', 'rVibra', 'piano', 'rVibArco'], soft: ['rGlock', 'sinos', 'rKalimba'], pads: ['padEspacial', 'coro'], bowls: ['tigelaCristal', 'rTacas'], kits: ['shaker'] },
+  piano: { name: 'Piano', icon: '🎹', theme: 'classica', leads: ['rPiano', 'piano'], soft: ['rHarpa', 'caixinhaMusica', 'rGlock'], pads: ['rCordas', 'padEspacial'], bowls: [], kits: ['shaker'] },
+  drone: { name: 'Drone meditativo', icon: '〰️', theme: 'meditacao', leads: ['rVibArco', 'handpan', 'flauta'], soft: ['rTacas', 'rSinosMao'], pads: ['padEspacial', 'coroGrave'], bowls: ['tigela', 'tigelaHimalaia', 'tigelaCristal'], kits: ['frameReal'], dens: 0.8 },
+  lofi: { name: 'Lo-fi', icon: '🎧', theme: 'hiphop', leads: ['piano', 'rPiano', 'rVibra', 'rKalimba'], soft: ['rGlock', 'rKalimba'], pads: ['epiano', 'padEspacial'], bowls: [], kits: ['lofi', 'boombapReal', 'lofi'], baixo: ['baixoEletrico', 'baixo'] },
+  jazz: { name: 'Jazz', icon: '🎷', theme: 'jazz', leads: ['rSax', 'rPiano', 'rVibra', 'rTrompeteSurdina'], soft: ['rGuitarraJazz', 'rVibra'], pads: ['epiano'], bowls: [], kits: ['jazzReal', 'jazz'], baixo: ['rContrabaixo', 'walking'] },
+  classica: { name: 'Clássica', icon: '🎼', theme: 'classica', leads: ['rViolino', 'rPiano', 'rFlauta', 'rCello'], soft: ['rHarpa', 'rPizz'], pads: ['rCordas'], bowls: [], kits: [] },
+  cinematico: { name: 'Cinematográfico', icon: '🎬', theme: 'orquestra', leads: ['rViolino', 'rCello', 'rTrompa', 'rPiano'], soft: ['rHarpa', 'celesta'], pads: ['rCordas', 'coro'], bowls: ['rSinosTub'], kits: ['taiko'] },
+  acustico: { name: 'Acústico', icon: '🪕', theme: 'acustico', leads: ['rViolao', 'rFlauta', 'rOcarina', 'rMarimba'], soft: ['rKalimba', 'rGlock'], pads: ['padEspacial'], bowls: [], kits: ['cajonReal', 'tambReal', 'maosReal'], baixo: ['rBaixo', 'baixo'] },
+  eletronico: { name: 'Eletrônico suave', icon: '🌀', theme: 'ambiente', leads: ['synth', 'rVibra', 'celesta'], soft: ['rGlock'], pads: ['padEspacial'], bowls: [], kits: ['lofi', 'shaker'], baixo: ['baixoEletrico', 'baixo'] },
+  tradicional: { name: 'Tradicional da cultura', icon: '🌍', theme: null, leads: [], soft: [], pads: [], bowls: [], kits: [] },
+};
+
+// ---------------------------------------------------------------- C) cultura / tema
+// subs = instrumentos pedidos que não existem no catálogo e o substituto usado
+export const CULTURES = {
+  nenhuma: { name: 'Nenhuma em especial', icon: '⚪' },
+  japones: { name: 'Japonês / zen', icon: '🎋', theme: 'oriental', leads: ['shakuhachi', 'koto'], soft: ['rKalimba'], pads: ['padEspacial'], bowls: ['rSinosTub', 'tigelaCristal'], kits: ['taiko'], nature: ['bambu', 'fonte', 'rio', 'sinos'], chants: ['rMongesJapao', 'rCantoShitennoji'], templo: ['rSinosKoshi'],
+    subs: 'Shamisen não existe no catálogo: uso koto. Os taikos são sintetizados.' },
+  chines: { name: 'Chinês', icon: '🏮', theme: 'oriental', leads: ['koto', 'rFlauta', 'rViolino'], soft: ['santoor'], pads: ['padEspacial'], bowls: ['rSinosTub'], kits: [], nature: ['rio', 'bambu', 'fonte'], chants: [],
+    subs: 'Guzheng → koto; erhu → violino solo real; dizi → flauta real (substitutos mais próximos).' },
+  tibetano: { name: 'Tibetano / budista', icon: '☸️', theme: 'tibetano', leads: ['flauta', 'rVibArco'], soft: ['rTacas', 'rSinosMao'], pads: ['coroGrave', 'padEspacial'], bowls: ['tigelaHimalaia', 'tigela'], kits: ['damaru', 'frameReal'], nature: ['vento', 'sinos'], chants: ['rCantoNepal', 'rMongesMongolia'], templo: ['rDungchen', 'rSinosKoshi'] },
+  indiano: { name: 'Indiano', icon: '🪔', theme: 'indiano', leads: ['bansuri', 'rSitar', 'santoor', 'sarangi'], soft: ['santoor', 'rSinosMao'], pads: ['tanpura', 'harmonium'], bowls: ['rSinosMao'], kits: ['tabla', 'kirtan'], nature: ['fonte', 'rio', 'passaros'], chants: ['rKirtan'], templo: ['rSinosRishikesh', 'rSinosDelhi'] },
+  nativo: { name: 'Indígena / xamânico', icon: '🪶', theme: 'indigena', leads: ['flautaNativa', 'flautaBambu'], soft: ['rOcarina'], pads: ['coroGrave'], bowls: [], kits: ['xama', 'frameReal', 'maraca'], nature: ['fogo', 'noite', 'vento'], chants: ['rTamborMao'] },
+  andino: { name: 'Andino', icon: '🏔️', theme: 'indigena', leads: ['quena', 'siku', 'flautaPa'], soft: ['rViolao'], pads: ['padEspacial'], bowls: [], kits: ['bongo', 'maraca'], nature: ['vento', 'rio'], chants: [],
+    subs: 'Charango → violão de aço real (substituto).' },
+  africano: { name: 'Africano', icon: '🌍', theme: 'indigena', leads: ['rKalimba', 'rMarimba'], soft: ['rHarpa'], pads: ['padEspacial'], bowls: [], kits: ['maosReal', 'cerimonial'], nature: ['noite', 'fogo', 'rio'], chants: [],
+    subs: 'Mbira → kalimba real; balafon → marimba real; kora → harpa real (substitutos).' },
+  celta: { name: 'Celta', icon: '☘️', theme: 'classica', leads: ['rFlauta', 'rViolino', 'rHarpa'], soft: ['rHarpa'], pads: ['rCordas'], bowls: [], kits: ['tambReal'], nature: ['vento', 'rio', 'fogo'], chants: [],
+    subs: 'Gaita de foles e tin whistle → flauta real (substituto).' },
+  arabe: { name: 'Árabe / deserto', icon: '🏜️', theme: 'gotico', temaNome: 'Árabe (menor harmônica)', leads: ['sarod', 'rFlauta'], soft: ['santoor'], pads: ['coroGrave'], bowls: [], kits: ['darbuka'], nature: ['vento', 'fogo', 'fonte'], chants: [],
+    subs: 'Oud → sarod; ney → flauta real; qanun → santoor (substitutos).' },
+  brasileiro: { name: 'Brasileiro', icon: '🇧🇷', theme: 'acustico', leads: ['rViolao', 'rFlauta', 'rMarimba'], soft: ['rKalimba'], pads: ['padEspacial'], bowls: [], kits: ['tambReal', 'cajonReal'], nature: ['sabia', 'passaros', 'rio', 'chuva'], chants: [] },
+  igreja: { name: 'Sacro / gnóstico', icon: '✨', theme: 'orquestra', temaNome: 'Sacro', leads: ['rCello', 'rViolino'], soft: ['rHarpa', 'rSinosTub'], pads: ['coro', 'orgaoIgreja'], bowls: ['rSinosTub'], kits: [], nature: ['fogo', 'chuva'], chants: ['rOrgaoIgreja'] },
+  espacial: { name: 'Espacial / cósmico', icon: '🪐', theme: 'ambiente', leads: ['rVibArco', 'celesta', 'synth'], soft: ['rTacas', 'rGlock'], pads: ['padEspacial', 'coro'], bowls: ['rTacas'], kits: [], nature: [], chants: [] },
+};
+
+// ---------------------------------------------------------------- D) sons de fundo (só gravações reais)
+export const SONS = {
+  chuva: { name: 'Chuva', icon: '🌧️', ids: ['rChuvaTelha', 'rChuvaJanela'] },
+  tempestade: { name: 'Tempestade', icon: '⛈️', ids: ['rTempestade'] },
+  rio: { name: 'Rio / riacho', icon: '🏞️', ids: ['rRio', 'rRiacho'] },
+  mar: { name: 'Mar', icon: '🌊', ids: ['rOndas'] },
+  fonte: { name: 'Fonte / água', icon: '⛲', ids: ['rFonteJardim', 'rAguaFio'] },
+  vento: { name: 'Vento', icon: '🍃', ids: ['rVentoArbustos', 'rVento', 'rVentoCapim'] },
+  bambu: { name: 'Bambuzal', icon: '🎍', ids: ['rBambuzal'] },
+  fogo: { name: 'Lareira / fogueira', icon: '🔥', ids: ['rLareira', 'rFogueira'] },
+  passaros: { name: 'Pássaros', icon: '🐦', ids: ['rPassarosFloresta'], generico: true },
+  sabia: { name: 'Sabiá', icon: '🎶', ids: ['rSabia'] },
+  noite: { name: 'Noite com grilos', icon: '🦗', ids: ['rNoiteVerao', 'rGrilos'] },
+  sapos: { name: 'Sapos', icon: '🐸', ids: ['rRa'] },
+  sinos: { name: 'Sinos de vento', icon: '🎐', ids: ['rSinosKoshi'] },
+};
+
+export const BATIDAS = { auto: 'Automático', sem: 'Sem batida', suave: 'Suave', marcada: 'Marcada' };
+export const VOZES = { auto: 'Automático', sem: 'Sem cantos', com: 'Com cantos reais' };
+
+// ---------------------------------------------------------------- receitas prontas
+export const RECIPES = [
+  { id: 'deep-sleep', name: 'Sono profundo', icon: '🌙', a: { objetivo: 'sono', estilo: 'ambient', cultura: 'nenhuma', sons: ['chuva', 'vento'], batida: 'sem', vozes: 'sem', minutos: 60, afinacao: 440 } },
+  { id: 'cozy', name: 'Aconchego', icon: '🛋️', a: { objetivo: 'relax', estilo: 'piano', cultura: 'nenhuma', sons: ['chuva', 'fogo'], batida: 'sem', vozes: 'sem', minutos: 30, afinacao: 440 } },
+  { id: 'tibetan', name: 'Meditação tibetana', icon: '☸️', a: { objetivo: 'meditacao', estilo: 'drone', cultura: 'tibetano', sons: ['vento', 'sinos'], batida: 'sem', vozes: 'auto', minutos: 30, afinacao: 440 } },
+  { id: 'mantra', name: 'Meditação com mantra', icon: '🕉️', a: { objetivo: 'mantra', estilo: 'tradicional', cultura: 'indiano', sons: ['fonte'], batida: 'sem', vozes: 'com', minutos: 30, afinacao: 432 } },
+  { id: 'deep-focus', name: 'Foco profundo', icon: '🎯', a: { objetivo: 'foco', estilo: 'ambient', cultura: 'nenhuma', sons: ['chuva'], batida: 'suave', vozes: 'sem', minutos: 60, afinacao: 440 } },
+  { id: 'study-lofi', name: 'Estudo lo-fi', icon: '📚', a: { objetivo: 'estudo', estilo: 'lofi', cultura: 'nenhuma', sons: ['chuva'], batida: 'suave', vozes: 'sem', minutos: 60, afinacao: 440 } },
+  { id: 'jazz-lounge', name: 'Jazz lounge', icon: '☕', a: { objetivo: 'cafe', estilo: 'jazz', cultura: 'nenhuma', sons: ['chuva'], batida: 'suave', vozes: 'sem', minutos: 60, afinacao: 440 } },
+  { id: 'nature', name: 'Natureza ambiente', icon: '🌳', a: { objetivo: 'relax', estilo: 'acustico', cultura: 'brasileiro', sons: ['passaros', 'rio', 'sabia'], batida: 'sem', vozes: 'sem', minutos: 30, afinacao: 440 } },
+  { id: 'japan', name: 'Paisagem japonesa', icon: '🎋', a: { objetivo: 'spa', estilo: 'tradicional', cultura: 'japones', sons: ['bambu', 'fonte'], batida: 'sem', vozes: 'sem', minutos: 30, afinacao: 440 } },
+  { id: 'space', name: 'Espaço cinematográfico', icon: '🪐', a: { objetivo: 'contemplacao', estilo: 'cinematico', cultura: 'espacial', sons: [], batida: 'sem', vozes: 'sem', minutos: 30, afinacao: 440 } },
+];
+
+export const DEFAULT_ANSWERS = { objetivo: 'relax', estilo: 'auto', cultura: 'auto', sons: ['auto'], batida: 'auto', vozes: 'auto', minutos: 30, afinacao: 440 };
+
+// ---------------------------------------------------------------- memória de combinações
+const HIST_KEY = 'brisa-receitas-usadas';
+export function loadHistory() { try { return JSON.parse(localStorage.getItem(HIST_KEY) || '[]'); } catch { return []; } }
+export function remember(combo) {
+  try { const h = loadHistory().filter((x) => x !== combo); h.unshift(combo); localStorage.setItem(HIST_KEY, JSON.stringify(h.slice(0, 40))); } catch { /* sem armazenamento */ }
+}
+
+// ---------------------------------------------------------------- motor
+const uniq = (a) => [...new Set(a.filter(Boolean))];
+/** Texto curto que descreve as respostas (para a IA dar título e descrição). */
+export function describeAnswers(a, brief) {
+  const P = PURPOSES[a.objetivo] || PURPOSES.relax;
+  return `${P.name}; estilo ${STYLES[brief?._estilo]?.name || a.estilo}; cultura ${CULTURES[brief?._cultura]?.name || a.cultura}; ${brief?.minutos || a.minutos} minutos`;
+}
+
+/**
+ * Transforma as respostas do questionário num briefing para compose().
+ * Sorteia o que ficou em "automático" dentro das regras do objetivo e evita repetir
+ * combinações recentes (history = lista de combinações já usadas).
+ */
+export function buildBrief(ans, { seed = Date.now(), history = [] } = {}) {
+  const a = { ...DEFAULT_ANSWERS, ...ans };
+  const P = PURPOSES[a.objetivo] || PURPOSES.relax;
+  const notas = [];
+  let best = null;
+  // até 8 tentativas para fugir de uma combinação já usada
+  for (let tryN = 0; tryN < 8; tryN++) {
+    const r = rngOf(seed + tryN * 7919);
+    const pick = (arr) => arr[Math.floor(r() * arr.length)];
+    const shuffle = (arr) => { const x = [...arr]; for (let i = x.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [x[i], x[j]] = [x[j], x[i]]; } return x; };
+    let estilo = a.estilo === 'auto' || !STYLES[a.estilo] ? pick(P.estilos) : a.estilo;
+    const cultura = a.cultura === 'auto' || !CULTURES[a.cultura] ? pick(P.culturas) : a.cultura;
+    if (estilo === 'tradicional' && cultura === 'nenhuma') estilo = 'ambient';
+    const St = STYLES[estilo], Cu = CULTURES[cultura];
+    const ok = (i) => !P.forbid.includes(i);
+    const theme = Cu.theme || St.theme || 'ambiente';
+    // instrumentos: a cultura dá a cor; o estilo, a forma
+    const cu = cultura !== 'nenhuma';
+    const cl = shuffle(Cu.leads || []).filter(ok), sl = shuffle(St.leads).filter(ok);
+    // com cultura: o primeiro solista é da cultura; o segundo, do estilo (se o estilo não for "tradicional")
+    const leadPool = uniq(cu ? (estilo === 'tradicional' ? cl : [cl[0], sl[0], ...cl.slice(1), ...sl.slice(1)]) : sl);
+    const nLeads = Math.min(leadPool.length, P.leads);
+    const leads = leadPool.slice(0, nLeads);
+    const softPool = uniq([...(cu ? Cu.soft || [] : []), ...St.soft]).filter((i) => ok(i) && !leads.includes(i));
+    const padPool = uniq([...(cu ? Cu.pads || [] : []), ...St.pads]).filter(ok);
+    const instrumentos = leads.map((inst) => ({ inst, papel: 'lead' }));
+    if (softPool.length && P.dens >= 0.24) instrumentos.push({ inst: pick(softPool), papel: 'soft' });
+    if (padPool.length) instrumentos.push({ inst: cu && Cu.pads?.length ? Cu.pads[0] : pick(padPool), papel: 'pad' });
+    const bowlPool = uniq([...(cu ? Cu.bowls || [] : []), ...St.bowls]).filter((i) => ok(i) && !instrumentos.some((x) => x.inst === i));
+    if (bowlPool.length && (P.bowls || estilo === 'drone' || cultura === 'tibetano')) instrumentos.push({ inst: pick(bowlPool), papel: 'bowl' });
+
+    // sons de fundo
+    const sonsAuto = !Array.isArray(a.sons) || a.sons.includes('auto');
+    let sons = sonsAuto ? uniq(shuffle(uniq([...(cu ? Cu.nature || [] : []), ...P.sons])).slice(0, P.goal === 'foco' ? 1 : 2)) : a.sons.filter((s) => SONS[s]);
+    const barrados = sons.filter((s) => P.forbidSons.includes(s));
+    if (barrados.length && sonsAuto) sons = sons.filter((s) => !barrados.includes(s));
+    const natureza = sons.map((s) => { const S = SONS[s]; return { id: pick(S.ids), distante: ['passaros', 'sabia', 'sinos', 'noite'].includes(s), generico: !!S.generico }; });
+
+    // cantos (gravações reais)
+    const wantChant = a.vozes === 'com' || (a.vozes === 'auto' && P.chants > 0 && r() < P.chants);
+    let canto = null;
+    if (wantChant && a.vozes !== 'sem') {
+      const pool = cu && Cu.chants?.length ? Cu.chants : ['rMongesJapao', 'rCantoNepal', 'rKirtan'];
+      canto = pick(pool);
+      natureza.push({ id: canto, distante: true });
+      // mantra: um som de templo da mesma cultura entra de vez em quando
+      if (a.objetivo === 'mantra' && cu && Cu.templo?.length) natureza.push({ id: pick(Cu.templo), distante: true });
+    }
+
+    // batidas
+    let bat = a.batida === 'auto' ? P.beatDefault : a.batida;
+    let batidas = null;
+    if (bat !== 'sem') {
+      const ritual = cu && Cu.kits?.length ? Cu.kits : [];
+      const groove = St.kits || [];
+      if (P.beats === 'nunca' && a.batida !== 'auto' && !['meditacao', 'mantra', 'yoga'].includes(a.objetivo)) {
+        notas.push(`Para ${P.name.toLowerCase()} as batidas atrapalham, então a música ficou sem batida.`); bat = 'sem';
+      } else {
+        const kits = P.beats === 'nunca' ? ritual : (groove.length ? groove : ritual);
+        if (kits.length) {
+          const kit = pick(kits);
+          const bx = bat === 'marcada' || P.beats === 'sim' ? St.baixo : null;
+          batidas = { kit, db: bat === 'marcada' ? -22 : P.beats === 'nunca' ? -29 : -25, baixo: bx ? bx[0] : null, baixoPat: bx ? bx[1] : null };
+        } else if (a.batida !== 'auto') notas.push('Este estilo e esta cultura não têm uma percussão que combine; a música ficou sem batida.');
+      }
+    }
+
+    const bpm = Math.round(P.bpm[0] + r() * (P.bpm[1] - P.bpm[0]));
+    const tom = [2, 9, 7, 0, 4, 5, 10][Math.floor(r() * 7)];
+    const combo = [a.objetivo, estilo, cultura, ...leads.slice().sort(), batidas?.kit || '-', canto || '-'].join('|');
+    const brief = {
+      titulo: `${P.name} · ${cu && estilo === 'tradicional' ? Cu.name : St.name + (cu ? ' · ' + Cu.name : '')}`, minutos: Math.max(1, Math.min(120, +a.minutos || 30)), objetivo: P.goal, tom, afinacao: +a.afinacao === 432 ? 432 : 440,
+      droneHz: [], droneFaixa: null, camadasHz: [], natureza, instrumentos, reverb: P.reverb, eco: P.goal === 'sono' || P.goal === 'meditacao' ? 0.28 : null,
+      batidas, tema: theme, drone: P.drone || estilo === 'drone', arco: true,
+      ajustes: { name: P.name, bpm, dens: +(P.dens * (St.dens || 1)).toFixed(2), section: P.section, reverb: P.reverb, endFade: P.endFade },
+      temaNome: Cu.temaNome || (cu ? Cu.name : null),
+      _estilo: estilo, _cultura: cultura, _combo: combo,
+    };
+    best = brief;
+    if (!history.includes(combo)) break;
+  }
+  const Cu = CULTURES[best._cultura];
+  if (Cu.subs) notas.push(Cu.subs);
+  if (a.sons?.some((s) => P.forbidSons.includes(s))) notas.push(`Você escolheu ${a.sons.filter((s) => P.forbidSons.includes(s)).map((s) => SONS[s].name.toLowerCase()).join(', ')}, que costuma atrapalhar ${P.name.toLowerCase()}. Mantive, mas bem ao fundo.`);
+  if (best.batidas && P.beats === 'nunca') notas.push('A percussão ficou ritual e bem baixa, como pede este objetivo.');
+  const fundo = new Set((a.sons || []).filter((s) => P.forbidSons.includes(s)).flatMap((s) => SONS[s].ids));
+  for (const n of best.natureza) if (fundo.has(n.id)) n.distante = true;
+  return { brief: best, notas };
+}
+
+/** Prompt curto para a IA só dar nome, título e descrição (os sons já foram escolhidos pelas regras). */
+export function buildRecipePrompt(brief, resumo) {
+  return `Você cria títulos para vídeos longos de música ambiente no YouTube, em português do Brasil.
+Música: ${brief.ajustes?.name || ''}; clima ${resumo.tema}; ${Math.round(resumo.duracao / 60)} minutos; ${resumo.bpm} BPM; tom ${resumo.tom}.
+Sons: ${resumo.natureza.join(', ') || 'nenhum'}. Instrumentos: ${resumo.instrumentos.join(', ')}.
+Não prometa cura nem efeitos médicos; frequências são só estética. Seja honesto e atraente.
+Responda APENAS com JSON: {"titulo":"nome curto e bonito","titulo_youtube":"...","descricao_youtube":"2 a 4 frases","tags":["..."]}`;
+}

@@ -749,3 +749,19 @@ body.vbig-open .player, body.vbig-open nav.tabs, body.vbig-open .stopPrev { visi
   .bigbtn { padding: 4px 8px; }
 }
 @media (max-width: 520px) { .bigbtn .bbtxt { display: none; } .vtransport .srcchip { max-width: 40px; padding: 4px 8px; overflow: hidden; } }
+
+/* v1.17 — questionário da música */
+.ctabs { display: flex; gap: 6px; margin: 6px 0 10px; }
+.ctab { flex: 1; min-height: 40px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: inherit; font: inherit; font-weight: 600; cursor: pointer; }
+.ctab.on { background: rgba(143, 211, 199, 0.2); border-color: var(--acc); color: #dffaf4; }
+.quiz { display: grid; gap: 12px; margin-bottom: 8px; }
+.qstep { display: grid; gap: 6px; }
+.qhead { display: flex; flex-wrap: wrap; gap: 4px 10px; align-items: baseline; }
+.qhead .hint { margin: 0; }
+.qchips { display: flex; flex-wrap: wrap; gap: 6px; }
+.qchips .chip { padding: 6px 10px; min-height: 34px; font-size: 13px; }
+.qchips .chip.meh:not(.on) { opacity: .6; }
+.qgrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; }
+.qgrid .mini-ctl { display: grid; gap: 4px; }
+.qgrid select { width: 100%; min-height: 36px; }
+.qwarn { margin: 0; }

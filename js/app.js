@@ -908,11 +908,11 @@ const COMPOSE_EXAMPLES = [
 ];
 let composing = null, composeLast = null;
 
-async function runCompose(desc, useAi, ui) {
+async function runCompose(desc, useAi, ui, pre = null) {
   const ctl = (composing = new AbortController());
   const C = await import('./composer.js');
-  let brief = C.parseLocal(desc), aiNote = '';
-  if (useAi) {
+  let brief = pre ? pre.brief : C.parseLocal(desc), aiNote = '';
+  if (useAi && !pre) {
     ui('Pedindo à IA para escolher os sons e o clima…', 0.05);
     try {
       const { ask } = await import('./ai.js');
@@ -928,6 +928,27 @@ async function runCompose(desc, useAi, ui) {
   if (ctl.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
   ui('Montando seções, camadas e transições…', 0.1);
   const res = C.compose(brief);
+  if (pre) {
+    res.notas.unshift(...pre.notas);
+    // questionário: os sons já vêm das regras; a IA (opcional) só dá nome, título e descrição
+    if (useAi) {
+      ui('Pedindo à IA um nome, título e descrição…', 0.1);
+      try {
+        const [{ ask }, R] = await Promise.all([import('./ai.js'), import('./recipes.js')]);
+        const txt = await ask(R.buildRecipePrompt(brief, res.resumo), { signal: ctl.signal, timeout: 20000 });
+        const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+        if (j.titulo) res.resumo.titulo = brief.titulo = String(j.titulo).slice(0, 70);
+        brief.titulo_youtube = String(j.titulo_youtube || '').slice(0, 100);
+        brief.descricao_youtube = String(j.descricao_youtube || '').slice(0, 900);
+        brief.tags = Array.isArray(j.tags) ? j.tags.slice(0, 15).map((x) => String(x).slice(0, 30)) : [];
+        aiNote = 'Os sons seguiram as regras do questionário; a IA deu o nome, o título e a descrição.';
+      } catch (e) {
+        if (ctl.signal.aborted) throw e;
+        aiNote = `A IA não respondeu agora (${e.message}); a música foi montada só pelas regras do questionário.`;
+      }
+    }
+  }
+  if (ctl.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
   if (timeline.playing) tlStop();
   if (engine.playing) { engine.stop(); updatePlayer(); }
   state.timeline = res.tl; playhead = 0; selClipId = null; selTrackId = res.tl.tracks[0]?.id; ed.auto = null;
@@ -960,6 +981,7 @@ async function runCompose(desc, useAi, ui) {
   // projeto ainda sem nome próprio: ganha o título da composição
   const pm = curMeta();
   if (pm && /^(Novo projeto|Meu projeto)( \d+)?$/.test(pm.name)) { pm.name = uniqueName(res.resumo.titulo); updProjBtn(); flushProject(); }
+  if (pre) import('./recipes.js').then((R) => R.remember(brief._combo));
   return (composeLast = { ...res, brief, aiNote });
 }
 
@@ -981,6 +1003,50 @@ function composeResult(res) {
     b.descricao_youtube ? h('div', { class: 'row' }, h('span', { class: 'hint' }, b.descricao_youtube), h('button', { class: 'chip', type: 'button', onclick: () => copy(b.descricao_youtube + (b.tags?.length ? '\n\n' + b.tags.map((t) => '#' + t.replace(/\s+/g, '')).join(' ') : '')) }, 'Copiar')) : null);
 }
 
+// questionário: objetivo → estilo → cultura → sons → detalhes (cada resposta pode ficar em "automático")
+let RECIPES_MOD = null;
+async function renderQuiz(box) {
+  const R = RECIPES_MOD || (RECIPES_MOD = await import('./recipes.js'));
+  state.quiz = { ...R.DEFAULT_ANSWERS, ...(state.quiz || {}) };
+  const q = state.quiz;
+  const set = (k, v) => { q[k] = v; delete q.receita; save(); renderQuiz(box); };
+  const pickRow = (opts, k, auto = true) => h('div', { class: 'chips qchips' },
+    ...(auto ? [h('button', { class: 'chip' + (q[k] === 'auto' ? ' on' : ''), type: 'button', onclick: () => set(k, 'auto') }, '🎲 A IA escolhe')] : []),
+    ...Object.entries(opts).map(([v, o]) => h('button', { class: 'chip' + (q[k] === v ? ' on' : ''), type: 'button', onclick: () => set(k, v) }, (o.icon ? o.icon + ' ' : '') + (o.name || o))));
+  const P = R.PURPOSES[q.objetivo] || R.PURPOSES.relax;
+  const sonsAuto = !Array.isArray(q.sons) || q.sons.includes('auto');
+  const toggleSom = (v) => {
+    let s = sonsAuto ? [] : [...q.sons];
+    s = s.includes(v) ? s.filter((x) => x !== v) : [...s, v];
+    q.sons = s.slice(-4); delete q.receita; save(); renderQuiz(box);
+  };
+  const step = (n, title, hint, ...kids) => h('div', { class: 'qstep' }, h('div', { class: 'qhead' }, h('b', {}, `${n}. ${title}`), hint ? h('span', { class: 'hint' }, hint) : null), ...kids);
+  // aviso do que foge das regras do objetivo
+  const warn = [];
+  const evitar = sonsAuto ? [] : q.sons.filter((s) => P.forbidSons.includes(s));
+  if (evitar.length) warn.push(`${evitar.map((s) => R.SONS[s].name).join(', ')} costuma atrapalhar ${P.name.toLowerCase()}: vai ficar bem ao fundo.`);
+  if (P.beats === 'nunca' && ['suave', 'marcada'].includes(q.batida)) warn.push(['meditacao', 'mantra', 'yoga'].includes(q.objetivo) ? 'Neste objetivo a batida vira percussão ritual bem baixa (tambor, tabla, damaru).' : `Para ${P.name.toLowerCase()} as batidas atrapalham: a música vai sair sem batida.`);
+  if (q.cultura !== 'auto' && R.CULTURES[q.cultura]?.subs) warn.push(R.CULTURES[q.cultura].subs);
+  box.replaceChildren(
+    h('div', { class: 'qstep' }, h('div', { class: 'qhead' }, h('b', {}, 'Receitas prontas'), h('span', { class: 'hint' }, 'toque para preencher tudo; cada vez sai uma combinação diferente')),
+      h('div', { class: 'chips qchips' }, ...R.RECIPES.map((rc) => h('button', { class: 'chip' + (q.receita === rc.id ? ' on' : ''), type: 'button', onclick: () => { state.quiz = { ...rc.a, sons: [...rc.a.sons], receita: rc.id }; save(); renderQuiz(box); } }, rc.icon + ' ' + rc.name)))),
+    step(1, 'Para que é a música?', P.dica, pickRow(R.PURPOSES, 'objetivo', false)),
+    step(2, 'Estilo', null, pickRow(R.STYLES, 'estilo')),
+    step(3, 'Cultura ou tema', null, pickRow(R.CULTURES, 'cultura')),
+    step(4, 'Sons de fundo', 'gravações reais; até 4', h('div', { class: 'chips qchips' },
+      h('button', { class: 'chip' + (sonsAuto ? ' on' : ''), type: 'button', onclick: () => { q.sons = ['auto']; delete q.receita; save(); renderQuiz(box); } }, '🎲 A IA escolhe'),
+      h('button', { class: 'chip' + (!sonsAuto && !q.sons.length ? ' on' : ''), type: 'button', onclick: () => { q.sons = []; delete q.receita; save(); renderQuiz(box); } }, '🔇 Nenhum'),
+      ...Object.entries(R.SONS).map(([v, o]) => h('button', { class: 'chip' + (!sonsAuto && q.sons.includes(v) ? ' on' : '') + (P.forbidSons.includes(v) ? ' meh' : ''), type: 'button', onclick: () => toggleSom(v) }, o.icon + ' ' + o.name)))),
+    step(5, 'Detalhes', `${P.bpm[0]}–${P.bpm[1]} BPM neste objetivo`,
+      h('div', { class: 'qgrid' },
+        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Batida'), h('select', { onchange: (e) => set('batida', e.target.value) }, Object.entries(R.BATIDAS).map(([v, t]) => h('option', { value: v, selected: q.batida === v }, t)))),
+        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Cantos'), h('select', { onchange: (e) => set('vozes', e.target.value) }, Object.entries(R.VOZES).map(([v, t]) => h('option', { value: v, selected: q.vozes === v }, t)))),
+        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Duração'), h('select', { onchange: (e) => set('minutos', +e.target.value) }, [5, 10, 15, 20, 30, 45, 60, 90, 120].map((m) => h('option', { value: m, selected: +q.minutos === m }, m < 60 ? m + ' min' : m / 60 + (m === 60 ? ' hora' : ' horas'))))),
+        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Afinação'), h('select', { onchange: (e) => set('afinacao', +e.target.value) }, [440, 432].map((f) => h('option', { value: f, selected: +q.afinacao === f }, f + ' Hz')))))),
+    ...warn.map((w) => h('p', { class: 'hint qwarn' }, 'ℹ️ ' + w)),
+    h('p', { class: 'hint' }, 'O que ficar em 🎲 é sorteado dentro das regras do objetivo, e o app evita repetir combinações que você já usou. As frequências são só estética, sem promessa de efeito terapêutico.'));
+}
+
 function openComposer() {
   document.querySelector('.modal.composer')?.remove();
   const tl = tlState();
@@ -990,13 +1056,23 @@ function openComposer() {
   const progWrap = h('div', { class: 'cprogwrap', hidden: true }, h('div', { class: 'cbar' }, bar), prog);
   const out = h('div', {}, composeLast ? composeResult(composeLast) : null);
   const ui = (msg, p) => { progWrap.hidden = false; prog.textContent = msg; if (p !== undefined) bar.style.width = Math.round(p * 100) + '%'; };
+  let mode = state.composeMode === 'texto' ? 'texto' : 'quiz';
+  const quizBox = h('div', { class: 'quiz' });
+  const textBox = h('div', {});
   const btn = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
     if (composing) { composing.abort(); return; }
-    const desc = ta.value.trim(); if (desc.length < 8) { toast('Descreva a composição que você quer.'); return; }
-    state.composeDesc = desc; save();
+    let desc = '', pre = null;
+    if (mode === 'quiz') {
+      const R = await import('./recipes.js');
+      pre = R.buildBrief(state.quiz, { seed: Date.now(), history: R.loadHistory() });
+      desc = R.describeAnswers(state.quiz, pre.brief);
+    } else {
+      desc = ta.value.trim(); if (desc.length < 8) { toast('Descreva a composição que você quer.'); return; }
+      state.composeDesc = desc; save();
+    }
     btn.textContent = 'Cancelar'; out.innerHTML = '';
     try {
-      const res = await runCompose(desc, useAi, ui);
+      const res = await runCompose(desc, useAi, ui, pre);
       ui('Pronto! Toque ▶ para ouvir.', 1);
       out.append(composeResult(res));
       listen.hidden = false;
@@ -1009,6 +1085,18 @@ function openComposer() {
     btn.textContent = '✨ Compor de novo';
   } }, composeLast ? '✨ Compor de novo' : '✨ Compor');
   const listen = h('button', { class: 'btn', type: 'button', hidden: !composeLast, onclick: () => { close(); tlStop(); playhead = 0; tlPlay(0); } }, '▶ Ouvir agora');
+  textBox.append(
+    h('p', { class: 'hint' }, 'Descreva a duração, o clima, os sons, os instrumentos, as frequências e os efeitos. O assistente monta a linha do tempo inteira: escolhe um tom para tudo, posiciona cada som em seções que vão mudando, cuida das entradas, saídas, volumes e efeitos. Depois você pode ajustar qualquer bloco.'),
+    ta,
+    h('div', { class: 'cexamples' }, h('span', { class: 'lbl' }, 'Exemplos:'), ...COMPOSE_EXAMPLES.map((x) => h('button', { class: 'chip small', type: 'button', onclick: () => { ta.value = x.v; state.composeDesc = x.v; save(); } }, x.t))));
+  const tabs = h('div', { class: 'ctabs', role: 'tablist' });
+  const setMode = (m) => {
+    mode = m; state.composeMode = m; save();
+    quizBox.hidden = m !== 'quiz'; textBox.hidden = m !== 'texto';
+    tabs.replaceChildren(...[['quiz', '📋 Questionário'], ['texto', '✍️ Texto livre']].map(([v, t]) => h('button', { class: 'ctab' + (v === m ? ' on' : ''), type: 'button', role: 'tab', 'aria-selected': v === m, onclick: () => setMode(v) }, t)));
+    if (m === 'quiz' && !quizBox.childElementCount) renderQuiz(quizBox);
+  };
+  setMode(mode);
   const close = () => { modal.remove(); document.removeEventListener('keydown', esc); renderEditor(); };
   const esc = (e) => { if (e.key === 'Escape' && !composing) { e.stopPropagation(); close(); } };
   document.addEventListener('keydown', esc);
@@ -1016,15 +1104,13 @@ function openComposer() {
     h('div', { class: 'modalbox' },
       h('div', { class: 'row' }, h('h3', {}, '✨ Compor com IA'), h('span', { class: 'grow' }),
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: () => { if (composing) composing.abort(); close(); } }, '✕')),
-      h('p', { class: 'hint' }, 'Descreva a duração, o clima, os sons, os instrumentos, as frequências e os efeitos. O assistente monta a linha do tempo inteira: escolhe um tom para tudo, posiciona cada som em seções que vão mudando, cuida das entradas, saídas, volumes e efeitos. Depois você pode ajustar qualquer bloco.'),
-      ta,
-      h('div', { class: 'cexamples' }, h('span', { class: 'lbl' }, 'Exemplos:'), ...COMPOSE_EXAMPLES.map((x) => h('button', { class: 'chip small', type: 'button', onclick: () => { ta.value = x.v; state.composeDesc = x.v; save(); } }, x.t))),
-      toggle('🤖 Usar a IA online para escolher sons e clima (sem internet, monta só pelo texto)', useAi, (v) => { useAi = v; state.composeAi = v; save(); }),
+      tabs, quizBox, textBox,
+      toggle('🤖 Usar a IA online (no questionário ela dá nome, título e descrição; no texto livre também escolhe sons e clima)', useAi, (v) => { useAi = v; state.composeAi = v; save(); }),
       tl.clips.length ? h('p', { class: 'hint' }, '⚠️ Isso substitui a linha do tempo atual. Dá para voltar com ↶ Desfazer.') : null,
       h('div', { class: 'row' }, btn, listen),
       progWrap, out));
   document.body.append(modal);
-  ta.focus();
+  if (mode === 'texto') ta.focus();
 }
 
 // ---------- projeto (tom, andamento) e próximo passo, logo abaixo da linha do tempo

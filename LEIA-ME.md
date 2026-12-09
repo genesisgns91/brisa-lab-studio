@@ -218,3 +218,11 @@ tools/build_samples.py                     script que preparou as gravações
 - Prévia maior no PC (coluna da direita mais estreita), botão **⛶ Tela grande** (Esc fecha), formato num seletor compacto e lista de Camadas recolhível no topo da coluna de ajustes (fechada por padrão no celular).
 - Corrigido: imagem de fundo podia ser desenhada antes de terminar de carregar.
 - v1.16.2: sabiá-laranjeira real (Wikimedia CC0); o antigo 'Sabiá' sintético toca a gravação. Rolinha ficou de fora (gravação disponível com ruído forte demais).
+
+## Versão 1.17 (questionário da música)
+- **✨ Compor com IA** agora abre no **📋 Questionário** (o texto livre continua na aba ✍️). Perguntas: para que é a música (13 objetivos: sono, relaxamento, estresse, meditação, mantra, yoga, spa, foco, estudo, leitura, criatividade, café/lounge, contemplação), estilo (10), cultura ou tema (13), sons de fundo (só gravações reais), batida, cantos, duração e afinação. Tudo pode ficar em 🎲 "a IA escolhe".
+- Cada objetivo tem regras próprias em `js/recipes.js`: faixa de BPM, densidade de notas, tamanho das seções, final, se aceita batida, instrumentos e sons a evitar. O que fica em 🎲 é sorteado dentro dessas regras, e as últimas 40 combinações usadas ficam guardadas no aparelho para não repetir.
+- **10 receitas prontas**: Sono profundo, Aconchego, Meditação tibetana, Meditação com mantra, Foco profundo, Estudo lo-fi, Jazz lounge, Natureza ambiente, Paisagem japonesa e Espaço cinematográfico.
+- O Compositor ganhou **batida e baixo** (kits do app, inclusive os reais) no BPM do objetivo, e a **história da música**: introdução sem batida, desenvolvimento, variação a cada seção, uma pausa mais leve perto de 60% (sem batida e com menos notas), retorno e encerramento suave.
+- Instrumentos que não existem no catálogo (shamisen, guzheng, erhu, oud, ney, kora, balafon, charango, gaita de foles…) usam o substituto mais próximo, e a tela avisa qual.
+- No questionário a IA online só dá nome, título e descrição do YouTube; os sons seguem as regras. Frequências são tratadas só como estética, sem promessa de efeito terapêutico.

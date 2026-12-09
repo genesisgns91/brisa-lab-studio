@@ -696,3 +696,7 @@ O script que fez a seleção e a conversão está em `tools/build_samples.py` (c
 
 </details>
 
+
+## Versão 1.6.1 — Sons do mundo (Wikimedia Commons)
+- `js/commons.js`: código próprio. Consulta a API pública do Wikimedia Commons e aceita **somente** arquivos cuja licença informada pelo Commons seja CC0 ou domínio público.
+- Os áudios baixados por essa busca ficam só no aparelho do usuário (não fazem parte do repositório). Cada um é registrado com autor, licença e link da página original em "Licenças do projeto". Antes de publicar, vale abrir o link e conferir a licença na página do arquivo.

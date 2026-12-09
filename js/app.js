@@ -1,4 +1,5 @@
 // Brisa Lab Studio — interface principal.
+import { WORLD_GROUPS, searchCommons, downloadCommons } from './commons.js';
 import { AudioEngine, applyGain, crossfadeInto } from './audio/engine.js';
 import { SOUNDS, controlsFor, defaultParams } from './audio/nature.js';
 import { STYLES, INSTRUMENTS, FX_PRESETS, PART_NAMES, KEYS, SR, SCALES, defaultMusic, loopSeconds } from './audio/music.js';
@@ -628,7 +629,7 @@ const rowH = () => (innerWidth >= 1000 ? 84 : 66);
 function libSeed(key) { if (!libSeeds.has(key)) libSeeds.set(key, Math.floor(Math.random() * 1e9)); return libSeeds.get(key); }
 
 function browserPanel(tl) {
-  const cats = [['amb', '🌿', 'Ambientes'], ['fx', '✨', 'Efeitos'], ['inst', '🎻', 'Instrumentos'], ['mus', '🎹', 'Músicas'], ['meus', '🎙️', 'Meus áudios'], ['ai', '🤖', 'Assistente']];
+  const cats = [['amb', '🌿', 'Ambientes'], ['fx', '✨', 'Efeitos'], ['inst', '🎻', 'Instrumentos'], ['mus', '🎹', 'Músicas'], ['mundo', '🌍', 'Sons do mundo'], ['meus', '🎙️', 'Meus áudios'], ['ai', '🤖', 'Assistente']];
   const list = h('div', { class: 'blist' });
   const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Buscar som, instrumento ou efeito…', value: ed.q, 'aria-label': 'Buscar',
     oninput: (e) => { ed.q = e.target.value; fillList(); } });
@@ -655,6 +656,8 @@ function browserPanel(tl) {
     } else if (ed.cat === 'mus') {
       list.append(h('p', { class: 'hint' }, 'Músicas completas (vários instrumentos juntos), compostas por código.'));
       for (const it of musItems()) list.append(libItem(it));
+    } else if (ed.cat === 'mundo') {
+      list.append(worldPanel());
     } else if (ed.cat === 'meus') {
       list.append(myAudioPanel());
     } else {
@@ -792,7 +795,76 @@ function libDraggable(row, it) {
 
 // ---------- meus áudios: gravar e importar (só obra própria ou CC0)
 let pendingAudio = null, rec = null;
-const LICENSES = { proprio: 'Obra própria (gravação/composição minha)', cc0: 'CC0 1.0 — domínio público' };
+const LICENSES = { proprio: 'Obra própria (gravação/composição minha)', cc0: 'CC0 1.0 — domínio público', pd: 'Domínio público' };
+const licShort = (l) => (l === 'cc0' ? 'CC0' : l === 'pd' ? 'domínio público' : 'obra sua');
+
+// ---------- Sons do mundo: gravações CC0 / domínio público do Wikimedia Commons
+const world = { q: '', results: null, busy: false, err: '', saved: {} };
+let worldAudio = null;
+function worldPanel() {
+  const wrap = h('div', { class: 'optpanel' });
+  const draw = () => {
+    wrap.replaceChildren();
+    const inp = h('input', { type: 'text', placeholder: 'Ex.: singing bowl, tabla, sitar…', value: world.q, 'aria-label': 'Buscar no Wikimedia Commons',
+      onkeydown: (e) => { if (e.key === 'Enter') go(inp.value); } });
+    wrap.append(h('b', {}, '🌍 Sons do mundo (domínio público)'),
+      h('p', { class: 'hint' }, 'Gravações reais do Wikimedia Commons. Só aparecem arquivos CC0 ou de domínio público: livres para monetizar, sem conta. Toque num instrumento, ouça com ▶ e salve com ＋. O autor e a licença ficam registrados.'),
+      h('div', { class: 'row' }, inp, h('button', { class: 'btn', type: 'button', onclick: () => go(inp.value) }, '🔎 Buscar')));
+    if (world.busy) wrap.append(h('p', { class: 'hint' }, '⏳ Procurando…'));
+    else if (world.err) wrap.append(h('p', { class: 'hint' }, '⚠️ ' + world.err));
+    else if (world.results) {
+      wrap.append(h('small', { class: 'wgroup' }, `Resultados para "${world.q}" (${world.results.length})`));
+      if (!world.results.length) wrap.append(h('p', { class: 'hint' }, 'Nenhuma gravação livre (CC0/domínio público) encontrada para esse termo. Tente outro nome, em inglês.'));
+      const list = h('div', { class: 'opts' });
+      for (const it of world.results) list.append(worldRow(it, draw));
+      wrap.append(list);
+    }
+    for (const g of WORLD_GROUPS) {
+      wrap.append(h('small', { class: 'wgroup' }, g.name),
+        chips(g.items.map(([t, q]) => ({ v: q, t })), world.q, (v) => go(v), 'small'));
+    }
+  };
+  const go = async (q) => {
+    q = (q || '').trim(); if (!q) return;
+    world.q = q; world.busy = true; world.err = ''; draw();
+    try { world.results = await searchCommons(q); }
+    catch (e) { world.results = null; world.err = navigator.onLine ? 'Não consegui falar com o Wikimedia Commons (' + e.message + ').' : 'Sem internet agora. A busca precisa de conexão; depois de salvos, os sons funcionam offline.'; }
+    world.busy = false; draw();
+  };
+  draw();
+  return wrap;
+}
+function worldRow(it, redraw) {
+  const savedId = world.saved[it.title];
+  if (savedId) {
+    return libItem({ key: 'aud:' + savedId, icon: '🌍', name: it.name, sub: `salvo · ${it.licName} · arraste para a linha do tempo`,
+      make: (t, s) => newAudioClip({ name: it.name, duration: world.savedDur?.[it.title] || 10 }, savedId, t, s) });
+  }
+  const mb = it.size ? (it.size / 1048576).toFixed(1) + ' MB' : '';
+  const play = h('button', { class: 'icon-btn lbtn', type: 'button', title: 'Ouvir', 'aria-label': 'Ouvir ' + it.name, onclick: () => {
+    if (worldAudio && worldAudio.dataset.t === it.title && !worldAudio.paused) { worldAudio.pause(); play.textContent = '▶'; return; }
+    if (worldAudio) worldAudio.pause();
+    worldAudio = new Audio(it.mp3 || it.url); worldAudio.dataset.t = it.title;
+    worldAudio.onended = () => { play.textContent = '▶'; };
+    worldAudio.play().then(() => { play.textContent = '■'; }).catch((e) => toast('Não consegui tocar: ' + e.message));
+  } }, '▶');
+  const add = h('button', { class: 'icon-btn lbtn', type: 'button', title: 'Salvar nos meus áudios', 'aria-label': 'Salvar ' + it.name, onclick: async () => {
+    if (it.size > 60 * 1048576) { toast('Arquivo grande demais (máx. 60 MB).'); return; }
+    add.disabled = true; add.textContent = '⏳';
+    try {
+      const { blob, duration, type } = await downloadCommons(it);
+      if (duration > 1800) throw new Error('áudio com mais de 30 minutos');
+      const id = 'w' + Date.now();
+      await db.set('audio', id, { name: it.name.slice(0, 60), type, blob, duration, license: it.license, source: it.page, author: it.author, added: Date.now(), commons: it.title });
+      world.saved[it.title] = id; (world.savedDur ||= {})[it.title] = duration;
+      toast('Salvo com a licença registrada (' + it.licName + ').'); redraw();
+    } catch (e) { add.disabled = false; add.textContent = '＋'; toast('Não deu para salvar: ' + e.message, 6000); }
+  } }, '＋');
+  return h('div', { class: 'litem' },
+    h('span', { class: 'licon', 'aria-hidden': 'true' }, it.license === 'cc0' ? '🆓' : '📜'),
+    h('span', { class: 'ltxt' }, h('b', {}, it.name), h('small', {}, `${it.licName} · ${it.author}${mb ? ' · ' + mb : ''}`)),
+    play, add);
+}
 
 async function audioDuration(blob) {
   const ctx = new OfflineAudioContext(1, 1, 48000);
@@ -866,7 +938,7 @@ function myAudioPanel() {
     pendingAudio ? licenseForm() : null, list);
   db.all('audio').then((items) => {
     for (const [id, it] of items.sort((a, b) => b[1].added - a[1].added)) {
-      list.append(libItem({ key: 'aud:' + id, icon: it.license === 'cc0' ? '🌐' : '🎙️', name: it.name, sub: `${fmtTime(it.duration)} · ${it.license === 'cc0' ? 'CC0' : 'obra sua'}`,
+      list.append(libItem({ key: 'aud:' + id, icon: it.license === 'proprio' ? '🎙️' : '🌐', name: it.name, sub: `${fmtTime(it.duration)} · ${licShort(it.license)}${it.commons ? ' · Wikimedia' : ''}`,
         make: (t, s) => newAudioClip(it, id, t, s),
         onDelete: async () => {
           if (tlState().clips.some((c) => c.ref === id)) { toast('Este áudio está na linha do tempo. Apague os blocos primeiro.'); return; }

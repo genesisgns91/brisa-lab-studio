@@ -135,3 +135,8 @@ tools/build_samples.py                     script que preparou as gravações
 - Novo tema **Tibetano / budista**: tigela do Himalaia, tigela de cristal, dungchen, gyaling, canto grave e damaru.
 - Indiano: sarangi, sarod, rudra veena, kirtan (manjira + tabla) e mridangam. Indígena/andino: quena, siku/antara, flauta de bambu e tambores cerimoniais. Meditação: steel tongue drum, hang drum, caixinha de música, monocórdio e harpa drone.
 - Efeitos novos: tigela cantando (friccionada), drilbu, damaru, dungchen e pau de chuva.
+
+## Novidades da versão 1.6.1 (Sons do mundo)
+
+- Nova aba **🌍 Sons do mundo** no Editor: busca gravações reais no **Wikimedia Commons** direto do navegador, sem conta e sem download manual. Há atalhos para tigela tibetana, tingsha, damaru, dungchen, tabla, sitar, harmônio, santoor, sarangi, mridangam, flauta nativa, quena, siku, didgeridoo, handpan, steel tongue drum, sinos de vento, pau de chuva, ocean drum e outros.
+- Só aparecem arquivos **CC0** ou de **domínio público**. Ao salvar (＋), o app grava junto o autor, a licença e o link da página do arquivo, e tudo entra em "Licenças do projeto" (aba Exportar). Depois de salvo, o som funciona offline e pode ser arrastado para a linha do tempo.

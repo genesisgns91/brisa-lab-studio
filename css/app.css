@@ -348,9 +348,10 @@ kbd { background: rgba(255, 255, 255, 0.1); border: 1px solid var(--line); borde
 .preset.niche { width: 170px; }
 .nicon { font-size: 22px; }
 .btn.rec { background: #e0476b; color: #fff; }
-.btabs { grid-template-columns: repeat(6, 1fr); }
-@media (max-width: 999px) { .btabs { grid-template-columns: repeat(3, 1fr); } }
+.btabs { grid-template-columns: repeat(4, 1fr); }
+@media (max-width: 999px) { .btabs { grid-template-columns: repeat(4, 1fr); } }
 @media (min-width: 1000px) { .busy { margin-right: 600px; } }
 .autolane .thead { pointer-events: none; opacity: 0.85; }
 .autolane .thead button { pointer-events: auto; }
 .ctl input[type=text] { grid-column: 1 / -1; }
+.wgroup { display: block; margin: 8px 0 2px; color: var(--mut); font-size: 12px; text-transform: uppercase; letter-spacing: .04em; }

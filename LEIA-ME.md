@@ -211,3 +211,9 @@ tools/build_samples.py                     script que preparou as gravações
 - Modelos prontos: no Compositor, exemplos 🕉️ Mantra hindu, 📿 Canto budista, ✨ Gnóstico, 🥁 Xamânico e ⛩️ Templo zen; no Mixer, presets da etiqueta "Mantras"; e 4 modelos por nicho com textos de publicação.
 - Compositor: a ordem em que você cita os sons define a camada principal; cantos, sinos, órgão e gongo entram e saem (não ficam como fundo contínuo).
 - Fontes de som: só CC0 ou domínio público (decisão de 09/12/2026; Free Music Archive e ccMixter ficam de fora por serem quase todos CC BY/NC).
+
+## Versão 1.16 (editor de vídeo: editar mídia e movimento)
+- Nova categoria **✂️ Editar mídia**: zoom/recorte, mover na horizontal e vertical, girar 90°, espelhar, virar, brilho, contraste, saturação, matiz, desfoque e escurecer — só na imagem/vídeo do fundo. Para vídeo e GIF: **loop normal ou ida e volta**, velocidade (0,25× a 2×) e corte (começar/terminar em). A prévia de vídeo editado usa quadros pequenos gerados com o Mediabunny (até ~360 quadros); a exportação lê os quadros reais na ordem pedida.
+- Nova categoria **🎥 Movimento**: parado, zoom in, zoom out, zoom vai e volta, mover →/←, subir/descer, vai e volta, flutuar em círculo, balançar, respirar, tremer e terremoto, com intensidade e velocidade. O movimento repete um número inteiro de vezes por loop; os de um sentido só fazem uma emenda suave no fim do ciclo. "Câmera na mão", Ken Burns, pulso e vibração com os graves continuam e somam.
+- Prévia maior no PC (coluna da direita mais estreita), botão **⛶ Tela grande** (Esc fecha), formato num seletor compacto e lista de Camadas recolhível no topo da coluna de ajustes (fechada por padrão no celular).
+- Corrigido: imagem de fundo podia ser desenhada antes de terminar de carregar.

@@ -45,7 +45,61 @@ export const COMMON_CONTROLS = [
 export const BG_DEFAULTS = {
   fit: 'cover', zoom: 0.3, pulse: 0.2, shake: 0, darken: 0.15, blur: 0, tint: '#1a2a4a', tintAmt: 0,
   vignette: 0.4, grain: 0.15, gradA: '#141b2d', gradB: '#3b2f5c',
+  // v1.16: edição da mídia (enquadramento, cor, vídeo) e movimento animado
+  posX: 0, posY: 0, scale: 1, rot: 0, flipH: false, flipV: false,
+  bright: 1, contrast: 1, sat: 1, hue: 0,
+  vloop: 'normal', vspeed: 1, vstart: 0, vend: 0,
+  motion: 'nenhum', mAmt: 0.5, mSpeed: 1, hand: 0,
 };
+/** Valores da edição da mídia que voltam ao padrão com "Restaurar". */
+export const MEDIA_EDIT_KEYS = ['posX', 'posY', 'scale', 'rot', 'flipH', 'flipV', 'bright', 'contrast', 'sat', 'hue', 'vloop', 'vspeed', 'vstart', 'vend', 'motion', 'mAmt', 'mSpeed', 'hand'];
+
+/** Movimentos animados do fundo. oneWay: vai num sentido só (a volta é uma emenda suave). */
+export const MOTIONS = {
+  nenhum: { name: 'Parado', icon: '⏸️' },
+  zoomIn: { name: 'Zoom in', icon: '🔍', oneWay: true },
+  zoomOut: { name: 'Zoom out', icon: '🔎', oneWay: true },
+  zoomVV: { name: 'Zoom vai e volta', icon: '🔭' },
+  panLR: { name: 'Mover →', icon: '➡️', oneWay: true },
+  panRL: { name: 'Mover ←', icon: '⬅️', oneWay: true },
+  panUp: { name: 'Subir ↑', icon: '⬆️', oneWay: true },
+  panDown: { name: 'Descer ↓', icon: '⬇️', oneWay: true },
+  panVV: { name: 'Vai e volta ↔', icon: '↔️' },
+  deriva: { name: 'Flutuar em círculo', icon: '🌀' },
+  balanco: { name: 'Balançar', icon: '🎐' },
+  respirar: { name: 'Respirar (pulsar)', icon: '🫁' },
+  tremer: { name: 'Tremer', icon: '📳' },
+  terremoto: { name: 'Terremoto', icon: '💥' },
+};
+
+/** Posição da câmera do fundo no instante t (z = zoom, x/y em fração da tela, r = giro). */
+function motionAt(type, A, p, q, L, sp) {
+  const c = (x) => 0.5 - 0.5 * Math.cos(TAU * x);
+  if (MOTIONS[type]?.oneWay) p = 0.1 + 0.8 * p; // margem para a emenda do loop
+  const nz = (f1, f2, ph) => Math.sin(TAU * f1 * q + ph) * 0.6 + Math.sin(TAU * f2 * q + ph * 2.3) * 0.4;
+  switch (type) {
+    case 'zoomIn': return { z: 1 + A * 0.3 * p, x: 0, y: 0, r: 0 };
+    case 'zoomOut': return { z: 1 + A * 0.3 * (1 - p), x: 0, y: 0, r: 0 };
+    case 'zoomVV': return { z: 1 + A * 0.3 * c(p), x: 0, y: 0, r: 0 };
+    case 'panLR': return { z: 1 + A * 0.3, x: (0.5 - p) * A * 0.22, y: 0, r: 0 };
+    case 'panRL': return { z: 1 + A * 0.3, x: (p - 0.5) * A * 0.22, y: 0, r: 0 };
+    case 'panUp': return { z: 1 + A * 0.3, x: 0, y: (p - 0.5) * A * 0.22, r: 0 };
+    case 'panDown': return { z: 1 + A * 0.3, x: 0, y: (0.5 - p) * A * 0.22, r: 0 };
+    case 'panVV': return { z: 1 + A * 0.25, x: Math.sin(TAU * p) * A * 0.11, y: 0, r: 0 };
+    case 'deriva': return { z: 1 + A * 0.16, x: Math.cos(TAU * p) * A * 0.06, y: Math.sin(TAU * p) * A * 0.06, r: 0 };
+    case 'balanco': return { z: 1 + A * 0.12, x: 0, y: 0, r: Math.sin(TAU * p) * A * 0.06 };
+    case 'respirar': return { z: 1 + A * 0.1 * c(p), x: 0, y: 0, r: 0 };
+    case 'tremer': {
+      const f1 = Math.max(1, Math.round(L * 1.7 * sp)), f2 = Math.max(1, Math.round(L * 3.1 * sp));
+      return { z: 1 + A * 0.05, x: A * 0.012 * nz(f1, f2, 0), y: A * 0.012 * nz(f2, f1 * 2, 1.7), r: A * 0.004 * nz(f1, f2, 3.1) };
+    }
+    case 'terremoto': {
+      const f1 = Math.max(1, Math.round(L * 7 * sp)), f2 = Math.max(1, Math.round(L * 11 * sp));
+      return { z: 1 + A * 0.12, x: A * 0.04 * nz(f1, f2, 0), y: A * 0.04 * nz(f2, f1, 1.1), r: A * 0.012 * nz(f2, f1, 2.2) };
+    }
+    default: return { z: 1, x: 0, y: 0, r: 0 };
+  }
+}
 
 export function newLayer(type) {
   return { id: Math.random().toString(36).slice(2, 9), type, ...JSON.parse(JSON.stringify(LAYER_TYPES[type].def)) };
@@ -84,12 +138,34 @@ function supportsFilter(ctx) {
 }
 
 function drawImageFit(ctx, img, W, H, mode) {
+  if (!img) return;
   const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height;
   if (!iw || !ih) return;
   if (mode === 'fill') { ctx.drawImage(img, 0, 0, W, H); return; }
   const s = mode === 'contain' ? Math.min(W / iw, H / ih) : Math.max(W / iw, H / ih);
   const w = iw * s, h = ih * s;
   ctx.drawImage(img, (W - w) / 2, (H - h) / 2, w, h);
+}
+
+/** Desenha a mídia do fundo com enquadramento, posição, escala, giro e espelho. */
+function drawMedia(ctx, img, W, H, mode, bg) {
+  if (!img) return;
+  const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height;
+  if (!iw || !ih) return;
+  const rot = ((bg.rot || 0) % 360 + 360) % 360, side = rot === 90 || rot === 270;
+  const bw = side ? H : W, bh = side ? W : H;
+  let sw, sh;
+  if (mode === 'fill') { sw = bw; sh = bh; } else {
+    const k = mode === 'contain' ? Math.min(bw / iw, bh / ih) : Math.max(bw / iw, bh / ih);
+    sw = iw * k; sh = ih * k;
+  }
+  const sc = bg.scale || 1;
+  ctx.save();
+  ctx.translate(W / 2 + (bg.posX || 0) * W * 0.5, H / 2 + (bg.posY || 0) * H * 0.5);
+  if (rot) ctx.rotate(rot * Math.PI / 180);
+  ctx.scale((bg.flipH ? -1 : 1) * sc, (bg.flipV ? -1 : 1) * sc);
+  ctx.drawImage(img, -sw / 2, -sh / 2, sw, sh);
+  ctx.restore();
 }
 
 function drawBackground(ctx, W, H, t, L, fd, bg, bgLayers, frameIdx) {
@@ -106,22 +182,38 @@ function drawBackground(ctx, W, H, t, L, fd, bg, bgLayers, frameIdx) {
     const sx = bg.zoom * 0.015 * W * Math.sin(ph) + bg.shake * 0.006 * W * fd.bass * Math.sin(TAU * qShake * t);
     const sy = bg.zoom * 0.01 * H * Math.sin(2 * ph) + bg.shake * 0.006 * H * fd.bass * Math.cos(TAU * qShake * 1.3 * t);
     const canF = supportsFilter(ctx);
+    const colorF = (bg.bright ?? 1) !== 1 || (bg.contrast ?? 1) !== 1 || (bg.sat ?? 1) !== 1 || (bg.hue || 0) !== 0
+      ? `brightness(${bg.bright ?? 1}) contrast(${bg.contrast ?? 1}) saturate(${bg.sat ?? 1}) hue-rotate(${bg.hue || 0}deg)` : '';
     if (bg.fit === 'contain-blur') {
       ctx.save();
-      if (canF) ctx.filter = `blur(${Math.round(40 * S)}px) brightness(0.6)`;
+      if (canF) ctx.filter = `blur(${Math.round(40 * S)}px) brightness(0.6) ${colorF}`;
       for (const l of bgLayers) { ctx.globalAlpha = l.a; drawImageFit(ctx, l.img, W, H, 'cover'); }
       ctx.restore();
       if (!canF) { ctx.fillStyle = 'rgba(0,0,0,0.5)'; ctx.fillRect(0, 0, W, H); }
     }
-    ctx.save();
-    ctx.translate(W / 2 + sx, H / 2 + sy); ctx.scale(zoom, zoom); ctx.translate(-W / 2, -H / 2);
-    if (bg.blur > 0 && canF) ctx.filter = `blur(${(bg.blur * 20 * S).toFixed(1)}px)`;
-    for (const l of bgLayers) {
-      ctx.globalAlpha = l.a;
-      const mode = l.fit === 'fill' ? (bg.fit === 'cover' ? 'fill' : 'contain') : bg.fit === 'contain-blur' ? 'contain' : bg.fit;
-      drawImageFit(ctx, l.img, W, H, mode);
-    }
-    ctx.restore();
+    // movimento animado: ciclos inteiros por loop (fecha o loop sem pulo)
+    const mt = bg.motion && bg.motion !== 'nenhum' ? bg.motion : null;
+    const A = bg.mAmt ?? 0.5, msp = bg.mSpeed ?? 1;
+    const cyc = Math.max(1, Math.round((L * msp) / 20));
+    const q = ((t / L) % 1 + 1) % 1, p = (q * cyc) % 1;
+    const hand = bg.hand || 0;
+    const handM = hand ? motionAt('tremer', hand, 0, q, L, 0.6) : null;
+    const mode = bg.fit === 'contain-blur' ? 'contain' : bg.fit;
+    const pass = (m, alphaMul) => {
+      ctx.save();
+      ctx.translate(W / 2 + sx + (m.x + (handM?.x || 0)) * W, H / 2 + sy + (m.y + (handM?.y || 0)) * H);
+      if (m.r || handM?.r) ctx.rotate(m.r + (handM?.r || 0));
+      const z = zoom * m.z * (handM ? handM.z : 1);
+      ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
+      const f = [bg.blur > 0 ? `blur(${(bg.blur * 20 * S).toFixed(1)}px)` : '', colorF].filter(Boolean).join(' ');
+      if (f && canF) ctx.filter = f;
+      for (const l of bgLayers) { ctx.globalAlpha = l.a * alphaMul; drawMedia(ctx, l.img, W, H, mode, bg); }
+      ctx.restore();
+    };
+    const m0 = mt ? motionAt(mt, A, p, q, L, msp) : { z: 1, x: 0, y: 0, r: 0 };
+    pass(m0, 1);
+    // nos movimentos de um sentido só, o fim do ciclo se funde com o começo do próximo
+    if (mt && MOTIONS[mt]?.oneWay && p > 0.85) pass(motionAt(mt, A, p - 1, q, L, msp), Math.sin(((p - 0.85) / 0.15) * Math.PI / 2) ** 2);
   }
   if (bg.darken > 0) { ctx.fillStyle = `rgba(0,0,0,${bg.darken * 0.75})`; ctx.fillRect(0, 0, W, H); }
   if (bg.tintAmt > 0) { ctx.fillStyle = rgba(bg.tint, bg.tintAmt * 0.45); ctx.fillRect(0, 0, W, H); }

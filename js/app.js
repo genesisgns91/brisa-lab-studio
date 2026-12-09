@@ -6,7 +6,7 @@ const VSOUNDS = visibleSounds();
 import { STYLES, INSTRUMENTS, FX_PRESETS, PART_NAMES, KEYS, SR, SCALES, defaultMusic, loopSeconds } from './audio/music.js';
 import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
-import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, newLayer, drawScene } from './video/visuals.js';
+import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene } from './video/visuals.js';
 import { VFX_TYPES, VFX_GROUPS, newVfx, applyVfx } from './video/vfx.js';
 import { Background } from './video/background.js';
 import { FORMATS } from './video/formats.js';
@@ -22,6 +22,7 @@ import { availableTypes, variantsFor } from './audio/inst-types.js';
 const $ = (s, el = document) => el.querySelector(s);
 const engine = new AudioEngine();
 const background = new Background();
+Object.defineProperty(background, 'opts', { get: () => state?.scene?.bg });
 let state;
 let previewAn = null;
 
@@ -323,7 +324,7 @@ function renderMusic() {
 // ------------------------------------------------------------------ VÍDEO (editor estilo app de vídeo)
 let previewCanvas, previewCtx, previewStart = performance.now();
 const vid = { cat: 'modelos', fxGroup: 'Luz', sel: null };
-const VCATS = [['modelos', '🧩', 'Modelos'], ['fundo', '🖼️', 'Fundo'], ['filtros', '🎨', 'Filtros'], ['efeitos', '✨', 'Efeitos'],
+const VCATS = [['modelos', '🧩', 'Modelos'], ['fundo', '🖼️', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['filtros', '🎨', 'Filtros'], ['efeitos', '✨', 'Efeitos'],
   ['reativos', '〰️', 'Visualizador'], ['texto', '🔤', 'Texto'], ['ajustes', '🎚️', 'Ajustes'], ['audio', '🎵', 'Áudio']];
 const LAYER_ICONS = { barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌧️', texto: '🔤' };
 const TEXT_STYLES = [
@@ -375,16 +376,25 @@ function renderVideo() {
       h('span', { id: 'vidTime', class: 'tltime' }, '0:00 / ' + fmtTime(previewLen())),
       h('button', { type: 'button', class: 'chip small srcchip', title: 'Trocar o som do vídeo', onclick: () => { vid.cat = 'audio'; renderVideo(); } }, src === 'timeline' ? '🎚️ Som do Editor' : '🌿 Som do Mixer'),
       h('span', { class: 'grow' }),
-      chips(Object.keys(FORMATS).map((v) => ({ v, t: v })), state.aspect, (v) => { state.aspect = v; save(); setPreviewAspect(); renderVideo(); }, 'small')));
+      h('select', { class: 'fmtsel', 'aria-label': 'Formato do vídeo', title: 'Formato do vídeo', onchange: (e) => { state.aspect = e.target.value; save(); setPreviewAspect(); renderVideo(); } },
+        Object.keys(FORMATS).map((v) => h('option', { value: v, selected: v === (state.aspect || '16:9') }, { '16:9': '▭ 16:9', '9:16': '▯ 9:16', '1:1': '◻ 1:1' }[v] || v))),
+      h('button', { type: 'button', class: 'chip small bigbtn', title: vid.big ? 'Voltar (Esc)' : 'Ver a prévia em tela grande', 'aria-label': vid.big ? 'Sair da tela grande' : 'Tela grande', onclick: () => setBig(!vid.big) }, vid.big ? '✕ Fechar' : '⛶ Tela grande')));
+  if (vid.big) stage.classList.add('vbig');
   const panel = h('div', { class: 'vpanel' });
   const it = selItem();
   if (it) panel.append(propsCard(it));
   panel.append(catPanel());
   const cats = h('div', { class: 'vcats', role: 'tablist' }, VCATS.map(([v, ic, t]) => h('button', { type: 'button', role: 'tab', class: 'vcat' + (vid.cat === v ? ' on' : ''), 'aria-selected': String(vid.cat === v),
     onclick: () => { vid.cat = v; renderVideo(); } }, h('span', {}, ic), h('small', {}, t))));
-  root.append(h('div', { class: 'vleft' }, stage, layersCard()), h('div', { class: 'vright' }, cats, panel));
+  root.append(h('div', { class: 'vleft' }, stage), h('div', { class: 'vright' }, layersCard(), cats, panel));
   updateVidPlay();
 }
+function setBig(on) {
+  vid.big = on;
+  document.body.classList.toggle('vbig-open', on);
+  renderVideo();
+}
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vid.big && !document.querySelector('.modal')) { e.stopPropagation(); setBig(false); } });
 
 // ---------- lista de camadas (de cima para baixo, como no vídeo final)
 function layersCard() {
@@ -406,7 +416,12 @@ function layersCard() {
   for (let i = sc.layers.length - 1; i >= 0; i--) { const o = sc.layers[i]; rows.push(row('layer', o, LAYER_ICONS[o.type] || '◆', o.type === 'texto' ? '“' + (o.text || '').slice(0, 22) + '”' : LAYER_TYPES[o.type].name, i, sc.layers)); }
   rows.push(h('div', { class: 'vrow bgrow' + (vid.sel?.k === 'bg' ? ' sel' : ''), onclick: () => { vid.sel = { k: 'bg', id: 'bg' }; vid.cat = 'fundo'; renderVideo(); } },
     h('span', { class: 'vricon' }, '🖼️'), h('span', { class: 'vrname' }, 'Fundo · ' + (background.kind !== 'none' ? background.name : 'degradê animado'))));
-  return h('section', { class: 'card vlayers' }, h('div', { class: 'row' }, h('h3', {}, 'Camadas'), h('span', { class: 'grow' }), h('small', { class: 'hint' }, 'Toque numa camada para ajustar')), rows);
+  const n = sc.fx.length + sc.layers.length;
+  if (vid.layersOpen === undefined) vid.layersOpen = innerWidth >= 1000;
+  return h('section', { class: 'card vlayers' + (vid.layersOpen ? '' : ' closed') },
+    h('button', { type: 'button', class: 'vlhead', 'aria-expanded': String(vid.layersOpen), onclick: () => { vid.layersOpen = !vid.layersOpen; renderVideo(); } },
+      h('h3', {}, `Camadas (${n + 1})`), h('span', { class: 'grow' }), h('small', { class: 'hint' }, vid.layersOpen ? 'Toque numa camada para ajustar' : 'Toque para ver e ajustar'), h('span', { class: 'chev' }, vid.layersOpen ? '▴' : '▾')),
+    vid.layersOpen ? rows : null);
 }
 const filterName = (p) => VFX_TYPES.filtro.controls[1].options.find((x) => x.v === p)?.t || p;
 
@@ -484,6 +499,8 @@ function catPanel() {
       } }, h('span', {}, THEME_ICONS[v] || '🎬'), h('small', {}, themeName(v))))));
   }
   if (c === 'fundo') return bgCard();
+  if (c === 'editar') return mediaEditCard();
+  if (c === 'movimento') return motionCard();
   if (c === 'filtros') return filtersCard();
   if (c === 'efeitos') {
     const groups = VFX_GROUPS.filter((g) => g !== 'Cor');
@@ -606,17 +623,90 @@ function bgCard() {
     h('p', { class: 'hint' }, 'Use só imagens/clipes seus ou de licença livre (CC0). GIFs e clipes são ajustados para fechar o loop.'),
     select('Enquadramento', [{ v: 'cover', t: 'Preencher' }, { v: 'contain', t: 'Caber inteiro' }, { v: 'contain-blur', t: 'Caber + fundo desfocado' }], bg.fit, (v) => { bg.fit = v; vchanged(); }),
     !bg.mediaId ? h('div', { class: 'row' }, color('Cor A', bg.gradA, (v) => { bg.gradA = v; vchanged(); }), color('Cor B', bg.gradB, (v) => { bg.gradB = v; vchanged(); })) : null,
-    h('span', { class: 'wgroup' }, 'Movimento'),
-    h('div', { class: 'grid2' },
-      slider('Zoom lento (Ken Burns)', bg.zoom, 0, 1, 0.01, (v) => { bg.zoom = v; vchanged(); }),
-      slider('Pulso com os graves', bg.pulse, 0, 1, 0.01, (v) => { bg.pulse = v; vchanged(); }),
-      slider('Vibração com os graves', bg.shake, 0, 1, 0.01, (v) => { bg.shake = v; vchanged(); })),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', onclick: () => { vid.cat = 'editar'; renderVideo(); } }, '✂️ Editar a mídia'),
+      h('button', { class: 'btn', type: 'button', onclick: () => { vid.cat = 'movimento'; renderVideo(); } }, '🎥 Movimento')),
     h('span', { class: 'wgroup' }, 'Aparência'),
     h('div', { class: 'grid2' },
       slider('Escurecer', bg.darken, 0, 1, 0.01, (v) => { bg.darken = v; vchanged(); }),
       slider('Desfoque', bg.blur, 0, 1, 0.01, (v) => { bg.blur = v; vchanged(); }),
       slider('Intensidade do tom', bg.tintAmt, 0, 1, 0.01, (v) => { bg.tintAmt = v; vchanged(); }),
       color('Tom de cor', bg.tint, (v) => { bg.tint = v; vchanged(); })));
+}
+
+// ---------- editar a mídia enviada (enquadramento, cor, vídeo)
+function bgFill(bg) { for (const k of MEDIA_EDIT_KEYS) if (bg[k] === undefined) bg[k] = BG_DEFAULTS[k]; return bg; }
+const startFmt = (v) => (v <= 0 ? 'início' : v.toFixed(1).replace('.', ',') + ' s');
+const pct = (v) => Math.round(v * 100) + '%';
+const signPct = (v) => (v > 0 ? '+' : '') + Math.round(v * 100) + '%';
+function mediaEditCard() {
+  const bg = bgFill(state.scene.bg);
+  const ch = () => vchanged();
+  const kind = background.kind;
+  if (kind === 'none') {
+    return card('Editar a mídia', h('p', { class: 'hint' }, 'Primeiro escolha uma imagem, GIF ou vídeo seu em Fundo. Depois volte aqui para enquadrar, girar, ajustar a cor e o loop.'),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => { vid.cat = 'fundo'; renderVideo(); } }, '🖼️ Escolher mídia'));
+  }
+  const D = background.D || 0;
+  const vidSec = kind === 'video' || kind === 'gif' ? [
+    h('span', { class: 'wgroup' }, kind === 'video' ? 'Vídeo' : 'GIF'),
+    h('div', { class: 'srcgrid' },
+      h('button', { type: 'button', class: 'srcopt' + (bg.vloop !== 'pingpong' ? ' on' : ''), onclick: () => { bg.vloop = 'normal'; ch(); renderVideo(); } }, h('b', {}, '🔁 Loop normal'), h('small', {}, 'Volta ao começo com uma emenda suave')),
+      h('button', { type: 'button', class: 'srcopt' + (bg.vloop === 'pingpong' ? ' on' : ''), onclick: () => { bg.vloop = 'pingpong'; ch(); renderVideo(); } }, h('b', {}, '🔂 Ida e volta'), h('small', {}, 'Toca para frente e depois de trás para frente, sem corte'))),
+    h('div', { class: 'grid2' },
+      slider('Velocidade', bg.vspeed, 0.25, 2, 0.05, (v) => { bg.vspeed = v; ch(); }, (v) => v.toFixed(2).replace('.', ',') + '×'),
+      slider('Começar em', Math.min(bg.vstart, D), 0, Math.max(0.1, D - 0.3), 0.1, (v) => { bg.vstart = v; ch(); }, startFmt),
+      slider('Terminar em', bg.vend > 0 ? Math.min(bg.vend, D) : D, 0.3, Math.max(0.4, D), 0.1, (v) => { bg.vend = v >= D - 0.05 ? 0 : v; ch(); }, (v) => (v >= D - 0.05 ? 'fim' : v.toFixed(1).replace('.', ',') + ' s'))),
+    h('p', { class: 'hint' }, `Duração original: ${D.toFixed(1).replace('.', ',')} s. ${background.building ? 'Preparando a prévia…' : 'O loop sempre fecha certinho com o áudio.'}`),
+  ] : [];
+  return card('Editar a mídia',
+    h('p', { class: 'hint' }, background.name),
+    h('span', { class: 'wgroup' }, 'Enquadramento'),
+    select('Encaixe na tela', [{ v: 'cover', t: 'Preencher' }, { v: 'contain', t: 'Caber inteiro' }, { v: 'contain-blur', t: 'Caber + fundo desfocado' }], bg.fit, (v) => { bg.fit = v; ch(); }),
+    h('div', { class: 'grid2' },
+      slider('Zoom / recorte', bg.scale, 0.5, 3, 0.01, (v) => { bg.scale = v; ch(); }, pct),
+      slider('Mover na horizontal', bg.posX, -1, 1, 0.01, (v) => { bg.posX = v; ch(); }, signPct),
+      slider('Mover na vertical', bg.posY, -1, 1, 0.01, (v) => { bg.posY = v; ch(); }, signPct)),
+    h('div', { class: 'row wrap' },
+      h('span', { class: 'lbl' }, 'Girar'),
+      chips([0, 90, 180, 270].map((v) => ({ v, t: v + '°' })), bg.rot, (v) => { bg.rot = v; ch(); renderVideo(); }, 'small'),
+      toggle('Espelhar ↔', bg.flipH, (v) => { bg.flipH = v; ch(); }),
+      toggle('Virar ↕', bg.flipV, (v) => { bg.flipV = v; ch(); })),
+    h('span', { class: 'wgroup' }, 'Cor da mídia'),
+    h('div', { class: 'grid2' },
+      slider('Brilho', bg.bright, 0.3, 1.8, 0.01, (v) => { bg.bright = v; ch(); }, pct),
+      slider('Contraste', bg.contrast, 0.3, 1.8, 0.01, (v) => { bg.contrast = v; ch(); }, pct),
+      slider('Saturação', bg.sat, 0, 2, 0.01, (v) => { bg.sat = v; ch(); }, pct),
+      slider('Matiz', bg.hue, -180, 180, 1, (v) => { bg.hue = v; ch(); }, (v) => Math.round(v) + '°'),
+      slider('Desfoque', bg.blur, 0, 1, 0.01, (v) => { bg.blur = v; ch(); }),
+      slider('Escurecer', bg.darken, 0, 1, 0.01, (v) => { bg.darken = v; ch(); })),
+    ...vidSec,
+    h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => {
+      for (const k of ['posX', 'posY', 'scale', 'rot', 'flipH', 'flipV', 'bright', 'contrast', 'sat', 'hue', 'vloop', 'vspeed', 'vstart', 'vend']) bg[k] = BG_DEFAULTS[k];
+      ch(); renderVideo();
+    } }, '↺ Desfazer edição da mídia')));
+}
+
+// ---------- movimento animado do fundo (zoom, mover, tremer...)
+function motionCard() {
+  const bg = bgFill(state.scene.bg);
+  const ch = () => vchanged();
+  const L = previewLen() || 60, cyc = Math.max(1, Math.round((L * (bg.mSpeed ?? 1)) / 20));
+  return card('Movimento da imagem ou vídeo',
+    h('p', { class: 'hint' }, 'Funciona com a sua mídia e com o degradê. O movimento se repete um número inteiro de vezes por loop, então o vídeo final fecha sem pulos.'),
+    h('div', { class: 'vfxgrid' }, Object.entries(MOTIONS).map(([k, m]) => h('button', { type: 'button', class: 'vfxtile' + ((bg.motion || 'nenhum') === k ? ' on' : ''), onclick: () => { bg.motion = k; ch(); renderVideo(); } },
+      h('span', {}, m.icon), h('small', {}, m.name)))),
+    bg.motion && bg.motion !== 'nenhum' ? h('div', { class: 'grid2' },
+      slider('Intensidade', bg.mAmt, 0, 1, 0.01, (v) => { bg.mAmt = v; ch(); }),
+      slider('Velocidade', bg.mSpeed, 0.25, 4, 0.05, (v) => { bg.mSpeed = v; ch(); }, (v) => v.toFixed(2).replace('.', ',') + '×')) : null,
+    bg.motion && bg.motion !== 'nenhum' ? h('p', { class: 'hint' }, `${cyc} ${cyc > 1 ? 'ciclos' : 'ciclo'} por loop de ${fmtTime(L)}.`) : null,
+    h('span', { class: 'wgroup' }, 'Sempre ligados (podem somar com o movimento acima)'),
+    h('div', { class: 'grid2' },
+      slider('Câmera na mão (tremor leve)', bg.hand, 0, 1, 0.01, (v) => { bg.hand = v; ch(); }),
+      slider('Zoom lento (Ken Burns)', bg.zoom, 0, 1, 0.01, (v) => { bg.zoom = v; ch(); }),
+      slider('Pulso com os graves', bg.pulse, 0, 1, 0.01, (v) => { bg.pulse = v; ch(); }),
+      slider('Vibração com os graves', bg.shake, 0, 1, 0.01, (v) => { bg.shake = v; ch(); })),
+    h('p', { class: 'hint' }, 'Para mexer no vídeo inteiro (inclusive textos e visualizadores), use Efeitos → Câmera.'));
 }
 
 function themeName(v) { return { chuva: 'Chuva', calmo: 'Calmo', lofi: 'Lo-fi', classico: 'Clássico', meditacao: 'Meditação', fogo: 'Fogo', noite: 'Noite', romantico: 'Romântico', moksha: 'Moksha (dourado)' }[v] || v; }

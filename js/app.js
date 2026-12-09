@@ -99,9 +99,7 @@ function schedulePreviewAnalysis(delay = 900) {
     try {
       let mix;
       if (videoSource() === 'timeline') {
-        const [l, r] = await timeline.mixdown(tlState());
-        const n = Math.min(l.length, PREVIEW_MAX * SR);
-        mix = [l.subarray(0, n), r.subarray(0, n)];
+        mix = await timeline.mixdown(tlState(), null, PREVIEW_MAX);
       } else mix = await engine.mixdown(state);
       previewAn = analyze(mix, SR, 30);
     } catch (e) { console.warn(e); }
@@ -791,7 +789,8 @@ function editDock(tl) {
         tool(c.mute ? '🔈' : '🔇', c.mute ? 'Ativar' : 'Silenciar', () => { c.mute = !c.mute; tlChanged(); replaySoon(100); }, { on: c.mute, title: 'Silenciar este bloco (M)' }),
         tool('🗑', 'Apagar', () => deleteClip(c), { cls: 'danger', title: 'Apagar (Delete)' }),
         tool('✕', 'Fechar', () => { selClipId = null; renderEditor(); }, { title: 'Tirar a seleção (Esc)' })))
-    : h('div', { class: 'clipbar empty' }, h('span', { class: 'hint' }, tl.clips.length ? '👆 Toque num som da linha do tempo para editar, duplicar, apagar ou pôr efeitos.' : 'Adicione sons pelo painel "Sons" (toque ＋ ou arraste para uma faixa).'));
+    : h('div', { class: 'clipbar empty' }, h('span', { class: 'hint' }, tl.clips.length ? '👆 Toque num som da linha do tempo para editar, duplicar, apagar ou pôr efeitos.' : 'Adicione sons pelo painel "Sons" (toque ＋ ou arraste para uma faixa), ou deixe a IA montar tudo:'),
+      h('button', { class: 'btn small composebtn', type: 'button', onclick: openComposer }, '✨ Compor com IA'));
   const extra = [];
   const instClips = tl.clips.filter((x) => x.kind === 'inst');
   if (ed.auto) extra.push(h('div', { class: 'row autobar' },
@@ -802,6 +801,131 @@ function editDock(tl) {
   return h('div', { class: 'edock' }, main, bar, ...extra);
 }
 
+// ---------- compositor: um pedido em texto vira a linha do tempo inteira
+const COMPOSE_EXAMPLES = [
+  { t: '🌙 Sono profundo · 30 min', v: 'Composição instrumental de 30 minutos para sono profundo, atmosfera etérea e acolhedora. Drone harmônico suave com frequências graves entre 100 e 200 Hz e camadas sutis em 432 Hz. Chuva leve, vento suave, água corrente e pássaros muito distantes, em volume baixo com entradas e saídas graduais. Tigelas tibetanas com ressonâncias longas, handpan com notas espaçadas, flauta de bambu lenta e piano com poucas notas cristalinas. Reverberação ampla, ecos profundos, sem batidas, sem picos ou silêncios.' },
+  { t: '🧘 Meditação tibetana · 20 min', v: 'Meditação de 20 minutos em estilo tibetano, com drone grave contínuo, tigelas tibetanas espaçadas, sinos dos ventos suaves, vento nas folhas e flauta de bambu bem lenta. Reverberação ampla e transições muito suaves.' },
+  { t: '📚 Estudo com chuva · 60 min', v: 'Música calma de 60 minutos para estudar e focar, com chuva na janela, piano suave, harpa e textura atmosférica leve. Sem batidas marcadas, volume uniforme.' },
+  { t: '🌊 Mar e ocarina · 15 min', v: 'Relaxamento de 15 minutos com mar calmo ao longe, brisa suave, ocarina com melodias lentas, kalimba com poucas notas e pad etéreo.' },
+];
+let composing = null, composeLast = null;
+
+async function runCompose(desc, useAi, ui) {
+  const ctl = (composing = new AbortController());
+  const C = await import('./composer.js');
+  let brief = C.parseLocal(desc), aiNote = '';
+  if (useAi) {
+    ui('Pedindo à IA para escolher os sons e o clima…', 0.05);
+    try {
+      const { ask } = await import('./ai.js');
+      const txt = await ask(C.buildComposerPrompt(desc), { signal: ctl.signal, timeout: 35000 });
+      const j = JSON.parse(txt.slice(txt.indexOf('{'), txt.lastIndexOf('}') + 1));
+      brief = C.mergeAi(brief, j);
+      aiNote = 'A IA escolheu o clima e completou os detalhes; os números e sons que você citou foram respeitados.';
+    } catch (e) {
+      if (ctl.signal.aborted) throw e;
+      aiNote = `A IA não respondeu agora (${e.message}). Montei só com a leitura do seu pedido, que funciona sem internet.`;
+    }
+  }
+  if (ctl.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+  ui('Montando seções, camadas e transições…', 0.1);
+  const res = C.compose(brief);
+  if (timeline.playing) tlStop();
+  if (engine.playing) { engine.stop(); updatePlayer(); }
+  state.timeline = res.tl; playhead = 0; selClipId = null; selTrackId = res.tl.tracks[0]?.id; ed.auto = null;
+  fitZoom(res.tl); save(); renderEditor();
+  const datas = await timeline.prepare(res.tl, (k, n, c) => {
+    if (ctl.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+    ui(`Gerando os sons ${k} de ${n}: ${clipName(c)}…`, 0.1 + 0.88 * (k / n));
+  });
+  // nivela o volume entre as seções com base no áudio real
+  ui('Nivelando o volume entre as seções…', 0.99);
+  const msMap = new Map(), pkMap = new Map();
+  for (const c of res.tl.clips) {
+    const d = datas.get(c.id); if (!d) continue;
+    const [l, r] = d; let a = 0, k = 0, pk = 0;
+    for (let i = 0; i < l.length; i += 16) { a += l[i] * l[i] + r[i] * r[i]; k += 2; }
+    for (let i = 0; i < l.length; i++) { const x = Math.abs(l[i]), y = Math.abs(r[i]); if (x > pk) pk = x; if (y > pk) pk = y; }
+    msMap.set(c.id, k ? a / k : 0); pkMap.set(c.id, pk);
+  }
+  // 1) cada bloco no volume do seu papel (medido no áudio real); 2) seções niveladas entre si
+  for (const c of res.tl.clips) {
+    const db = res.meta.levels[c.id], m = msMap.get(c.id);
+    if (db === undefined || !(m > 1e-9)) continue;
+    // sem picos: nenhum bloco passa de ~-6 dBFS sozinho
+    c.vol = +Math.min(1.5, 0.5 / Math.max(1e-3, pkMap.get(c.id) || 0), Math.max(0.01, Math.pow(10, db / 20) / Math.sqrt(m))).toFixed(4);
+  }
+  C.levelSections(res.tl, res.meta, (c) => msMap.get(c.id));
+  save();
+  composing = null;
+  queueWaves(res.tl); renderEditor();
+  return (composeLast = { ...res, brief, aiNote });
+}
+
+function composeResult(res) {
+  const R = res.resumo, b = res.brief;
+  const copy = (txt) => { navigator.clipboard?.writeText(txt).then(() => toast('Copiado!')).catch(() => toast('Não consegui copiar')); };
+  const li = (k, v) => (v ? h('li', {}, h('b', {}, k + ': '), v) : null);
+  return h('div', { class: 'plan composeres' },
+    h('b', {}, '✓ ' + R.titulo),
+    h('ul', { class: 'clist' },
+      li('Duração', `${fmtTime(R.duracao)} em ${R.secoes} seções de ~${fmtTime(R.secaoSeg)}, cada uma com variação nova`),
+      li('Harmonia', `tom de ${R.tom}, escala ${R.escala}, afinação ${R.afinacao} Hz, ${R.bpm} BPM, clima ${R.tema}`),
+      li('Natureza', R.natureza.join(', ')),
+      li('Instrumentos', R.instrumentos.join(', ')),
+      li('Linha do tempo', `${R.faixas} faixas e ${R.blocos} blocos, com entradas e saídas graduais`)),
+    ...res.notas.map((n) => h('p', { class: 'hint' }, 'ℹ️ ' + n)),
+    res.aiNote ? h('p', { class: 'hint' }, '🤖 ' + res.aiNote) : null,
+    b.titulo_youtube ? h('div', { class: 'row' }, h('span', { class: 'hint' }, 'Título: ' + b.titulo_youtube), h('button', { class: 'chip', type: 'button', onclick: () => copy(b.titulo_youtube) }, 'Copiar')) : null,
+    b.descricao_youtube ? h('div', { class: 'row' }, h('span', { class: 'hint' }, b.descricao_youtube), h('button', { class: 'chip', type: 'button', onclick: () => copy(b.descricao_youtube + (b.tags?.length ? '\n\n' + b.tags.map((t) => '#' + t.replace(/\s+/g, '')).join(' ') : '')) }, 'Copiar')) : null);
+}
+
+function openComposer() {
+  document.querySelector('.modal.composer')?.remove();
+  const tl = tlState();
+  const ta = h('textarea', { rows: 7, class: 'composeta', placeholder: 'Ex.: 30 minutos para dormir, com drone grave suave, chuva leve, pássaros distantes, tigelas tibetanas, handpan e piano com poucas notas…', value: state.composeDesc || '', oninput: (e) => { state.composeDesc = e.target.value; save(); } });
+  let useAi = state.composeAi !== false;
+  const prog = h('div', { class: 'cprog' }), bar = h('i', {});
+  const progWrap = h('div', { class: 'cprogwrap', hidden: true }, h('div', { class: 'cbar' }, bar), prog);
+  const out = h('div', {}, composeLast ? composeResult(composeLast) : null);
+  const ui = (msg, p) => { progWrap.hidden = false; prog.textContent = msg; if (p !== undefined) bar.style.width = Math.round(p * 100) + '%'; };
+  const btn = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+    if (composing) { composing.abort(); return; }
+    const desc = ta.value.trim(); if (desc.length < 8) { toast('Descreva a composição que você quer.'); return; }
+    state.composeDesc = desc; save();
+    btn.textContent = 'Cancelar'; out.innerHTML = '';
+    try {
+      const res = await runCompose(desc, useAi, ui);
+      ui('Pronto! Toque ▶ para ouvir.', 1);
+      out.append(composeResult(res));
+      listen.hidden = false;
+      toast('Composição pronta: ' + res.resumo.titulo);
+    } catch (e) {
+      composing = null;
+      if (e.name === 'AbortError') ui('Cancelado. Use ↶ Desfazer para voltar à linha do tempo anterior.', 0);
+      else { console.error(e); ui('Não deu certo: ' + e.message, 0); }
+    }
+    btn.textContent = '✨ Compor de novo';
+  } }, composeLast ? '✨ Compor de novo' : '✨ Compor');
+  const listen = h('button', { class: 'btn', type: 'button', hidden: !composeLast, onclick: () => { close(); tlStop(); playhead = 0; tlPlay(0); } }, '▶ Ouvir agora');
+  const close = () => { modal.remove(); document.removeEventListener('keydown', esc); renderEditor(); };
+  const esc = (e) => { if (e.key === 'Escape' && !composing) { e.stopPropagation(); close(); } };
+  document.addEventListener('keydown', esc);
+  const modal = h('div', { class: 'modal composer', role: 'dialog', 'aria-label': 'Compor com IA', onclick: (e) => { if (e.target === modal && !composing) close(); } },
+    h('div', { class: 'modalbox' },
+      h('div', { class: 'row' }, h('h3', {}, '✨ Compor com IA'), h('span', { class: 'grow' }),
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: () => { if (composing) composing.abort(); close(); } }, '✕')),
+      h('p', { class: 'hint' }, 'Descreva a duração, o clima, os sons, os instrumentos, as frequências e os efeitos. O assistente monta a linha do tempo inteira: escolhe um tom para tudo, posiciona cada som em seções que vão mudando, cuida das entradas, saídas, volumes e efeitos. Depois você pode ajustar qualquer bloco.'),
+      ta,
+      h('div', { class: 'cexamples' }, h('span', { class: 'lbl' }, 'Exemplos:'), ...COMPOSE_EXAMPLES.map((x) => h('button', { class: 'chip small', type: 'button', onclick: () => { ta.value = x.v; state.composeDesc = x.v; save(); } }, x.t))),
+      toggle('🤖 Usar a IA online para escolher sons e clima (sem internet, monta só pelo texto)', useAi, (v) => { useAi = v; state.composeAi = v; save(); }),
+      tl.clips.length ? h('p', { class: 'hint' }, '⚠️ Isso substitui a linha do tempo atual. Dá para voltar com ↶ Desfazer.') : null,
+      h('div', { class: 'row' }, btn, listen),
+      progWrap, out));
+  document.body.append(modal);
+  ta.focus();
+}
+
 // ---------- projeto (tom, andamento) e próximo passo, logo abaixo da linha do tempo
 function projectBar(tl) {
   return h('section', { class: 'card projbar' },
@@ -810,6 +934,7 @@ function projectBar(tl) {
     h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'BPM'),
       h('input', { type: 'number', min: 40, max: 160, step: 1, value: tl.bpm, 'aria-label': 'Andamento do projeto', onchange: (e) => { tl.bpm = Math.max(40, Math.min(160, Math.round(+e.target.value || 70))); tlChanged(); } })),
     h('span', { class: 'grow' }),
+    h('button', { class: 'btn small composebtn', type: 'button', onclick: openComposer, title: 'Descreva o que você quer e a IA monta a linha do tempo' }, '✨ Compor com IA'),
     h('button', { class: 'btn primary small', type: 'button', onclick: sendToVideo, title: 'Usar este som no vídeo (aba Vídeo)' }, '🎬 Usar no vídeo'));
 }
 
@@ -873,7 +998,7 @@ function timelineCard(tl, scrollX) {
   const T = totalLen(tl);
   const Z = tl.zoom, RH = rowH();
   const width = Math.max((T + 90) * Z, 900);
-  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((s) => s * Z >= 60) || 600;
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find((s) => s * Z >= 60) || 1200;
   const ruler = h('div', { class: 'ruler', style: `width:${width}px`, title: 'Toque ou arraste para mover o cursor' });
   // arrastar na régua move o cursor (scrub)
   let scrub = null;
@@ -980,7 +1105,8 @@ function autoLane(tl, tr, width) {
 
 function startCard(tl) {
   return card('Comece por aqui',
-    h('p', { class: 'hint' }, 'Arraste ambientes, efeitos e instrumentos do painel para as faixas, ou carregue um exemplo para ver como funciona.'),
+    h('p', { class: 'hint' }, 'Descreva o que você quer e a IA monta a composição inteira, ou arraste ambientes, efeitos e instrumentos do painel para as faixas.'),
+    h('button', { class: 'btn primary', type: 'button', onclick: openComposer }, '✨ Compor com IA'),
     h('button', { class: 'btn', type: 'button', onclick: () => {
       const [t1, t2, t3, t4] = tl.tracks.map((t) => t.id);
       tl.key = 2; tl.bpm = 64;
@@ -1494,7 +1620,7 @@ function optionsPanel(tl) {
 }
 
 // ---------- zoom da linha do tempo ----------
-const ZMIN = 1, ZMAX = 60;
+const ZMIN = 0.25, ZMAX = 60;
 const zToSlider = (z) => Math.round((Math.log(z / ZMIN) / Math.log(ZMAX / ZMIN)) * 100);
 const sliderToZ = (v) => ZMIN * Math.pow(ZMAX / ZMIN, v / 100);
 let zoomRaf = 0, zoomPend = null;
@@ -1590,7 +1716,8 @@ function initTimelineGestures() {
 // ajusta o zoom para a linha do tempo inteira caber na tela
 function fitZoom(tl) {
   const w = Math.max(240, (document.querySelector('#tab-editor .tlscroll')?.clientWidth || (document.querySelector('#tab-editor')?.clientWidth || innerWidth) - 150) - 20);
-  tl.zoom = Math.max(1, Math.min(60, Math.floor((w / Math.max(10, totalLen(tl))) * 2) / 2));
+  const z = w / Math.max(10, totalLen(tl));
+  tl.zoom = Math.max(ZMIN, Math.min(60, z >= 1 ? Math.floor(z * 2) / 2 : Math.floor(z * 100) / 100));
 }
 
 function trackEnd(trackId) {
@@ -1964,6 +2091,7 @@ function aiCard() {
     if (aiBusy) { aiBusy.abort(); return; }
     const desc = ta.value.trim(); if (!desc) { toast('Descreva o som que você quer.'); return; }
     state.aiDesc = desc; save();
+    if (aiTarget === 'timeline') { state.composeDesc = desc; save(); openComposer(); return; }
     aiBusy = new AbortController(); btn.textContent = 'Pensando… (toque para cancelar)';
     try {
       const { ask, buildPrompt, parsePlan } = await import('./ai.js');

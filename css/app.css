@@ -653,3 +653,23 @@ main, .tab, .card, .studio, .sttop, .stinsp, .vright, .vpanel { min-width: 0; ma
   .fxsheet .modalbox { width: 100%; max-height: 86vh; border-radius: 20px 20px 0 0; padding: 14px; }
   .projbar .btn.primary { flex: 1 1 100%; }
 }
+
+/* ---------- v1.11: compositor com IA ---------- */
+.composer .modalbox { width: min(720px, 100%); }
+.composeta { width: 100%; min-height: 150px; resize: vertical; font: inherit; font-size: 14.5px; line-height: 1.45; margin: 6px 0 8px; }
+.cexamples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
+.cexamples .chip { padding: 6px 10px; min-height: 32px; font-size: 12.5px; }
+.cprogwrap { margin: 10px 0 4px; }
+.cbar { height: 6px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); overflow: hidden; }
+.cbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, var(--acc), var(--acc2)); transition: width 0.3s; }
+.cprog { font-size: 13px; color: var(--mut); margin-top: 6px; }
+.composeres { margin-top: 10px; }
+.clist { margin: 8px 0; padding-left: 18px; font-size: 13.5px; line-height: 1.5; }
+.clist b { font-weight: 600; }
+.btn.composebtn { background: linear-gradient(135deg, rgba(183, 166, 255, 0.35), rgba(127, 184, 255, 0.3)); border-color: rgba(183, 166, 255, 0.6); margin: 0; width: auto; }
+.clipbar.empty .btn.composebtn { margin-left: auto; }
+@media (max-width: 700px) {
+  .composer { place-items: end stretch; padding: 0; }
+  .composer .modalbox { width: 100%; max-height: 92vh; border-radius: 20px 20px 0 0; padding: 14px; }
+  .projbar .btn.composebtn { flex: 1 1 100%; }
+}

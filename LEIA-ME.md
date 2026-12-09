@@ -181,3 +181,10 @@ tools/build_samples.py                     script que preparou as gravações
 - Ao tocar num som da linha do tempo aparece logo acima das faixas a barra do bloco (Efeitos, Ouvir, Duplicar, Silenciar, Apagar, Fechar) e um botão 🎛 no próprio bloco.
 - Janela de efeitos do som com "Só neste bloco" ou "Em todas as cópias" (blocos do mesmo som); no celular abre como painel de baixo.
 - Tom/BPM e "Usar no vídeo" ficam numa barra logo abaixo da linha do tempo.
+
+## Versão 1.11 (compor com IA)
+- Botão "✨ Compor com IA" no Editor: você descreve a composição (duração, clima, sons, instrumentos, Hz, efeitos) e o app monta a linha do tempo inteira.
+- js/composer.js: lê o pedido em português (duração, objetivo, Hz, afinação 432, natureza, instrumentos, reverb/eco, "distante"), opcionalmente pede à IA (Workers Groq) para escolher do catálogo, e monta o arranjo de forma determinística: seções de 3–4 min com variação nova, drone na tônica/quinta da faixa de Hz pedida, camadas de Hz revezando, natureza contínua + camadas que entram e saem, melodias que revezam instrumentos e registros, segunda voz, tigelas, textura e toques de transição, tudo no mesmo tom e afinação, com crossfades exatos.
+- Depois de gerar, mede o áudio real: cada bloco vai ao volume do seu papel (dB RMS), nenhum bloco passa de ~-6 dBFS e as seções são niveladas entre si (volume uniforme).
+- Sem internet (ou se a IA falhar) monta só pela leitura do texto. Tudo continua sendo gerado por código no aparelho.
+- Zoom mínimo menor (peças longas cabem na tela com "Tudo"); a prévia do vídeo analisa só os primeiros 10 min.

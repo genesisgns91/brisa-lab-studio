@@ -247,9 +247,9 @@ export class Timeline {
   }
 
   /** Mixa a linha do tempo inteira num buffer estéreo. */
-  async mixdown(tl, onStep) {
+  async mixdown(tl, onStep, maxSec = Infinity) {
     const datas = await this.prepare(tl, onStep);
-    const T = totalLen(tl);
+    const T = Math.min(totalLen(tl), maxSec);
     const N = Math.max(1, Math.round(T * SR));
     const l = new Float32Array(N), r = new Float32Array(N);
     for (const tr of tl.tracks) {

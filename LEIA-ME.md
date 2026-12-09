@@ -188,3 +188,9 @@ tools/build_samples.py                     script que preparou as gravações
 - Depois de gerar, mede o áudio real: cada bloco vai ao volume do seu papel (dB RMS), nenhum bloco passa de ~-6 dBFS e as seções são niveladas entre si (volume uniforme).
 - Sem internet (ou se a IA falhar) monta só pela leitura do texto. Tudo continua sendo gerado por código no aparelho.
 - Zoom mínimo menor (peças longas cabem na tela com "Tudo"); a prévia do vídeo analisa só os primeiros 10 min.
+
+## Versão 1.12 (vários projetos)
+- Botão "📁 nome do projeto" no topo abre "Meus projetos": novo projeto, salvar como (cópia com outro nome), abrir, renomear, duplicar, baixar como arquivo (.brisa.json), abrir arquivo e apagar.
+- O projeto aberto é salvo sozinho a cada mudança (IndexedDB, chaves kv 'proj:<id>', índice em 'projIndex', aberto em 'curProj'). Trocar de projeto guarda o atual do jeito que está.
+- O backup completo (aba Exportar) agora leva todos os projetos.
+- Uma composição feita com "Compor com IA" dá o seu título a um projeto que ainda se chama "Novo projeto"/"Meu projeto".

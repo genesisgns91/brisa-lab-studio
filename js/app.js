@@ -76,7 +76,7 @@ function fmtTime(s) {
 
 // ------------------------------------------------------------------ estado
 let saveT;
-function save() { clearTimeout(saveT); saveT = setTimeout(() => { db.set('kv', 'state', state).catch(console.warn); pushHistory(); }, 400); }
+function save() { clearTimeout(saveT); saveT = setTimeout(() => { db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
 
 let audioT;
 function audioChanged(delay = 350) {
@@ -859,6 +859,9 @@ async function runCompose(desc, useAi, ui) {
   save();
   composing = null;
   queueWaves(res.tl); renderEditor();
+  // projeto ainda sem nome próprio: ganha o título da composição
+  const pm = curMeta();
+  if (pm && /^(Novo projeto|Meu projeto)( \d+)?$/.test(pm.name)) { pm.name = uniqueName(res.resumo.titulo); updProjBtn(); flushProject(); }
   return (composeLast = { ...res, brief, aiNote });
 }
 
@@ -2526,6 +2529,137 @@ async function runQueue() {
 }
 function renderExportList() { const q = $('#tab-exportar .qlist'); if (!q) return; q.querySelectorAll('.qrow small').forEach((el, i) => { el.textContent = queue[i]?.status || ''; }); }
 
+
+// ------------------------------------------------------------------ PROJETOS (vários, com nome)
+// Cada projeto guarda o estado inteiro (sons, música, linha do tempo, vídeo) em kv 'proj:<id>'.
+// O projeto aberto é salvo sozinho a cada mudança.
+let projIndex = [], curProj = null, projT = null;
+const projKey = (id) => 'proj:' + id;
+const curMeta = () => projIndex.find((p) => p.id === curProj) || null;
+function projStats(s) { const tl = s?.timeline; return { dur: tl ? totalLen(tl) : 0, clips: tl?.clips?.length || 0 }; }
+async function saveIndex() { await db.set('kv', 'projIndex', projIndex); await db.set('kv', 'curProj', curProj); }
+async function flushProject() {
+  clearTimeout(projT); projT = null;
+  const p = curMeta(); if (!p) return;
+  await db.set('kv', projKey(p.id), JSON.parse(JSON.stringify(state)));
+  Object.assign(p, { updated: Date.now() }, projStats(state));
+  await saveIndex();
+}
+function saveProject() { clearTimeout(projT); projT = setTimeout(() => flushProject().catch(console.warn), 700); }
+function updProjBtn() { const n = $('#projName'); if (n) n.textContent = curMeta()?.name || 'Projeto'; document.title = (curMeta()?.name ? curMeta().name + ' · ' : '') + 'Brisa Lab Studio'; }
+async function loadProjects() {
+  projIndex = (await db.get('kv', 'projIndex').catch(() => null)) || [];
+  curProj = await db.get('kv', 'curProj').catch(() => null);
+  if (!projIndex.length) {
+    const p = { id: newId(), name: 'Meu projeto', created: Date.now(), updated: Date.now(), ...projStats(state) };
+    projIndex.push(p); curProj = p.id;
+    await db.set('kv', projKey(p.id), JSON.parse(JSON.stringify(state)));
+    await saveIndex();
+  } else if (!curMeta()) { curProj = [...projIndex].sort((a, b) => b.updated - a.updated)[0].id; await saveIndex(); }
+  updProjBtn();
+}
+function uniqueName(base) {
+  const names = new Set(projIndex.map((p) => p.name));
+  if (!names.has(base)) return base;
+  for (let i = 2; ; i++) if (!names.has(`${base} ${i}`)) return `${base} ${i}`;
+}
+async function switchTo(id, newState) {
+  await flushProject();
+  if (timeline.playing) tlStop();
+  if (engine.playing) engine.stop();
+  const data = newState || (await db.get('kv', projKey(id)));
+  if (!data) { toast('Não encontrei esse projeto.'); return; }
+  state = migrate(JSON.parse(JSON.stringify(data)));
+  curProj = id;
+  selClipId = null; selTrackId = null; playhead = 0; composeLast = null; previewAn = null;
+  Object.assign(exp, { source: undefined }, state.exp || {});
+  hist.past = []; hist.future = []; hist.last = JSON.stringify(state); updUndo();
+  await db.set('kv', 'state', state);
+  await flushProject();
+  await loadBg();
+  renderAll(); updatePlayer(); updProjBtn();
+  if (currentTab === 'video') { renderVideo(); schedulePreviewAnalysis(50); }
+}
+async function newProject(name, fromState = null) {
+  await flushProject();
+  const p = { id: newId(), name: uniqueName(name || 'Novo projeto'), created: Date.now(), updated: Date.now() };
+  const s = fromState ? JSON.parse(JSON.stringify(fromState)) : migrate(null);
+  Object.assign(p, projStats(s));
+  projIndex.push(p);
+  await db.set('kv', projKey(p.id), s);
+  await switchTo(p.id, s);
+  return p;
+}
+async function deleteProject(id) {
+  projIndex = projIndex.filter((p) => p.id !== id);
+  await db.del('kv', projKey(id));
+  if (id === curProj) {
+    curProj = null;
+    if (projIndex.length) await switchTo([...projIndex].sort((a, b) => b.updated - a.updated)[0].id);
+    else await newProject('Novo projeto');
+  }
+  await saveIndex(); updProjBtn();
+}
+function askName(title, value, ok) {
+  const inp = h('input', { type: 'text', class: 'title', value, maxlength: 60, 'aria-label': 'Nome do projeto' });
+  const m = modal(title, h('div', {}, inp), [{ t: 'Cancelar' }, { t: 'Salvar', primary: true, fn: () => { const v = inp.value.trim(); if (!v) { toast('Dê um nome ao projeto.'); return false; } ok(v); } }]);
+  inp.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); [...m.querySelectorAll('.btn.primary')].pop()?.click(); } });
+  setTimeout(() => { inp.focus(); inp.select(); }, 30);
+}
+const fmtDate = (t) => { const d = new Date(t), now = new Date(); const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === now.toDateString() ? 'hoje, ' + hm : d.toLocaleDateString('pt-BR') + ', ' + hm; };
+
+async function openProjects() {
+  await flushProject();
+  document.querySelector('.modal.projects')?.remove();
+  const list = h('div', { class: 'projlist' });
+  const fileIn = h('input', { type: 'file', accept: '.json,application/json', class: 'hidden', onchange: async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      if (data.app !== 'brisa-lab-studio' || !data.project) throw new Error('este arquivo não é um projeto do Brisa Lab');
+      close(); await newProject(data.name || f.name.replace(/\.json$/i, ''), data.project); toast('Projeto aberto: ' + curMeta().name);
+    } catch (err) { toast('Não consegui abrir: ' + err.message, 6000); }
+  } });
+  const draw = () => {
+    list.innerHTML = '';
+    for (const p of [...projIndex].sort((a, b) => b.updated - a.updated)) {
+      const cur = p.id === curProj;
+      list.append(h('div', { class: 'projrow' + (cur ? ' cur' : '') },
+        h('button', { type: 'button', class: 'projopen', title: cur ? 'Projeto aberto' : 'Abrir este projeto', onclick: async () => { if (cur) { close(); return; } close(); await switchTo(p.id); toast('Projeto aberto: ' + p.name); } },
+          h('b', {}, (cur ? '● ' : '') + p.name),
+          h('small', {}, `${cur ? 'aberto agora · ' : ''}salvo ${fmtDate(p.updated)}${p.clips ? ` · ${p.clips} blocos, ${fmtTime(p.dur)}` : ' · linha do tempo vazia'}`)),
+        h('div', { class: 'projacts' },
+          h('button', { type: 'button', class: 'icon-btn', title: 'Renomear', 'aria-label': 'Renomear ' + p.name, onclick: () => askName('Renomear projeto', p.name, async (v) => { p.name = v; await saveIndex(); updProjBtn(); draw(); }) }, '✏️'),
+          h('button', { type: 'button', class: 'icon-btn', title: 'Duplicar (fazer uma cópia)', 'aria-label': 'Duplicar ' + p.name, onclick: async () => {
+            const s = cur ? state : await db.get('kv', projKey(p.id));
+            const c = { id: newId(), name: uniqueName(p.name + ' (cópia)'), created: Date.now(), updated: Date.now(), ...projStats(s) };
+            projIndex.push(c); await db.set('kv', projKey(c.id), JSON.parse(JSON.stringify(s))); await saveIndex(); draw(); toast('Cópia criada: ' + c.name);
+          } }, '⧉'),
+          h('button', { type: 'button', class: 'icon-btn', title: 'Baixar como arquivo', 'aria-label': 'Baixar ' + p.name, onclick: async () => {
+            const s = cur ? state : await db.get('kv', projKey(p.id));
+            download(new Blob([JSON.stringify({ app: 'brisa-lab-studio', v: 1, name: p.name, date: new Date().toISOString(), project: s })], { type: 'application/json' }), safeName(p.name) + '.brisa.json');
+          } }, '⬇'),
+          h('button', { type: 'button', class: 'icon-btn danger', title: 'Apagar', 'aria-label': 'Apagar ' + p.name, onclick: () => modal('Apagar projeto?', h('p', {}, `"${p.name}" será apagado deste aparelho e não dá para desfazer. Os seus áudios e imagens importados continuam guardados.`),
+            [{ t: 'Cancelar' }, { t: 'Apagar', primary: true, fn: () => { deleteProject(p.id).then(draw); } }]) }, '🗑'))));
+    }
+  };
+  draw();
+  const m = h('div', { class: 'modal projects', role: 'dialog', 'aria-label': 'Meus projetos', onclick: (e) => { if (e.target === m) close(); } },
+    h('div', { class: 'modalbox' },
+      h('div', { class: 'row' }, h('h3', {}, '📁 Meus projetos'), h('span', { class: 'grow' }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', onclick: () => close() }, '✕')),
+      h('p', { class: 'hint' }, 'O projeto aberto é salvo sozinho a cada mudança, aqui no aparelho. Abra outro quando quiser: este fica guardado do jeito que está.'),
+      h('div', { class: 'row projtop' },
+        h('button', { class: 'btn primary small', type: 'button', onclick: () => askName('Novo projeto', uniqueName('Novo projeto'), async (v) => { close(); await newProject(v); toast('Projeto criado: ' + v); }) }, '＋ Novo projeto'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => askName('Salvar uma cópia com outro nome', uniqueName((curMeta()?.name || 'Projeto') + ' (cópia)'), async (v) => { close(); await newProject(v, state); toast('Agora você está editando a cópia "' + v + '"'); }) }, '💾 Salvar como…'),
+        h('button', { class: 'btn ghost small', type: 'button', onclick: () => fileIn.click() }, '⬆ Abrir arquivo'), fileIn),
+      list,
+      h('p', { class: 'hint' }, 'Dica: "⬇" baixa o projeto como arquivo para guardar ou levar a outro aparelho (áudios e imagens importados ficam no backup completo, na aba Exportar).')));
+  const esc = (e) => { if (e.key === 'Escape' && document.querySelectorAll('.modal').length === 1) close(); };
+  function close() { m.remove(); document.removeEventListener('keydown', esc); }
+  document.addEventListener('keydown', esc);
+  document.body.append(m);
+}
+
 // ------------------------------------------------------------------ backup
 function toB64(blob) { return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); }); }
 async function fromB64(url) { return (await fetch(url)).blob(); }
@@ -2541,6 +2675,12 @@ function backupCard() {
       for (const m of data.media || []) await db.set('media', m.id, { ...m.meta, blob: await fromB64(m.data) });
       for (const a of data.audio || []) await db.set('audio', a.id, { ...a.meta, blob: await fromB64(a.data) });
       if (Array.isArray(data.queue)) { queue = data.queue; saveQueue(); }
+      if (Array.isArray(data.projects) && data.projects.length) {
+        for (const { meta, state: ps } of data.projects) { if (!meta?.id || !ps) continue; projIndex = projIndex.filter((p) => p.id !== meta.id); projIndex.push(meta); await db.set('kv', projKey(meta.id), ps); }
+        await saveIndex();
+        await switchTo(data.curProj && projIndex.some((p) => p.id === data.curProj) ? data.curProj : data.projects[0].meta.id);
+        toast('Backup restaurado com ' + data.projects.length + ' projeto(s).'); return;
+      }
       if (data.state) { state = migrate(data.state); await loadBg(); }
       afterLoad(); toast('Backup restaurado.');
     } catch (err) { toast('Não consegui restaurar: ' + err.message, 7000); }
@@ -2552,7 +2692,9 @@ function backupCard() {
       h('button', { class: 'btn', type: 'button', onclick: async () => {
         setBusy(true);
         try {
-          const data = { app: 'brisa-lab-studio', v: 1, date: new Date().toISOString(), state, presets: await db.all('presets'), queue };
+          await flushProject();
+          const projects = await Promise.all(projIndex.map(async (p) => ({ meta: p, state: p.id === curProj ? state : await db.get('kv', projKey(p.id)) })));
+          const data = { app: 'brisa-lab-studio', v: 2, date: new Date().toISOString(), state, projects, curProj, presets: await db.all('presets'), queue };
           if (withMedia) {
             data.media = await Promise.all((await db.all('media')).map(async ([id, m]) => ({ id, meta: { ...m, blob: undefined }, data: await toB64(m.blob) })));
             data.audio = await Promise.all((await db.all('audio')).map(async ([id, a]) => ({ id, meta: { ...a, blob: undefined }, data: await toB64(a.blob) })));
@@ -2713,6 +2855,8 @@ async function init() {
   $('#master').value = state.master;
   $('#master').addEventListener('input', (e) => { state.master = parseFloat(e.target.value); if (engine.master) engine.master.gain.setTargetAtTime(state.master, engine.ctx.currentTime, 0.05); save(); });
   document.addEventListener('keydown', onKey);
+  $('#projBtn').addEventListener('click', openProjects);
+  await loadProjects();
   $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo); $('#help').addEventListener('click', showHelp);
   hist.last = JSON.stringify(state); updUndo();
   renderAll();

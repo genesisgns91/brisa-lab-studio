@@ -256,3 +256,10 @@ tools/build_samples.py                     script que preparou as gravações
 - **Assistente de criação** dentro do Estúdio: escolha *para que é* (dormir, meditar, relaxar, transe/xamânico, romântico/sensual, estudar, yoga) e o *estilo* (moderno, oriental, chinês, hindu, tibetano, andino, indígena, egípcio/árabe, celta, africano, brasileiro, sacro, cósmico). Ele escolhe instrumentos, notas, ritmo e velocidade (js/studio-assist.js). Tocar de novo gera outra versão.
 - Termos simples: Velocidade, Tamanho do trecho, Ambiente; tom, escala, balanço e afinação ficam em "Ajustes musicais (opcional)".
 - Piano roll: "Mais grave / Mais agudo", "Só notas que combinam" (ligado por padrão), duração da nota em palavras.
+
+## Versão 1.22 (identidade visual)
+- Ícone novo (sol ao entardecer cortado por ondas de brisa + estrela), feito em SVG pelo próprio projeto: icons/icon.svg, logo.svg, icon-maskable.svg; PNGs 192/512/180/32 gerados a partir dele.
+- Paleta "aurora": fundo azul-noite, menta (#6ee7d2), lavanda (#9d8cff) e rosa/âmbar do sol; gradiente nos botões principais.
+- Ícones de traço em SVG nas abas, no cabeçalho e na barra do editor (sem emoji, sem fonte de ícones).
+- Botões, chips, campos, seletores, controles deslizantes e interruptores redesenhados; foco visível para teclado; animações leves e respeito a "reduzir movimento".
+- Sem fontes ou bibliotecas externas: tudo em CSS (camada de tema no fim de css/app.css). O PNG 512 não entra no cache inicial.

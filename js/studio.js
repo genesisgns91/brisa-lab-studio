@@ -203,7 +203,7 @@ export function openStudio(api) {
     playBtn = h('button', { class: 'st-playbtn', type: 'button', onclick: play, title: 'Tocar / parar (barra de espaço)' });
     updPlay();
     return h('header', { class: 'st-header' },
-      h('div', { class: 'st-title' }, h('span', { class: 'st-logo' }, '🎛️'), h('div', {}, h('b', {}, 'Estúdio'), h('small', {}, 'crie seus próprios sons'))),
+      h('div', { class: 'st-title' }, h('img', { class: 'st-logo', src: 'icons/logo.svg', width: 38, height: 38, alt: '' }), h('div', {}, h('b', {}, 'Estúdio'), h('small', {}, 'crie seus próprios sons'))),
       h('label', { class: 'st-patsel' }, h('span', { class: 'sr' }, 'Padrão'),
         h('select', { 'aria-label': 'Padrão', onchange: (e) => { const v = e.target.value; stop(); if (v === '+') { S.patterns.push(newPattern(S.patterns.length + 1, { bpm: p.bpm, key: p.key })); S.cur = S.patterns.length - 1; }
           else if (v === 'dup') { const c = JSON.parse(JSON.stringify(p)); c.id = nid(); c.name = p.name + ' (cópia)'; c.ch.forEach((x) => { x.id = nid(); }); S.patterns.push(c); S.cur = S.patterns.length - 1; }

@@ -3,12 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0f1524">
+  <meta name="theme-color" content="#0a0f1e">
   <meta name="description" content="Crie lofi, sons de meditação e da natureza e transforme em vídeos com loop perfeito. Funciona offline.">
   <title>Brisa Lab Studio</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="icon" href="icons/favicon-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -19,12 +20,12 @@
 </head>
 <body>
   <header class="top">
-    <div class="brand"><span class="logo" aria-hidden="true"></span><span class="bname">Brisa Lab <em>Studio</em></span></div>
+    <div class="brand"><img class="logo" src="icons/logo.svg" width="30" height="30" alt=""><span class="bname">Brisa Lab <em>Studio</em></span></div>
     <div class="hbtns">
-      <button id="projBtn" class="projbtn" type="button" title="Meus projetos: abrir, salvar, criar" aria-label="Meus projetos"><span aria-hidden="true">📁</span><b id="projName">Projeto</b><i aria-hidden="true">▾</i></button>
-      <button id="undo" class="icon-btn" type="button" aria-label="Desfazer" title="Desfazer (Ctrl+Z)">↶</button>
-      <button id="redo" class="icon-btn" type="button" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)">↷</button>
-      <button id="help" class="icon-btn" type="button" aria-label="Ajuda e atalhos" title="Ajuda e atalhos (?)">?</button>
+      <button id="projBtn" class="projbtn" type="button" title="Meus projetos: abrir, salvar, criar" aria-label="Meus projetos"><span class="pico" aria-hidden="true"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7.5A2.5 2.5 0 0 1 5.5 5H9l2 2h7.5A2.5 2.5 0 0 1 21 9.5v8A2.5 2.5 0 0 1 18.5 20h-13A2.5 2.5 0 0 1 3 17.5z"/></svg></span><b id="projName">Projeto</b><i aria-hidden="true">▾</i></button>
+      <button id="undo" class="icon-btn" type="button" aria-label="Desfazer" title="Desfazer (Ctrl+Z)"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg></button>
+      <button id="redo" class="icon-btn" type="button" aria-label="Refazer" title="Refazer (Ctrl+Shift+Z)"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></svg></button>
+      <button id="help" class="icon-btn" type="button" aria-label="Ajuda e atalhos" title="Ajuda e atalhos (?)"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.2a2.6 2.6 0 0 1 5 .8c0 1.7-2.5 2.3-2.5 3.8"/><path d="M12 17.2h.01"/></svg></button>
     </div>
     <div id="busy" class="busy" aria-live="polite"><i></i>gerando…</div>
   </header>
@@ -46,11 +47,11 @@
   </div>
 
   <nav class="tabs">
-    <button type="button" data-tab="mixer" class="on"><span>🌿</span>Sons</button>
-    <button type="button" data-tab="musica"><span>🎹</span>Música</button>
-    <button type="button" data-tab="editor"><span>🎚️</span>Editor</button>
-    <button type="button" data-tab="video"><span>🎞️</span>Vídeo</button>
-    <button type="button" data-tab="exportar"><span>⬇️</span>Exportar</button>
+    <button type="button" data-tab="mixer" class="on"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M5 20c0-6 3.5-10.5 10-12"/><path d="M5 20c7.5 0 13-4.5 14-15-8 .5-13 4.5-14 15z"/></svg></span><b>Sons</b></button>
+    <button type="button" data-tab="musica"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V6l11-2v12"/><circle cx="6.5" cy="18" r="2.5"/><circle cx="17.5" cy="16" r="2.5"/></svg></span><b>Música</b></button>
+    <button type="button" data-tab="editor"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg></span><b>Editor</b></button>
+    <button type="button" data-tab="video"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="13" height="14" rx="2.5"/><path d="m16 10 5-3v10l-5-3z"/></svg></span><b>Vídeo</b></button>
+    <button type="button" data-tab="exportar"><span class="ti"><svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11"/><path d="m7 10 5 5 5-5"/><path d="M5 20h14"/></svg></span><b>Exportar</b></button>
   </nav>
 
   <div id="toast" class="toast" role="status"></div>

@@ -781,7 +781,7 @@ function tlStop() { if (timeline.playing) playhead = timeline.position() ?? play
 function updateTlButtons() {
   updatePlayer();
   const b = $('#tlPlay'); if (!b) return;
-  b.querySelector('.ti').textContent = timeline.playing ? '⏸' : '▶';
+  b.querySelector('.ti').replaceChildren(toolIcon(timeline.playing ? '⏸' : '▶'));
   b.querySelector('small').textContent = timeline.playing ? 'Pausar' : 'Tocar';
   b.classList.toggle('on', timeline.playing);
 }
@@ -815,10 +815,12 @@ function renderEditor() {
 }
 
 // ---------- barra de ferramentas (agrupada por função, como num estúdio)
+const TOOL_ICONS = {'⏮': '<path d="M6 5v14"/><path d="M19 6 9 12l10 6z"/>', '▶': '<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>', '⏸': '<rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>', '🔁': '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', '↶': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', '↷': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>', '✂': '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>', '🧲': '<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/>', '〰': '<path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/>', '🎛': '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>', '🎧': '<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>', '⧉': '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>', '🗑': '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', '✕': '<path d="M6 6l12 12M18 6 6 18"/>', '🔇': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>', '🔈': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>'};
+function toolIcon(icon) { const d = TOOL_ICONS[icon]; if (!d) return icon; const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.9'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.innerHTML = d; return s; }
 function tool(icon, label, onclick, opt = {}) {
   return h('button', { type: 'button', class: 'tool' + (opt.on ? ' on' : '') + (opt.cls ? ' ' + opt.cls : ''), id: opt.id, disabled: !!opt.disabled,
     title: opt.title || label, 'aria-label': opt.title || label, 'aria-pressed': opt.toggle ? String(!!opt.on) : null, onclick },
-  h('span', { class: 'ti', 'aria-hidden': 'true' }, icon), h('small', {}, label));
+  h('span', { class: 'ti', 'aria-hidden': 'true' }, toolIcon(icon)), h('small', {}, label));
 }
 function tgroup(label, ...kids) {
   return h('div', { class: 'tgroup', role: 'group', 'aria-label': label }, h('span', { class: 'tglabel' }, label), h('div', { class: 'tgbody' }, ...kids));
@@ -863,7 +865,7 @@ function editDock(tl) {
     h('div', { class: 'dgrp dplay' },
       tool('⏮', 'Início', () => { const was = timeline.playing; tlStop(); playhead = 0; if (was) tlPlay(0); else renderEditor(); }, { title: 'Voltar ao início (Home)' }),
       h('button', { id: 'tlPlay', class: 'tool play-tool', type: 'button', title: 'Tocar / pausar (Espaço)', 'aria-label': 'Tocar ou pausar', onclick: () => (timeline.playing ? tlStop() : tlPlay()) },
-        h('span', { class: 'ti' }, '▶'), h('small', {}, 'Tocar')),
+        h('span', { class: 'ti' }, toolIcon(timeline.playing ? '⏸' : '▶')), h('small', {}, 'Tocar')),
       h('span', { id: 'tlTime', class: 'tltime' }, `${fmtTime(playhead)} / ${fmtTime(T)}`),
       tool('🔁', 'Repetir', () => { tl.loopAll = !tl.loopAll; tlChanged(); }, { on: tl.loopAll, toggle: true, title: 'Repetir tudo ao chegar no fim' })),
     h('div', { class: 'dgrp' },

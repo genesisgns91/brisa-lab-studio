@@ -296,3 +296,10 @@ tools/build_samples.py                     script que preparou as gravações
 
 ## Versão 1.25.2
 - Botão **↺ Recomeçar** na linha do tempo (e em Efeitos usados): limpa textos, formas, visualizadores, efeitos e a mídia do fundo, com confirmação e ↶ para desfazer. As mídias continuam guardadas na lista do Fundo.
+
+## Versão 1.26 (mexer direto na prévia e várias mídias no fundo)
+- **Direto na prévia**: toque num texto ou forma para escolher; arraste para mover (gruda no centro, com guia rosa); alças dos cantos mudam o tamanho; alças dos lados (formas) mudam só a largura ou só a altura, com o lado oposto parado; a bolinha ↻ gira (gruda em 0°/90°/180°). Tocar fora tira a seleção. No PC: setas movem, Shift+setas movem mais, Delete exclui, Ctrl+D duplica, Esc tira a seleção.
+- Quadrado e círculo viram retângulo e elipse quando você muda só um lado.
+- **Várias imagens e vídeos no fundo**: em Fundo, escolha "➕ Adicionar depois" para montar uma sequência. Na linha do tempo cada mídia vira um bloco; arraste a divisa branca para mudar onde troca; toque num bloco para cortar/editar (começo, fim, velocidade, enquadramento, cor e movimento de cada uma), mudar a ordem, duplicar ou excluir. Com uma mídia só, ela repete em loop até o fim.
+- **Transição suave** (0 a 4 s): mistura o fim de uma mídia com o começo da próxima e a última com a primeira, então o loop fecha sem emenda. Com uma mídia só, vale para a volta do vídeo/GIF.
+- Código: `BgSeq` em `js/video/background.js`, `elementBox` em `js/video/elements.js`, `previewDrag`/`drawPreviewOverlay` em `app.js`. Testes: `tests/t44.mjs` (mob|pc, toque real) e `tests/t45.mjs` (exporta MP4 com sequência).

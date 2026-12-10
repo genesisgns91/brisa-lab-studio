@@ -63,7 +63,7 @@ export class Background {
     const s1 = o.vend > s0 + 0.2 ? Math.min(D, o.vend) : D;
     return { s0, s1, sp: Math.max(0.1, o.vspeed || 1), pp: o.vloop === 'pingpong' };
   }
-  get edited() { const o = this.opts || {}; return o.vloop === 'pingpong' || (o.vspeed && o.vspeed !== 1) || o.vstart > 0 || o.vend > 0; }
+  get edited() { const o = this.opts || {}; return this.forceCache || o.vloop === 'pingpong' || (o.vspeed && o.vspeed !== 1) || o.vstart > 0 || o.vend > 0; }
 
   /**
    * Mapeia o tempo do loop t para o tempo da mídia (ciclos inteiros, o vídeo fecha o loop).
@@ -79,7 +79,8 @@ export class Background {
       const u = (((t / L) * k * Dc) % Dc + Dc) % Dc;
       return { a: u < Ds ? s0 + u * sp : s1 - (u - Ds) * sp, b: null, w: 1 };
     }
-    const F = this.kind === 'video' ? Math.min(1.2, Ds * 0.2) : 0;
+    const xf = this.opts?.xf ?? 1.2;
+    const F = this.kind === 'video' || this.kind === 'gif' ? Math.min(xf, Ds * 0.4) : 0;
     const Dc = Ds - F, k = Math.max(1, Math.round(L / Dc));
     const u = (((t / L) * k * Dc) % Dc + Dc) % Dc;
     if (u < F) return { a: s0 + u * sp, b: s0 + (Dc + u) * sp, w: Math.sin((u / F) * Math.PI / 2) ** 2 };
@@ -104,9 +105,9 @@ export class Background {
       const MB = await import('../../vendor/mediabunny.min.mjs');
       const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
       const track = await input.getPrimaryVideoTrack();
-      const sc = Math.min(1, 480 / Math.max(this.w, this.h));
+      const sc = Math.min(1, (this.forceCache ? 400 : 480) / Math.max(this.w, this.h));
       const sink = new MB.CanvasSink(track, { width: Math.round(this.w * sc), height: Math.round(this.h * sc), fit: 'fill', poolSize: 0 });
-      const fps = Math.max(4, Math.min(24, 360 / (s1 - s0)));
+      const fps = Math.max(4, Math.min(24, (this.forceCache ? 240 : 360) / (s1 - s0)));
       const first = (await track.getFirstTimestamp?.()) || 0;
       const ts = []; for (let x = s0; x < s1; x += 1 / fps) ts.push(first + Math.min(x, this.D - 0.001));
       const frames = [];
@@ -182,4 +183,87 @@ export class Background {
     this.img?.close?.();
     Object.assign(this, { kind: 'none', video: null, url: null, frames: null, img: null, D: 0, cache: null, building: null, file: null });
   }
+}
+
+/**
+ * Sequência de várias mídias no fundo. Cada mídia ocupa uma parte do loop (clip.f = fatia),
+ * com transição suave entre elas e também do fim para o começo (o loop fecha sem emenda).
+ */
+export class BgSeq {
+  constructor() { this.items = new Map(); this.clips = []; this.kind = 'seq'; this.name = 'Sequência'; }
+  /** clips: [{id, mediaId, f, ...edição}]; getFile(mediaId) → File; base() → opções gerais do fundo. */
+  async sync(clips, getFile, base) {
+    this.clips = clips; this.base = base;
+    const keep = new Set();
+    for (const c of clips) {
+      keep.add(c.id);
+      let it = this.items.get(c.id);
+      if (it && it.mediaId === c.mediaId && it.kind !== 'none') continue;
+      it?.dispose();
+      it = new Background(); it.mediaId = c.mediaId; it.forceCache = true;
+      this.items.set(c.id, it);
+      try { const f = await getFile(c.mediaId); if (f) await it.load(f); } catch (e) { console.warn('mídia da sequência', e); }
+    }
+    for (const [id, it] of this.items) if (!keep.has(id)) { it.dispose(); this.items.delete(id); }
+    // a edição de cada mídia fica no próprio clip (o objeto pode ter sido trocado pelo desfazer)
+    for (const c of clips) { const it = this.items.get(c.id); if (it) Object.defineProperty(it, 'opts', { configurable: true, get: () => ({ ...base(), ...c }) }); }
+  }
+  get kindOk() { return this.clips.length > 0; }
+  segs(L) {
+    const tot = this.clips.reduce((a, c) => a + Math.max(0.01, c.f || 1), 0) || 1;
+    let s = 0;
+    return this.clips.map((c) => { const len = (Math.max(0.01, c.f || 1) / tot) * L; const seg = { c, s, e: s + len, len }; s += len; return seg; });
+  }
+  xf(segs) { const x = this.base?.().xf ?? 1.2; return Math.max(0, Math.min(x, ...segs.map((g) => g.len * 0.8))); }
+  /** Quais mídias aparecem no tempo t: [{seg, u (tempo dentro da mídia), a (opacidade)}], a de baixo primeiro. */
+  plan(t, L) {
+    const segs = this.segs(L), n = segs.length; if (!n) return [];
+    const X = this.xf(segs);
+    let i = segs.findIndex((g) => t >= g.s && t < g.e); if (i < 0) i = t < 0 ? 0 : n - 1;
+    const g = segs[i], smooth = (v) => Math.sin(Math.max(0, Math.min(1, v)) * Math.PI / 2) ** 2;
+    if (n > 1 && X > 0.01 && t - g.s < X / 2) {
+      const j = (i - 1 + n) % n, p = segs[j];
+      const up = i === 0 ? t + L - p.s : t - p.s;
+      return [{ seg: p, u: up, a: 1 }, { seg: g, u: t - g.s, a: smooth((t - g.s + X / 2) / X) }];
+    }
+    if (n > 1 && X > 0.01 && g.e - t < X / 2) {
+      const j = (i + 1) % n, q = segs[j];
+      const uq = i === n - 1 ? t - L - q.s : t - q.s;
+      return [{ seg: g, u: t - g.s, a: 1 }, { seg: q, u: uq, a: smooth((t - g.e + X / 2) / X) }];
+    }
+    return [{ seg: g, u: t - g.s, a: 1 }];
+  }
+  previewLayers(t, L) {
+    const out = [];
+    for (const p of this.plan(t, L)) {
+      const it = this.items.get(p.seg.c.id); if (!it || it.kind === 'none') continue;
+      const o = it.opts;
+      for (const l of it.previewLayers(p.u, p.seg.len)) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o });
+    }
+    return out;
+  }
+  async exportReader(MB, L, frameTimes, size) {
+    const plans = frameTimes.map((t) => this.plan(t, L));
+    const readers = new Map();
+    for (const c of this.clips) {
+      const it = this.items.get(c.id); if (!it || it.kind === 'none') continue;
+      const local = []; let len = 0;
+      for (const pl of plans) for (const p of pl) if (p.seg.c.id === c.id) { local.push(p.u); len = p.seg.len; }
+      if (!local.length) continue;
+      readers.set(c.id, { it, r: await it.exportReader(MB, len, local, size), k: 0 });
+    }
+    return {
+      next: async (i) => {
+        const out = [];
+        for (const p of plans[i]) {
+          const R = readers.get(p.seg.c.id); if (!R) continue;
+          const ls = await R.r.next(R.k++);
+          for (const l of ls) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o: R.it.opts });
+        }
+        return out;
+      },
+      close() { for (const R of readers.values()) R.r.close(); },
+    };
+  }
+  dispose() { for (const it of this.items.values()) it.dispose(); this.items.clear(); this.clips = []; }
 }

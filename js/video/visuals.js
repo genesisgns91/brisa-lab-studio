@@ -176,7 +176,23 @@ function drawBackground(ctx, W, H, t, L, fd, bg, bgLayers, frameIdx) {
     const g = ctx.createLinearGradient(W / 2 + Math.cos(a) * W, H / 2 + Math.sin(a) * H, W / 2 - Math.cos(a) * W, H / 2 - Math.sin(a) * H);
     g.addColorStop(0, bg.gradA); g.addColorStop(1, bg.gradB);
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-  } else {
+  } else if (bgLayers.some((l) => l.o)) {
+    // sequência de mídias: cada uma com a própria edição
+    let i = 0;
+    while (i < bgLayers.length) {
+      const o = bgLayers[i].o; let j = i; while (j < bgLayers.length && bgLayers[j].o === o) j++;
+      drawMediaLayers(ctx, W, H, t, L, fd, o ? { ...o, darken: 0, tintAmt: 0 } : bg, bgLayers.slice(i, j));
+      i = j;
+    }
+  } else drawMediaLayers(ctx, W, H, t, L, fd, bg, bgLayers);
+  if (bg.darken > 0) { ctx.fillStyle = `rgba(0,0,0,${bg.darken * 0.75})`; ctx.fillRect(0, 0, W, H); }
+  if (bg.tintAmt > 0) { ctx.fillStyle = rgba(bg.tint, bg.tintAmt * 0.45); ctx.fillRect(0, 0, W, H); }
+}
+
+function drawMediaLayers(ctx, W, H, t, L, fd, bg, bgLayers) {
+  const ph = TAU * t / L;
+  const S = Math.min(W, H) / 1080;
+  {
     const zoom = 1 + bg.zoom * 0.08 * (0.5 - 0.5 * Math.cos(ph)) + bg.pulse * 0.035 * fd.bass;
     const qShake = Math.max(1, Math.round(L * 5)) / L;
     const sx = bg.zoom * 0.015 * W * Math.sin(ph) + bg.shake * 0.006 * W * fd.bass * Math.sin(TAU * qShake * t);
@@ -215,8 +231,6 @@ function drawBackground(ctx, W, H, t, L, fd, bg, bgLayers, frameIdx) {
     // nos movimentos de um sentido só, o fim do ciclo se funde com o começo do próximo
     if (mt && MOTIONS[mt]?.oneWay && p > 0.85) pass(motionAt(mt, A, p - 1, q, L, msp), Math.sin(((p - 0.85) / 0.15) * Math.PI / 2) ** 2);
   }
-  if (bg.darken > 0) { ctx.fillStyle = `rgba(0,0,0,${bg.darken * 0.75})`; ctx.fillRect(0, 0, W, H); }
-  if (bg.tintAmt > 0) { ctx.fillStyle = rgba(bg.tint, bg.tintAmt * 0.45); ctx.fillRect(0, 0, W, H); }
 }
 
 function drawPost(ctx, W, H, bg, frameIdx) {

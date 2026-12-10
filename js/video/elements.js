@@ -293,3 +293,37 @@ export function wrapLayer(ctx, W, H, t, L, fd, o, S, draw) {
   if (filt.length) ctx.filter = filt.join(' ');
   draw();
 }
+
+// ------------------------------------------------------------------ caixa do elemento (para mexer direto na prévia)
+const SQUARE_SHAPES = new Set(['quadrado', 'circulo', 'anel', 'lua']);
+export const isSquareShape = (s) => SQUARE_SHAPES.has(s);
+/** Caixa do elemento na pose base (sem animações): { cx, cy, w, h, rot (rad) } em pixels do canvas. */
+export function elementBox(ctx, W, H, o) {
+  const M = Math.min(W, H);
+  const cx = (o.x ?? 0.5) * W, cy = (o.y ?? 0.5) * H, rot = ((o.rot || 0) * Math.PI) / 180;
+  if (o.type === 'forma') {
+    const k = M * (o.size ?? 1);
+    let w = (o.w ?? 0.35) * k, h = (o.h ?? 0.35) * k;
+    if (SQUARE_SHAPES.has(o.shape)) w = h = Math.min(w, h);
+    if (o.shape === 'linha') h = Math.max(h * 0.08, M * 0.03);
+    return { cx, cy, w, h, rot };
+  }
+  if (o.type === 'texto') {
+    const px = Math.max(4, Math.round(M * 0.12 * (o.size ?? 0.5)));
+    ctx.save();
+    ctx.font = `${o.italic ? 'italic ' : ''}${o.bold ? '700' : '500'} ${px}px ${fontCss(o.font)}`;
+    if ('letterSpacing' in ctx) ctx.letterSpacing = `${((o.spacing || 0) * px).toFixed(1)}px`;
+    let text = String(o.text || ' '); if (o.upper) text = text.toUpperCase();
+    const lines = text.split('\n');
+    const maxW = Math.max(px * 0.5, ...lines.map((ln) => ctx.measureText(ln).width));
+    ctx.restore();
+    const lh = px * (o.lineH || 1.2), pad = o.box > 0.01 ? px * 0.45 : px * 0.12;
+    const w = maxW + pad * 2, h = lh * lines.length + pad;
+    // o texto é ancorado pela borda conforme o alinhamento
+    const off = o.align === 'left' ? maxW / 2 : o.align === 'right' ? -maxW / 2 : 0;
+    const fx = o.flipH ? -1 : 1;
+    return { cx: cx + Math.cos(rot) * off * fx, cy: cy + Math.sin(rot) * off * fx, w, h, rot };
+  }
+  const s = M * 0.5 * (o.size ?? 1);
+  return { cx, cy, w: s, h: s, rot: 0 };
+}

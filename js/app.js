@@ -1,7 +1,7 @@
 // Brisa Lab Studio — interface principal.
 import { WORLD_GROUPS, searchCommons, downloadCommons } from './commons.js';
 import { AudioEngine, applyGain, crossfadeInto } from './audio/engine.js';
-import { SOUNDS, SOUND_GROUPS, controlsFor, defaultParams, visibleSounds } from './audio/nature.js';
+import { SOUNDS, SOUND_GROUPS, controlsFor, defaultParams, visibleSounds, FREQS, BEATS } from './audio/nature.js';
 const VSOUNDS = visibleSounds();
 import { STYLES, INSTRUMENTS, FX_PRESETS, PART_NAMES, KEYS, SR, SCALES, defaultMusic, loopSeconds } from './audio/music.js';
 import { makeWav } from './audio/wav.js';
@@ -264,8 +264,50 @@ const FMT = {
 };
 
 /** Controles de edição de um som (próprios + altura, graves, agudos, posição, abertura, variação). */
+const WAVE_BANDS = [[0, 4, 'Delta', 'sono profundo'], [4, 8, 'Theta', 'meditação, transe'], [8, 13, 'Alfa', 'relaxar, calma'], [13, 30, 'Beta', 'foco, atenção'], [30, 1e9, 'Gama', 'concentração']];
+const bandOf = (d) => WAVE_BANDS.find(([a, b]) => d >= a && d < b) || WAVE_BANDS[0];
+const hzTxt = (v) => (Math.round(v * 100) / 100).toString().replace('.', ',') + ' Hz';
+/** Campo de frequência livre (digitar) com botões − / + e lista de atalhos. */
+function hzField(label, value, min, max, step, onCh, presets) {
+  const inp = h('input', { type: 'number', inputmode: 'decimal', min, max, step: 'any', value: Math.round(value * 100) / 100, 'aria-label': label + ' em Hz', class: 'hzin',
+    onchange: (e) => { const v = Math.max(min, Math.min(max, parseFloat(String(e.target.value).replace(',', '.')) || value)); e.target.value = v; onCh(v); } });
+  const nudge = (d) => { const v = Math.max(min, Math.min(max, Math.round(((parseFloat(inp.value) || value) + d) * 100) / 100)); inp.value = v; onCh(v); };
+  return h('label', { class: 'ctl hzctl' }, h('span', { class: 'lbl' }, label),
+    h('div', { class: 'hzrow' }, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Diminuir', onclick: (e) => { e.preventDefault(); nudge(-step); } }, '−'), inp, h('span', { class: 'hzu' }, 'Hz'),
+      h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Aumentar', onclick: (e) => { e.preventDefault(); nudge(step); } }, '+'),
+      presets ? h('select', { class: 'hzpre', 'aria-label': 'Atalhos de ' + label, onchange: (e) => { if (e.target.value === '') return; const v = parseFloat(e.target.value); inp.value = v; onCh(v); e.target.value = ''; } },
+        h('option', { value: '' }, 'atalhos…'), presets.map((o) => h('option', { value: o.v }, o.t))) : null));
+}
+/** Binaural: frequência livre em cada ouvido; mostra a diferença e o tipo de onda. */
+function binauralControls(params, onChange) {
+  params.freq ??= 432; params.beat ??= 6;
+  const info = h('div', { class: 'bninfo' });
+  const show = () => {
+    const L = params.freq, R = params.freq + params.beat, d = Math.abs(params.beat), [, , nm, use] = bandOf(d);
+    info.replaceChildren(h('b', {}, `Diferença: ${hzTxt(d)} → ${nm}`), h('small', {}, ` (${use})`),
+      ...(d > 40 ? [h('small', { class: 'warn' }, ' · acima de 40 Hz o efeito binaural praticamente some')] : []));
+    for (const b of bandsRow.children) b.classList.toggle('on', +b.dataset.v === Math.round(d * 100) / 100);
+    rightEl.querySelector('input').value = Math.round(R * 100) / 100;
+  };
+  const leftEl = hzField('Ouvido esquerdo', params.freq, 20, 1500, 1, (v) => { const R = params.freq + params.beat; params.freq = v; params.beat = Math.round((R - v) * 100) / 100; show(); onChange(); }, FREQS);
+  const rightEl = hzField('Ouvido direito', params.freq + params.beat, 20, 1540, 1, (v) => { params.beat = Math.round((v - params.freq) * 100) / 100; show(); onChange(); });
+  const bandsRow = h('div', { class: 'chips bnchips' }, BEATS.map((b) => h('button', { type: 'button', class: 'chip small', 'data-v': b.v, onclick: () => { params.beat = b.v; show(); onChange(); } }, b.t)));
+  show();
+  return [h('p', { class: 'hint' }, 'Cada ouvido recebe um tom. O cérebro "ouve" a diferença entre eles como uma pulsação. Use fones de ouvido.'),
+    h('div', { class: 'grid2' }, leftEl, rightEl), info,
+    h('span', { class: 'lbl' }, 'Atalho: escolher a onda (ajusta o ouvido direito)'), bandsRow];
+}
 function soundControls(id, params, onChange) {
-  const els = controlsFor(id).map((c) => c.type === 'select'
+  if (id === 'binaural') {
+    const els = binauralControls(params, onChange);
+    els.push(h('div', { class: 'row' },
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { params.v = ((params.v | 0) + 1) % 1000; onChange(); toast('Nova variação deste som'); } }, '🎲 Variação'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: (e) => { params.freq = 432; params.beat = 6; params.v = 0; onChange(); currentTab === 'editor' ? renderEditor() : renderMixer(); } }, 'Restaurar')));
+    return els;
+  }
+  const els = controlsFor(id).map((c) => (c.type === 'select' && (c.options === FREQS || c.options === BEATS))
+    ? hzField(c.label, params[c.key] ?? c.def, c.options === BEATS ? 0.5 : 20, c.options === BEATS ? 100 : 1500, c.options === BEATS ? 0.5 : 1, (v) => { params[c.key] = v; onChange(); }, c.options)
+    : c.type === 'select'
     ? select(c.label, c.options, params[c.key], (v) => { params[c.key] = isNaN(+v) ? v : parseFloat(v); onChange(); })
     : slider(c.label, params[c.key] ?? c.def, c.min ?? 0, c.max ?? 1, c.step ?? 0.05, (v) => { params[c.key] = v; onChange(); }, FMT[c.fmt]));
   els.push(h('div', { class: 'row' },

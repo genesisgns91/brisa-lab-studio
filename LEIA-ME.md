@@ -303,3 +303,8 @@ tools/build_samples.py                     script que preparou as gravações
 - **Várias imagens e vídeos no fundo**: em Fundo, escolha "➕ Adicionar depois" para montar uma sequência. Na linha do tempo cada mídia vira um bloco; arraste a divisa branca para mudar onde troca; toque num bloco para cortar/editar (começo, fim, velocidade, enquadramento, cor e movimento de cada uma), mudar a ordem, duplicar ou excluir. Com uma mídia só, ela repete em loop até o fim.
 - **Transição suave** (0 a 4 s): mistura o fim de uma mídia com o começo da próxima e a última com a primeira, então o loop fecha sem emenda. Com uma mídia só, vale para a volta do vídeo/GIF.
 - Código: `BgSeq` em `js/video/background.js`, `elementBox` em `js/video/elements.js`, `previewDrag`/`drawPreviewOverlay` em `app.js`. Testes: `tests/t44.mjs` (mob|pc, toque real) e `tests/t45.mjs` (exporta MP4 com sequência).
+
+## Versão 1.26.1 (frequências livres)
+- **Batida binaural**: digite a frequência de cada ouvido (20 a 1500 Hz, com − / + e atalhos). O app mostra a diferença e o tipo de onda (Delta, Theta, Alfa, Beta, Gama). Os botões de onda ajustam o ouvido direito. Ex.: 432 Hz e 438 Hz = 6 Hz (Theta).
+- **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
+- Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).

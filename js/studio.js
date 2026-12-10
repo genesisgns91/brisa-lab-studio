@@ -14,7 +14,7 @@ const SCALE_PT = { major: 'Maior', minor: 'Menor', penta: 'Pentatônica maior', 
   mixolydian: 'Mixolídio', harmMinor: 'Menor harmônica', phrygian: 'Frígio', blues: 'Blues', japones: 'Japonesa (in)', hirajoshi: 'Hirajoshi',
   hijaz: 'Árabe (hijaz)', yaman: 'Raga yaman', bhairavi: 'Raga bhairavi', bhupali: 'Raga bhupali', malkauns: 'Raga malkauns' };
 const IDEAS = ['melodia', 'lenta', 'gotas', 'arpejo', 'acordes', 'dedilhado', 'cascata', 'ostinato', 'baixo', 'walking', 'drone'];
-const LENS = [[1, '1/16'], [2, '1/8'], [4, '1/4'], [8, '1/2'], [16, '1 compasso']];
+const LENS = [[1, 'Curta'], [2, 'Média'], [4, 'Longa'], [8, 'Bem longa'], [16, 'Contínua']];
 const VELS = [[0.45, 'Suave'], [0.7, 'Média'], [0.95, 'Forte']];
 const DRUM_ALL = Object.keys(DRUM_NAMES);
 const clean = (s) => String(s || '').replace(/^🎙️\s*/, '');
@@ -44,7 +44,7 @@ export function openStudio(api) {
   const { h, state, engine, save, toast, stopPreviews } = api;
   if (!state.studio || !state.studio.patterns?.length) state.studio = { patterns: [newPattern(1, api.tlState())], cur: 0 };
   const S = state.studio;
-  const ui = { sel: null, page: 0, len: 2, vel: 0.7, scaleOnly: false, idea: 'melodia', reps: 'min1', where: 'inicio', picker: null };
+  const ui = { sel: null, page: 0, len: 2, vel: 0.7, scaleOnly: true, idea: 'melodia', reps: 'min3', where: 'inicio', picker: null, assistOpen: null, advOpen: false };
   const P = () => S.patterns[Math.min(S.cur, S.patterns.length - 1)];
   const changed = () => save();
 
@@ -167,13 +167,12 @@ export function openStudio(api) {
   const box = h('div', { class: 'modalbox studiobox' });
   modal.append(box);
   let playBtn;
-  const updPlay = () => { if (playBtn) { playBtn.textContent = live.playing ? '⏹ Parar' : '▶ Tocar'; playBtn.classList.toggle('on', live.playing); } };
+  const updPlay = () => { if (playBtn) { playBtn.innerHTML = live.playing ? '<span>⏹</span> Parar' : '<span>▶</span> Tocar'; playBtn.classList.toggle('on', live.playing); } };
   function showHead(st) {
     box.querySelectorAll('.st-cell.now').forEach((e) => e.classList.remove('now'));
     const head = box.querySelector('.st-rollhead');
     if (st < 0) { if (head) head.style.display = 'none'; return; }
-    const pg = Math.floor(st / 16);
-    if (pg === ui.page) box.querySelectorAll(`.st-cell[data-i="${st % 16}"]`).forEach((e) => e.classList.add('now'));
+    if (Math.floor(st / 16) === ui.page) box.querySelectorAll(`.st-cell[data-i="${st % 16}"]`).forEach((e) => e.classList.add('now'));
     if (head) { head.style.display = 'block'; head.style.transform = `translateX(${st * 22}px)`; }
   }
   const close = () => { stop(); modal.remove(); document.removeEventListener('keydown', onKey, true); api.onClose?.(); };
@@ -184,90 +183,149 @@ export function openStudio(api) {
   };
   document.addEventListener('keydown', onKey, true);
 
-  const sel = (label, opts, value, onChange, cls = '') => h('label', { class: 'mini-ctl ' + cls }, h('span', { class: 'lbl' }, label),
-    h('select', { 'aria-label': label, onchange: (e) => onChange(e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === String(value) }, t))));
+  const field = (label, ctl, hint) => h('label', { class: 'st-field' }, h('span', { class: 'st-flbl' }, label), ctl, hint ? h('small', { class: 'st-fhint' }, hint) : null);
+  const selEl = (label, opts, value, onChange) => h('select', { 'aria-label': label, onchange: (e) => onChange(e.target.value) }, opts.map(([v, t]) => h('option', { value: v, selected: String(v) === String(value) }, t)));
+  const seg = (opts, value, onPick, label) => h('div', { class: 'st-seg', role: 'group', 'aria-label': label }, opts.map(([v, t]) => h('button', { type: 'button', class: v === value ? 'on' : '', 'aria-pressed': v === value ? 'true' : 'false', onclick: () => onPick(v) }, t)));
+  const confirmDel = (what) => window.confirm(`Apagar ${what}?`);
+  const speedWord = (b) => (b < 62 ? 'bem lento' : b < 76 ? 'lento' : b < 96 ? 'médio' : b < 120 ? 'animado' : 'rápido');
 
   function setBars(nb) {
     const p = P(); const old = p.bars; p.bars = nb;
-    if (nb > old) for (const ch of p.ch) { const add = []; for (let b = old; b < nb; b++) for (const nt of ch.notes) if (nt.s < old * 16) { const src = Math.floor(nt.s / 16) === (b % old); if (src) add.push({ ...nt, s: b * 16 + (nt.s % 16) }); } ch.notes.push(...add); }
+    if (nb > old) for (const ch of p.ch) { const add = []; for (let b = old; b < nb; b++) for (const nt of ch.notes) if (nt.s < old * 16 && Math.floor(nt.s / 16) === b % old) add.push({ ...nt, s: b * 16 + (nt.s % 16) }); ch.notes.push(...add); }
     else for (const ch of p.ch) ch.notes = ch.notes.filter((nt) => nt.s < nb * 16);
     ui.page = Math.min(ui.page, nb - 1);
     resetPlayers(); changed(); render();
   }
 
-  function topBar() {
+  // ---------- cabeçalho fixo
+  function header() {
     const p = P();
-    playBtn = h('button', { class: 'btn st-play', type: 'button', onclick: play }, '▶ Tocar');
+    playBtn = h('button', { class: 'st-playbtn', type: 'button', onclick: play, title: 'Tocar / parar (barra de espaço)' });
     updPlay();
-    const bpmIn = h('input', { type: 'number', min: 40, max: 180, step: 1, value: p.bpm, 'aria-label': 'BPM', onchange: (e) => { p.bpm = Math.max(40, Math.min(180, Math.round(+e.target.value || 72))); resetPlayers(); changed(); } });
-    return h('div', { class: 'st-top' },
-      h('div', { class: 'row st-head' }, h('h3', {}, '🎛️ Estúdio'), h('span', { class: 'grow' }), playBtn,
-        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: close }, '✕')),
-      h('div', { class: 'st-pats chips' },
-        ...S.patterns.map((q, i) => h('button', { class: 'chip small' + (i === S.cur ? ' on' : ''), type: 'button', onclick: () => { if (i === S.cur) return; stop(); S.cur = i; ui.sel = null; ui.page = 0; changed(); render(); } }, q.name)),
-        h('button', { class: 'chip small', type: 'button', title: 'Novo padrão', onclick: () => { stop(); S.patterns.push(newPattern(S.patterns.length + 1, { bpm: p.bpm, key: p.key })); S.cur = S.patterns.length - 1; ui.sel = null; ui.page = 0; changed(); render(); } }, '＋ Novo'),
-        h('button', { class: 'chip small', type: 'button', title: 'Duplicar este padrão', onclick: () => { stop(); const c = JSON.parse(JSON.stringify(p)); c.id = nid(); c.name = 'Padrão ' + (S.patterns.length + 1); c.ch.forEach((x) => { x.id = nid(); }); S.patterns.push(c); S.cur = S.patterns.length - 1; ui.sel = null; changed(); render(); } }, '⧉ Duplicar'),
-        S.patterns.length > 1 ? h('button', { class: 'chip small', type: 'button', title: 'Apagar este padrão', onclick: () => { if (!confirmDel('este padrão')) return; stop(); S.patterns.splice(S.cur, 1); S.cur = Math.max(0, S.cur - 1); ui.sel = null; changed(); render(); } }, '🗑') : null),
-      h('div', { class: 'st-ctl' },
-        h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'BPM'), h('div', { class: 'st-bpm' },
-          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Menos BPM', onclick: () => { p.bpm = Math.max(40, p.bpm - 1); bpmIn.value = p.bpm; resetPlayers(); changed(); } }, '−'), bpmIn,
-          h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Mais BPM', onclick: () => { p.bpm = Math.min(180, p.bpm + 1); bpmIn.value = p.bpm; resetPlayers(); changed(); } }, '＋'))),
-        sel('Compassos', [1, 2, 4, 8].map((v) => [v, String(v)]), p.bars, (v) => setBars(+v)),
-        sel('Tom', NOTAS.map((n, i) => [i, n]), p.key, (v) => { const d = +v - p.key; p.key = +v; for (const ch of p.ch) if (ch.kind === 'inst') ch.base += d; changed(); render(); }),
-        sel('Escala', Object.keys(SCALE_PT).filter((k) => SCALES[k]).map((k) => [k, SCALE_PT[k]]), p.scale, (v) => { p.scale = v; changed(); render(); }),
-        sel('Swing', [[0, 'Reto'], [0.25, 'Leve'], [0.5, 'Médio'], [0.75, 'Forte']], p.swing, (v) => { p.swing = +v; changed(); }),
-        sel('Ambiência', [[0.1, 'Seca'], [0.35, 'Sala'], [0.6, 'Salão'], [0.85, 'Catedral']], p.space, (v) => { p.space = +v; changed(); }),
-        sel('Afinação', [[440, '440 Hz'], [432, '432 Hz']], p.tune || 440, (v) => { p.tune = +v; changed(); })));
+    return h('header', { class: 'st-header' },
+      h('div', { class: 'st-title' }, h('span', { class: 'st-logo' }, '🎛️'), h('div', {}, h('b', {}, 'Estúdio'), h('small', {}, 'crie seus próprios sons'))),
+      h('label', { class: 'st-patsel' }, h('span', { class: 'sr' }, 'Padrão'),
+        h('select', { 'aria-label': 'Padrão', onchange: (e) => { const v = e.target.value; stop(); if (v === '+') { S.patterns.push(newPattern(S.patterns.length + 1, { bpm: p.bpm, key: p.key })); S.cur = S.patterns.length - 1; }
+          else if (v === 'dup') { const c = JSON.parse(JSON.stringify(p)); c.id = nid(); c.name = p.name + ' (cópia)'; c.ch.forEach((x) => { x.id = nid(); }); S.patterns.push(c); S.cur = S.patterns.length - 1; }
+          else if (v === 'del') { if (S.patterns.length > 1 && confirmDel('o padrão "' + p.name + '"')) { S.patterns.splice(S.cur, 1); S.cur = Math.max(0, S.cur - 1); } }
+          else S.cur = +v;
+          ui.sel = null; ui.page = 0; changed(); render(); } },
+          ...S.patterns.map((q, i) => h('option', { value: i, selected: i === S.cur }, q.name)),
+          h('option', { value: '+' }, '＋ Novo padrão vazio'), h('option', { value: 'dup' }, '⧉ Duplicar este padrão'),
+          S.patterns.length > 1 ? h('option', { value: 'del' }, '🗑 Apagar este padrão') : null)),
+      playBtn,
+      h('button', { class: 'st-close', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: close }, '✕'));
   }
 
-  const confirmDel = (what) => window.confirm(`Apagar ${what}?`);
+  // ---------- assistente
+  function assistCard() {
+    const A = (S.assist ||= { goal: 'relaxar', style: 'moderno' });
+    const make = () => {
+      if (!ASSIST) { toast('Carregando o assistente…'); return; }
+      stop();
+      const p = P();
+      const empty = !p.ch.some((c) => c.notes.length);
+      const np = ASSIST.assistPattern(A.goal, A.style, { seed: Math.floor(Math.random() * 2 ** 31), makeInst: newInstChannel, makeKit: newKitChannel });
+      const pat = { id: nid(), ...np };
+      delete pat.resumo;
+      if (empty) { pat.id = p.id; S.patterns[S.cur] = pat; } else { S.patterns.push(pat); S.cur = S.patterns.length - 1; }
+      ui.sel = null; ui.page = 0; ui.resumo = np.resumo; ui.assistOpen = false;
+      changed(); render();
+      toast('Pronto! Toque ▶ Tocar para ouvir.');
+    };
+    const G = ASSIST?.GOALS || {}, St = ASSIST?.STYLES || {};
+    const open = ui.assistOpen ?? !P().ch.some((c) => c.notes.length);
+    const body = h('div', { class: 'st-assist-body' },
+      h('div', { class: 'st-q' }, h('span', { class: 'st-qn' }, '1'), h('b', {}, 'Para que é a música?')),
+      h('div', { class: 'st-cards' }, Object.entries(G).map(([k, g]) => h('button', { type: 'button', class: 'st-opt' + (A.goal === k ? ' on' : ''), onclick: () => { A.goal = k; changed(); render(); } },
+        h('span', { class: 'st-opti' }, g.icon), h('span', {}, h('b', {}, g.name), h('small', {}, g.dica))))),
+      h('div', { class: 'st-q' }, h('span', { class: 'st-qn' }, '2'), h('b', {}, 'Qual estilo?')),
+      h('div', { class: 'st-pills' }, Object.entries(St).map(([k, s]) => h('button', { type: 'button', class: 'st-pill' + (A.style === k ? ' on' : ''), onclick: () => { A.style = k; changed(); render(); } }, s.icon + ' ' + s.name))),
+      h('div', { class: 'st-assist-go' },
+        h('button', { type: 'button', class: 'st-cta', onclick: make }, '✨ Criar a música para mim'),
+        h('small', { class: 'st-fhint' }, 'Eu escolho os instrumentos, as notas, o ritmo e a velocidade. Depois você pode mudar tudo. Toque de novo para outra versão.')));
+    return h('section', { class: 'st-card st-assist' + (open ? ' open' : '') },
+      h('button', { type: 'button', class: 'st-cardhead', 'aria-expanded': open ? 'true' : 'false', onclick: () => { ui.assistOpen = !open; render(); } },
+        h('span', { class: 'st-cardico' }, '✨'), h('span', { class: 'st-cardt' }, h('b', {}, 'Assistente de criação'), h('small', {}, open ? 'escolha duas coisas e pronto' : `${G[A.goal]?.icon || ''} ${G[A.goal]?.name || ''} · ${St[A.style]?.icon || ''} ${St[A.style]?.name || ''} — toque para mudar`)),
+        h('span', { class: 'st-chev' }, open ? '▴' : '▾')),
+      open ? body : null,
+      ui.resumo ? h('p', { class: 'st-resumo' }, '🎼 ' + ui.resumo) : null);
+  }
 
-  function stepsRow(ch, cells, label, onLabel, isOn, onTap) {
-    const grid = h('div', { class: 'st-steps' }, Array.from({ length: 16 }, (_, i) => {
-      const on = isOn(i);
-      return h('button', { type: 'button', class: 'st-cell' + (on ? ' on' : '') + (i % 4 === 0 ? ' beat' : ''), 'data-i': i, 'aria-label': `Passo ${i + 1}`, 'aria-pressed': on ? 'true' : 'false',
-        onclick: (e) => { onTap(i); e.currentTarget.classList.toggle('on', isOn(i)); changed(); } });
-    }));
-    return h('div', { class: 'st-row' }, h('button', { type: 'button', class: 'st-lbl', onclick: onLabel, title: label }, label), grid);
+  // ---------- ajustes da música
+  function settingsCard() {
+    const p = P();
+    const bpmIn = h('input', { type: 'number', min: 40, max: 180, step: 1, value: p.bpm, 'aria-label': 'Velocidade em BPM', onchange: (e) => { p.bpm = Math.max(40, Math.min(180, Math.round(+e.target.value || 72))); resetPlayers(); changed(); render(); } });
+    const bump = (d) => { p.bpm = Math.max(40, Math.min(180, p.bpm + d)); resetPlayers(); changed(); render(); };
+    return h('section', { class: 'st-card st-settings' },
+      h('div', { class: 'st-setgrid' },
+        field('Velocidade', h('div', { class: 'st-stepper' },
+          h('button', { type: 'button', 'aria-label': 'Mais lento', onclick: () => bump(-2) }, '−'), bpmIn, h('span', { class: 'st-unit' }, 'BPM'),
+          h('button', { type: 'button', 'aria-label': 'Mais rápido', onclick: () => bump(2) }, '＋')), speedWord(p.bpm)),
+        field('Tamanho do trecho', seg([[1, '1'], [2, '2'], [4, '4'], [8, '8']], p.bars, (v) => setBars(v), 'Compassos'), `${p.bars} ${p.bars > 1 ? 'partes' : 'parte'} · ${(p.bars * 4 * 60 / p.bpm).toFixed(1)} s, repete em loop`),
+        field('Ambiente', seg([[0.1, 'Seco'], [0.35, 'Sala'], [0.6, 'Salão'], [0.85, 'Templo']], p.space, (v) => { p.space = v; changed(); render(); }, 'Ambiência'), 'quanto eco a música tem')),
+      h('details', { class: 'st-adv', open: !!ui.advOpen, ontoggle: (e) => { ui.advOpen = e.target.open; } },
+        h('summary', {}, 'Ajustes musicais (opcional)'),
+        h('div', { class: 'st-setgrid' },
+          field('Tom', selEl('Tom', NOTAS.map((n, i) => [i, n]), p.key, (v) => { const d = +v - p.key; p.key = +v; for (const ch of p.ch) if (ch.kind === 'inst') { ch.base += d; ch.notes.forEach((nt) => { nt.n += d; }); } changed(); render(); }), 'muda a altura de tudo'),
+          field('Escala', selEl('Escala', Object.keys(SCALE_PT).filter((k) => SCALES[k]).map((k) => [k, SCALE_PT[k]]), p.scale, (v) => { p.scale = v; changed(); render(); }), 'as notas que combinam'),
+          field('Balanço', selEl('Swing', [[0, 'Reto'], [0.25, 'Leve'], [0.5, 'Médio'], [0.75, 'Forte']], p.swing, (v) => { p.swing = +v; changed(); }), 'swing'),
+          field('Afinação', selEl('Afinação', [[440, 'Lá 440 Hz (padrão)'], [432, 'Lá 432 Hz']], p.tune || 440, (v) => { p.tune = +v; changed(); }), null))));
+  }
+
+  // ---------- canais
+  function stepsRow(label, onLabel, isOn, onTap, labelTitle) {
+    const cells = Array.from({ length: 16 }, (_, i) => h('button', { type: 'button', class: 'st-cell' + (isOn(i) ? ' on' : ''), 'data-i': i, 'aria-label': `Casa ${i + 1}`, 'aria-pressed': isOn(i) ? 'true' : 'false',
+      onclick: (e) => { onTap(i); const on = isOn(i); e.currentTarget.classList.toggle('on', on); e.currentTarget.setAttribute('aria-pressed', on ? 'true' : 'false'); changed(); } }));
+    return h('div', { class: 'st-row' }, h('button', { type: 'button', class: 'st-lbl', onclick: onLabel, title: labelTitle || label }, label),
+      h('div', { class: 'st-steps' }, [0, 1, 2, 3].map((g) => h('div', { class: 'st-beat' }, cells.slice(g * 4, g * 4 + 4)))));
   }
 
   function channelBlock(ch) {
     const p = P();
     const off = ui.page * 16;
-    const head = h('div', { class: 'st-chhead' + (ui.sel === ch.id ? ' sel' : '') },
-      h('button', { type: 'button', class: 'st-name', title: 'Trocar o instrumento', onclick: () => { ui.picker = { chId: ch.id, kit: ch.kind === 'kit', type: typeOf(ch.inst)?.id }; render(); } }, h('span', {}, ch.icon), h('b', {}, ch.name), h('small', {}, ' ▾')),
-      h('button', { type: 'button', class: 'ms' + (ch.mute ? ' on' : ''), title: 'Silenciar', onclick: () => { ch.mute = !ch.mute; changed(); render(); } }, 'M'),
-      h('button', { type: 'button', class: 'ms' + (ch.solo ? ' on' : ''), title: 'Solo', onclick: () => { ch.solo = !ch.solo; changed(); render(); } }, 'S'),
-      h('input', { type: 'range', min: 0, max: 1.2, step: 0.01, value: ch.vol, 'aria-label': 'Volume de ' + ch.name, class: 'st-vol', oninput: (e) => { ch.vol = +e.target.value; const pl = live.players.get(ch.id); if (pl) pl.g.gain.value = ch.vol; changed(); } }),
-      ch.kind === 'inst' ? h('button', { type: 'button', class: 'btn small st-rollbtn' + (ui.sel === ch.id ? ' on' : ''), onclick: () => { ui.sel = ui.sel === ch.id ? null : ch.id; render(); } }, '🎹 Notas') : null,
-      h('button', { type: 'button', class: 'icon-btn', title: 'Duplicar canal', 'aria-label': 'Duplicar canal', onclick: () => { const c = JSON.parse(JSON.stringify(ch)); c.id = nid(); c.name += ' 2'; p.ch.splice(p.ch.indexOf(ch) + 1, 0, c); changed(); render(); } }, '⧉'),
-      h('button', { type: 'button', class: 'icon-btn', title: 'Apagar canal', 'aria-label': 'Apagar canal', onclick: () => { p.ch.splice(p.ch.indexOf(ch), 1); const pl = live.players.get(ch.id); if (pl) { try { pl.g.disconnect(); } catch {} live.players.delete(ch.id); } if (ui.sel === ch.id) ui.sel = null; changed(); render(); } }, '🗑'));
+    const pl = () => live.players.get(ch.id);
+    const role = ch.role || (ch.kind === 'kit' ? 'Ritmo' : 'Instrumento');
+    const head = h('div', { class: 'st-chhead' },
+      h('button', { type: 'button', class: 'st-chname', title: 'Trocar o instrumento', onclick: () => { ui.picker = { chId: ch.id, kit: ch.kind === 'kit', type: ch.kind === 'kit' ? 'kits' : typeOf(ch.inst)?.id }; render(); } },
+        h('span', { class: 'st-chico' }, ch.icon), h('span', { class: 'st-chtxt' }, h('b', {}, ch.name), h('small', {}, role + ' · trocar'))),
+      h('div', { class: 'st-chctl' },
+        h('button', { type: 'button', class: 'st-tg' + (ch.mute ? ' on warn' : ''), title: ch.mute ? 'Ligar o som deste canal' : 'Silenciar este canal', 'aria-pressed': ch.mute ? 'true' : 'false', onclick: () => { ch.mute = !ch.mute; changed(); render(); } }, ch.mute ? '🔇' : '🔊'),
+        h('button', { type: 'button', class: 'st-tg' + (ch.solo ? ' on' : ''), title: 'Ouvir só este canal', 'aria-pressed': ch.solo ? 'true' : 'false', onclick: () => { ch.solo = !ch.solo; changed(); render(); } }, 'Solo'),
+        h('input', { type: 'range', min: 0, max: 1.2, step: 0.01, value: ch.vol, class: 'st-vol', 'aria-label': 'Volume de ' + ch.name, title: 'Volume', oninput: (e) => { ch.vol = +e.target.value; if (pl()) pl().g.gain.value = ch.vol; changed(); } }),
+        h('details', { class: 'st-more' }, h('summary', { 'aria-label': 'Mais opções', title: 'Mais opções' }, '⋯'),
+          h('div', { class: 'st-menu' },
+            h('button', { type: 'button', onclick: () => { const c = JSON.parse(JSON.stringify(ch)); c.id = nid(); c.name += ' 2'; p.ch.splice(p.ch.indexOf(ch) + 1, 0, c); changed(); render(); } }, '⧉ Duplicar canal'),
+            h('button', { type: 'button', onclick: () => { ch.notes = ch.notes.filter((nt) => Math.floor(nt.s / 16) !== ui.page); changed(); render(); } }, '⌫ Limpar esta parte'),
+            h('button', { type: 'button', class: 'danger', onclick: () => { p.ch.splice(p.ch.indexOf(ch), 1); if (pl()) { try { pl().g.disconnect(); } catch {} live.players.delete(ch.id); } if (ui.sel === ch.id) ui.sel = null; changed(); render(); } }, '🗑 Apagar canal')))));
     const rows = [];
     if (ch.kind === 'kit') {
-      for (const d of ch.pieces) rows.push(stepsRow(ch, 16, DRUM_NAMES[d] || d, () => preview(ch, d, 0, 0.85),
+      for (const d of ch.pieces) rows.push(stepsRow(clean(DRUM_NAMES[d] || d).replace(/ \(real\)$/, ''), () => preview(ch, d, 0, 0.85),
         (i) => ch.notes.some((nt) => nt.drum === d && nt.s === off + i),
-        (i) => { const k = ch.notes.findIndex((nt) => nt.drum === d && nt.s === off + i); if (k >= 0) ch.notes.splice(k, 1); else { ch.notes.push({ s: off + i, drum: d, v: ui.vel + 0.1 }); preview(ch, d, 0, ui.vel + 0.1); } }));
-      rows.push(h('div', { class: 'st-addpiece' },
-        h('select', { 'aria-label': 'Adicionar peça', onchange: (e) => { const v = e.target.value; if (v && !ch.pieces.includes(v)) { ch.pieces.push(v); changed(); render(); } } },
-          h('option', { value: '' }, '＋ Adicionar peça…'), ...DRUM_ALL.filter((d) => !ch.pieces.includes(d)).map((d) => h('option', { value: d }, DRUM_NAMES[d]))),
-        h('select', { 'aria-label': 'Ritmo pronto', onchange: (e) => { const k = e.target.value; if (!k) return; const nc = newKitChannel(k, p.bars); ch.pieces = nc.pieces; ch.notes = nc.notes; ch.kit = k; ch.name = nc.name; changed(); render(); } },
-          h('option', { value: '' }, '🥁 Usar ritmo pronto…'), ...Object.entries(KITS).map(([k, K]) => h('option', { value: k }, K.name))),
-        h('button', { type: 'button', class: 'chip small', onclick: () => { ch.notes = ch.notes.filter((nt) => Math.floor(nt.s / 16) !== ui.page); changed(); render(); } }, 'Limpar compasso')));
+        (i) => { const k = ch.notes.findIndex((nt) => nt.drum === d && nt.s === off + i); if (k >= 0) ch.notes.splice(k, 1); else { ch.notes.push({ s: off + i, drum: d, v: 0.8 }); preview(ch, d, 0, 0.8); } }, 'Ouvir ' + (DRUM_NAMES[d] || d)));
+      rows.push(h('div', { class: 'st-chfoot' },
+        h('select', { 'aria-label': 'Ritmo pronto', onchange: (e) => { const k = e.target.value; if (!k) return; const nc = newKitChannel(k, p.bars); ch.pieces = nc.pieces; ch.notes = nc.notes; ch.kit = k; ch.name = nc.name; resetPlayers(); changed(); render(); } },
+          h('option', { value: '' }, '🥁 Trocar por um ritmo pronto…'), ...Object.entries(KITS).map(([k, K]) => h('option', { value: k }, K.name))),
+        h('select', { 'aria-label': 'Adicionar peça', onchange: (e) => { const v = e.target.value; if (v && !ch.pieces.includes(v)) { ch.pieces.push(v); resetPlayers(); changed(); render(); } } },
+          h('option', { value: '' }, '＋ Adicionar peça…'), ...DRUM_ALL.filter((d) => !ch.pieces.includes(d)).map((d) => h('option', { value: d }, DRUM_NAMES[d])))));
     } else {
-      rows.push(stepsRow(ch, 16, noteName(ch.base), () => { ui.sel = ch.id; render(); },
+      rows.push(stepsRow(noteName(ch.base), () => preview(ch, ch.base),
         (i) => ch.notes.some((nt) => nt.s === off + i),
-        (i) => { const had = ch.notes.filter((nt) => nt.s === off + i); if (had.length) ch.notes = ch.notes.filter((nt) => nt.s !== off + i); else { ch.notes.push({ s: off + i, n: ch.base, d: Math.min(ui.len, p.bars * 16 - off - i), v: ui.vel }); preview(ch, ch.base, ui.len * 60 / p.bpm / 4, ui.vel); } if (ui.sel === ch.id) drawRoll(); }));
+        (i) => { if (ch.notes.some((nt) => nt.s === off + i)) ch.notes = ch.notes.filter((nt) => nt.s !== off + i); else { ch.notes.push({ s: off + i, n: ch.base, d: Math.min(ui.len, p.bars * 16 - off - i), v: ui.vel }); preview(ch, ch.base, ui.len * 60 / p.bpm / 4, ui.vel); } if (ui.sel === ch.id) drawRoll(); }, 'Ouvir a nota ' + noteName(ch.base)));
+      rows.push(h('div', { class: 'st-chfoot' },
+        h('button', { type: 'button', class: 'st-notesbtn' + (ui.sel === ch.id ? ' on' : ''), onclick: () => { ui.sel = ui.sel === ch.id ? null : ch.id; render(); if (ui.sel) setTimeout(() => box.querySelector('.st-roll')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 50); } },
+          ui.sel === ch.id ? '🎹 Fechar notas' : `🎹 Editar notas (${ch.notes.length})`),
+        h('small', { class: 'st-fhint' }, 'as casas tocam a nota ' + noteName(ch.base))));
     }
-    return h('div', { class: 'st-ch' + (ch.mute ? ' muted' : '') }, head, ...rows);
+    return h('div', { class: 'st-ch' + (ch.mute ? ' muted' : '') + (ui.sel === ch.id ? ' sel' : ''), 'data-role': role }, head, ...rows);
   }
 
-  // ------------------------------------------------------------ piano roll do canal selecionado
+  // ---------- piano roll do canal selecionado
   let rollGrid = null, rollCh = null;
   function rollRows(ch) {
     const p = P(); const sc = SCALES[p.scale] || SCALES.major;
-    const lo = ch.base - 12, hi = ch.base + 24;
     const rows = [];
-    for (let n = hi; n >= lo; n--) { const pc = ((n - p.key) % 12 + 12) % 12; const inScale = sc.includes(pc); if (ui.scaleOnly && !inScale) continue; rows.push({ n, inScale, root: pc === 0 }); }
+    for (let n = ch.base + 24; n >= ch.base - 12; n--) { const pc = ((n - p.key) % 12 + 12) % 12; const inScale = sc.includes(pc); if (ui.scaleOnly && !inScale) continue; rows.push({ n, inScale, root: pc === 0 }); }
     return rows;
   }
   function drawRoll() {
@@ -298,46 +356,35 @@ export function openStudio(api) {
     });
     const labels = h('div', { class: 'rolllabels', style: `height:${rows.length * RH}px` }, rows.map((r) => h('div', { class: 'rlabel' + (r.root ? ' root' : '') + (r.inScale ? '' : ' off'), style: `height:${RH}px`, onclick: () => preview(ch, r.n) }, noteName(r.n))));
     const idea = () => {
-      const pat = ui.idea;
-      const t = typeOf(ch.inst);
-      const theme = Object.entries(THEMES).find(([, th]) => th.scale === p.scale)?.[0] || 'meditacao';
       const oct = Math.round((ch.base - p.key - 60) / 12);
-      const notes = notesFromAuto({ inst: ch.inst, pat, key: p.key, scale: p.scale, bpm: p.bpm, bars: p.bars, oct, dens: 0.5, theme, seed: Math.floor(Math.random() * 1e9) });
+      const notes = notesFromAuto({ inst: ch.inst, pat: ui.idea, key: p.key, scale: p.scale, bpm: p.bpm, bars: p.bars, oct, dens: 0.45, theme: p.theme || Object.entries(THEMES).find(([, th]) => th.scale === p.scale)?.[0] || 'meditacao', seed: Math.floor(Math.random() * 1e9) });
       ch.notes = notes.map((nt) => ({ s: nt.s, n: nt.n, d: Math.min(nt.d, steps - nt.s), v: nt.v }));
-      if (t?.bass && ['melodia', 'gotas', 'cascata'].includes(pat)) toast('Dica: para baixo, "Linha de baixo" ou "Baixo caminhante" soam mais naturais.');
       changed(); render();
     };
     const shift = (d) => { ch.notes.forEach((nt) => { nt.n += d; }); changed(); render(); };
     const scroll = h('div', { class: 'rollscroll' }, rollGrid);
-    const panel = h('div', { class: 'st-roll' },
-      h('div', { class: 'row st-rolltop' }, h('b', {}, `🎹 Notas: ${ch.icon} ${ch.name}`), h('span', { class: 'grow' }),
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Fechar notas', onclick: () => { ui.sel = null; render(); } }, '✕')),
-      h('p', { class: 'hint' }, 'Toque numa casa vazia para criar uma nota (você ouve na hora); toque na nota para apagar. Linhas claras são da escala; as mais fortes são a tônica. Toque no nome da nota para ouvir.'),
-      h('div', { class: 'st-tools' },
-        h('div', { class: 'chips' }, ...LENS.map(([v, t]) => h('button', { type: 'button', class: 'chip small' + (ui.len === v ? ' on' : ''), onclick: () => { ui.len = v; render(); } }, t))),
-        h('div', { class: 'chips' }, ...VELS.map(([v, t]) => h('button', { type: 'button', class: 'chip small' + (ui.vel === v ? ' on' : ''), onclick: () => { ui.vel = v; render(); } }, t))),
-        h('div', { class: 'chips' },
-          h('button', { type: 'button', class: 'chip small', onclick: () => { ch.base = Math.max(24, ch.base - 12); changed(); render(); } }, 'Oitava ↓'),
-          h('button', { type: 'button', class: 'chip small', onclick: () => { ch.base = Math.min(96, ch.base + 12); changed(); render(); } }, 'Oitava ↑'),
-          h('button', { type: 'button', class: 'chip small' + (ui.scaleOnly ? ' on' : ''), onclick: () => { ui.scaleOnly = !ui.scaleOnly; render(); } }, 'Só notas da escala'),
-          h('button', { type: 'button', class: 'chip small', title: 'Subir todas as notas 1 semitom', onclick: () => shift(1) }, '♯ +1'),
-          h('button', { type: 'button', class: 'chip small', title: 'Descer todas as notas 1 semitom', onclick: () => shift(-1) }, '♭ −1'),
-          h('button', { type: 'button', class: 'chip small', onclick: () => { ch.notes = []; changed(); render(); } }, 'Limpar')),
-        h('div', { class: 'row st-idea' },
-          sel('Ideia automática', IDEAS.filter((k) => PATTERNS[k]).map((k) => [k, PATTERNS[k]]), ui.idea, (v) => { ui.idea = v; }),
-          h('button', { type: 'button', class: 'btn small', onclick: idea }, '✨ Criar ideia'))),
-      h('div', { class: 'rollwrap' }, labels, scroll));
-    queueMicrotask(() => { drawRoll(); const avg = ch.notes.length ? Math.round(ch.notes.reduce((a, nt) => a + nt.n, 0) / ch.notes.length) : ch.base; const mid = rows.findIndex((r) => r.n <= avg); if (mid > 0) scroll.parentElement.scrollTop = Math.max(0, mid * RH - 100); });
-    return panel;
+    const wrap = h('div', { class: 'rollwrap' }, labels, scroll);
+    queueMicrotask(() => { drawRoll(); const avg = ch.notes.length ? Math.round(ch.notes.reduce((a, nt) => a + nt.n, 0) / ch.notes.length) : ch.base; const mid = rows.findIndex((r) => r.n <= avg); if (mid > 0) wrap.scrollTop = Math.max(0, mid * RH - 100); });
+    return h('section', { class: 'st-card st-roll' },
+      h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, ch.icon), h('span', { class: 'st-chtxt' }, h('b', {}, 'Notas de ' + ch.name), h('small', {}, 'toque numa casa para criar uma nota; toque na nota para apagar')),
+        h('button', { type: 'button', class: 'st-close', 'aria-label': 'Fechar notas', onclick: () => { ui.sel = null; render(); } }, '✕')),
+      h('div', { class: 'st-rolltools' },
+        field('Nova nota dura', seg(LENS, ui.len, (v) => { ui.len = v; render(); }, 'Duração')),
+        field('Força', seg(VELS, ui.vel, (v) => { ui.vel = v; render(); }, 'Intensidade')),
+        field('Criar ideia automática', h('div', { class: 'st-inline' }, selEl('Ideia', IDEAS.filter((k) => PATTERNS[k]).map((k) => [k, PATTERNS[k]]), ui.idea, (v) => { ui.idea = v; }), h('button', { type: 'button', class: 'st-btn', onclick: idea }, '✨ Criar')))),
+      h('div', { class: 'st-rollbar' },
+        h('button', { type: 'button', class: 'st-btn ghost', onclick: () => { ch.base = Math.max(24, ch.base - 12); changed(); render(); } }, '↓ Mais grave'),
+        h('button', { type: 'button', class: 'st-btn ghost', onclick: () => { ch.base = Math.min(96, ch.base + 12); changed(); render(); } }, '↑ Mais agudo'),
+        h('button', { type: 'button', class: 'st-btn ghost' + (ui.scaleOnly ? ' on' : ''), title: 'Esconde as notas que não combinam com a escala', onclick: () => { ui.scaleOnly = !ui.scaleOnly; render(); } }, ui.scaleOnly ? '✓ Só notas que combinam' : 'Só notas que combinam'),
+        h('button', { type: 'button', class: 'st-btn ghost', title: 'Subir todas as notas meio tom', onclick: () => shift(1) }, '♯ Subir'),
+        h('button', { type: 'button', class: 'st-btn ghost', title: 'Descer todas as notas meio tom', onclick: () => shift(-1) }, '♭ Descer'),
+        h('button', { type: 'button', class: 'st-btn ghost danger', onclick: () => { ch.notes = []; changed(); render(); } }, 'Limpar notas')),
+      wrap);
   }
 
-  function refreshRack() {
-    const rack = box.querySelector('.st-rack'); if (!rack) return;
-    const p = P();
-    rack.replaceChildren(...p.ch.map(channelBlock));
-  }
+  function refreshRack() { const rack = box.querySelector('.st-rack'); if (rack) rack.replaceChildren(...P().ch.map(channelBlock)); }
 
-  // ------------------------------------------------------------ escolher instrumento
+  // ---------- escolher instrumento
   function pickerPanel() {
     const pk = ui.picker; const p = P();
     const types = availableTypes();
@@ -348,49 +395,48 @@ export function openStudio(api) {
         const nb = defaultBase(id, p.key); const d = nb - target.base;
         if (Math.abs(d) >= 12) { target.notes.forEach((nt) => { nt.n += d; }); target.base = nb; }
       } else { const c = newInstChannel(id, p.key); p.ch.push(c); ui.sel = c.id; }
-      ui.picker = null; changed(); render();
+      ui.picker = null; resetPlayers(); changed(); render();
     };
     const pickKit = (k) => {
-      if (target && target.kind === 'kit') { const nc = newKitChannel(k, p.bars); target.kit = k; target.name = nc.name; target.pieces = [...new Set([...nc.pieces, ...target.pieces])]; }
+      if (target && target.kind === 'kit') { const nc = newKitChannel(k, p.bars); Object.assign(target, { kit: k, name: nc.name, pieces: nc.pieces, notes: nc.notes }); }
       else p.ch.push(newKitChannel(k, p.bars, true));
-      ui.picker = null; changed(); render();
+      ui.picker = null; resetPlayers(); changed(); render();
     };
     const tryInst = (id) => { const tmp = { id: 'prev:' + id, kind: 'inst', inst: id, vol: 0.8 }; const b = defaultBase(id, p.key); [0, 4, 7, 12].forEach((iv, k) => setTimeout(() => preview(tmp, b + iv, 0.5, 0.7), k * 220)); };
-    const tryKit = (k) => { const nc = newKitChannel(k, 1); const tmp = { ...nc, id: 'prevkit' }; const s16 = 60 / p.bpm / 4; nc.notes.forEach((nt) => setTimeout(() => preview(tmp, nt.drum, 0, 0.8), nt.s * s16 * 1000)); };
-    const showKits = pk.kit === true || pk.type === 'kits';
+    const tryKit = (k) => { const nc = newKitChannel(k, 1); const tmp = { ...nc, id: 'prevkit:' + k }; const s16 = 60 / p.bpm / 4; nc.notes.forEach((nt) => setTimeout(() => preview(tmp, nt.drum, 0, 0.8), nt.s * s16 * 1000)); };
+    const showKits = pk.type === 'kits';
     const curType = showKits ? 'kits' : (pk.type || types[0].id);
-    const tabs = h('div', { class: 'chips st-types' },
-      ...types.map((t) => h('button', { type: 'button', class: 'chip small' + (curType === t.id ? ' on' : ''), onclick: () => { ui.picker = { ...pk, type: t.id, kit: target?.kind === 'kit' ? true : false }; if (target?.kind === 'kit') ui.picker.chId = null; render(); } }, t.icon + ' ' + t.name)),
-      h('button', { type: 'button', class: 'chip small' + (showKits ? ' on' : ''), onclick: () => { ui.picker = { ...pk, type: 'kits', kit: true }; if (target?.kind === 'inst') ui.picker.chId = null; render(); } }, '🥁 Bateria e percussão'));
-    let list;
-    if (showKits) list = Object.entries(KITS).map(([k, K]) => h('div', { class: 'st-pick' }, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Ouvir ' + K.name, onclick: () => tryKit(k) }, '▶'), h('button', { type: 'button', class: 'st-pickname', onclick: () => pickKit(k) }, K.name), h('button', { type: 'button', class: 'chip small', onclick: () => pickKit(k) }, 'Usar')));
-    else {
-      const t = types.find((x) => x.id === curType) || types[0];
-      list = t.insts.map((id) => h('div', { class: 'st-pick' }, h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Ouvir ' + INSTRUMENTS[id], onclick: () => tryInst(id) }, '▶'), h('button', { type: 'button', class: 'st-pickname', onclick: () => pickInst(id) }, INSTRUMENTS[id] || id), h('button', { type: 'button', class: 'chip small', onclick: () => pickInst(id) }, 'Usar')));
-    }
-    return h('div', { class: 'st-picker' },
-      h('div', { class: 'row' }, h('b', {}, target ? 'Trocar instrumento de ' + target.name : 'Adicionar instrumento'), h('span', { class: 'grow' }),
-        h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Voltar', onclick: () => { ui.picker = null; render(); } }, '✕')),
-      h('p', { class: 'hint' }, '🎙️ = gravação real (CC0). Os outros são sintetizados no aparelho. Toque ▶ para ouvir.'),
-      tabs, h('div', { class: 'st-picklist' }, list));
+    const item = (name, sub, onTry, onUse) => h('div', { class: 'st-pick' },
+      h('button', { type: 'button', class: 'st-pickplay', 'aria-label': 'Ouvir ' + name, onclick: onTry }, '▶'),
+      h('button', { type: 'button', class: 'st-pickname', onclick: onUse }, h('b', {}, clean(name)), sub ? h('small', {}, sub) : null),
+      h('button', { type: 'button', class: 'st-btn', onclick: onUse }, 'Usar'));
+    const list = showKits
+      ? Object.entries(KITS).map(([k, K]) => item(K.name, /real/.test(K.name) ? 'gravação real' : 'sintetizado', () => tryKit(k), () => pickKit(k)))
+      : (types.find((x) => x.id === curType) || types[0]).insts.map((id) => item(INSTRUMENTS[id] || id, /^🎙️/.test(INSTRUMENTS[id] || '') ? 'gravação real' : 'sintetizado', () => tryInst(id), () => pickInst(id)));
+    return h('section', { class: 'st-card st-picker' },
+      h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, '🎼'), h('span', { class: 'st-chtxt' }, h('b', {}, target ? 'Trocar ' + target.name : 'Escolher instrumento'), h('small', {}, 'toque ▶ para ouvir antes de usar')),
+        h('button', { type: 'button', class: 'st-close', 'aria-label': 'Voltar', onclick: () => { ui.picker = null; render(); } }, '✕')),
+      h('div', { class: 'st-pills' },
+        ...types.map((t) => h('button', { type: 'button', class: 'st-pill' + (curType === t.id ? ' on' : ''), onclick: () => { ui.picker = { chId: target?.kind === 'inst' ? pk.chId : null, type: t.id }; render(); } }, t.icon + ' ' + t.name)),
+        h('button', { type: 'button', class: 'st-pill' + (showKits ? ' on' : ''), onclick: () => { ui.picker = { chId: target?.kind === 'kit' ? pk.chId : null, type: 'kits' }; render(); } }, '🥁 Bateria e percussão')),
+      h('div', { class: 'st-picklist' }, list));
   }
 
-  // ------------------------------------------------------------ enviar para a linha do tempo
-  function sendPanel() {
+  // ---------- enviar para a linha do tempo
+  function sendCard() {
     const p = P();
     const L = p.bars * 4 * 60 / p.bpm;
-    const opts = [['x4', '4 vezes'], ['x8', '8 vezes'], ['min1', '1 minuto'], ['min3', '3 minutos'], ['min10', '10 minutos'], ['min30', '30 minutos']];
     const send = () => {
       const tl = api.tlState();
       const chs = p.ch.filter((c) => c.notes.length && audible(p, c));
-      if (!chs.length) { toast('Crie algumas notas ou batidas antes de enviar.'); return; }
+      if (!chs.length) { toast('Crie algumas notas ou batidas antes de enviar (ou use o assistente).'); return; }
       const reps = ui.reps.startsWith('x') ? +ui.reps.slice(1) : Math.max(1, Math.ceil((+ui.reps.slice(3) * 60) / L));
       const start = ui.where === 'fim' ? api.totalLen(tl) : 0;
       if (!tl.clips.some((c) => c.kind === 'inst' || c.kind === 'musica')) { tl.bpm = p.bpm; tl.key = p.key; }
       for (const ch of chs) {
         const tr = { id: api.newId(), name: `${ch.icon} ${ch.name}`, vol: 1, mute: false };
         tl.tracks.push(tr);
-        const cfg = { name: `${ch.name} · ${p.name}`, studio: true, icon: ch.icon, theme: 'meditacao', inst: ch.kind === 'kit' ? 'kit' : ch.inst, kit: ch.kind === 'kit' ? ch.kit : null, pat: 'melodia',
+        const cfg = { name: `${ch.name} · ${p.name}`, studio: true, icon: ch.icon, theme: p.theme || 'meditacao', inst: ch.kind === 'kit' ? 'kit' : ch.inst, kit: ch.kind === 'kit' ? ch.kit : null, pat: 'melodia',
           key: p.key, bpm: p.bpm, bars: p.bars, scale: p.scale, oct: 0, dens: 0.5, space: p.space, bright: 0.6, lofi: 0, swing: p.swing || 0, tune: p.tune || 440, seed: 1,
           notes: JSON.parse(JSON.stringify(ch.notes)) };
         const c = api.newInstClip(cfg, tr.id, start);
@@ -401,36 +447,42 @@ export function openStudio(api) {
       toast(`${chs.length} ${chs.length > 1 ? 'canais enviados' : 'canal enviado'} para a linha do tempo (${api.fmtTime(reps * L)} cada).`);
       close(); api.showTab?.('editor');
     };
-    return h('div', { class: 'st-send' },
-      sel('Repetir', opts, ui.reps, (v) => { ui.reps = v; }),
-      sel('Onde', [['inicio', 'No começo'], ['fim', 'Depois do último som']], ui.where, (v) => { ui.where = v; }),
-      h('button', { type: 'button', class: 'btn primary', onclick: send }, '➜ Enviar para a linha do tempo'),
-      h('p', { class: 'hint' }, 'Cada canal vira uma faixa na linha do tempo, pronta para misturar com a natureza, pôr efeitos e exportar em WAV ou MP4.'));
+    return h('section', { class: 'st-card st-send' },
+      h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, '🎬'), h('span', { class: 'st-chtxt' }, h('b', {}, 'Usar na linha do tempo'), h('small', {}, 'cada instrumento vira uma faixa, pronta para misturar com a natureza e exportar'))),
+      h('div', { class: 'st-setgrid' },
+        field('Duração', selEl('Repetir', [['x4', '4 repetições'], ['x8', '8 repetições'], ['min1', '1 minuto'], ['min3', '3 minutos'], ['min10', '10 minutos'], ['min30', '30 minutos'], ['min60', '1 hora']], ui.reps, (v) => { ui.reps = v; })),
+        field('Onde', selEl('Onde', [['inicio', 'No começo'], ['fim', 'Depois do último som']], ui.where, (v) => { ui.where = v; }))),
+      h('button', { type: 'button', class: 'st-cta', onclick: send }, '➜ Enviar para a linha do tempo'));
   }
 
   function render() {
     const p = P();
     const keepY = box.scrollTop;
     rollGrid = null; rollCh = null;
-    if (ui.picker) { box.replaceChildren(topBar(), pickerPanel()); box.scrollTop = 0; return; }
+    if (ui.picker) { box.replaceChildren(header(), h('div', { class: 'st-body' }, pickerPanel())); box.scrollTop = 0; return; }
     const selCh = p.ch.find((c) => c.id === ui.sel && c.kind === 'inst');
-    box.replaceChildren(
-      topBar(),
-      p.bars > 1 ? h('div', { class: 'row st-pages' }, h('span', { class: 'hint' }, 'Compasso:'),
-        h('div', { class: 'chips' }, ...Array.from({ length: p.bars }, (_, i) => h('button', { type: 'button', class: 'chip small' + (ui.page === i ? ' on' : ''), onclick: () => { ui.page = i; render(); } }, String(i + 1)))),
-        h('button', { type: 'button', class: 'chip small', title: 'Copia o compasso que está na tela para todos os outros', onclick: () => {
-          for (const ch of p.ch) { const src = ch.notes.filter((nt) => Math.floor(nt.s / 16) === ui.page); ch.notes = []; for (let b = 0; b < p.bars; b++) for (const nt of src) ch.notes.push({ ...nt, s: b * 16 + (nt.s % 16) }); }
-          changed(); render(); toast('Compasso copiado para todos.'); } }, '⧉ Repetir este compasso')) : null,
-      h('div', { class: 'st-rack' }, p.ch.map(channelBlock)),
-      h('div', { class: 'row st-add' },
-        h('button', { type: 'button', class: 'btn small', onclick: () => { ui.picker = { chId: null, type: availableTypes()[0].id }; render(); } }, '＋ Instrumento'),
-        h('button', { type: 'button', class: 'btn small', onclick: () => { ui.picker = { chId: null, kit: true, type: 'kits' }; render(); } }, '＋ Bateria / percussão')),
+    box.replaceChildren(header(), h('div', { class: 'st-body' },
+      assistCard(),
+      settingsCard(),
+      h('section', { class: 'st-card st-chans' },
+        h('div', { class: 'st-sechead' }, h('b', {}, 'Instrumentos'), h('small', {}, 'cada casa é um toque; as mais claras marcam o início de cada tempo')),
+        p.bars > 1 ? h('div', { class: 'st-parts' }, h('span', { class: 'st-flbl' }, 'Parte'),
+          seg(Array.from({ length: p.bars }, (_, i) => [i, String(i + 1)]), ui.page, (v) => { ui.page = v; render(); }, 'Parte'),
+          h('button', { type: 'button', class: 'st-btn ghost', title: 'Copia esta parte para todas as outras', onclick: () => {
+            for (const ch of p.ch) { const src = ch.notes.filter((nt) => Math.floor(nt.s / 16) === ui.page); ch.notes = []; for (let b = 0; b < p.bars; b++) for (const nt of src) ch.notes.push({ ...nt, s: b * 16 + (nt.s % 16) }); }
+            changed(); render(); toast('Parte copiada para todas.'); } }, '⧉ Repetir esta parte em todas')) : null,
+        h('div', { class: 'st-rack' }, p.ch.map(channelBlock)),
+        h('div', { class: 'st-addrow' },
+          h('button', { type: 'button', class: 'st-btn', onclick: () => { ui.picker = { chId: null, type: availableTypes()[0].id }; render(); } }, '＋ Instrumento'),
+          h('button', { type: 'button', class: 'st-btn', onclick: () => { ui.picker = { chId: null, type: 'kits' }; render(); } }, '＋ Bateria / percussão'))),
       selCh ? rollPanel(selCh) : null,
-      sendPanel());
+      sendCard()));
     box.scrollTop = keepY;
     if (live.playing) showHead(live.shown);
   }
 
+  let ASSIST = null;
+  import('./studio-assist.js').then((m) => { ASSIST = m; if (!ui.picker) render(); }).catch((e) => console.warn(e));
   document.body.append(modal);
   render();
   return { close };

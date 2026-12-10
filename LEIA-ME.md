@@ -250,3 +250,9 @@ tools/build_samples.py                     script que preparou as gravações
 - Piano roll por canal: duração e intensidade da nota, oitavas, "só notas da escala", transpor e **ideia automática** (melodia, arpejo, acordes, baixo…).
 - Vários padrões (Padrão 1, 2…), mudo/solo e volume por canal; toca ao vivo no aparelho.
 - **Enviar para a linha do tempo**: cada canal vira uma faixa (repetida 4×, 8× ou por 1 a 30 minutos), pronta para efeitos e exportação.
+
+## Versão 1.21 (estúdio redesenhado + assistente)
+- Visual novo do Estúdio: cabeçalho fixo com ▶ Tocar, cartões alinhados, casas agrupadas por tempo, menu ⋯ por canal.
+- **Assistente de criação** dentro do Estúdio: escolha *para que é* (dormir, meditar, relaxar, transe/xamânico, romântico/sensual, estudar, yoga) e o *estilo* (moderno, oriental, chinês, hindu, tibetano, andino, indígena, egípcio/árabe, celta, africano, brasileiro, sacro, cósmico). Ele escolhe instrumentos, notas, ritmo e velocidade (js/studio-assist.js). Tocar de novo gera outra versão.
+- Termos simples: Velocidade, Tamanho do trecho, Ambiente; tom, escala, balanço e afinação ficam em "Ajustes musicais (opcional)".
+- Piano roll: "Mais grave / Mais agudo", "Só notas que combinam" (ligado por padrão), duração da nota em palavras.

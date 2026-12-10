@@ -1,12 +1,12 @@
 // Service Worker: guarda o app inteiro para funcionar offline.
-const VERSION = 'brisa-v1.20.0';
+const VERSION = 'brisa-v1.21.0';
 // Amostras reais (samples/) ficam num cache próprio, que não é apagado a cada versão.
 const SAMPLES = 'brisa-samples-v1';
 const FILES = [
   './', 'index.html', 'manifest.webmanifest', 'css/app.css',
   'icons/icon.svg', 'icons/icon-192.png', 'icons/icon-512.png',
   'vendor/tone.js', 'vendor/mediabunny.min.mjs',
-  'js/app.js', 'js/studio.js', 'js/commons.js', 'js/db.js', 'js/presets.js', 'js/ai.js',
+  'js/app.js', 'js/studio.js', 'js/studio-assist.js', 'js/commons.js', 'js/db.js', 'js/presets.js', 'js/ai.js',
   'js/audio/dsp.js', 'js/audio/nature.js', 'js/audio/nature-worker.js', 'js/audio/music.js', 'js/audio/engine.js', 'js/audio/wav.js', 'js/audio/timeline.js', 'js/audio/inst-defs.js', 'js/audio/instruments.js', 'js/audio/effects.js', 'js/video/vfx.js', 'js/audio/master.js', 'js/audio/rcache.js', 'js/audio/clipfx.js', 'js/audio/nature2.js', 'js/audio/nature3.js', 'js/audio/inst-types.js', 'js/composer.js', 'js/recipes.js', 'js/audio/samples.js', 'js/audio/sample-data.js',
   'js/video/analysis.js', 'js/video/background.js', 'js/video/visuals.js', 'js/video/export.js', 'js/video/formats.js',
 ];

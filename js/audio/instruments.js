@@ -4,6 +4,7 @@
 import { rng } from './dsp.js';
 import { SR, Q, SCALES, INSTRUMENTS, TUNING, makeInstrument, makeBass, drumsFor, postFx } from './music.js';
 import { preloadSamples } from './samples.js';
+import { makeNotePlayer } from './noteplay.js';
 
 const Tone = globalThis.Tone;
 
@@ -396,7 +397,7 @@ export function composeInst(c) {
       if (nt.s >= c.bars * 16) continue;
       const b = Math.floor(nt.s / 16), st = nt.s % 16;
       if (nt.drum) ev.push({ t: tStep(b, st), drum: nt.drum, vel: nt.v ?? 0.8 });
-      else ev.push({ t: tStep(b, st), n: nt.n, d: Math.max(1, nt.d || 1) * s16, vel: nt.v ?? 0.7 });
+      else ev.push({ t: tStep(b, st), n: nt.n, d: Math.max(1, nt.d || 1) * s16, vel: nt.v ?? 0.7, nt });
     }
     for (const e of ev) e.t = ((e.t % L) + L) % L;
     return { L, ev };
@@ -535,6 +536,7 @@ export async function renderInst(c) {
   const n = Math.round(L * SR);
   const tail = Math.min(L * 3, 2 + c.space * 7 + 6);
   await preloadSamples([c.inst], ev.map((e) => e.drum).filter(Boolean));
+  let lag = 0;
   const buf = await Tone.Offline(async () => {
     const master = new Tone.Gain(0.6);
     const hp = new Tone.Filter(30, 'highpass');
@@ -552,6 +554,11 @@ export async function renderInst(c) {
     } else if (['baixo808'].includes(c.inst) && c.pat === 'baixo') {
       const b = makeBass('808', dry); let last = -1;
       for (const e of all) { if (e.t <= last) continue; last = e.t; b(e.n, e.t, e.d, e.vel); }
+    } else if (Array.isArray(c.notes)) {
+      // notas do Estúdio: com vibrato, bend, trinado, glissando e fades por nota
+      const np = makeNotePlayer(Tone, c.inst, L, dry, c.notes, ((c.key % 12) + 12) % 12, SCALES[c.scale] || null);
+      lag = np.lag;
+      for (const e of all) np.play(e.nt || e, e.t + lag, e.d, e.vel);
     } else {
       const p = makeInstrument(c.inst, L, dry);
       for (const e of all) p(e.n, e.t, e.d, e.vel);
@@ -564,7 +571,8 @@ export async function renderInst(c) {
     for (let i = n; i < d.length; i++) out[(i - n) % n] += d[i];
     return out;
   };
-  const l = fold(0), rr = fold(1);
+  let l = fold(0), rr = fold(1);
+  if (lag) { const k = Math.round(lag * SR) % n; const rot = (a) => { const o = new Float32Array(n); o.set(a.subarray(k)); o.set(a.subarray(0, k), n - k); return o; }; l = rot(l); rr = rot(rr); }
   postFx([l, rr], { seed: c.seed, fx: { lofi: c.lofi || 0, warmth: 0.15, bright: c.bright ?? 0.6 } }, L);
   return [l, rr];
 }

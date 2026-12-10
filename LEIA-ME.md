@@ -273,3 +273,10 @@ tools/build_samples.py                     script que preparou as gravações
 - **Player compacto no celular**: ao rolar a página o player vira uma linha fina; toque para abrir.
 - **Proteção dos projetos**: lembrete semanal "Baixe uma cópia" (se a sincronização estiver desligada) e **cópia automática** antes de cada exportação (as 5 últimas ficam no cartão Backup, "Abrir" cria um projeto novo).
 - **Usar sem internet**: botão "Baixar todos os sons" (≈72 MB, 786 gravações; lista em `samples/list.json`, gerada por `tools/list_samples.py`).
+
+## Versão 1.24 (Estúdio: desfazer, assistente com escolhas, efeitos por nota)
+- **Desfazer / Refazer** no topo do Estúdio (e Ctrl+Z / Ctrl+Shift+Z), com histórico próprio do Estúdio.
+- **Assistente**: além de "para que" e "estilo", dá para escolher **quais instrumentos**, **quantos**, **com ou sem percussão** e **velocidade**. O que ficar em branco a IA decide (`assistPattern(..., { insts, count, drums, speed })` em `js/studio-assist.js`).
+- **Efeitos por nota** em todos os instrumentos: **vibrato, bend (entra deslizando), trinado, glissando (desliza até a próxima nota) e cair**, mais **entrada/saída suave** por nota (`js/audio/artic.js`, `js/audio/noteplay.js`). Instrumentos com gravação real mudam a afinação da própria amostra; os sintetizados usam linha de atraso modulada (vibrato/bend/cair) e notas rápidas (trinado/glissando). Vale ao tocar no Estúdio e na exportação.
+- **Editor de notas** novo: tocar seleciona; arrastar move (tempo e altura); puxar a borda direita estica ou encurta; "Selecionar várias" desenha um laço; Shift/Ctrl soma à seleção; Duplicar, Mesclar, Apagar, Força, Duração e setas. No teclado: Delete, setas e Ctrl+A. Notas grandes para o dedo no celular.
+- Teste: `tests/t40.mjs` (mob|pc largura), com arrasto por toque real no celular.

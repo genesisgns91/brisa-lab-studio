@@ -4,6 +4,7 @@ import { INSTRUMENTS } from './audio/music.js';
 import { KITS, THEMES, notesFromAuto } from './audio/instruments.js';
 import { CULTURES, PURPOSES } from './recipes.js';
 import { rng } from './audio/dsp.js';
+import { availableTypes } from './audio/inst-types.js';
 
 // objetivo → como a música se comporta (sem termos técnicos na interface)
 export const GOALS = {
@@ -41,7 +42,26 @@ const clean = (s) => String(s || '').replace(/^🎙️\s*/, '');
  * Monta um padrão a partir do objetivo e do estilo.
  * makeInst(inst, key) e makeKit(kit, bars, fill) criam canais no formato do estúdio.
  */
-export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, makeKit, name } = {}) {
+export const SPEEDS = { auto: 'A IA escolhe', lento: 'Lento', medio: 'Médio', animado: 'Animado' };
+const typeOfInst = (id) => availableTypes().find((t) => t.insts.includes(id));
+const PADS = new Set(['rPadNewAge', 'rPadArco', 'rPadCoral', 'coro', 'pad', 'padEspacial', 'rCordas', 'cordas', 'rCoroVoz', 'synth', 'rOrgaoTubos', 'orgao', 'orgaoIgreja', 'harmonium', 'rHarmonio']);
+const SOFT = new Set(['sinos', 'metalofones', 'meditativos']);
+/** Papel de um instrumento escolhido pela pessoa (para a IA saber o que ele toca). */
+function roleOf(id, first) {
+  const t = typeOfInst(id);
+  if (t?.bass) return 'Grave';
+  if (t?.drone || DRONES.has(id)) return 'Nota de fundo';
+  if (PADS.has(id)) return 'Acordes de fundo';
+  if (!first && SOFT.has(t?.id)) return 'Enfeites';
+  return first ? 'Melodia' : 'Segunda voz';
+}
+
+/**
+ * opções da pessoa (tudo opcional; o que ficar vazio a IA escolhe):
+ *   insts: instrumentos escolhidos · count: quantos instrumentos (sem contar a percussão)
+ *   drums: 'auto' | 'sim' | 'nao' · speed: 'auto' | 'lento' | 'medio' | 'animado'
+ */
+export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, makeKit, name, insts = [], count = null, drums = 'auto', speed = 'auto' } = {}) {
   const G = GOALS[goalId] || GOALS.relaxar;
   const St = STYLES[styleId] || STYLES.moderno;
   const C = St.c ? CULTURES[St.c] : null;
@@ -53,7 +73,8 @@ export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, ma
   const theme = C?.theme && THEMES[C.theme] ? C.theme : M.theme;
   const scale = C?.theme ? THEMES[theme].scale : M.scale;
   const key = pick([0, 2, 4, 5, 7, 9]);
-  const bpm = Math.round(G.bpm[0] + r() * (G.bpm[1] - G.bpm[0]));
+  const SP = { lento: [52, 64], medio: [68, 84], animado: [92, 116] }[speed];
+  const bpm = Math.round(SP ? SP[0] + r() * (SP[1] - SP[0]) : G.bpm[0] + r() * (G.bpm[1] - G.bpm[0]));
   const bars = 4;
   const base = { key, scale, bpm, bars, theme, dens: G.dens };
   const ch = [];
@@ -64,30 +85,65 @@ export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, ma
     c.vol = vol; c.role = role;
     return c;
   };
-  // melodia principal
-  const lead = pick(ok(C?.leads)) || pick(ok(M.leads)) || 'rPiano';
-  ch.push(fill(makeInst(lead, key), pick(G.lead), 0, G.leadVol, 'Melodia'));
-  // fundo (pad ou nota contínua)
-  const padId = pick(ok(C?.pads)) || pick(ok(M.pads));
-  if (padId) {
-    const isDrone = G.pad === 'drone' || DRONES.has(padId);
-    ch.push(fill(makeInst(padId, key), isDrone ? 'drone' : G.pad, -1, G.padVol, isDrone ? 'Nota de fundo' : 'Acordes de fundo', Math.min(G.dens, 0.4)));
+  const chosen = (insts || []).filter(has);
+  if (chosen.length) {
+    // instrumentos escolhidos pela pessoa: cada um ganha o papel que combina com ele
+    let hasLead = false;
+    chosen.forEach((id) => {
+      const role = roleOf(id, !hasLead);
+      if (role === 'Melodia') hasLead = true;
+      const c = makeInst(id, key);
+      if (role === 'Grave') fill(c, G.bass || 'baixo', -1, 0.55, role);
+      else if (role === 'Nota de fundo') fill(c, 'drone', -1, G.padVol, role, Math.min(G.dens, 0.4));
+      else if (role === 'Acordes de fundo') fill(c, G.pad === 'drone' ? 'lenta' : G.pad, -1, G.padVol, role, Math.min(G.dens, 0.4));
+      else if (role === 'Enfeites') fill(c, 'gotas', 1, 0.4, role, 0.18);
+      else if (role === 'Melodia') fill(c, pick(G.lead), 0, G.leadVol, role);
+      else fill(c, pick(['lenta', 'arpejo', 'dedilhado']), 0, G.leadVol * 0.7, role, G.dens * 0.7);
+      ch.push(c);
+    });
+  } else {
+    // melodia principal
+    const lead = pick(ok(C?.leads)) || pick(ok(M.leads)) || 'rPiano';
+    ch.push(fill(makeInst(lead, key), pick(G.lead), 0, G.leadVol, 'Melodia'));
+    // fundo (pad ou nota contínua)
+    const padId = pick(ok(C?.pads)) || pick(ok(M.pads));
+    if (padId) {
+      const isDrone = G.pad === 'drone' || DRONES.has(padId);
+      ch.push(fill(makeInst(padId, key), isDrone ? 'drone' : G.pad, -1, G.padVol, isDrone ? 'Nota de fundo' : 'Acordes de fundo', Math.min(G.dens, 0.4)));
+    }
+    // enfeites (sinos, kalimba…)
+    if (G.bells || (count && count > ch.length)) {
+      const soft = pick(ok(C?.soft).filter((i) => i !== lead)) || pick(ok(M.soft).filter((i) => i !== lead)) || pick(ok(['rKalimba', 'rSinosMao', 'rVibra', 'rHarpa']).filter((i) => i !== lead));
+      if (soft) ch.push(fill(makeInst(soft, key), 'gotas', 1, 0.4, 'Enfeites', 0.18));
+    }
+    // grave
+    if (G.bass || (count && count > ch.length && !G.calm)) {
+      const b = pick(ok(M.basses)) || 'rBaixo';
+      if (has(b)) ch.push(fill(makeInst(b, key), G.bass || 'baixo', -1, 0.55, 'Grave'));
+    }
   }
-  // enfeites (sinos, kalimba…)
-  if (G.bells) {
-    const soft = pick(ok(C?.soft).filter((i) => i !== lead)) || pick(ok(M.soft).filter((i) => i !== lead));
-    if (soft) ch.push(fill(makeInst(soft, key), 'gotas', 1, 0.4, 'Enfeites', 0.18));
-  }
-  // grave
-  if (G.bass) {
-    const b = pick(ok(M.basses)) || 'rBaixo';
-    if (has(b)) ch.push(fill(makeInst(b, key), G.bass, -1, 0.55, 'Grave'));
+  // completa até a quantidade pedida (sem repetir instrumento) ou corta o que sobrar
+  if (count) {
+    const used = new Set(ch.map((c) => c.inst));
+    const extra = ok([...(C?.leads || []), ...(C?.soft || []), ...(M.leads || []), ...(M.soft || []), ...(C?.pads || []), ...(M.pads || []), 'rHarpa', 'rKalimba', 'rVibArco', 'rFlautaBambu', 'rCordas']).filter((i) => !used.has(i));
+    while (ch.length < count && extra.length) {
+      const id = extra.splice(Math.floor(r() * extra.length), 1)[0]; used.add(id);
+      const role = roleOf(id, false);
+      const c = makeInst(id, key);
+      if (role === 'Nota de fundo') fill(c, 'drone', -1, G.padVol * 0.8, role, 0.3);
+      else if (role === 'Acordes de fundo') fill(c, 'lenta', -1, G.padVol * 0.8, role, 0.3);
+      else if (role === 'Grave') fill(c, 'baixo', -1, 0.5, role);
+      else fill(c, pick(['gotas', 'lenta', 'arpejo']), r() < 0.5 ? 1 : 0, 0.42, role === 'Melodia' ? 'Segunda voz' : role, Math.max(0.15, G.dens * 0.6));
+      ch.push(c);
+    }
+    if (ch.length > count) ch.splice(Math.max(count, chosen.length));
   }
   // ritmo
-  if (G.drums) {
+  const wantDrums = drums === 'sim' ? true : drums === 'nao' ? false : !!G.drums;
+  if (wantDrums) {
     const kits = (C?.kits || []).filter((k) => KITS[k]);
-    let kit = pick(kits) || pick(M.kits) || 'frameReal';
-    if (G.drums === 'suave' && !kits.length) kit = pick(M.kits);
+    let kit = pick(kits) || pick(M.kits || ['maosReal', 'frameReal']) || 'frameReal';
+    if (G.drums === 'suave' && !kits.length && M.kits) kit = pick(M.kits);
     const k = makeKit(kit, bars, true);
     if (G.drums === 'transe') {
       // batida constante em colcheias, com acento no tempo forte
@@ -95,10 +151,10 @@ export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, ma
       k.notes = [];
       for (let s = 0; s < bars * 16; s += 2) k.notes.push({ s, drum: main, v: s % 4 === 0 ? 0.85 : 0.55 });
       k.pieces = [main, ...k.pieces.slice(1)];
-    } else if (G.drums === 'mao' || G.drums === 'suave') {
+    } else if (G.drums === 'mao' || G.drums === 'suave' || !G.drums) {
       for (const nt of k.notes) nt.v = Math.min(nt.v, 0.6);
     }
-    k.vol = G.drums === 'transe' ? 0.7 : G.drums === 'mao' ? 0.35 : 0.5;
+    k.vol = G.drums === 'transe' ? 0.7 : G.drums === 'mao' || !G.drums ? 0.35 : 0.5;
     k.role = 'Ritmo';
     ch.push(k);
   }

@@ -6,6 +6,8 @@ import { KITS, DRUM_NAMES, PATTERNS, THEMES, notesFromAuto } from './audio/instr
 import { availableTypes } from './audio/inst-types.js';
 import { preloadSamples, isSampleInst } from './audio/samples.js';
 import { TUNING } from './audio/inst-defs.js';
+import { makeNotePlayer } from './audio/noteplay.js';
+import { ARTS, FADES } from './audio/artic.js';
 
 const Tone = globalThis.Tone;
 const NOTAS = ['Dó', 'Dó#', 'Ré', 'Mi♭', 'Mi', 'Fá', 'Fá#', 'Sol', 'Lá♭', 'Lá', 'Si♭', 'Si'];
@@ -46,7 +48,15 @@ export function openStudio(api) {
   const S = state.studio;
   const ui = { sel: null, page: 0, len: 2, vel: 0.7, scaleOnly: true, idea: 'melodia', reps: 'min3', where: 'inicio', picker: null, assistOpen: null, advOpen: false };
   const P = () => S.patterns[Math.min(S.cur, S.patterns.length - 1)];
-  const changed = () => save();
+  // desfazer / refazer só do Estúdio (cada mudança vira um passo; mudanças seguidas em 300 ms viram um só)
+  const hist = { past: [], future: [], last: JSON.stringify(S), t: 0 };
+  const commitHist = () => { clearTimeout(hist.t); hist.t = 0; const j = JSON.stringify(S); if (j === hist.last) return; hist.past.push(hist.last); if (hist.past.length > 80) hist.past.shift(); hist.last = j; hist.future = []; updUndo(); };
+  const changed = () => { save(); clearTimeout(hist.t); hist.t = setTimeout(commitHist, 300); };
+  const restore = (j) => { const v = JSON.parse(j); for (const k of Object.keys(S)) delete S[k]; Object.assign(S, v); hist.last = j; sel.clear(); ui.picker = null; if (!P().ch.some((c) => c.id === ui.sel)) ui.sel = null; resetPlayers(); save(); render(); updUndo(); };
+  function undo() { if (hist.t) commitHist(); if (!hist.past.length) { toast('Nada para desfazer.'); return; } hist.future.push(hist.last); restore(hist.past.pop()); }
+  function redo() { if (hist.t) commitHist(); if (!hist.future.length) { toast('Nada para refazer.'); return; } hist.past.push(hist.last); restore(hist.future.pop()); }
+  let undoBtn = null, redoBtn = null;
+  const updUndo = () => { if (undoBtn) undoBtn.disabled = !hist.past.length && !hist.t; if (redoBtn) redoBtn.disabled = !hist.future.length; };
 
   // ------------------------------------------------------------ som ao vivo
   const live = { g: null, players: new Map(), loading: new Set(), timer: 0, raf: 0, playing: false, step: 0, nextT: 0, marks: [], shown: -1 };
@@ -94,20 +104,21 @@ export function openStudio(api) {
     const made = withLive(() => {
       const g = new Tone.Gain(ch.vol);
       g.connect(live.g.out); g.connect(live.g.rev);
-      const play = ch.kind === 'kit' ? drumsFor(g) : makeInstrument(ch.inst, L, g);
-      return { key, g, play };
+      if (ch.kind === 'kit') return { key, g, play: drumsFor(g) };
+      const np = makeNotePlayer(Tone, ch.inst, L, g, () => ch.notes, () => P().key, () => SCALES[P().scale] || null, true);
+      return { key, g, np, play: (n, t, d, v, nt) => np.play(nt || { n }, t, d, v) };
     });
     live.players.set(ch.id, made);
     return made;
   }
-  async function preview(ch, n, d = 0.6, v = 0.75) {
+  async function preview(ch, n, d = 0.6, v = 0.75, nt = null) {
     try {
       const ctx = await ensureGraph();
       let pl = player(ch);
       if (!pl) { for (let i = 0; i < 40 && !pl; i++) { await new Promise((r) => setTimeout(r, 100)); pl = player(ch); } }
       if (!pl) return;
       TUNING.a4 = P().tune || 440;
-      withLive(() => (ch.kind === 'kit' ? pl.play(n, ctx.currentTime + 0.03, v) : pl.play(n, ctx.currentTime + 0.03, d, v)));
+      withLive(() => (ch.kind === 'kit' ? pl.play(n, ctx.currentTime + 0.03, v) : pl.play(n, ctx.currentTime + 0.03 + (pl.np?.lag || 0), d, v, nt)));
     } catch (e) { console.warn(e); }
   }
   const audible = (p, ch) => !ch.mute && (!p.ch.some((c) => c.solo) || ch.solo);
@@ -124,7 +135,7 @@ export function openStudio(api) {
           const pl = player(ch); if (!pl) continue;
           for (const nt of ch.notes) {
             if (nt.s !== st) continue;
-            try { if (ch.kind === 'kit') pl.play(nt.drum, t, nt.v ?? 0.8); else pl.play(nt.n, t, Math.max(1, nt.d || 1) * s16, nt.v ?? 0.7); } catch (e) { console.warn(e); }
+            try { if (ch.kind === 'kit') pl.play(nt.drum, t, nt.v ?? 0.8); else pl.play(nt.n, t, Math.max(1, nt.d || 1) * s16, nt.v ?? 0.7, nt); } catch (e) { console.warn(e); }
           }
         }
         live.marks.push([live.nextT, st]);
@@ -173,13 +184,28 @@ export function openStudio(api) {
     const head = box.querySelector('.st-rollhead');
     if (st < 0) { if (head) head.style.display = 'none'; return; }
     if (Math.floor(st / 16) === ui.page) box.querySelectorAll(`.st-cell[data-i="${st % 16}"]`).forEach((e) => e.classList.add('now'));
-    if (head) { head.style.display = 'block'; head.style.transform = `translateX(${st * 22}px)`; }
+    if (head) { head.style.display = 'block'; head.style.transform = `translateX(${st * CW}px)`; }
   }
   const close = () => { stop(); modal.remove(); document.removeEventListener('keydown', onKey, true); api.onClose?.(); };
   const onKey = (e) => {
     if (e.target.matches?.('input, textarea, select')) return;
-    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (ui.picker) { ui.picker = null; render(); } else close(); }
-    else if (e.key === ' ') { e.preventDefault(); play(); }
+    const mod = e.ctrlKey || e.metaKey;
+    if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); if (ui.picker) { ui.picker = null; render(); } else if (sel.size) { sel.clear(); drawRoll(); } else close(); }
+    else if (e.key === ' ') { e.preventDefault(); e.stopImmediatePropagation(); play(); }
+    else if (mod && (e.key === 'z' || e.key === 'Z')) { e.preventDefault(); e.stopImmediatePropagation(); if (e.shiftKey) redo(); else undo(); }
+    else if (mod && (e.key === 'y' || e.key === 'Y')) { e.preventDefault(); e.stopImmediatePropagation(); redo(); }
+    else if (rollCh && mod && (e.key === 'a' || e.key === 'A')) { e.preventDefault(); e.stopImmediatePropagation(); rollCh.notes.forEach((x) => sel.add(x)); drawRoll(); }
+    else if (rollCh && sel.size && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); e.stopImmediatePropagation(); rollCh.notes = rollCh.notes.filter((x) => !sel.has(x)); sel.clear(); changed(); drawRoll(); refreshRack(); }
+    else if (rollCh && sel.size && e.key.startsWith('Arrow')) {
+      e.preventDefault(); e.stopImmediatePropagation();
+      const steps = P().bars * 16;
+      for (const nt of sel) {
+        if (e.key === 'ArrowLeft') nt.s = Math.max(0, nt.s - 1);
+        else if (e.key === 'ArrowRight') nt.s = Math.min(steps - Math.max(1, nt.d), nt.s + 1);
+        else { const ri = rowOf(nt.n); const nr = rollRowsCache[ri + (e.key === 'ArrowUp' ? -1 : 1)]; if (ri >= 0 && nr) nt.n = nr.n; }
+      }
+      changed(); drawRoll(); refreshRack();
+    }
   };
   document.addEventListener('keydown', onKey, true);
 
@@ -201,7 +227,7 @@ export function openStudio(api) {
   function header() {
     const p = P();
     playBtn = h('button', { class: 'st-playbtn', type: 'button', onclick: play, title: 'Tocar / parar (barra de espaço)' });
-    updPlay();
+    updPlay(); queueMicrotask(updUndo);
     return h('header', { class: 'st-header' },
       h('div', { class: 'st-title' }, h('img', { class: 'st-logo', src: 'icons/logo.svg', width: 38, height: 38, alt: '' }), h('div', {}, h('b', {}, 'Estúdio'), h('small', {}, 'crie seus próprios sons'))),
       h('label', { class: 'st-patsel' }, h('span', { class: 'sr' }, 'Padrão'),
@@ -213,6 +239,9 @@ export function openStudio(api) {
           ...S.patterns.map((q, i) => h('option', { value: i, selected: i === S.cur }, q.name)),
           h('option', { value: '+' }, '＋ Novo padrão vazio'), h('option', { value: 'dup' }, '⧉ Duplicar este padrão'),
           S.patterns.length > 1 ? h('option', { value: 'del' }, '🗑 Apagar este padrão') : null)),
+      h('div', { class: 'st-undo' },
+        (undoBtn = h('button', { type: 'button', class: 'st-ubtn', 'aria-label': 'Desfazer', title: 'Desfazer (Ctrl+Z)', onclick: undo }, h('span', { 'aria-hidden': 'true' }, '↶'), h('small', {}, 'Desfazer'))),
+        (redoBtn = h('button', { type: 'button', class: 'st-ubtn', 'aria-label': 'Refazer', title: 'Refazer (Ctrl+Shift+Z)', onclick: redo }, h('span', { 'aria-hidden': 'true' }, '↷'), h('small', {}, 'Refazer')))),
       playBtn,
       h('button', { class: 'st-close', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: close }, '✕'));
   }
@@ -225,7 +254,8 @@ export function openStudio(api) {
       stop();
       const p = P();
       const empty = !p.ch.some((c) => c.notes.length);
-      const np = ASSIST.assistPattern(A.goal, A.style, { seed: Math.floor(Math.random() * 2 ** 31), makeInst: newInstChannel, makeKit: newKitChannel });
+      const np = ASSIST.assistPattern(A.goal, A.style, { seed: Math.floor(Math.random() * 2 ** 31), makeInst: newInstChannel, makeKit: newKitChannel,
+        insts: A.insts || [], count: A.count || null, drums: A.drums || 'auto', speed: A.speed || 'auto' });
       const pat = { id: nid(), ...np };
       delete pat.resumo;
       if (empty) { pat.id = p.id; S.patterns[S.cur] = pat; } else { S.patterns.push(pat); S.cur = S.patterns.length - 1; }
@@ -241,12 +271,24 @@ export function openStudio(api) {
         h('span', { class: 'st-opti' }, g.icon), h('span', {}, h('b', {}, g.name), h('small', {}, g.dica))))),
       h('div', { class: 'st-q' }, h('span', { class: 'st-qn' }, '2'), h('b', {}, 'Qual estilo?')),
       h('div', { class: 'st-pills' }, Object.entries(St).map(([k, s]) => h('button', { type: 'button', class: 'st-pill' + (A.style === k ? ' on' : ''), onclick: () => { A.style = k; changed(); render(); } }, s.icon + ' ' + s.name))),
+      h('div', { class: 'st-q' }, h('span', { class: 'st-qn' }, '3'), h('b', {}, 'Quais instrumentos?'), h('small', { class: 'st-qopt' }, 'opcional')),
+      h('div', { class: 'st-chosen' },
+        ...(A.insts || []).map((id) => h('span', { class: 'st-chip' }, (typeOf(id)?.icon || '🎵') + ' ' + clean(INSTRUMENTS[id] || id),
+          h('button', { type: 'button', 'aria-label': 'Tirar ' + clean(INSTRUMENTS[id] || id), onclick: () => { A.insts = A.insts.filter((x) => x !== id); changed(); render(); } }, '✕'))),
+        h('button', { type: 'button', class: 'st-btn', onclick: () => { ui.picker = { assist: true, type: availableTypes()[0].id }; render(); } }, (A.insts || []).length ? '＋ Outro' : '＋ Escolher instrumentos'),
+        !(A.insts || []).length ? h('small', { class: 'st-fhint' }, 'Deixe vazio e a IA escolhe os que combinam com o estilo.') : null),
+      h('div', { class: 'st-q' }, h('span', { class: 'st-qn' }, '4'), h('b', {}, 'Quantos instrumentos?'), h('small', { class: 'st-qopt' }, 'opcional')),
+      seg([[0, 'A IA escolhe'], [1, '1'], [2, '2'], [3, '3'], [4, '4'], [5, '5'], [6, '6']], A.count || 0, (v) => { A.count = v || null; changed(); render(); }, 'Quantidade de instrumentos'),
+      h('div', { class: 'st-q' }, h('span', { class: 'st-qn' }, '5'), h('b', {}, 'Com batida ou percussão?'), h('small', { class: 'st-qopt' }, 'opcional')),
+      seg([['auto', 'A IA escolhe'], ['sim', '🥁 Com'], ['nao', '🔇 Sem']], A.drums || 'auto', (v) => { A.drums = v; changed(); render(); }, 'Percussão'),
+      h('div', { class: 'st-q' }, h('span', { class: 'st-qn' }, '6'), h('b', {}, 'Velocidade'), h('small', { class: 'st-qopt' }, 'opcional')),
+      seg(Object.entries(ASSIST?.SPEEDS || { auto: 'A IA escolhe' }), A.speed || 'auto', (v) => { A.speed = v; changed(); render(); }, 'Velocidade'),
       h('div', { class: 'st-assist-go' },
         h('button', { type: 'button', class: 'st-cta', onclick: make }, '✨ Criar a música para mim'),
-        h('small', { class: 'st-fhint' }, 'Eu escolho os instrumentos, as notas, o ritmo e a velocidade. Depois você pode mudar tudo. Toque de novo para outra versão.')));
+        h('small', { class: 'st-fhint' }, 'O que você não escolher, eu escolho: instrumentos, notas, ritmo e velocidade. Depois dá para mudar tudo. Toque de novo para outra versão.')));
     return h('section', { class: 'st-card st-assist' + (open ? ' open' : '') },
       h('button', { type: 'button', class: 'st-cardhead', 'aria-expanded': open ? 'true' : 'false', onclick: () => { ui.assistOpen = !open; render(); } },
-        h('span', { class: 'st-cardico' }, '✨'), h('span', { class: 'st-cardt' }, h('b', {}, 'Assistente de criação'), h('small', {}, open ? 'escolha duas coisas e pronto' : `${G[A.goal]?.icon || ''} ${G[A.goal]?.name || ''} · ${St[A.style]?.icon || ''} ${St[A.style]?.name || ''} — toque para mudar`)),
+        h('span', { class: 'st-cardico' }, '✨'), h('span', { class: 'st-cardt' }, h('b', {}, 'Assistente de criação'), h('small', {}, open ? 'escolha o que quiser; o resto eu decido' : `${G[A.goal]?.icon || ''} ${G[A.goal]?.name || ''} · ${St[A.style]?.icon || ''} ${St[A.style]?.name || ''} — toque para mudar`)),
         h('span', { class: 'st-chev' }, open ? '▴' : '▾')),
       open ? body : null,
       ui.resumo ? h('p', { class: 'st-resumo' }, '🎼 ' + ui.resumo) : null);
@@ -320,66 +362,197 @@ export function openStudio(api) {
     return h('div', { class: 'st-ch' + (ch.mute ? ' muted' : '') + (ui.sel === ch.id ? ' sel' : ''), 'data-role': role }, head, ...rows);
   }
 
-  // ---------- piano roll do canal selecionado
-  let rollGrid = null, rollCh = null;
+  // ---------- piano roll do canal selecionado (v1.24: selecionar, mover, esticar, efeitos por nota)
+  const COARSE = matchMedia('(pointer: coarse)').matches;
+  const RH = COARSE ? 26 : 20, CW = COARSE ? 30 : 24;
+  let rollGrid = null, rollCh = null, rollRowsCache = [];
+  const sel = new Set(); // notas selecionadas (objetos de ch.notes)
   function rollRows(ch) {
     const p = P(); const sc = SCALES[p.scale] || SCALES.major;
     const rows = [];
-    for (let n = ch.base + 24; n >= ch.base - 12; n--) { const pc = ((n - p.key) % 12 + 12) % 12; const inScale = sc.includes(pc); if (ui.scaleOnly && !inScale) continue; rows.push({ n, inScale, root: pc === 0 }); }
+    const keep = new Set(ch.notes.map((nt) => nt.n));
+    const ns = ch.notes.map((nt) => nt.n);
+    const hi = Math.max(ch.base + 24, ...ns), lo = Math.min(ch.base - 12, ...ns);
+    for (let n = hi; n >= lo; n--) { const pc = ((n - p.key) % 12 + 12) % 12; const inScale = sc.includes(pc); if (ui.scaleOnly && !inScale && !keep.has(n)) continue; rows.push({ n, inScale, root: pc === 0 }); }
     return rows;
+  }
+  const rowOf = (n) => rollRowsCache.findIndex((r) => r.n === n);
+  function noteEl(nt) {
+    const ri = rowOf(nt.n);
+    if (ri < 0) return null;
+    const art = nt.a ? ARTS[nt.a] : null;
+    const w = Math.max(1, nt.d) * CW - 2;
+    const el = h('div', { class: 'rnote' + (sel.has(nt) ? ' sel' : '') + (nt.a ? ' art' : ''), title: noteName(nt.n) + (art ? ' · ' + art.name : ''),
+      style: `left:${nt.s * CW}px;top:${ri * RH + 1}px;width:${w}px;height:${RH - 2}px;--o:${0.45 + (nt.v ?? 0.7) * 0.55}` },
+      nt.fi ? h('i', { class: 'rfi', style: `width:${Math.round(nt.fi * w)}px` }) : null,
+      nt.fo ? h('i', { class: 'rfo', style: `width:${Math.round(nt.fo * w)}px` }) : null,
+      art && w > 20 ? h('span', { class: 'rart' }, art.icon) : null,
+      h('span', { class: 'rh', title: 'Arraste para esticar ou encurtar' }));
+    el._nt = nt;
+    return el;
   }
   function drawRoll() {
     if (!rollGrid || !rollCh) return;
-    const rows = rollRows(rollCh), RH = 18, CW = 22;
     rollGrid.querySelectorAll('.rnote').forEach((e) => e.remove());
-    rollCh.notes.forEach((nt, idx) => {
-      const ri = rows.findIndex((r) => r.n === nt.n);
-      if (ri < 0) return;
-      rollGrid.append(h('div', { class: 'rnote', 'data-i': idx, title: noteName(nt.n), style: `left:${nt.s * CW}px;top:${ri * RH + 1}px;width:${Math.max(1, nt.d) * CW - 2}px;height:${RH - 2}px;opacity:${0.45 + (nt.v ?? 0.7) * 0.55}` }));
-    });
+    for (const nt of rollCh.notes) { const e = noteEl(nt); if (e) rollGrid.append(e); }
+    const bar = box.querySelector('.st-selbar'); if (bar) bar.replaceWith(selBar(rollCh));
+  }
+  const s16 = () => 60 / P().bpm / 4;
+  const hear = (ch, list) => { const t0 = Math.min(...list.map((x) => x.s)); for (const nt of list.slice(0, 12)) setTimeout(() => preview(ch, nt.n, Math.max(1, nt.d) * s16(), nt.v ?? 0.7, nt), (nt.s - t0) * s16() * 1000); };
+  function editSel(fn, rerender = false) { if (!rollCh || !sel.size) return; for (const nt of sel) fn(nt); changed(); if (rerender) render(); else { drawRoll(); refreshRack(); } }
+  function selBar(ch) {
+    const p = P(); const steps = p.bars * 16;
+    if (!sel.size) return h('div', { class: 'st-selbar empty' }, h('small', { class: 'st-fhint' }, ui.tool === 'select' ? 'Arraste sobre as notas para marcar várias. Toque numa nota para marcar ou desmarcar.' : 'Toque numa casa vazia para criar uma nota. Toque numa nota para selecionar; arraste para mover e puxe a borda direita para esticar.'));
+    const list = [...sel];
+    const one = list.length === 1 ? list[0] : null;
+    const same = (k, def = 0) => { const v = list[0][k] ?? def; return list.every((x) => (x[k] ?? def) === v) ? v : null; };
+    const arts = [['', 'Nenhum', '✖️'], ...Object.entries(ARTS).map(([k, a]) => [k, a.name, a.icon])];
+    const curA = same('a', '');
+    const move = (ds, dn) => editSel((nt) => { nt.s = Math.max(0, Math.min(steps - Math.max(1, nt.d), nt.s + ds)); if (dn) { const ri = rowOf(nt.n); const nr = rollRowsCache[Math.max(0, Math.min(rollRowsCache.length - 1, (ri < 0 ? 0 : ri) - dn))]; if (nr) nt.n = nr.n; } });
+    return h('div', { class: 'st-selbar' },
+      h('div', { class: 'st-selhead' },
+        h('b', {}, one ? `Nota ${noteName(one.n)}` : `${list.length} notas selecionadas`),
+        h('button', { type: 'button', class: 'st-btn ghost', onclick: () => hear(ch, list) }, '▶ Ouvir'),
+        h('button', { type: 'button', class: 'st-btn ghost', title: 'Fazer uma cópia logo depois', onclick: () => {
+          const a0 = Math.min(...list.map((x) => x.s)), a1 = Math.max(...list.map((x) => x.s + Math.max(1, x.d)));
+          const span = a1 - a0; if (a1 + span > steps) { toast('Não cabe uma cópia depois destas notas. Aumente o tamanho do trecho.'); return; }
+          const copies = list.map((x) => ({ ...x, s: x.s + span })); ch.notes.push(...copies); sel.clear(); copies.forEach((x) => sel.add(x)); changed(); drawRoll(); refreshRack(); } }, '⧉ Duplicar'),
+        list.length > 1 ? h('button', { type: 'button', class: 'st-btn ghost', title: 'Junta as notas numa nota só, do começo da primeira ao fim da última', onclick: () => {
+          const srt = list.sort((x, y) => x.s - y.s); const first = srt[0]; const end = Math.max(...srt.map((x) => x.s + Math.max(1, x.d)));
+          first.d = end - first.s; ch.notes = ch.notes.filter((x) => x === first || !sel.has(x)); sel.clear(); sel.add(first); changed(); drawRoll(); refreshRack(); toast('Notas mescladas numa só.'); } }, '⟷ Mesclar') : null,
+        h('button', { type: 'button', class: 'st-btn ghost danger', onclick: () => { ch.notes = ch.notes.filter((x) => !sel.has(x)); sel.clear(); changed(); drawRoll(); refreshRack(); } }, '🗑 Apagar'),
+        h('button', { type: 'button', class: 'st-btn ghost', 'aria-label': 'Desmarcar', title: 'Desmarcar', onclick: () => { sel.clear(); drawRoll(); } }, '✕')),
+      h('div', { class: 'st-selrow' }, h('span', { class: 'st-flbl' }, 'Efeito'),
+        h('div', { class: 'st-pills st-artpills' }, arts.map(([k, name, icon]) => h('button', { type: 'button', class: 'st-pill' + (curA === k ? ' on' : ''), title: k ? ARTS[k].dica : 'Sem efeito', onclick: () => { editSel((nt) => { if (k) nt.a = k; else delete nt.a; }); hear(ch, [...sel]); } }, icon + ' ' + name)))),
+      curA && ARTS[curA] ? h('small', { class: 'st-fhint' }, ARTS[curA].icon + ' ' + ARTS[curA].name + ': ' + ARTS[curA].dica + '.') : null,
+      h('div', { class: 'st-selgrid' },
+        field('Entrada suave', seg(FADES, same('fi', 0), (v) => editSel((nt) => { if (v) nt.fi = v; else delete nt.fi; }, true), 'Entrada suave')),
+        field('Saída suave', seg(FADES, same('fo', 0), (v) => editSel((nt) => { if (v) nt.fo = v; else delete nt.fo; }, true), 'Saída suave')),
+        field('Força', seg(VELS, same('v', 0.7), (v) => editSel((nt) => { nt.v = v; }, true), 'Força')),
+        field('Duração', h('div', { class: 'st-stepper dur' },
+          h('button', { type: 'button', 'aria-label': 'Encurtar', onclick: () => editSel((nt) => { nt.d = Math.max(1, nt.d - 1); }) }, '−'),
+          h('span', { class: 'st-unit st-durv' }, one ? `${one.d} ${one.d > 1 ? 'casas' : 'casa'}` : 'várias'),
+          h('button', { type: 'button', 'aria-label': 'Esticar', onclick: () => editSel((nt) => { nt.d = Math.min(steps - nt.s, nt.d + 1); }) }, '＋'))),
+        field('Mover', h('div', { class: 'st-arrows' },
+          h('button', { type: 'button', 'aria-label': 'Para a esquerda', onclick: () => move(-1, 0) }, '←'),
+          h('button', { type: 'button', 'aria-label': 'Para a direita', onclick: () => move(1, 0) }, '→'),
+          h('button', { type: 'button', 'aria-label': 'Mais agudo', onclick: () => move(0, 1) }, '↑'),
+          h('button', { type: 'button', 'aria-label': 'Mais grave', onclick: () => move(0, -1) }, '↓')))));
   }
   function rollPanel(ch) {
-    const p = P(); const steps = p.bars * 16; const rows = rollRows(ch); const RH = 18, CW = 22;
-    rollCh = ch;
-    rollGrid = h('div', { class: 'rollgrid', style: `width:${steps * CW}px;height:${rows.length * RH}px;--cw:${CW}px;--rh:${RH}px;--bar:${16 * CW}px;--beat:${4 * CW}px` });
+    const p = P(); const steps = p.bars * 16; const rows = rollRows(ch);
+    if (rollCh !== ch) for (const nt of [...sel]) if (!ch.notes.includes(nt)) sel.delete(nt);
+    rollCh = ch; rollRowsCache = rows;
+    for (const nt of [...sel]) if (!ch.notes.includes(nt)) sel.delete(nt);
+    rollGrid = h('div', { class: 'rollgrid' + (ui.tool === 'select' ? ' lasso' : ''), style: `width:${steps * CW}px;height:${rows.length * RH}px;--cw:${CW}px;--rh:${RH}px;--bar:${16 * CW}px;--beat:${4 * CW}px` });
     rows.forEach((r, i) => { if (r.inScale) rollGrid.append(h('div', { class: 'rollrow' + (r.root ? ' root' : ''), style: `top:${i * RH}px;height:${RH}px` })); });
-    rollGrid.append(h('div', { class: 'st-rollhead', style: 'display:none' }));
-    rollGrid.addEventListener('click', (e) => {
-      if (e.target.classList.contains('rnote')) { ch.notes.splice(+e.target.dataset.i, 1); drawRoll(); changed(); refreshRack(); return; }
-      const r = rollGrid.getBoundingClientRect();
-      const s = Math.floor((e.clientX - r.left) / CW), ri = Math.floor((e.clientY - r.top) / RH);
-      if (s < 0 || s >= steps || ri < 0 || ri >= rows.length) return;
-      const n = rows[ri].n;
-      ch.notes.push({ s, n, d: Math.min(ui.len, steps - s), v: ui.vel });
-      drawRoll(); changed(); refreshRack();
-      preview(ch, n, ui.len * 60 / p.bpm / 4, ui.vel);
+    rollGrid.append(h('div', { class: 'st-rollhead', style: `display:none;width:${CW}px` }));
+    // ---- toque / mouse na grade
+    let drag = null;
+    const cellAt = (e) => { const r = rollGrid.getBoundingClientRect(); return { s: Math.floor((e.clientX - r.left) / CW), ri: Math.floor((e.clientY - r.top) / RH), x: e.clientX - r.left, y: e.clientY - r.top }; };
+    rollGrid.addEventListener('pointerdown', (e) => {
+      if (e.button > 0) return;
+      const el = e.target.closest('.rnote');
+      const c = cellAt(e);
+      if (el) {
+        const nt = el._nt;
+        const add = e.shiftKey || e.ctrlKey || e.metaKey || ui.tool === 'select';
+        if (add) { if (sel.has(nt) && !e.target.classList.contains('rh')) { drag = { kind: 'toggleoff', nt, x0: e.clientX, y0: e.clientY }; } else sel.add(nt); }
+        else if (!sel.has(nt)) { sel.clear(); sel.add(nt); }
+        const items = [...sel].map((x) => ({ nt: x, s: x.s, n: x.n, d: x.d, ri: rowOf(x.n) }));
+        drag = { kind: e.target.classList.contains('rh') ? 'resize' : drag?.kind || 'move', nt, x0: e.clientX, y0: e.clientY, items, moved: false };
+        rollGrid.setPointerCapture(e.pointerId);
+        drawRoll();
+        e.preventDefault();
+      } else {
+        if (ui.tool === 'select') {
+          drag = { kind: 'lasso', x0: c.x, y0: c.y, box: h('div', { class: 'rlasso' }), add: e.shiftKey };
+          rollGrid.append(drag.box); rollGrid.setPointerCapture(e.pointerId); e.preventDefault();
+        } else drag = { kind: 'tap', x0: e.clientX, y0: e.clientY, c };
+      }
     });
+    rollGrid.addEventListener('pointermove', (e) => {
+      if (!drag) return;
+      const dx = e.clientX - drag.x0, dy = e.clientY - drag.y0;
+      if (drag.kind === 'tap') { if (Math.hypot(dx, dy) > 8) drag = null; return; }
+      if (drag.kind === 'lasso') {
+        const c = cellAt(e); const x = Math.min(c.x, drag.x0), y = Math.min(c.y, drag.y0), w = Math.abs(c.x - drag.x0), hh = Math.abs(c.y - drag.y0);
+        Object.assign(drag.box.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px' }); drag.rect = { x, y, w, h: hh }; return;
+      }
+      if (!drag.moved && Math.hypot(dx, dy) < 5) return;
+      drag.moved = true;
+      if (drag.kind === 'toggleoff') drag.kind = 'move';
+      const ds = Math.round(dx / CW), dr = Math.round(dy / RH);
+      for (const it of drag.items) {
+        if (drag.kind === 'resize') it.nt.d = Math.max(1, Math.min(steps - it.nt.s, it.d + ds));
+        else {
+          it.nt.s = Math.max(0, Math.min(steps - Math.max(1, it.nt.d), it.s + ds));
+          if (it.ri >= 0) { const nr = rows[Math.max(0, Math.min(rows.length - 1, it.ri + dr))]; if (nr) it.nt.n = nr.n; }
+        }
+      }
+      drawRoll();
+    });
+    const end = (e) => {
+      if (!drag) return;
+      const d = drag; drag = null;
+      if (d.kind === 'tap') {
+        const { s, ri } = d.c;
+        if (s < 0 || s >= steps || ri < 0 || ri >= rows.length) return;
+        if (sel.size && !e.shiftKey) { sel.clear(); drawRoll(); return; } // primeiro toque fora só desmarca
+        const n = rows[ri].n;
+        const nt = { s, n, d: Math.min(ui.len, steps - s), v: ui.vel };
+        ch.notes.push(nt); sel.clear(); sel.add(nt);
+        drawRoll(); changed(); refreshRack();
+        preview(ch, n, ui.len * s16(), ui.vel);
+      } else if (d.kind === 'lasso') {
+        d.box.remove();
+        if (!d.add) sel.clear();
+        if (d.rect && d.rect.w + d.rect.h > 6) {
+          const r = d.rect;
+          for (const nt of ch.notes) { const ri = rowOf(nt.n); if (ri < 0) continue; const x0 = nt.s * CW, x1 = x0 + Math.max(1, nt.d) * CW, y0 = ri * RH, y1 = y0 + RH; if (x1 > r.x && x0 < r.x + r.w && y1 > r.y && y0 < r.y + r.h) sel.add(nt); }
+        }
+        drawRoll();
+      } else if (d.kind === 'toggleoff') { sel.delete(d.nt); drawRoll(); }
+      else if (d.moved) { changed(); refreshRack(); drawRoll(); if (d.kind === 'move' && d.items.length === 1) preview(ch, d.nt.n, Math.max(1, d.nt.d) * s16(), d.nt.v ?? 0.7); }
+      else if (d.kind === 'move' && d.items.length === 1) preview(ch, d.nt.n, Math.max(1, d.nt.d) * s16(), d.nt.v ?? 0.7, d.nt);
+    };
+    rollGrid.addEventListener('pointerup', end);
+    rollGrid.addEventListener('click', () => {}); // conta como "tocável": o celular não desvia o dedo para os nomes das notas ao lado
+    rollGrid.addEventListener('pointercancel', () => { if (drag?.box) drag.box.remove(); drag = null; });
     const labels = h('div', { class: 'rolllabels', style: `height:${rows.length * RH}px` }, rows.map((r) => h('div', { class: 'rlabel' + (r.root ? ' root' : '') + (r.inScale ? '' : ' off'), style: `height:${RH}px`, onclick: () => preview(ch, r.n) }, noteName(r.n))));
     const idea = () => {
       const oct = Math.round((ch.base - p.key - 60) / 12);
       const notes = notesFromAuto({ inst: ch.inst, pat: ui.idea, key: p.key, scale: p.scale, bpm: p.bpm, bars: p.bars, oct, dens: 0.45, theme: p.theme || Object.entries(THEMES).find(([, th]) => th.scale === p.scale)?.[0] || 'meditacao', seed: Math.floor(Math.random() * 1e9) });
       ch.notes = notes.map((nt) => ({ s: nt.s, n: nt.n, d: Math.min(nt.d, steps - nt.s), v: nt.v }));
-      changed(); render();
+      sel.clear(); changed(); render();
     };
     const shift = (d) => { ch.notes.forEach((nt) => { nt.n += d; }); changed(); render(); };
     const scroll = h('div', { class: 'rollscroll' }, rollGrid);
     const wrap = h('div', { class: 'rollwrap' }, labels, scroll);
-    queueMicrotask(() => { drawRoll(); const avg = ch.notes.length ? Math.round(ch.notes.reduce((a, nt) => a + nt.n, 0) / ch.notes.length) : ch.base; const mid = rows.findIndex((r) => r.n <= avg); if (mid > 0) wrap.scrollTop = Math.max(0, mid * RH - 100); });
+    queueMicrotask(() => { drawRoll(); const avg = ch.notes.length ? Math.round(ch.notes.reduce((a, nt) => a + nt.n, 0) / ch.notes.length) : ch.base; const mid = rows.findIndex((r) => r.n <= avg); if (mid > 0 && ui.rollY == null) wrap.scrollTop = Math.max(0, mid * RH - 100); else if (ui.rollY != null) { wrap.scrollTop = ui.rollY; scroll.scrollLeft = ui.rollX || 0; } });
+    wrap.addEventListener('scroll', () => { ui.rollY = wrap.scrollTop; }, { passive: true });
+    scroll.addEventListener('scroll', () => { ui.rollX = scroll.scrollLeft; }, { passive: true });
     return h('section', { class: 'st-card st-roll' },
-      h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, ch.icon), h('span', { class: 'st-chtxt' }, h('b', {}, 'Notas de ' + ch.name), h('small', {}, 'toque numa casa para criar uma nota; toque na nota para apagar')),
-        h('button', { type: 'button', class: 'st-close', 'aria-label': 'Fechar notas', onclick: () => { ui.sel = null; render(); } }, '✕')),
-      h('div', { class: 'st-rolltools' },
-        field('Nova nota dura', seg(LENS, ui.len, (v) => { ui.len = v; render(); }, 'Duração')),
-        field('Força', seg(VELS, ui.vel, (v) => { ui.vel = v; render(); }, 'Intensidade')),
-        field('Criar ideia automática', h('div', { class: 'st-inline' }, selEl('Ideia', IDEAS.filter((k) => PATTERNS[k]).map((k) => [k, PATTERNS[k]]), ui.idea, (v) => { ui.idea = v; }), h('button', { type: 'button', class: 'st-btn', onclick: idea }, '✨ Criar')))),
-      h('div', { class: 'st-rollbar' },
-        h('button', { type: 'button', class: 'st-btn ghost', onclick: () => { ch.base = Math.max(24, ch.base - 12); changed(); render(); } }, '↓ Mais grave'),
-        h('button', { type: 'button', class: 'st-btn ghost', onclick: () => { ch.base = Math.min(96, ch.base + 12); changed(); render(); } }, '↑ Mais agudo'),
-        h('button', { type: 'button', class: 'st-btn ghost' + (ui.scaleOnly ? ' on' : ''), title: 'Esconde as notas que não combinam com a escala', onclick: () => { ui.scaleOnly = !ui.scaleOnly; render(); } }, ui.scaleOnly ? '✓ Só notas que combinam' : 'Só notas que combinam'),
-        h('button', { type: 'button', class: 'st-btn ghost', title: 'Subir todas as notas meio tom', onclick: () => shift(1) }, '♯ Subir'),
-        h('button', { type: 'button', class: 'st-btn ghost', title: 'Descer todas as notas meio tom', onclick: () => shift(-1) }, '♭ Descer'),
-        h('button', { type: 'button', class: 'st-btn ghost danger', onclick: () => { ch.notes = []; changed(); render(); } }, 'Limpar notas')),
-      wrap);
+      h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, ch.icon), h('span', { class: 'st-chtxt' }, h('b', {}, 'Notas de ' + ch.name), h('small', {}, 'crie, selecione, arraste e dê efeitos às notas')),
+        h('button', { type: 'button', class: 'st-close', 'aria-label': 'Fechar notas', onclick: () => { ui.sel = null; sel.clear(); render(); } }, '✕')),
+      h('div', { class: 'st-rollmode' },
+        seg([['draw', '✏️ Criar notas'], ['select', '👆 Selecionar várias']], ui.tool || 'draw', (v) => { ui.tool = v; render(); }, 'Ferramenta'),
+        h('button', { type: 'button', class: 'st-btn ghost', onclick: () => { ch.notes.forEach((x) => sel.add(x)); drawRoll(); } }, 'Selecionar todas')),
+      wrap,
+      selBar(ch),
+      h('details', { class: 'st-adv', open: !!ui.rollAdv, ontoggle: (e) => { ui.rollAdv = e.target.open; } },
+        h('summary', {}, 'Mais ferramentas'),
+        h('div', { class: 'st-rolltools' },
+          field('Nova nota dura', seg(LENS, ui.len, (v) => { ui.len = v; render(); }, 'Duração')),
+          field('Força da nova nota', seg(VELS, ui.vel, (v) => { ui.vel = v; render(); }, 'Intensidade')),
+          field('Criar ideia automática', h('div', { class: 'st-inline' }, selEl('Ideia', IDEAS.filter((k) => PATTERNS[k]).map((k) => [k, PATTERNS[k]]), ui.idea, (v) => { ui.idea = v; }), h('button', { type: 'button', class: 'st-btn', onclick: idea }, '✨ Criar')))),
+        h('div', { class: 'st-rollbar' },
+          h('button', { type: 'button', class: 'st-btn ghost', onclick: () => { ch.base = Math.max(24, ch.base - 12); changed(); render(); } }, '↓ Mais grave'),
+          h('button', { type: 'button', class: 'st-btn ghost', onclick: () => { ch.base = Math.min(96, ch.base + 12); changed(); render(); } }, '↑ Mais agudo'),
+          h('button', { type: 'button', class: 'st-btn ghost' + (ui.scaleOnly ? ' on' : ''), title: 'Esconde as notas que não combinam com a escala', onclick: () => { ui.scaleOnly = !ui.scaleOnly; render(); } }, ui.scaleOnly ? '✓ Só notas que combinam' : 'Só notas que combinam'),
+          h('button', { type: 'button', class: 'st-btn ghost', title: 'Subir todas as notas meio tom', onclick: () => shift(1) }, '♯ Subir tudo'),
+          h('button', { type: 'button', class: 'st-btn ghost', title: 'Descer todas as notas meio tom', onclick: () => shift(-1) }, '♭ Descer tudo'),
+          h('button', { type: 'button', class: 'st-btn ghost danger', onclick: () => { ch.notes = []; sel.clear(); changed(); render(); } }, 'Limpar notas'))));
   }
 
   function refreshRack() { const rack = box.querySelector('.st-rack'); if (rack) rack.replaceChildren(...P().ch.map(channelBlock)); }
@@ -390,6 +563,12 @@ export function openStudio(api) {
     const types = availableTypes();
     const target = pk.chId ? p.ch.find((c) => c.id === pk.chId) : null;
     const pickInst = (id) => {
+      if (pk.assist) {
+        const A = (S.assist ||= { goal: 'relaxar', style: 'moderno' });
+        A.insts = [...new Set([...(A.insts || []), id])];
+        ui.picker = null; ui.assistOpen = true; changed(); render(); toast(clean(INSTRUMENTS[id] || id) + ' vai entrar na música.');
+        return;
+      }
       if (target && target.kind === 'inst') {
         const t = typeOf(id); target.inst = id; target.name = clean(INSTRUMENTS[id] || id); target.icon = t?.icon || '🎵';
         const nb = defaultBase(id, p.key); const d = nb - target.base;
@@ -417,8 +596,8 @@ export function openStudio(api) {
       h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, '🎼'), h('span', { class: 'st-chtxt' }, h('b', {}, target ? 'Trocar ' + target.name : 'Escolher instrumento'), h('small', {}, 'toque ▶ para ouvir antes de usar')),
         h('button', { type: 'button', class: 'st-close', 'aria-label': 'Voltar', onclick: () => { ui.picker = null; render(); } }, '✕')),
       h('div', { class: 'st-pills' },
-        ...types.map((t) => h('button', { type: 'button', class: 'st-pill' + (curType === t.id ? ' on' : ''), onclick: () => { ui.picker = { chId: target?.kind === 'inst' ? pk.chId : null, type: t.id }; render(); } }, t.icon + ' ' + t.name)),
-        h('button', { type: 'button', class: 'st-pill' + (showKits ? ' on' : ''), onclick: () => { ui.picker = { chId: target?.kind === 'kit' ? pk.chId : null, type: 'kits' }; render(); } }, '🥁 Bateria e percussão')),
+        ...types.map((t) => h('button', { type: 'button', class: 'st-pill' + (curType === t.id ? ' on' : ''), onclick: () => { ui.picker = { chId: target?.kind === 'inst' ? pk.chId : null, type: t.id, assist: pk.assist }; render(); } }, t.icon + ' ' + t.name)),
+        pk.assist ? null : h('button', { type: 'button', class: 'st-pill' + (showKits ? ' on' : ''), onclick: () => { ui.picker = { chId: target?.kind === 'kit' ? pk.chId : null, type: 'kits' }; render(); } }, '🥁 Bateria e percussão')),
       h('div', { class: 'st-picklist' }, list));
   }
 

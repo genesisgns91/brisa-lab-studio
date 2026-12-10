@@ -4,6 +4,7 @@
 // da amostra mais próxima (como um sampler clássico).
 import { SAMPLE_INST, SAMPLE_FX, SAMPLE_KIT } from './sample-data.js';
 import { TUNING } from './inst-defs.js';
+import { automateRate, automateGain } from './artic.js';
 
 export { SAMPLE_INST, SAMPLE_FX, SAMPLE_KIT };
 
@@ -75,7 +76,7 @@ const DAMP = new Set(['rPiano', 'rRhodes', 'rViolaoNylon', 'rUkulele', 'rBalafon
 const LEVEL = { rPadNewAge: 0.8, rPadArco: 0.8, rPadCoral: 0.8, rGaitaFoles: 0.7, rOrgaoTubos: 0.8, rBaixo: 1.3, rContrabaixo: 1.3, rTacas: 0.8, rSinosMao: 0.8, rSinosTub: 0.7, rGlock: 0.6, rVibArco: 0.9 };
 
 /** Toca um buffer no contexto atual do Tone (funciona dentro de Tone.Offline). */
-function voice(Tone, out, buf, t, rate, gain, end, rel) {
+function voice(Tone, out, buf, t, rate, gain, end, rel, art, n, d) {
   const ctx = out?.context || Tone.getContext(); // contexto do nó de saída (ao vivo ou offline)
   const src = ctx.createBufferSource();
   src.buffer = buf;
@@ -85,7 +86,13 @@ function voice(Tone, out, buf, t, rate, gain, end, rel) {
   src.connect(g);
   Tone.connect(g, out);
   src.start(t);
-  const natural = t + buf.duration / rate;
+  let natural = t + buf.duration / rate;
+  if (art) {
+    automateRate(src.playbackRate, rate, art, n, t, d);
+    automateGain(g.gain, gain, art, t, d);
+    if (art.a === 'bend' || art.a === 'fall') natural = t + buf.duration / (rate * 0.7);
+    if (art.fo) { src.stop(t + d + 0.05); return; }
+  }
   if (end != null && end < natural) {
     g.gain.setValueAtTime(gain, end);
     g.gain.setTargetAtTime(0, end, Math.max(0.02, rel / 4));
@@ -100,7 +107,7 @@ export function makeSampler(Tone, id, out) {
   if (!def || !bufs) throw new Error('Amostras não carregadas: ' + id);
   const notes = def.notes;
   const lvl = LEVEL[id] ?? 1;
-  return (n, t, d, v = 0.7) => {
+  return (n, t, d, v = 0.7, art = null) => {
     let best = notes[0];
     for (const s of notes) if (Math.abs(s - n) < Math.abs(best - n) || (Math.abs(s - n) === Math.abs(best - n) && s < best)) best = s;
     const rate = Math.pow(2, (n - best) / 12) * (TUNING.a4 / 440);
@@ -108,7 +115,8 @@ export function makeSampler(Tone, id, out) {
     let end = null, rel = 0.3;
     if (def.mode === 'sus') { end = t + Math.max(0.15, d); rel = 0.45; }
     else if (DAMP.has(id)) { end = t + Math.max(0.25, d * 1.15); rel = id === 'rPiano' ? 0.5 : 0.25; }
-    voice(Tone, out, bufs[best], t, rate, gain, end, rel);
+    if (art && (art.a === 'vib' || art.a === 'trill' || art.a === 'gliss') && end == null) { end = t + Math.max(0.2, d); rel = 0.35; }
+    voice(Tone, out, bufs[best], t, rate, gain, end, rel, art, n, d);
   };
 }
 

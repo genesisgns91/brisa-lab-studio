@@ -423,6 +423,15 @@ function removeAllEffects() {
   modal('Remover todos os efeitos?', h('p', {}, `Tira os ${n} efeitos (de vídeo e dos textos, formas e visualizadores). Os textos, formas e o fundo continuam. Dá para desfazer com ↶.`),
     [{ t: 'Cancelar' }, { t: 'Remover todos', primary: true, fn: () => { sc.fx = []; for (const l of sc.layers) l.fx = []; if (vid.sel?.k === 'fx') vid.sel = null; vchanged(); renderVideo(); toast('Todos os efeitos foram removidos.'); } }]);
 }
+function resetVideo() {
+  const sc = state.scene;
+  modal('Recomeçar o vídeo do zero?', h('p', {}, 'Tira todos os textos, formas, visualizadores e efeitos, e volta o fundo para o degradê com os ajustes padrão. Suas imagens e vídeos continuam guardados na lista do Fundo. Dá para desfazer com ↶.'),
+    [{ t: 'Cancelar' }, { t: 'Recomeçar', primary: true, fn: async () => {
+      state.scene = { bg: { ...BG_DEFAULTS, mediaId: null }, layers: [], fx: [], react: sc.react };
+      vid.sel = null; vid.scrub = null; vid.cat = 'fundo';
+      vchanged(); await loadBg(); renderVideo(); toast('Vídeo recomeçado. Escolha uma imagem ou vídeo de fundo.');
+    } }]);
+}
 function vtimelineCard() {
   const sc = state.scene;
   const L = previewLen() || 30;
@@ -496,7 +505,8 @@ function vtimelineCard() {
       h('button', { class: 'chip small', type: 'button', onclick: () => { vid.cat = 'texto'; renderVideo(); } }, '＋ Texto'),
       h('button', { class: 'chip small', type: 'button', onclick: () => { vid.cat = 'formas'; renderVideo(); } }, '＋ Forma'),
       h('button', { class: 'chip small', type: 'button', onclick: () => { vid.cat = 'efeitos'; renderVideo(); } }, '＋ Efeito'),
-      h('button', { class: 'chip small' + (n ? '' : ' dim'), type: 'button', onclick: () => { vid.cat = 'usados'; vid.sel = null; renderVideo(); } }, `🧾 Efeitos (${n})`)),
+      h('button', { class: 'chip small' + (n ? '' : ' dim'), type: 'button', onclick: () => { vid.cat = 'usados'; vid.sel = null; renderVideo(); } }, `🧾 Efeitos (${n})`),
+      h('button', { class: 'chip small danger', type: 'button', title: 'Limpar tudo e começar de novo', onclick: resetVideo }, '↺ Recomeçar')),
     h('div', { class: 'vtgrid' }, h('div', { class: 'vtrow vtrulerrow' }, h('div', { class: 'vtname' }, vid.scrub != null && !previewPlaying() ? h('button', { type: 'button', class: 'chip small', title: 'Voltar a animar a prévia', onclick: () => { vid.scrub = null; renderVideo(); } }, '⏸ ' + fmtTime(vid.scrub) + ' · soltar') : h('small', { class: 'hint' }, 'Tempo')), h('div', { class: 'vttrack' }, ruler)),
       ...rows, h('div', { class: 'vtplayhead', id: 'vtPlay' })),
     selbar || h('p', { class: 'hint vtselhint' }, 'Toque num item para editar ou excluir.'),
@@ -722,7 +732,9 @@ function catPanel() {
         h('button', { type: 'button', class: 'fxi', 'aria-label': 'Remover', title: 'Remover', onclick: () => { x.remove(); vchanged(); renderVideo(); } }, '✕')))) : h('p', { class: 'hint' }, 'Nenhum efeito ainda. Veja as categorias Efeitos, Filtros ou selecione um texto/forma.'),
       items.length ? h('div', { class: 'row' },
         h('button', { class: 'btn ghost', type: 'button', onclick: () => { const on = items.some((x) => x.f.on); for (const x of items) x.f.on = !on; vchanged(); renderVideo(); } }, items.some((x) => x.f.on) ? '◌ Desligar todos' : '👁 Ligar todos'),
-        h('button', { class: 'btn ghost danger', type: 'button', onclick: removeAllEffects }, '🧹 Remover todos os efeitos')) : null);
+        h('button', { class: 'btn ghost danger', type: 'button', onclick: removeAllEffects }, '🧹 Remover todos os efeitos')) : null,
+      h('div', { class: 'row' }, h('button', { class: 'btn ghost danger', type: 'button', onclick: resetVideo }, '↺ Recomeçar o vídeo do zero')),
+      h('p', { class: 'hint' }, 'Recomeçar tira também os textos, formas, visualizadores e a imagem de fundo.'));
   }
   if (c === 'ajustes') {
     let a = sc.fx.find((x) => x.type === 'ajustes');

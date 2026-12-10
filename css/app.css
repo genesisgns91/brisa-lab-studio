@@ -1240,3 +1240,4 @@ input[type=range]:focus-visible { box-shadow: none; }
 .vtselname { flex: 1 1 120px; min-width: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .vtsel .btn.small { min-height: 40px; padding: 6px 12px; }
 .vtselhint { margin-top: 8px; }
+.chip.danger { color: #ffb4b4; border-color: rgba(255, 120, 120, 0.45); }

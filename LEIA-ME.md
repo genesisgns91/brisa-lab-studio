@@ -293,3 +293,6 @@ tools/build_samples.py                     script que preparou as gravações
 ## Versão 1.25.1
 - Ao tocar num item da linha do tempo aparece uma barra com **✏️ Editar**, **⧉ Duplicar** e **🗑 Excluir** (↶ desfaz).
 - Trocar a imagem ou o vídeo do fundo não leva mais a edição da mídia anterior: a nova começa no padrão. Cada mídia guarda a própria edição (`bg.perMedia`), então voltar para a anterior recupera como estava.
+
+## Versão 1.25.2
+- Botão **↺ Recomeçar** na linha do tempo (e em Efeitos usados): limpa textos, formas, visualizadores, efeitos e a mídia do fundo, com confirmação e ↶ para desfazer. As mídias continuam guardadas na lista do Fundo.

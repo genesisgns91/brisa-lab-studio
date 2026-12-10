@@ -1,0 +1,295 @@
+// Brisa Lab Studio — elementos do vídeo (v1.25): textos e formas com estilo completo,
+// tempo na linha do tempo (aparece/some, animação de entrada e saída) e efeitos por elemento.
+// Tudo depende só do tempo dentro do loop: os efeitos usam ciclos inteiros e o vídeo continua
+// fechando o loop sem emenda.
+
+const TAU = Math.PI * 2;
+
+export const FONTS = [
+  { v: 'sans', t: 'Moderna', css: 'system-ui, "Segoe UI", Roboto, Helvetica, Arial, sans-serif' },
+  { v: 'serif', t: 'Elegante', css: 'Georgia, "Times New Roman", serif' },
+  { v: 'classic', t: 'Clássica', css: '"Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif' },
+  { v: 'round', t: 'Arredondada', css: '"Trebuchet MS", Verdana, "Segoe UI", sans-serif' },
+  { v: 'impact', t: 'Impacto (grossa)', css: 'Impact, "Arial Black", "Franklin Gothic Heavy", sans-serif' },
+  { v: 'narrow', t: 'Estreita', css: '"Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif' },
+  { v: 'hand', t: 'Manuscrita', css: '"Segoe Script", "Brush Script MT", "Snell Roundhand", "Comic Sans MS", cursive' },
+  { v: 'mono', t: 'Máquina de escrever', css: '"Courier New", Courier, monospace' },
+];
+export const fontCss = (v) => (FONTS.find((f) => f.v === v) || FONTS[0]).css;
+
+export const SHAPES = {
+  quadrado: { name: 'Quadrado', icon: '⬛' }, retangulo: { name: 'Retângulo', icon: '▬' }, circulo: { name: 'Círculo', icon: '⚫' },
+  elipse: { name: 'Elipse', icon: '⬭' }, triangulo: { name: 'Triângulo', icon: '🔺' }, losango: { name: 'Losango', icon: '🔶' },
+  pentagono: { name: 'Pentágono', icon: '⬟' }, hexagono: { name: 'Hexágono', icon: '⬢' }, octogono: { name: 'Octógono', icon: '🛑' },
+  estrela: { name: 'Estrela', icon: '⭐' }, coracao: { name: 'Coração', icon: '❤️' }, anel: { name: 'Anel', icon: '⭕' },
+  linha: { name: 'Linha', icon: '➖' }, seta: { name: 'Seta', icon: '➡️' }, lua: { name: 'Lua', icon: '🌙' },
+};
+
+// estilo comum de texto e formas
+const STYLE = { rot: 0, flipH: false, flipV: false, stroke: 0, strokeColor: '#000000', shadow: 0.55, shadowColor: '#000000', shadowBlur: 0.45, shadowX: 0, shadowY: 0,
+  grad: false, t0: 0, t1: null, anIn: 'nenhuma', anOut: 'nenhuma', anDur: 0.8, fx: [] };
+export const TEXT_DEF = { ...STYLE, text: 'Brisa Lab', font: 'serif', bold: false, italic: false, align: 'center', spacing: 0, lineH: 1.2, upper: false, box: 0, boxColor: '#000000', boxRadius: 0.3 };
+export const SHAPE_DEF = { ...STYLE, shape: 'circulo', w: 0.35, h: 0.35, fill: true, radius: 0, ring: 0.25, shadow: 0.3 };
+
+// controles padronizados (mesmo formato dos outros painéis)
+export const TEXT_GROUPS = [
+  ['Texto', [{ key: 'text', label: 'Texto', type: 'text' }, { key: 'font', label: 'Fonte', type: 'select', options: FONTS.map((f) => ({ v: f.v, t: f.t })) },
+    { key: 'bold', label: 'Negrito', type: 'check' }, { key: 'italic', label: 'Itálico', type: 'check' }, { key: 'upper', label: 'TUDO MAIÚSCULO', type: 'check' },
+    { key: 'align', label: 'Alinhamento', type: 'select', options: [{ v: 'left', t: 'À esquerda' }, { v: 'center', t: 'No centro' }, { v: 'right', t: 'À direita' }] },
+    { key: 'spacing', label: 'Espaço entre letras', min: -0.1, max: 0.6, step: 0.01 }, { key: 'lineH', label: 'Espaço entre linhas', min: 0.8, max: 2.2, step: 0.05 }]],
+];
+export const SHAPE_GROUPS = [
+  ['Forma', [{ key: 'shape', label: 'Forma', type: 'select', options: Object.entries(SHAPES).map(([v, s]) => ({ v, t: s.icon + ' ' + s.name })) },
+    { key: 'w', label: 'Largura', min: 0.02, max: 1.6, step: 0.01 }, { key: 'h', label: 'Altura', min: 0.02, max: 1.6, step: 0.01 },
+    { key: 'fill', label: 'Preenchida', type: 'check' }, { key: 'radius', label: 'Cantos arredondados', min: 0, max: 1, step: 0.01 }, { key: 'ring', label: 'Espessura do anel', min: 0.05, max: 0.9, step: 0.01 }]],
+];
+export const STYLE_GROUPS = [
+  ['Cores', [{ key: 'color', label: 'Cor', type: 'color' }, { key: 'grad', label: 'Degradê com a cor 2', type: 'check' }, { key: 'color2', label: 'Cor 2', type: 'color' }, { key: 'opacity', label: 'Transparência', min: 0, max: 1, step: 0.01 }]],
+  ['Contorno', [{ key: 'stroke', label: 'Espessura do contorno', min: 0, max: 1, step: 0.01 }, { key: 'strokeColor', label: 'Cor do contorno', type: 'color' }]],
+  ['Sombra', [{ key: 'shadow', label: 'Sombra', min: 0, max: 1, step: 0.01 }, { key: 'shadowColor', label: 'Cor da sombra', type: 'color' }, { key: 'shadowBlur', label: 'Desfoque da sombra', min: 0, max: 1, step: 0.01 },
+    { key: 'shadowX', label: 'Sombra para o lado', min: -1, max: 1, step: 0.01 }, { key: 'shadowY', label: 'Sombra para baixo', min: -1, max: 1, step: 0.01 }]],
+  ['Posição, tamanho e giro', [{ key: 'x', label: 'Posição X', min: 0, max: 1, step: 0.01 }, { key: 'y', label: 'Posição Y', min: 0, max: 1, step: 0.01 },
+    { key: 'size', label: 'Tamanho', min: 0.05, max: 2, step: 0.01 }, { key: 'rot', label: 'Girar (graus)', min: -180, max: 180, step: 1 },
+    { key: 'flipH', label: 'Espelhar na horizontal', type: 'check' }, { key: 'flipV', label: 'Virar de cabeça para baixo', type: 'check' }]],
+];
+export const BOX_GROUP = ['Fundo do texto', [{ key: 'box', label: 'Fundo atrás do texto', min: 0, max: 1, step: 0.01 }, { key: 'boxColor', label: 'Cor do fundo', type: 'color' }, { key: 'boxRadius', label: 'Cantos do fundo', min: 0, max: 1, step: 0.01 }]];
+
+// ------------------------------------------------------------------ tempo e animação de entrada/saída
+export const ANIMS = [{ v: 'nenhuma', t: 'Nenhuma' }, { v: 'fade', t: 'Aparecer suave' }, { v: 'zoom', t: 'Crescer' }, { v: 'subir', t: 'Subir' }, { v: 'descer', t: 'Descer' },
+  { v: 'esquerda', t: 'Deslizar da esquerda' }, { v: 'direita', t: 'Deslizar da direita' }, { v: 'girar', t: 'Girando' }, { v: 'desfoque', t: 'Sair do desfoque' }];
+export const TIME_GROUP = ['Tempo no vídeo', [{ key: 't0', label: 'Aparece em', type: 'time' }, { key: 't1', label: 'Some em', type: 'time' },
+  { key: 'anIn', label: 'Animação de entrada', type: 'select', options: ANIMS }, { key: 'anOut', label: 'Animação de saída', type: 'select', options: ANIMS },
+  { key: 'anDur', label: 'Duração da animação', min: 0.1, max: 4, step: 0.1, unit: 's' }]];
+
+/** Janela de tempo de um elemento dentro do loop (t1 null = até o fim). */
+export function span(o, L) {
+  const a = Math.max(0, Math.min(L, o.t0 || 0));
+  const b = o.t1 == null ? L : Math.max(a, Math.min(L, o.t1));
+  return [a, b];
+}
+const ease = (x) => 1 - Math.pow(1 - Math.max(0, Math.min(1, x)), 3);
+/** Estado de entrada/saída no tempo t: { vis (0..1), dx, dy, sc, rot, blur } ou null se escondido. */
+export function timing(o, t, L) {
+  const [a, b] = span(o, L);
+  const full = a <= 0.001 && b >= L - 0.001;
+  if (!full && (t < a || t >= b)) return null;
+  const st = { vis: 1, dx: 0, dy: 0, sc: 1, rot: 0, blur: 0 };
+  const d = Math.max(0.05, Math.min(o.anDur ?? 0.8, (b - a) / 2));
+  const apply = (kind, k) => { // k: 0 = escondido … 1 = no lugar
+    const e = ease(k);
+    if (kind === 'fade') st.vis *= e;
+    else if (kind === 'zoom') { st.sc *= 0.3 + 0.7 * e; st.vis *= e; }
+    else if (kind === 'subir') { st.dy += (1 - e) * 0.12; st.vis *= e; }
+    else if (kind === 'descer') { st.dy -= (1 - e) * 0.12; st.vis *= e; }
+    else if (kind === 'esquerda') { st.dx -= (1 - e) * 0.25; st.vis *= e; }
+    else if (kind === 'direita') { st.dx += (1 - e) * 0.25; st.vis *= e; }
+    else if (kind === 'girar') { st.rot += (1 - e) * -Math.PI; st.sc *= 0.4 + 0.6 * e; st.vis *= e; }
+    else if (kind === 'desfoque') { st.blur += (1 - e) * 18; st.vis *= e; }
+  };
+  if (!full || o.anIn !== 'nenhuma' || o.anOut !== 'nenhuma') {
+    if (o.anIn && o.anIn !== 'nenhuma' && t - a < d) apply(o.anIn, (t - a) / d);
+    if (o.anOut && o.anOut !== 'nenhuma' && b - t < d) apply(o.anOut, (b - t) / d);
+  }
+  return st;
+}
+
+// ------------------------------------------------------------------ efeitos por elemento (padronizados)
+const R = { key: 'react', label: 'Reage ao som', min: 0, max: 1, step: 0.01 };
+const A = { key: 'amount', label: 'Intensidade', min: 0, max: 1, step: 0.01 };
+const V = { key: 'speed', label: 'Velocidade', min: 0.2, max: 3, step: 0.1 };
+export const ELFX_TYPES = {
+  pulsar: { name: 'Pulsar', icon: '💓', def: { amount: 0.4, speed: 1, react: 0.6 }, controls: [A, V, R] },
+  flutuar: { name: 'Flutuar', icon: '🎈', def: { amount: 0.4, speed: 0.6, react: 0 }, controls: [A, V, R] },
+  balancar: { name: 'Balançar', icon: '🎐', def: { amount: 0.4, speed: 0.7, react: 0 }, controls: [A, V, R] },
+  girar: { name: 'Girar', icon: '🔄', def: { amount: 0.5, speed: 0.3, react: 0 }, controls: [A, V] },
+  respirar: { name: 'Respirar (some e volta)', icon: '🫁', def: { amount: 0.5, speed: 0.5, react: 0 }, controls: [A, V] },
+  piscar: { name: 'Piscar', icon: '✴️', def: { amount: 0.6, speed: 1, react: 0 }, controls: [A, V] },
+  tremer: { name: 'Tremer na batida', icon: '📳', def: { amount: 0.4, speed: 1, react: 1 }, controls: [A, R] },
+  brilho: { name: 'Brilho (neon)', icon: '🌟', def: { amount: 0.6, speed: 1, react: 0.4, color: '#9fe8ff' }, controls: [A, R, { key: 'color', label: 'Cor do brilho', type: 'color' }] },
+  arcoiris: { name: 'Cores girando', icon: '🌈', def: { amount: 0.7, speed: 0.5, react: 0 }, controls: [A, V] },
+  desfoque: { name: 'Desfoque', icon: '🫧', def: { amount: 0.3, speed: 1, react: 0 }, controls: [A, R] },
+  sombraViva: { name: 'Sombra que se move', icon: '🌗', def: { amount: 0.5, speed: 0.5, react: 0, color: '#000000' }, controls: [A, V, { key: 'color', label: 'Cor', type: 'color' }] },
+  maquina: { name: 'Letra por letra (texto)', icon: '⌨️', def: { amount: 1, speed: 1, react: 0 }, controls: [V], only: 'texto' },
+};
+export function newElFx(type) { return { id: Math.random().toString(36).slice(2, 9), type, on: true, ...JSON.parse(JSON.stringify(ELFX_TYPES[type].def)) }; }
+
+/** Calcula o efeito acumulado dos efeitos de um elemento no tempo t. */
+function fxState(list, t, L, fd) {
+  const q = (f) => (Math.max(1, Math.round(f * L)) / L); // ciclos inteiros por loop
+  const s = { sc: 1, dx: 0, dy: 0, rot: 0, alpha: 1, glow: 0, glowColor: '#ffffff', hue: 0, blur: 0, shX: 0, shY: 0, shColor: null, type: 1 };
+  for (const f of list || []) {
+    if (!f.on) continue;
+    const a = f.amount ?? 0.5, sp = f.speed ?? 1, re = f.react ?? 0;
+    const snd = re * (fd?.bass ?? 0);
+    switch (f.type) {
+      case 'pulsar': s.sc *= 1 + a * 0.12 * (0.5 + 0.5 * Math.sin(TAU * q(sp) * t)) * (1 - re) + a * 0.35 * snd; break;
+      case 'flutuar': s.dy += a * 0.03 * Math.sin(TAU * q(sp * 0.5) * t) + a * 0.03 * snd; s.dx += a * 0.012 * Math.sin(TAU * q(sp * 0.25) * t); break;
+      case 'balancar': s.rot += a * 0.35 * Math.sin(TAU * q(sp * 0.5) * t) + a * 0.25 * snd; break;
+      case 'girar': s.rot += TAU * Math.max(1, Math.round(sp * L / 10)) * (t / L) * (a >= 0.5 ? 1 : -1); break;
+      case 'respirar': s.alpha *= 1 - a * (0.5 + 0.5 * Math.sin(TAU * q(sp * 0.5) * t)); break;
+      case 'piscar': { const ph = (q(sp) * t) % 1; s.alpha *= ph < 0.5 ? 1 : 1 - a; break; }
+      case 'tremer': { const k = a * 0.02 * Math.max(snd, re < 0.05 ? 0.4 : 0); s.dx += k * Math.sin(t * 91.7); s.dy += k * Math.cos(t * 77.3); break; }
+      case 'brilho': s.glow = Math.max(s.glow, a * (0.6 + 0.8 * snd)); s.glowColor = f.color || '#9fe8ff'; break;
+      case 'arcoiris': s.hue += 360 * Math.max(1, Math.round(sp * L / 20)) * (t / L) * a; break;
+      case 'desfoque': s.blur += a * 12 * (1 - re) + a * 14 * snd; break;
+      case 'sombraViva': s.shX += a * 0.6 * Math.cos(TAU * q(sp * 0.3) * t); s.shY += a * 0.6 * Math.sin(TAU * q(sp * 0.3) * t); s.shColor = f.color; break;
+      case 'maquina': { const per = Math.max(2, L / Math.max(1, Math.round(sp * L / 8))); const ph = (t % per) / per; s.type = Math.min(1, ph / 0.6); break; }
+    }
+  }
+  return s;
+}
+
+function rgba(hex, a) {
+  const h = String(hex || '#ffffff').replace('#', '');
+  const n = parseInt(h.length === 3 ? h.split('').map((c) => c + c).join('') : h, 16);
+  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
+}
+
+/**
+ * Prepara o contexto para desenhar um elemento (tempo, animação, efeitos, giro, espelho).
+ * Devolve null se o elemento está escondido neste instante; senão um objeto com cx, cy, unit e o estado.
+ */
+export function beginElement(ctx, W, H, t, L, fd, o, S) {
+  const tm = timing(o, t, L); if (!tm) return null;
+  const fs = fxState(o.fx, t, L, fd);
+  const alpha = (o.opacity ?? 1) * tm.vis * fs.alpha;
+  if (alpha <= 0.002) return null;
+  const M = Math.min(W, H);
+  const cx = (o.x + tm.dx + fs.dx) * W, cy = (o.y + tm.dy + fs.dy) * H;
+  ctx.translate(cx, cy);
+  const rot = ((o.rot || 0) * Math.PI) / 180 + tm.rot + fs.rot;
+  if (rot) ctx.rotate(rot);
+  const sc = tm.sc * fs.sc;
+  ctx.scale(sc * (o.flipH ? -1 : 1), sc * (o.flipV ? -1 : 1));
+  const filt = [];
+  if (tm.blur + fs.blur > 0.2) filt.push(`blur(${((tm.blur + fs.blur) * S).toFixed(1)}px)`);
+  if (fs.hue) filt.push(`hue-rotate(${Math.round(fs.hue % 360)}deg)`);
+  if (filt.length) ctx.filter = filt.join(' ');
+  ctx.globalAlpha = Math.min(1, alpha);
+  return { M, fs, alpha };
+}
+function setShadow(ctx, o, S, st, M) {
+  const sh = o.shadow || 0;
+  if (st.fs.glow > 0.01) { ctx.shadowColor = rgba(st.fs.glowColor, Math.min(1, 0.6 + st.fs.glow * 0.4)); ctx.shadowBlur = (12 + st.fs.glow * 50) * S; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0; return; }
+  if (sh <= 0.01 && !st.fs.shColor) { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; return; }
+  ctx.shadowColor = rgba(st.fs.shColor || o.shadowColor || '#000000', Math.min(1, Math.max(sh, st.fs.shColor ? 0.5 : 0)));
+  ctx.shadowBlur = (o.shadowBlur ?? 0.4) * 40 * S;
+  ctx.shadowOffsetX = ((o.shadowX || 0) + st.fs.shX) * M * 0.03;
+  ctx.shadowOffsetY = ((o.shadowY || 0) + st.fs.shY) * M * 0.03;
+}
+function paint(ctx, o, x0, y0, x1, y1) {
+  if (!o.grad) return o.color || '#ffffff';
+  const g = ctx.createLinearGradient(x0, y0, x1, y1);
+  g.addColorStop(0, o.color || '#ffffff'); g.addColorStop(1, o.color2 || '#9fd8ff');
+  return g;
+}
+
+// ------------------------------------------------------------------ texto
+export function drawText(ctx, W, H, t, L, fd, o, S) {
+  if (!o.text) return;
+  const st = beginElement(ctx, W, H, t, L, fd, o, S); if (!st) return;
+  const { M } = st;
+  const px = Math.max(4, Math.round(M * 0.12 * o.size * (1 + (fd?.bass ?? 0) * (o.intensity || 0) * 0.08)));
+  ctx.font = `${o.italic ? 'italic ' : ''}${o.bold ? '700' : '500'} ${px}px ${fontCss(o.font)}`;
+  if ('letterSpacing' in ctx) ctx.letterSpacing = `${((o.spacing || 0) * px).toFixed(1)}px`;
+  ctx.textAlign = o.align || 'center'; ctx.textBaseline = 'middle';
+  let text = String(o.text); if (o.upper) text = text.toUpperCase();
+  let lines = text.split('\n');
+  if (st.fs.type < 1) { // letra por letra
+    const total = text.replace(/\n/g, '').length; let left = Math.floor(total * st.fs.type);
+    lines = lines.map((ln) => { const s = ln.slice(0, Math.max(0, left)); left -= ln.length; return s; });
+  }
+  const lh = px * (o.lineH || 1.2);
+  const widths = lines.map((ln) => ctx.measureText(ln).width);
+  const maxW = Math.max(1, ...widths);
+  const top = -((lines.length - 1) / 2) * lh;
+  const ax = o.align === 'left' ? 0 : o.align === 'right' ? -maxW : -maxW / 2; // borda esquerda do bloco
+  const lx = o.align === 'left' ? 0 : o.align === 'right' ? 0 : 0;
+  if (o.box > 0.01) {
+    const pad = px * 0.45, r = (o.boxRadius ?? 0.3) * (lh + pad);
+    ctx.save(); ctx.globalAlpha *= o.box; ctx.fillStyle = o.boxColor || '#000000';
+    rrect(ctx, ax - pad, top - lh / 2 - pad * 0.6, maxW + pad * 2, lh * lines.length + pad * 1.2, r); ctx.fill(); ctx.restore();
+  }
+  ctx.fillStyle = paint(ctx, o, ax, top - lh / 2, ax + maxW, top + lh * lines.length);
+  setShadow(ctx, o, S, st, M);
+  lines.forEach((ln, i) => ctx.fillText(ln, lx, top + i * lh));
+  if (o.stroke > 0.01) {
+    ctx.shadowColor = 'transparent'; ctx.lineJoin = 'round';
+    ctx.lineWidth = o.stroke * px * 0.12; ctx.strokeStyle = o.strokeColor || '#000000';
+    lines.forEach((ln, i) => ctx.strokeText(ln, lx, top + i * lh));
+    ctx.fillStyle = paint(ctx, o, ax, top - lh / 2, ax + maxW, top + lh * lines.length);
+    lines.forEach((ln, i) => ctx.fillText(ln, lx, top + i * lh));
+  }
+}
+function rrect(ctx, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, w / 2, h / 2));
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
+
+// ------------------------------------------------------------------ formas
+function poly(ctx, n, rx, ry, rot = -Math.PI / 2) { ctx.beginPath(); for (let i = 0; i < n; i++) { const a = rot + (i / n) * TAU; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rx, Math.sin(a) * ry); } ctx.closePath(); }
+export function shapePath(ctx, o, w, h) {
+  const rx = w / 2, ry = h / 2;
+  switch (o.shape) {
+    case 'quadrado': { const s = Math.min(w, h); rrect(ctx, -s / 2, -s / 2, s, s, (o.radius || 0) * s / 2); break; }
+    case 'retangulo': rrect(ctx, -rx, -ry, w, h, (o.radius || 0) * Math.min(w, h) / 2); break;
+    case 'circulo': { ctx.beginPath(); ctx.arc(0, 0, Math.min(rx, ry), 0, TAU); break; }
+    case 'elipse': ctx.beginPath(); ctx.ellipse(0, 0, rx, ry, 0, 0, TAU); break;
+    case 'triangulo': poly(ctx, 3, rx, ry); break;
+    case 'losango': ctx.beginPath(); ctx.moveTo(0, -ry); ctx.lineTo(rx, 0); ctx.lineTo(0, ry); ctx.lineTo(-rx, 0); ctx.closePath(); break;
+    case 'pentagono': poly(ctx, 5, rx, ry); break;
+    case 'hexagono': poly(ctx, 6, rx, ry, 0); break;
+    case 'octogono': poly(ctx, 8, rx, ry, Math.PI / 8); break;
+    case 'estrela': { ctx.beginPath(); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + (i / 10) * TAU; const k = i % 2 ? 0.45 : 1; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rx * k, Math.sin(a) * ry * k); } ctx.closePath(); break; }
+    case 'coracao': {
+      ctx.beginPath(); ctx.moveTo(0, ry * 0.95);
+      ctx.bezierCurveTo(-rx * 1.3, ry * 0.1, -rx * 0.75, -ry * 1.05, 0, -ry * 0.4);
+      ctx.bezierCurveTo(rx * 0.75, -ry * 1.05, rx * 1.3, ry * 0.1, 0, ry * 0.95); ctx.closePath(); break;
+    }
+    case 'anel': { const r = Math.min(rx, ry); const r2 = r * (1 - Math.max(0.05, Math.min(0.9, o.ring ?? 0.25))); ctx.beginPath(); ctx.arc(0, 0, r, 0, TAU); ctx.moveTo(r2, 0); ctx.arc(0, 0, r2, 0, TAU, true); break; }
+    case 'linha': rrect(ctx, -rx, -Math.max(1, h * 0.04), w, Math.max(2, h * 0.08), Math.max(1, h * 0.04)); break;
+    case 'seta': { const sh = ry * 0.38; ctx.beginPath(); ctx.moveTo(-rx, -sh); ctx.lineTo(rx * 0.25, -sh); ctx.lineTo(rx * 0.25, -ry); ctx.lineTo(rx, 0); ctx.lineTo(rx * 0.25, ry); ctx.lineTo(rx * 0.25, sh); ctx.lineTo(-rx, sh); ctx.closePath(); break; }
+    case 'lua': { const r = Math.min(rx, ry); ctx.beginPath(); ctx.arc(0, 0, r, Math.PI * 0.35, Math.PI * 1.65); ctx.arc(r * 0.45, -r * 0.05, r * 0.82, Math.PI * 1.55, Math.PI * 0.45, true); ctx.closePath(); break; }
+    default: ctx.beginPath(); ctx.arc(0, 0, Math.min(rx, ry), 0, TAU);
+  }
+}
+export function drawShape(ctx, W, H, t, L, fd, o, S) {
+  const st = beginElement(ctx, W, H, t, L, fd, o, S); if (!st) return;
+  const { M } = st;
+  const k = M * (o.size ?? 1) * (1 + (fd?.bass ?? 0) * (o.intensity || 0) * 0.15);
+  const w = (o.w ?? 0.35) * k, h = (o.h ?? 0.35) * k;
+  shapePath(ctx, o, w, h);
+  setShadow(ctx, o, S, st, M);
+  const filled = o.fill !== false || o.shape === 'linha' || o.shape === 'anel';
+  if (filled) { ctx.fillStyle = paint(ctx, o, -w / 2, -h / 2, w / 2, h / 2); ctx.fill('evenodd'); }
+  if (o.stroke > 0.01 || !filled) {
+    if (filled) ctx.shadowColor = 'transparent';
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(1, (o.stroke > 0.01 ? o.stroke : 0.2) * M * 0.03);
+    ctx.strokeStyle = filled ? (o.strokeColor || '#000000') : paint(ctx, o, -w / 2, -h / 2, w / 2, h / 2);
+    ctx.stroke();
+  }
+}
+
+/** Para as camadas antigas (visualizadores): aplica tempo e efeitos em volta do desenho original. */
+export function wrapLayer(ctx, W, H, t, L, fd, o, S, draw) {
+  const hasFx = (o.fx || []).some((f) => f.on);
+  const [a, b] = span(o, L);
+  const timed = !(a <= 0.001 && b >= L - 0.001) || (o.anIn && o.anIn !== 'nenhuma') || (o.anOut && o.anOut !== 'nenhuma');
+  if (!hasFx && !timed) { draw(); return; }
+  const tm = timing(o, t, L); if (!tm) return;
+  const fs = fxState(o.fx, t, L, fd);
+  const cx = (o.x ?? 0.5) * W, cy = (o.y ?? 0.5) * H;
+  ctx.translate(cx + (tm.dx + fs.dx) * W, cy + (tm.dy + fs.dy) * H);
+  ctx.rotate(tm.rot + fs.rot); ctx.scale(tm.sc * fs.sc, tm.sc * fs.sc);
+  ctx.translate(-cx, -cy);
+  const filt = [];
+  const vis = Math.max(0, Math.min(1, tm.vis * fs.alpha));
+  if (vis < 0.999) filt.push(`opacity(${vis.toFixed(3)})`);
+  if (tm.blur + fs.blur > 0.2) filt.push(`blur(${((tm.blur + fs.blur) * S).toFixed(1)}px)`);
+  if (fs.hue) filt.push(`hue-rotate(${Math.round(fs.hue % 360)}deg)`);
+  if (fs.glow > 0.01) filt.push(`drop-shadow(0 0 ${((8 + fs.glow * 30) * S).toFixed(1)}px ${rgba(fs.glowColor, 0.9)})`);
+  if (filt.length) ctx.filter = filt.join(' ');
+  draw();
+}

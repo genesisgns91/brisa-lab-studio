@@ -280,3 +280,12 @@ tools/build_samples.py                     script que preparou as gravações
 - **Efeitos por nota** em todos os instrumentos: **vibrato, bend (entra deslizando), trinado, glissando (desliza até a próxima nota) e cair**, mais **entrada/saída suave** por nota (`js/audio/artic.js`, `js/audio/noteplay.js`). Instrumentos com gravação real mudam a afinação da própria amostra; os sintetizados usam linha de atraso modulada (vibrato/bend/cair) e notas rápidas (trinado/glissando). Vale ao tocar no Estúdio e na exportação.
 - **Editor de notas** novo: tocar seleciona; arrastar move (tempo e altura); puxar a borda direita estica ou encurta; "Selecionar várias" desenha um laço; Shift/Ctrl soma à seleção; Duplicar, Mesclar, Apagar, Força, Duração e setas. No teclado: Delete, setas e Ctrl+A. Notas grandes para o dedo no celular.
 - Teste: `tests/t40.mjs` (mob|pc largura), com arrasto por toque real no celular.
+
+## Versão 1.25 (editor de vídeo mais profissional)
+- **Linha do tempo do vídeo** abaixo da prévia: uma faixa para cada texto, forma, visualizador e efeito, mais o fundo. Arraste a barra para mudar quando aparece e puxe as pontas para mudar a duração (passos de 0,1 s). Tocar na régua move a prévia para aquele ponto.
+- **Vários textos**, cada um com: 8 fontes, negrito, itálico, maiúsculas, alinhamento, inverter na horizontal/vertical, tamanho, cor e degradê, contorno, sombra (cor, desfoque, distância), fundo do texto com cantos, espaçamento, posição e giro.
+- **15 formas** (quadrado, retângulo, círculo, elipse, triângulo, losango, pentágono, hexágono, octógono, estrela, coração, anel, linha, seta, lua) nos estilos cheia, só contorno, degradê e vidro.
+- **Efeitos padronizados** para textos, formas e visualizadores (pulsar, flutuar, balançar, girar, respirar, piscar, tremer, brilho, cores girando, desfoque, sombra que se move e máquina de escrever), todos com Intensidade, Velocidade, Reage ao som e Cor. Animações de entrada e saída (aparecer, deslizar, crescer, desfocar…).
+- Categoria **🧾 Efeitos usados**: lista todos os efeitos do vídeo e de cada elemento, com ligar/desligar, remover um por um, **Desligar todos** e **Remover todos** (com confirmação e desfazer).
+- Tudo depende só do tempo dentro do loop, então o MP4 continua repetindo sem emenda.
+- Código: `js/video/elements.js` (textos, formas, efeitos de elemento, tempo). Teste: `tests/t41.mjs`.

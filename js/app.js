@@ -8,6 +8,7 @@ import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
 import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene } from './video/visuals.js';
 import { VFX_TYPES, VFX_GROUPS, newVfx, applyVfx } from './video/vfx.js';
+import { SHAPES, ELFX_TYPES, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss } from './video/elements.js';
 import { Background } from './video/background.js';
 import { FORMATS } from './video/formats.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
@@ -330,14 +331,20 @@ function renderMusic() {
 let previewCanvas, previewCtx, previewStart = performance.now();
 const vid = { cat: 'modelos', fxGroup: 'Luz', sel: null };
 const VCATS = [['modelos', '🧩', 'Modelos'], ['fundo', '🖼️', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['filtros', '🎨', 'Filtros'], ['efeitos', '✨', 'Efeitos'],
-  ['reativos', '〰️', 'Visualizador'], ['texto', '🔤', 'Texto'], ['ajustes', '🎚️', 'Ajustes'], ['audio', '🎵', 'Áudio']];
-const LAYER_ICONS = { barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌧️', texto: '🔤' };
+  ['reativos', '〰️', 'Visualizador'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['usados', '🧾', 'Efeitos usados'], ['ajustes', '🎚️', 'Ajustes'], ['audio', '🎵', 'Áudio']];
+const LAYER_ICONS = { forma: '🔷', barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌧️', texto: '🔤' };
 const TEXT_STYLES = [
-  { t: 'Título elegante', o: { font: 'serif', y: 0.16, size: 0.55, color: '#ffffff', color2: '#ffd9a8', intensity: 0.15 } },
-  { t: 'Moderno no centro', o: { font: 'sans', y: 0.5, size: 0.7, color: '#ffffff', color2: '#9fd8ff', intensity: 0.3 } },
-  { t: 'Legenda embaixo', o: { font: 'sans', y: 0.88, size: 0.32, color: '#f4f4f4', color2: '#ffffff', intensity: 0 } },
-  { t: 'Máquina de escrever', o: { font: 'mono', y: 0.2, size: 0.4, color: '#ffe8c2', color2: '#ffb36b', intensity: 0.1 } },
+  { t: 'Título elegante', o: { font: 'serif', italic: true, y: 0.16, size: 0.55, color: '#ffffff', color2: '#ffd9a8' } },
+  { t: 'Moderno no centro', o: { font: 'sans', bold: true, y: 0.5, size: 0.7, color: '#ffffff', color2: '#9fd8ff' } },
+  { t: 'Legenda embaixo', o: { font: 'sans', y: 0.88, size: 0.32, color: '#f4f4f4', box: 0.45, boxColor: '#000000', shadow: 0 } },
+  { t: 'Contorno forte', o: { font: 'impact', y: 0.2, size: 0.65, color: '#ffffff', stroke: 0.6, strokeColor: '#111111', upper: true, shadow: 0.3 } },
+  { t: 'Neon', o: { font: 'round', y: 0.5, size: 0.6, color: '#bff7ff', fx: [{ id: 'n1', type: 'brilho', on: true, amount: 0.8, speed: 1, react: 0.4, color: '#4fd8ff' }], shadow: 0 } },
+  { t: 'Dourado degradê', o: { font: 'classic', bold: true, y: 0.3, size: 0.6, grad: true, color: '#fff1c1', color2: '#d99a2b', shadow: 0.6 } },
+  { t: 'Manuscrito', o: { font: 'hand', y: 0.78, size: 0.5, color: '#ffe8f0', shadow: 0.4 } },
+  { t: 'Máquina de escrever', o: { font: 'mono', y: 0.2, size: 0.4, color: '#ffe8c2', fx: [{ id: 'm1', type: 'maquina', on: true, amount: 1, speed: 1, react: 0 }] } },
 ];
+const SHAPE_STYLES = { cheia: { t: 'Cheia', o: { fill: true, stroke: 0 } }, contorno: { t: 'Só contorno', o: { fill: false, stroke: 0.25 } }, degrade: { t: 'Degradê', o: { fill: true, grad: true } }, vidro: { t: 'Vidro', o: { fill: true, color: '#ffffff', opacity: 0.18, stroke: 0.12, strokeColor: '#ffffff', shadow: 0 } } };
+
 
 function videoSource() { return exp.source === 'timeline' && tlState().clips.length ? 'timeline' : 'mixer'; }
 function previewLen() { return videoSource() === 'timeline' ? totalLen(tlState()) : engine.loopSamples(state) / SR; }
@@ -391,7 +398,7 @@ function renderVideo() {
   panel.append(catPanel());
   const cats = h('div', { class: 'vcats', role: 'tablist' }, VCATS.map(([v, ic, t]) => h('button', { type: 'button', role: 'tab', class: 'vcat' + (vid.cat === v ? ' on' : ''), 'aria-selected': String(vid.cat === v),
     onclick: () => { vid.cat = v; renderVideo(); } }, h('span', {}, ic), h('small', {}, t))));
-  root.append(h('div', { class: 'vleft' }, stage), h('div', { class: 'vright' }, layersCard(), cats, panel));
+  root.append(h('div', { class: 'vleft' }, stage, vtimelineCard()), h('div', { class: 'vright' }, cats, panel));
   updateVidPlay();
 }
 function setBig(on) {
@@ -401,32 +408,87 @@ function setBig(on) {
 }
 document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vid.big && !document.querySelector('.modal')) { e.stopPropagation(); setBig(false); } });
 
-// ---------- lista de camadas (de cima para baixo, como no vídeo final)
-function layersCard() {
+// ---------- linha do tempo do vídeo: uma faixa por elemento (de cima para baixo, como no vídeo final)
+const uid7 = () => Math.random().toString(36).slice(2, 9);
+function elName(k, o) {
+  if (k === 'fx') { const d = VFX_TYPES[o.type]; return d.name + (o.type === 'filtro' ? ' · ' + filterName(o.preset) : ''); }
+  if (o.type === 'texto') return '“' + (o.text || '').replace(/\n/g, ' ').slice(0, 24) + '”';
+  if (o.type === 'forma') return (SHAPES[o.shape]?.name || 'Forma');
+  return LAYER_TYPES[o.type].name;
+}
+function elIcon(k, o) { return k === 'fx' ? VFX_TYPES[o.type].icon : o.type === 'forma' ? (SHAPES[o.shape]?.icon || '🔷') : (LAYER_ICONS[o.type] || '◆'); }
+function countEffects() { const sc = state.scene; return sc.fx.length + sc.layers.reduce((a, l) => a + (l.fx?.length || 0), 0); }
+function removeAllEffects() {
+  const sc = state.scene; const n = countEffects(); if (!n) { toast('Não há efeitos para remover.'); return; }
+  modal('Remover todos os efeitos?', h('p', {}, `Tira os ${n} efeitos (de vídeo e dos textos, formas e visualizadores). Os textos, formas e o fundo continuam. Dá para desfazer com ↶.`),
+    [{ t: 'Cancelar' }, { t: 'Remover todos', primary: true, fn: () => { sc.fx = []; for (const l of sc.layers) l.fx = []; if (vid.sel?.k === 'fx') vid.sel = null; vchanged(); renderVideo(); toast('Todos os efeitos foram removidos.'); } }]);
+}
+function vtimelineCard() {
   const sc = state.scene;
+  const L = previewLen() || 30;
   const rows = [];
-  const row = (k, o, icon, name, i, arr) => {
-    const selected = vid.sel?.k === k && vid.sel.id === o.id;
-    const move = (d) => { const j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; vchanged(); renderVideo(); };
-    return h('div', { class: 'vrow' + (selected ? ' sel' : '') + (o.on ? '' : ' off'), onclick: (e) => { if (e.target.closest('button')) return; vid.sel = { k, id: o.id }; renderVideo(); } },
-      h('button', { type: 'button', class: 'eye', 'aria-label': o.on ? 'Esconder' : 'Mostrar', title: o.on ? 'Esconder' : 'Mostrar', onclick: () => { o.on = !o.on; vchanged(); renderVideo(); } }, o.on ? '👁' : '◌'),
-      h('span', { class: 'vricon' }, icon), h('span', { class: 'vrname' }, name),
-      h('button', { type: 'button', class: 'icon-btn mini', 'aria-label': 'Para cima', title: 'Para cima', onclick: () => move(k === 'fx' ? -1 : 1) }, '↑'),
-      h('button', { type: 'button', class: 'icon-btn mini', 'aria-label': 'Para baixo', title: 'Para baixo', onclick: () => move(k === 'fx' ? 1 : -1) }, '↓'),
-      h('button', { type: 'button', class: 'icon-btn mini', 'aria-label': 'Remover', title: 'Remover', onclick: () => { arr.splice(i, 1); if (vid.sel?.id === o.id) vid.sel = null; vchanged(); renderVideo(); } }, '✕'));
+  const fmt = (v) => fmtTime(v) + (L < 60 ? '' : '');
+  const bar = (k, o) => {
+    const [a, b] = elSpan(o, L);
+    const el = h('div', { class: 'vtbar' + (k === 'fx' ? ' fx' : ''), style: `left:${(a / L) * 100}%;width:${Math.max(0.5, ((b - a) / L) * 100)}%`, title: 'Arraste para mudar quando aparece; puxe as pontas para mudar a duração' },
+      h('i', { class: 'vth l', 'data-h': 'l' }), h('span', { class: 'vtlbl' }, `${fmt(a)}–${fmt(b)}`), h('i', { class: 'vth r', 'data-h': 'r' }));
+    let d = null;
+    el.addEventListener('pointerdown', (e) => {
+      e.stopPropagation(); e.preventDefault();
+      vid.sel = { k, id: o.id };
+      const tr = el.parentElement.getBoundingClientRect();
+      d = { mode: e.target.dataset.h || 'm', x0: e.clientX, a, b, w: tr.width, moved: false };
+      el.setPointerCapture(e.pointerId); el.classList.add('drag');
+      el.closest('.vtl').querySelectorAll('.vtrow.sel').forEach((r) => r.classList.remove('sel')); el.closest('.vtrow').classList.add('sel');
+    });
+    el.addEventListener('pointermove', (e) => {
+      if (!d) return;
+      const dt = ((e.clientX - d.x0) / d.w) * L; if (Math.abs(e.clientX - d.x0) > 3) d.moved = true;
+      const snap = (v) => Math.round(v * 10) / 10; const MIN = Math.min(0.5, L / 4);
+      let na = d.a, nb = d.b;
+      if (d.mode === 'l') na = Math.max(0, Math.min(d.b - MIN, snap(d.a + dt)));
+      else if (d.mode === 'r') nb = Math.min(L, Math.max(d.a + MIN, snap(d.b + dt)));
+      else { const len = d.b - d.a; na = Math.max(0, Math.min(L - len, snap(d.a + dt))); nb = na + len; }
+      o.t0 = na; o.t1 = nb >= L - 0.05 ? null : nb;
+      el.style.left = (na / L) * 100 + '%'; el.style.width = ((nb - na) / L) * 100 + '%';
+      el.querySelector('.vtlbl').textContent = `${fmt(na)}–${fmt(nb)}`;
+      vid.scrub = d.mode === 'r' ? Math.max(0, nb - 0.05) : na;
+    });
+    const end = () => { if (!d) return; d = null; el.classList.remove('drag'); vchanged(); renderVideo(); };
+    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
+    return el;
   };
-  if (sc.fx.length) rows.push(h('div', { class: 'vsec' }, 'Efeitos de vídeo (por cima de tudo)'));
-  sc.fx.forEach((o, i) => { const d = VFX_TYPES[o.type]; rows.push(row('fx', o, d.icon, d.name + (o.type === 'filtro' ? ' · ' + filterName(o.preset) : ''), i, sc.fx)); });
-  if (sc.layers.length) rows.push(h('div', { class: 'vsec' }, 'Camadas'));
-  for (let i = sc.layers.length - 1; i >= 0; i--) { const o = sc.layers[i]; rows.push(row('layer', o, LAYER_ICONS[o.type] || '◆', o.type === 'texto' ? '“' + (o.text || '').slice(0, 22) + '”' : LAYER_TYPES[o.type].name, i, sc.layers)); }
-  rows.push(h('div', { class: 'vrow bgrow' + (vid.sel?.k === 'bg' ? ' sel' : ''), onclick: () => { vid.sel = { k: 'bg', id: 'bg' }; vid.cat = 'fundo'; renderVideo(); } },
-    h('span', { class: 'vricon' }, '🖼️'), h('span', { class: 'vrname' }, 'Fundo · ' + (background.kind !== 'none' ? background.name : 'degradê animado'))));
-  const n = sc.fx.length + sc.layers.length;
-  if (vid.layersOpen === undefined) vid.layersOpen = innerWidth >= 1000;
-  return h('section', { class: 'card vlayers' + (vid.layersOpen ? '' : ' closed') },
-    h('button', { type: 'button', class: 'vlhead', 'aria-expanded': String(vid.layersOpen), onclick: () => { vid.layersOpen = !vid.layersOpen; renderVideo(); } },
-      h('h3', {}, `Camadas (${n + 1})`), h('span', { class: 'grow' }), h('small', { class: 'hint' }, vid.layersOpen ? 'Toque numa camada para ajustar' : 'Toque para ver e ajustar'), h('span', { class: 'chev' }, vid.layersOpen ? '▴' : '▾')),
-    vid.layersOpen ? rows : null);
+  const row = (k, o, i, arr) => {
+    const selected = vid.sel?.k === k && vid.sel.id === o.id;
+    const nfx = k === 'layer' ? (o.fx || []).filter((f) => f.on).length : 0;
+    return h('div', { class: 'vtrow' + (selected ? ' sel' : '') + (o.on ? '' : ' off') },
+      h('div', { class: 'vtname', onclick: (e) => { if (e.target.closest('.eye')) return; vid.sel = { k, id: o.id }; renderVideo(); } },
+        h('button', { type: 'button', class: 'eye', 'aria-label': o.on ? 'Esconder' : 'Mostrar', title: o.on ? 'Esconder' : 'Mostrar', onclick: () => { o.on = !o.on; vchanged(); renderVideo(); } }, o.on ? '👁' : '◌'),
+        h('span', { class: 'vricon' }, elIcon(k, o)), h('span', { class: 'vrname' }, elName(k, o)),
+        nfx ? h('span', { class: 'vtfx', title: nfx + ' efeito(s) neste elemento' }, '✨' + nfx) : null),
+      h('div', { class: 'vttrack' }, bar(k, o)));
+  };
+  for (let i = sc.layers.length - 1; i >= 0; i--) rows.push(row('layer', sc.layers[i], i, sc.layers));
+  sc.fx.forEach((o, i) => rows.push(row('fx', o, i, sc.fx)));
+  rows.push(h('div', { class: 'vtrow bg' + (vid.sel?.k === 'bg' ? ' sel' : '') },
+    h('div', { class: 'vtname', onclick: () => { vid.sel = { k: 'bg', id: 'bg' }; vid.cat = 'fundo'; renderVideo(); } }, h('span', { class: 'vricon' }, '🖼️'), h('span', { class: 'vrname' }, 'Fundo · ' + (background.kind !== 'none' ? background.name : 'degradê'))),
+    h('div', { class: 'vttrack' }, h('div', { class: 'vtbar bgbar', style: 'left:0;width:100%' }, h('span', { class: 'vtlbl' }, 'o vídeo todo')))));
+  const step = [1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => L / x <= 8) || 600;
+  const ticks = []; for (let x = 0; x <= L + 0.001; x += step) ticks.push(h('span', { class: 'vttick', style: `left:${(x / L) * 100}%` }, fmtTime(x)));
+  const ruler = h('div', { class: 'vtruler', title: 'Toque para ver este momento na prévia' }, ...ticks);
+  const seek = (e) => { const r = ruler.getBoundingClientRect(); vid.scrub = Math.max(0, Math.min(L - 0.01, ((e.clientX - r.left) / r.width) * L)); };
+  ruler.addEventListener('pointerdown', (e) => { seek(e); ruler.setPointerCapture(e.pointerId); ruler.onpointermove = seek; });
+  ruler.addEventListener('pointerup', () => { ruler.onpointermove = null; });
+  const n = countEffects();
+  return h('section', { class: 'card vtl' },
+    h('div', { class: 'vthead' }, h('h3', {}, 'Linha do tempo do vídeo'), h('span', { class: 'grow' }),
+      h('button', { class: 'chip small', type: 'button', onclick: () => { vid.cat = 'texto'; renderVideo(); } }, '＋ Texto'),
+      h('button', { class: 'chip small', type: 'button', onclick: () => { vid.cat = 'formas'; renderVideo(); } }, '＋ Forma'),
+      h('button', { class: 'chip small', type: 'button', onclick: () => { vid.cat = 'efeitos'; renderVideo(); } }, '＋ Efeito'),
+      h('button', { class: 'chip small' + (n ? '' : ' dim'), type: 'button', onclick: () => { vid.cat = 'usados'; vid.sel = null; renderVideo(); } }, `🧾 Efeitos (${n})`)),
+    h('div', { class: 'vtgrid' }, h('div', { class: 'vtrow vtrulerrow' }, h('div', { class: 'vtname' }, vid.scrub != null && !previewPlaying() ? h('button', { type: 'button', class: 'chip small', title: 'Voltar a animar a prévia', onclick: () => { vid.scrub = null; renderVideo(); } }, '⏸ ' + fmtTime(vid.scrub) + ' · soltar') : h('small', { class: 'hint' }, 'Tempo')), h('div', { class: 'vttrack' }, ruler)),
+      ...rows, h('div', { class: 'vtplayhead', id: 'vtPlay' })),
+    h('p', { class: 'hint' }, `Arraste uma barra para mudar quando o elemento aparece; puxe as pontas para mudar a duração. O vídeo repete a cada ${fmtTime(L)}.`));
 }
 const filterName = (p) => VFX_TYPES.filtro.controls[1].options.find((x) => x.v === p)?.t || p;
 
@@ -436,37 +498,110 @@ function ctrlFor(c, obj, onCh = vchanged) {
   if (c.type === 'check') return toggle(c.label, !!obj[c.key], (v) => { obj[c.key] = v; onCh(); });
   if (c.type === 'select') return select(c.label, c.options, obj[c.key], (v) => { obj[c.key] = v; onCh(); renderVideo(); });
   if (c.type === 'text') return h('label', { class: 'ctl wide' }, h('span', { class: 'lbl' }, c.label), h('textarea', { rows: 2, value: obj[c.key] || '', oninput: (e) => { obj[c.key] = e.target.value; onCh(); } }));
-  const fmt = c.max > 3 ? (v) => String(v) : c.key === 'speed' ? (v) => v.toFixed(1) + '×' : c.min < 0 ? (v) => (v > 0 ? '+' : '') + Math.round(v * 100) + '%' : undefined;
+  if (c.type === 'time') {
+    const L = previewLen() || 30;
+    const isEnd = c.key === 't1';
+    const val = isEnd ? (obj.t1 == null ? L : obj.t1) : (obj.t0 || 0);
+    return slider(c.label, Math.min(L, val), 0, Math.round(L * 10) / 10, 0.1, (v) => {
+      if (isEnd) obj.t1 = v >= L - 0.05 ? null : Math.max((obj.t0 || 0) + 0.2, v); else obj.t0 = Math.min(v, (obj.t1 ?? L) - 0.2);
+      vid.scrub = isEnd ? Math.max(0, (obj.t1 ?? L) - 0.05) : obj.t0; onCh();
+    }, (v) => (isEnd && v >= L - 0.05 ? 'até o fim' : fmtTime(v) + (v % 1 ? ',' + Math.round((v % 1) * 10) : '')));
+  }
+  const fmt = c.unit ? (v) => v.toFixed(1).replace('.', ',') + ' ' + c.unit : c.key === 'rot' ? (v) => v + '°' : c.max > 3 ? (v) => String(v) : c.key === 'speed' ? (v) => v.toFixed(1) + '×' : c.min < 0 ? (v) => (v > 0 ? '+' : '') + Math.round(v * 100) + '%' : undefined;
   return slider(c.label, obj[c.key] ?? c.min, c.min, c.max, c.step, (v) => { obj[c.key] = v; onCh(); }, fmt);
+}
+// ---------- editor de efeitos padronizado (o mesmo para textos, formas e visualizadores)
+function elFxEditor(o) {
+  o.fx ||= [];
+  const allowed = Object.entries(ELFX_TYPES).filter(([, d]) => !d.only || d.only === o.type);
+  let cur = o.fx.find((f) => f.id === vid.elfx) || o.fx[o.fx.length - 1];
+  const list = o.fx.length ? h('div', { class: 'fxlist' }, o.fx.map((f) => {
+    const d = ELFX_TYPES[f.type] || { name: f.type, icon: '✨' };
+    return h('div', { class: 'fxchip' + (f === cur ? ' sel' : '') + (f.on ? '' : ' off') },
+      h('button', { type: 'button', class: 'fxname', onclick: () => { vid.elfx = f.id; renderVideo(); } }, d.icon + ' ' + d.name),
+      h('button', { type: 'button', class: 'fxi', 'aria-label': f.on ? 'Desligar ' + d.name : 'Ligar ' + d.name, title: f.on ? 'Desligar' : 'Ligar', onclick: () => { f.on = !f.on; vchanged(); renderVideo(); } }, f.on ? '👁' : '◌'),
+      h('button', { type: 'button', class: 'fxi', 'aria-label': 'Remover ' + d.name, title: 'Remover', onclick: () => { o.fx = o.fx.filter((x) => x !== f); vchanged(); renderVideo(); } }, '✕'));
+  })) : h('p', { class: 'hint' }, 'Nenhum efeito neste elemento ainda.');
+  const ctrls = cur && ELFX_TYPES[cur.type] ? h('div', { class: 'grid2 fxctrls' }, ELFX_TYPES[cur.type].controls.map((c) => ctrlFor(c, cur))) : null;
+  return h('div', { class: 'pgroup' }, h('span', { class: 'wgroup' }, `Efeitos deste elemento (${o.fx.length})`),
+    list, ctrls,
+    h('div', { class: 'vfxgrid small' }, allowed.map(([type, d]) => {
+      const has = o.fx.find((f) => f.type === type);
+      return h('button', { type: 'button', class: 'vfxtile' + (has ? ' on' : ''), title: has ? 'Já adicionado: toque para ajustar' : 'Adicionar', onclick: () => {
+        if (has) vid.elfx = has.id; else { const n = newElFx(type); o.fx.push(n); vid.elfx = n.id; }
+        vchanged(); renderVideo();
+      } }, h('span', {}, d.icon), h('small', {}, d.name));
+    })),
+    o.fx.length ? h('button', { class: 'btn ghost small', type: 'button', onclick: () => { o.fx = []; vchanged(); renderVideo(); } }, '🧹 Tirar os efeitos deste elemento') : null);
+}
+function groupBox(title, ctrls, o, open = false) {
+  return h('details', { class: 'pgroup pdet', open: open || vid.open?.[title] || null, ontoggle: (e) => { (vid.open ||= {})[title] = e.target.open; } },
+    h('summary', { class: 'wgroup' }, title), h('div', { class: 'grid2' }, ctrls.map((c) => ctrlFor(c, o))));
 }
 function propsCard(it) {
   const sc = state.scene;
-  let title, icon, groups = [], def = null, extraBtns = [];
+  let title, icon, body = [], def = null;
+  const dup = (arr, o, nudge) => { const n = { ...JSON.parse(JSON.stringify(o)), id: uid7() }; if (nudge) { n.x = Math.min(0.92, (o.x ?? 0.5) + 0.04); n.y = Math.min(0.95, (o.y ?? 0.5) + 0.04); } (n.fx || []).forEach((f) => { f.id = uid7(); }); arr.splice(arr.indexOf(o) + 1, 0, n); vid.sel = { k: it.k, id: n.id }; vchanged(); renderVideo(); };
+  const order = (d) => { const arr = it.k === 'fx' ? sc.fx : sc.layers; const i = arr.indexOf(it.o), j = i + d; if (j < 0 || j >= arr.length) return; [arr[i], arr[j]] = [arr[j], arr[i]]; vchanged(); renderVideo(); };
+  const actions = [];
   if (it.k === 'fx') {
     const d = VFX_TYPES[it.o.type]; title = d.name; icon = d.icon; def = d.def;
     const ctrls = d.controls.some((c) => c.key === 'amount') ? d.controls : [{ key: 'amount', label: 'Intensidade', min: 0, max: 1, step: 0.01 }, ...d.controls];
-    groups.push(['', ctrls]);
-    extraBtns.push(h('button', { class: 'btn ghost', type: 'button', onclick: () => { const n = { ...JSON.parse(JSON.stringify(it.o)), id: Math.random().toString(36).slice(2, 9) }; sc.fx.push(n); vid.sel = { k: 'fx', id: n.id }; vchanged(); renderVideo(); } }, '⧉ Duplicar'));
+    body.push(h('div', { class: 'pgroup' }, h('div', { class: 'grid2' }, ctrls.map((c) => ctrlFor(c, it.o)))));
+    body.push(groupBox('⏱ Tempo no vídeo', TIME_GROUP[1].slice(0, 2), it.o));
+    actions.push(h('button', { class: 'btn ghost', type: 'button', onclick: () => dup(sc.fx, it.o) }, '⧉ Duplicar'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => order(-1) }, '↑ Antes'), h('button', { class: 'btn ghost', type: 'button', onclick: () => order(1) }, '↓ Depois'));
   } else if (it.k === 'layer') {
-    const d = LAYER_TYPES[it.o.type]; title = it.o.type === 'texto' ? 'Texto' : d.name; icon = LAYER_ICONS[it.o.type]; def = d.def;
-    const byKey = Object.fromEntries(COMMON_CONTROLS.map((c) => [c.key, c]));
-    if (d.extra.length) groups.push([it.o.type === 'texto' ? 'Texto' : 'Estilo', d.extra]);
-    groups.push(['Cor e brilho', [byKey.color, byKey.color2, byKey.opacity, { ...byKey.intensity, label: it.o.type === 'texto' ? 'Pulso com o som' : 'Reação ao som' }]]);
-    groups.push(['Posição e tamanho', [byKey.x, byKey.y, byKey.size]]);
-    extraBtns.push(h('button', { class: 'btn ghost', type: 'button', onclick: () => { const n = { ...JSON.parse(JSON.stringify(it.o)), id: Math.random().toString(36).slice(2, 9), x: Math.min(0.9, it.o.x + 0.05), y: Math.min(0.95, it.o.y + 0.05) }; sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; vchanged(); renderVideo(); } }, '⧉ Duplicar'));
+    const d = LAYER_TYPES[it.o.type]; def = d.def; icon = elIcon('layer', it.o);
+    const o = it.o;
+    if (o.type === 'texto' || o.type === 'forma') {
+      title = o.type === 'texto' ? 'Texto' : 'Forma · ' + (SHAPES[o.shape]?.name || '');
+      if (o.type === 'texto') {
+        body.push(h('label', { class: 'ctl wide' }, h('span', { class: 'lbl' }, 'Texto'), h('textarea', { rows: 2, class: 'txtedit', value: o.text || '', oninput: (e) => { o.text = e.target.value; vchanged(); } })));
+        body.push(h('div', { class: 'pgroup' }, h('span', { class: 'wgroup' }, 'Fonte'),
+          h('div', { class: 'fontpick' }, (TEXT_GROUPS[0][1].find((c) => c.key === 'font').options).map((f) => h('button', { type: 'button', class: 'fontbtn' + (o.font === f.v ? ' on' : ''), style: `font-family:${fontCss(f.v)}`, onclick: () => { o.font = f.v; vchanged(); renderVideo(); } }, 'Aa', h('small', {}, f.t)))),
+          h('div', { class: 'row tstyle' },
+            h('button', { type: 'button', class: 'tbtn' + (o.bold ? ' on' : ''), 'aria-pressed': String(!!o.bold), title: 'Negrito', onclick: () => { o.bold = !o.bold; vchanged(); renderVideo(); } }, h('b', {}, 'N')),
+            h('button', { type: 'button', class: 'tbtn' + (o.italic ? ' on' : ''), 'aria-pressed': String(!!o.italic), title: 'Itálico', onclick: () => { o.italic = !o.italic; vchanged(); renderVideo(); } }, h('i', {}, 'I')),
+            h('button', { type: 'button', class: 'tbtn' + (o.upper ? ' on' : ''), 'aria-pressed': String(!!o.upper), title: 'Tudo maiúsculo', onclick: () => { o.upper = !o.upper; vchanged(); renderVideo(); } }, 'AA'),
+            ...[['left', '⇤'], ['center', '↔'], ['right', '⇥']].map(([v, ic]) => h('button', { type: 'button', class: 'tbtn' + ((o.align || 'center') === v ? ' on' : ''), title: { left: 'Alinhar à esquerda', center: 'Centralizar', right: 'Alinhar à direita' }[v], onclick: () => { o.align = v; vchanged(); renderVideo(); } }, ic)),
+            h('button', { type: 'button', class: 'tbtn' + (o.flipH ? ' on' : ''), title: 'Espelhar (inverter)', onclick: () => { o.flipH = !o.flipH; vchanged(); renderVideo(); } }, '⇋'),
+            h('button', { type: 'button', class: 'tbtn' + (o.flipV ? ' on' : ''), title: 'Virar de cabeça para baixo', onclick: () => { o.flipV = !o.flipV; vchanged(); renderVideo(); } }, '⇅'))));
+        body.push(groupBox('Espaçamento', TEXT_GROUPS[0][1].filter((c) => c.key === 'spacing' || c.key === 'lineH'), o));
+      } else {
+        body.push(h('div', { class: 'pgroup' }, h('span', { class: 'wgroup' }, 'Trocar a forma'),
+          h('div', { class: 'vfxgrid small' }, Object.entries(SHAPES).map(([k, sh]) => h('button', { type: 'button', class: 'vfxtile' + (o.shape === k ? ' on' : ''), onclick: () => { o.shape = k; vchanged(); renderVideo(); } }, h('span', {}, sh.icon), h('small', {}, sh.name))))));
+        body.push(groupBox('Tamanho e cantos', SHAPE_GROUPS[0][1].filter((c) => c.key !== 'shape'), o, true));
+      }
+      body.push(groupBox('🎨 Cores', STYLE_GROUPS[0][1], o, true));
+      body.push(groupBox('✏️ Contorno', STYLE_GROUPS[1][1], o));
+      body.push(groupBox('🌑 Sombra', STYLE_GROUPS[2][1], o));
+      if (o.type === 'texto') body.push(groupBox('▭ ' + BOX_GROUP[0], BOX_GROUP[1], o));
+      body.push(groupBox('📐 Posição, tamanho e giro', STYLE_GROUPS[3][1], o));
+    } else {
+      title = d.name;
+      const byKey = Object.fromEntries(COMMON_CONTROLS.map((c) => [c.key, c]));
+      if (d.extra.length) body.push(groupBox('Estilo', d.extra, o, true));
+      body.push(groupBox('🎨 Cor e brilho', [byKey.color, byKey.color2, byKey.opacity, { ...byKey.intensity, label: 'Reação ao som' }], o, true));
+      body.push(groupBox('📐 Posição e tamanho', [byKey.x, byKey.y, byKey.size], o));
+    }
+    body.push(groupBox('⏱ Tempo e animação', TIME_GROUP[1], o));
+    body.push(elFxEditor(o));
+    actions.push(h('button', { class: 'btn ghost', type: 'button', onclick: () => dup(sc.layers, o, true) }, '⧉ Duplicar'),
+      h('button', { class: 'btn ghost', type: 'button', title: 'Fica na frente dos outros', onclick: () => order(1) }, '⬆ Para frente'),
+      h('button', { class: 'btn ghost', type: 'button', title: 'Fica atrás dos outros', onclick: () => order(-1) }, '⬇ Para trás'));
   } else {
     title = 'Fundo'; icon = '🖼️';
+    body.push(h('p', { class: 'hint' }, 'Os ajustes do fundo estão logo abaixo, na categoria Fundo.'));
   }
-  const body = it.k === 'bg' ? [h('p', { class: 'hint' }, 'Os ajustes do fundo estão logo abaixo, na categoria Fundo.')]
-    : groups.map(([g, cs]) => h('div', { class: 'pgroup' }, g ? h('span', { class: 'wgroup' }, g) : null, h('div', { class: 'grid2' }, cs.map((c) => ctrlFor(c, it.o)))));
   return h('section', { class: 'card propcard' },
     h('div', { class: 'insphead' }, h('span', { class: 'picon' }, icon), h('div', { class: 'ihtxt' }, h('h3', {}, title), h('small', { class: 'hint' }, it.k === 'layer' && 'x' in it.o ? 'Arraste na prévia para mudar a posição; Ctrl + roda do mouse muda o tamanho.' : 'Ajuste e veja na hora na prévia.')),
       it.k !== 'bg' ? toggle('', it.o.on, (v) => { it.o.on = v; vchanged(); renderVideo(); }, 'compact') : null,
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', title: 'Fechar', onclick: () => { vid.sel = null; renderVideo(); } }, '✕')),
     ...body,
-    def ? h('div', { class: 'row' }, ...extraBtns,
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => { const keep = { id: it.o.id, type: it.o.type, on: true, text: it.o.text }; Object.assign(it.o, JSON.parse(JSON.stringify(def)), keep); if (keep.text === undefined) delete it.o.text; vchanged(); renderVideo(); } }, '↺ Restaurar padrão'),
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => { const arr = it.k === 'fx' ? sc.fx : sc.layers; arr.splice(arr.indexOf(it.o), 1); vid.sel = null; vchanged(); renderVideo(); } }, '✕ Remover')) : null);
+    def ? h('div', { class: 'row pactions' }, ...actions,
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { const keep = { id: it.o.id, type: it.o.type, on: true, text: it.o.text, shape: it.o.shape, t0: it.o.t0, t1: it.o.t1 }; Object.assign(it.o, JSON.parse(JSON.stringify(def)), keep); for (const k of Object.keys(keep)) if (keep[k] === undefined) delete it.o[k]; vchanged(); renderVideo(); } }, '↺ Restaurar padrão'),
+      h('button', { class: 'btn ghost danger', type: 'button', onclick: () => { const arr = it.k === 'fx' ? sc.fx : sc.layers; arr.splice(arr.indexOf(it.o), 1); vid.sel = null; vchanged(); renderVideo(); } }, '🗑 Remover')) : null);
 }
 
 // ---------- arrastar camadas direto na prévia
@@ -523,22 +658,59 @@ function catPanel() {
       chips(groups.map((g) => ({ v: g, t: g })), vid.fxGroup, (v) => { vid.fxGroup = v; renderVideo(); }, 'small'),
       h('div', { class: 'vfxgrid' }, tiles),
       h('p', { class: 'hint' }, 'Toque para adicionar; toque de novo para ajustar cor, força e quanto reage ao som. Tudo continua fechando o loop.'),
-      sc.fx.length ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { sc.fx = []; vid.sel = null; vchanged(); renderVideo(); } }, 'Remover todos os efeitos') : null);
+      countEffects() ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { vid.cat = 'usados'; renderVideo(); } }, '🧾 Ver todos os efeitos usados'), h('button', { class: 'btn ghost danger', type: 'button', onclick: removeAllEffects }, '🧹 Remover todos')) : null);
   }
   if (c === 'reativos') {
     return card('Visualizadores que reagem ao som',
-      h('div', { class: 'vfxgrid' }, Object.entries(LAYER_TYPES).filter(([t]) => t !== 'texto').map(([type, d]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
+      h('div', { class: 'vfxgrid' }, Object.entries(LAYER_TYPES).filter(([t]) => t !== 'texto' && t !== 'forma').map(([type, d]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
         const n = newLayer(type); sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; vchanged(); renderVideo(); toast('Adicionado: ' + d.name);
       } }, h('span', {}, LAYER_ICONS[type] || '◆'), h('small', {}, d.name)))),
       h('p', { class: 'hint' }, 'Toque para adicionar uma camada nova. Combine quantas quiser e arraste na prévia para posicionar.'));
   }
   if (c === 'texto') {
     const texts = sc.layers.filter((l) => l.type === 'texto');
-    return card('Texto',
+    return card('Textos',
+      h('p', { class: 'hint' }, 'Toque num estilo para adicionar um texto novo. Pode adicionar quantos quiser; cada um tem a própria fonte, cor, contorno, sombra, tempo e efeitos.'),
       h('div', { class: 'vfxgrid' }, TEXT_STYLES.map((st) => h('button', { type: 'button', class: 'vfxtile txttile', onclick: () => {
-        const n = { ...newLayer('texto'), ...st.o, text: state.presetName || 'Brisa Lab' }; sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; vchanged(); renderVideo();
-      } }, h('span', { class: 'tf-' + st.o.font }, 'Aa'), h('small', {}, st.t)))),
-      texts.length ? h('div', { class: 'grid1' }, texts.map((l) => h('label', { class: 'ctl wide' }, h('span', { class: 'lbl' }, 'Texto'), h('textarea', { rows: 2, value: l.text || '', oninput: (e) => { l.text = e.target.value; vchanged(); }, onfocus: () => { vid.sel = { k: 'layer', id: l.id }; } })))) : h('p', { class: 'hint' }, 'Escolha um estilo para adicionar um título ou legenda.'));
+        const n = { ...newLayer('texto'), ...JSON.parse(JSON.stringify(st.o)), text: texts.length ? 'Novo texto' : (state.presetName || 'Brisa Lab') };
+        (n.fx || []).forEach((f) => { f.id = uid7(); });
+        if (texts.length) n.y = Math.min(0.9, (st.o.y ?? 0.5) + 0.08 * (texts.length % 4));
+        sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; vchanged(); renderVideo();
+        setTimeout(() => { const t = $('.propcard .txtedit'); t?.focus(); t?.select(); }, 60);
+      } }, h('span', { style: `font-family:${fontCss(st.o.font)};${st.o.bold ? 'font-weight:700;' : ''}${st.o.italic ? 'font-style:italic;' : ''}` }, 'Aa'), h('small', {}, st.t)))),
+      texts.length ? h('div', { class: 'ellist' }, h('span', { class: 'wgroup' }, `Seus textos (${texts.length})`), texts.map((l) => h('button', { type: 'button', class: 'elrow' + (vid.sel?.id === l.id ? ' on' : ''), onclick: () => { vid.sel = { k: 'layer', id: l.id }; renderVideo(); } },
+        h('span', { style: `font-family:${fontCss(l.font)}` }, 'Aa'), h('b', {}, (l.text || '(vazio)').replace(/\n/g, ' ').slice(0, 40)), h('small', {}, (l.fx?.length ? '✨' + l.fx.length + ' · ' : '') + 'editar')))) : null);
+  }
+  if (c === 'formas') {
+    const shapes = sc.layers.filter((l) => l.type === 'forma');
+    vid.shapeStyle ||= 'cheia';
+    return card('Formas',
+      h('p', { class: 'hint' }, 'Escolha o jeito e toque numa forma para adicionar. Depois mude cor, tamanho, contorno, sombra, tempo e efeitos.'),
+      chips(Object.entries(SHAPE_STYLES).map(([v, x]) => ({ v, t: x.t })), vid.shapeStyle, (v) => { vid.shapeStyle = v; renderVideo(); }, 'small'),
+      h('div', { class: 'vfxgrid' }, Object.entries(SHAPES).map(([k, sh]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
+        const n = { ...newLayer('forma'), shape: k, ...JSON.parse(JSON.stringify(SHAPE_STYLES[vid.shapeStyle].o)) };
+        if (k === 'retangulo' || k === 'linha' || k === 'seta') { n.w = k === 'linha' ? 0.6 : 0.5; n.h = k === 'linha' ? 0.3 : 0.28; }
+        if (k === 'elipse') { n.w = 0.5; n.h = 0.3; }
+        n.x = 0.5 + ((shapes.length % 3) - 1) * 0.12;
+        sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; vchanged(); renderVideo();
+      } }, h('span', {}, sh.icon), h('small', {}, sh.name)))),
+      shapes.length ? h('div', { class: 'ellist' }, h('span', { class: 'wgroup' }, `Suas formas (${shapes.length})`), shapes.map((l) => h('button', { type: 'button', class: 'elrow' + (vid.sel?.id === l.id ? ' on' : ''), onclick: () => { vid.sel = { k: 'layer', id: l.id }; renderVideo(); } },
+        h('span', {}, SHAPES[l.shape]?.icon || '🔷'), h('b', {}, SHAPES[l.shape]?.name || 'Forma'), h('small', {}, (l.fx?.length ? '✨' + l.fx.length + ' · ' : '') + 'editar')))) : null);
+  }
+  if (c === 'usados') {
+    const items = [];
+    sc.fx.forEach((f) => items.push({ owner: 'Vídeo inteiro', ownerSel: { k: 'fx', id: f.id }, f, d: VFX_TYPES[f.type], remove: () => { sc.fx = sc.fx.filter((x) => x !== f); } }));
+    for (const l of [...sc.layers].reverse()) for (const f of l.fx || []) items.push({ owner: elIcon('layer', l) + ' ' + elName('layer', l), ownerSel: { k: 'layer', id: l.id }, f, d: ELFX_TYPES[f.type], remove: () => { l.fx = l.fx.filter((x) => x !== f); } });
+    return card(`Efeitos usados (${items.length})`,
+      h('p', { class: 'hint' }, 'Todos os efeitos do vídeo num só lugar: no vídeo inteiro e em cada texto, forma ou visualizador.'),
+      items.length ? h('div', { class: 'usedlist' }, items.map((x) => h('div', { class: 'usedrow' + (x.f.on ? '' : ' off') },
+        h('span', { class: 'vricon' }, x.d?.icon || '✨'),
+        h('button', { type: 'button', class: 'usedname', onclick: () => { vid.sel = x.ownerSel; if (x.ownerSel.k === 'layer') vid.elfx = x.f.id; renderVideo(); } }, h('b', {}, x.d?.name || x.f.type), h('small', {}, x.owner + ' · ajustar')),
+        h('button', { type: 'button', class: 'fxi', 'aria-label': x.f.on ? 'Desligar' : 'Ligar', title: x.f.on ? 'Desligar' : 'Ligar', onclick: () => { x.f.on = !x.f.on; vchanged(); renderVideo(); } }, x.f.on ? '👁' : '◌'),
+        h('button', { type: 'button', class: 'fxi', 'aria-label': 'Remover', title: 'Remover', onclick: () => { x.remove(); vchanged(); renderVideo(); } }, '✕')))) : h('p', { class: 'hint' }, 'Nenhum efeito ainda. Veja as categorias Efeitos, Filtros ou selecione um texto/forma.'),
+      items.length ? h('div', { class: 'row' },
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { const on = items.some((x) => x.f.on); for (const x of items) x.f.on = !on; vchanged(); renderVideo(); } }, items.some((x) => x.f.on) ? '◌ Desligar todos' : '👁 Ligar todos'),
+        h('button', { class: 'btn ghost danger', type: 'button', onclick: removeAllEffects }, '🧹 Remover todos os efeitos')) : null);
   }
   if (c === 'ajustes') {
     let a = sc.fx.find((x) => x.type === 'ajustes');
@@ -731,7 +903,9 @@ function drawPreview() {
   const L = previewAn?.L || Lsrc;
   const playing = previewPlaying();
   const pos = playing ? previewPos() : null;
-  const t = pos !== null && pos !== undefined ? ((pos % L) + L) % L : ((performance.now() - previewStart) / 1000) % L;
+  if (playing) vid.scrub = null;
+  const t = pos !== null && pos !== undefined ? ((pos % L) + L) % L : vid.scrub != null ? Math.min(vid.scrub, L - 0.001) : ((performance.now() - previewStart) / 1000) % L;
+  const ph = $('#vtPlay'); if (ph) ph.style.setProperty('--p', (t / L).toFixed(4));
   const fd = previewAn && Math.abs(previewAn.L - Math.min(Lsrc, PREVIEW_MAX)) < 0.05 ? frameAt(previewAn, t) : EMPTY_FD;
   drawScene(previewCtx, previewCanvas.width, previewCanvas.height, t, L, fd, state.scene, background.previewLayers(t, L));
   const vt = $('#vidTime'); if (vt) vt.textContent = fmtTime(t) + ' / ' + fmtTime(Lsrc);
@@ -3241,7 +3415,7 @@ function migrate(s) {
   out.mastering = { ...MASTER_DEFAULTS, ...(s.mastering || {}) };
   out.pub = s.pub || {};
   out.timeline = s.timeline && Array.isArray(s.timeline.tracks) && s.timeline.tracks.length ? s.timeline : emptyTimeline();
-  out.scene = { bg: { ...BG_DEFAULTS, ...(s.scene?.bg || {}) }, layers: (s.scene?.layers || d.scene.layers).filter((l) => LAYER_TYPES[l.type]).map((l) => ({ ...LAYER_TYPES[l.type].def, ...l })),
+  out.scene = { bg: { ...BG_DEFAULTS, ...(s.scene?.bg || {}) }, layers: (s.scene?.layers || d.scene.layers).filter((l) => LAYER_TYPES[l.type]).map((l) => ({ ...LAYER_TYPES[l.type].def, ...(l.type === 'texto' && l.italic === undefined ? { italic: l.font === 'serif' } : {}), ...l, fx: Array.isArray(l.fx) ? l.fx : [] })),
     fx: (s.scene?.fx || d.scene.fx || []).filter((x) => VFX_TYPES[x.type]).map((x) => ({ ...VFX_TYPES[x.type].def, ...x })),
     react: { gain: 1, band: 'graves', ...(s.scene?.react || {}) } };
   return out;
@@ -3285,7 +3459,7 @@ async function init() {
 init().catch((e) => { console.error(e); document.body.prepend(h('p', { class: 'warn' }, 'Erro ao iniciar: ' + e.message)); });
 
 // para testes automatizados
-globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, startTour };
+globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, startTour, get vid() { return vid; }, renderVideo: () => renderVideo() };
 globalThis.__brisaTest = {
   names: () => projIndex.map((p) => p.name),
   rename: async (n) => { const p = curMeta(); p.name = n; p.updated = Date.now(); p.touched = 1; await flushProject(); await saveIndex(); updProjBtn(); },

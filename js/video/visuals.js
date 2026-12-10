@@ -3,6 +3,7 @@
 // vídeo fecha o loop perfeitamente.
 import { rng } from '../audio/dsp.js';
 import { applyVfx } from './vfx.js';
+import { TEXT_DEF, SHAPE_DEF, drawText, drawShape, wrapLayer, timing } from './elements.js';
 
 const TAU = Math.PI * 2;
 
@@ -28,9 +29,8 @@ export const LAYER_TYPES = {
       { key: 'style', label: 'Estilo', type: 'select', options: [{ v: 'bokeh', t: 'Bokeh' }, { v: 'vagalumes', t: 'Vaga-lumes' }, { v: 'poeira', t: 'Poeira subindo' }, { v: 'neve', t: 'Neve' }] }] },
   chuva: { name: 'Chuva visual', def: common({ size: 0.5, opacity: 0.35, color: '#cfe8ff', count: 220, angle: 0.15 }),
     extra: [{ key: 'count', label: 'Gotas', type: 'range', min: 40, max: 600, step: 20 }, { key: 'angle', label: 'Inclinação', type: 'range', min: -0.6, max: 0.6, step: 0.05 }] },
-  texto: { name: 'Texto / título', def: common({ y: 0.14, size: 0.5, intensity: 0.2, text: 'Brisa Lab', font: 'serif' }),
-    extra: [{ key: 'text', label: 'Texto', type: 'text' },
-      { key: 'font', label: 'Fonte', type: 'select', options: [{ v: 'serif', t: 'Elegante' }, { v: 'sans', t: 'Moderna' }, { v: 'mono', t: 'Máquina de escrever' }] }] },
+  texto: { name: 'Texto', def: common({ ...TEXT_DEF, y: 0.14, size: 0.5, intensity: 0, color2: '#ffd9a8' }), extra: [] },
+  forma: { name: 'Forma', def: common({ ...SHAPE_DEF, size: 1, intensity: 0, color: '#ffd9a8', color2: '#9d8cff', opacity: 0.9 }), extra: [] },
 };
 
 export const COMMON_CONTROLS = [
@@ -459,19 +459,8 @@ const DRAW = {
     }
     ctx.restore();
   },
-  texto(ctx, W, H, t, L, fd, o, S) {
-    if (!o.text) return;
-    const fam = o.font === 'sans' ? 'system-ui, "Segoe UI", Roboto, sans-serif' : o.font === 'mono' ? '"Courier New", monospace' : 'Georgia, "Times New Roman", serif';
-    const px = Math.round(Math.min(W, H) * 0.12 * o.size * (1 + fd.bass * o.intensity * 0.08));
-    ctx.save();
-    ctx.font = `${o.font === 'serif' ? 'italic ' : ''}500 ${px}px ${fam}`;
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.shadowColor = 'rgba(0,0,0,0.55)'; ctx.shadowBlur = 18 * S;
-    ctx.fillStyle = rgba(o.color, o.opacity);
-    const lines = String(o.text).split('\n');
-    lines.forEach((ln, i) => ctx.fillText(ln, W * o.x, H * o.y + (i - (lines.length - 1) / 2) * px * 1.2));
-    ctx.restore();
-  },
+  texto(ctx, W, H, t, L, fd, o, S) { drawText(ctx, W, H, t, L, fd, o, S); },
+  forma(ctx, W, H, t, L, fd, o, S) { drawShape(ctx, W, H, t, L, fd, o, S); },
 };
 
 function roundRect(ctx, x, y, w, h, r) {
@@ -507,10 +496,20 @@ export function drawScene(ctx, W, H, t, L, fd, scene, bgLayers) {
   for (const layer of scene.layers) {
     if (!layer.on || !DRAW[layer.type]) continue;
     ctx.save();
-    DRAW[layer.type](ctx, W, H, t, L, fd, layer, S);
+    if (layer.type === 'texto' || layer.type === 'forma') DRAW[layer.type](ctx, W, H, t, L, fd, layer, S);
+    else wrapLayer(ctx, W, H, t, L, fd, layer, S, () => DRAW[layer.type](ctx, W, H, t, L, fd, layer, S));
     ctx.restore();
   }
   drawPost(ctx, W, H, scene.bg, fd.f);
   ctx.restore();
-  if (scene.fx?.length) applyVfx(ctx, W, H, t, L, fd, scene.fx, fd.f || Math.floor(t * 30));
+  if (scene.fx?.length) {
+    // efeitos de vídeo também têm tempo na linha do tempo (aparecem/somem com transição suave)
+    const list = [];
+    for (const x of scene.fx) {
+      if (!x.on) continue;
+      if (x.t0 || x.t1 != null) { const tm = timing({ anIn: 'fade', anOut: 'fade', anDur: 0.6, ...x }, t, L); if (!tm) continue; list.push(tm.vis < 0.999 ? { ...x, amount: (x.amount ?? 1) * tm.vis } : x); }
+      else list.push(x);
+    }
+    if (list.length) applyVfx(ctx, W, H, t, L, fd, list, fd.f || Math.floor(t * 30));
+  }
 }

@@ -480,6 +480,17 @@ function vtimelineCard() {
   ruler.addEventListener('pointerdown', (e) => { seek(e); ruler.setPointerCapture(e.pointerId); ruler.onpointermove = seek; });
   ruler.addEventListener('pointerup', () => { ruler.onpointermove = null; });
   const n = countEffects();
+  const it = selItem();
+  let selbar = null;
+  if (it && it.k !== 'bg') {
+    const arr = it.k === 'fx' ? sc.fx : sc.layers;
+    selbar = h('div', { class: 'vtsel' },
+      h('span', { class: 'vtselname' }, elIcon(it.k, it.o) + ' ' + elName(it.k, it.o)),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { if (vid.cat === 'usados') vid.cat = it.o.type === 'forma' ? 'formas' : it.o.type === 'texto' ? 'texto' : 'efeitos'; renderVideo(); setTimeout(() => { const pc = $('.propcard'); if (!pc) return; const st = $('.vstage'); const off = st && getComputedStyle(st).position === 'sticky' ? st.getBoundingClientRect().bottom : 70; window.scrollTo({ top: window.scrollY + pc.getBoundingClientRect().top - off - 8, behavior: 'smooth' }); }, 60); } }, '✏️ Editar'),
+      h('button', { class: 'btn ghost small', type: 'button', onclick: () => { const c = { ...JSON.parse(JSON.stringify(it.o)), id: uid7() }; (c.fx || []).forEach((f) => { f.id = uid7(); }); arr.splice(arr.indexOf(it.o) + 1, 0, c); vid.sel = { k: it.k, id: c.id }; vchanged(); renderVideo(); } }, '⧉ Duplicar'),
+      h('button', { class: 'btn ghost small danger', type: 'button', onclick: () => { const name = elName(it.k, it.o); arr.splice(arr.indexOf(it.o), 1); vid.sel = null; vchanged(); renderVideo(); toast('Excluído: ' + name + ' (↶ desfaz)'); } }, '🗑 Excluir'),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Tirar a seleção', title: 'Tirar a seleção', onclick: () => { vid.sel = null; renderVideo(); } }, '✕'));
+  }
   return h('section', { class: 'card vtl' },
     h('div', { class: 'vthead' }, h('h3', {}, 'Linha do tempo do vídeo'), h('span', { class: 'grow' }),
       h('button', { class: 'chip small', type: 'button', onclick: () => { vid.cat = 'texto'; renderVideo(); } }, '＋ Texto'),
@@ -488,6 +499,7 @@ function vtimelineCard() {
       h('button', { class: 'chip small' + (n ? '' : ' dim'), type: 'button', onclick: () => { vid.cat = 'usados'; vid.sel = null; renderVideo(); } }, `🧾 Efeitos (${n})`)),
     h('div', { class: 'vtgrid' }, h('div', { class: 'vtrow vtrulerrow' }, h('div', { class: 'vtname' }, vid.scrub != null && !previewPlaying() ? h('button', { type: 'button', class: 'chip small', title: 'Voltar a animar a prévia', onclick: () => { vid.scrub = null; renderVideo(); } }, '⏸ ' + fmtTime(vid.scrub) + ' · soltar') : h('small', { class: 'hint' }, 'Tempo')), h('div', { class: 'vttrack' }, ruler)),
       ...rows, h('div', { class: 'vtplayhead', id: 'vtPlay' })),
+    selbar || h('p', { class: 'hint vtselhint' }, 'Toque num item para editar ou excluir.'),
     h('p', { class: 'hint' }, `Arraste uma barra para mudar quando o elemento aparece; puxe as pontas para mudar a duração. O vídeo repete a cada ${fmtTime(L)}.`));
 }
 const filterName = (p) => VFX_TYPES.filtro.controls[1].options.find((x) => x.v === p)?.t || p;
@@ -780,16 +792,16 @@ function bgCard() {
     if (f.size > 300 * 1024 * 1024) { toast('Arquivo muito grande (máx. 300 MB).'); return; }
     const id = 'm' + Date.now();
     await db.set('media', id, { name: f.name, type: f.type, blob: f, added: Date.now() });
-    bg.mediaId = id; save(); await loadBg(); renderVideo();
+    setBgMedia(id); save(); await loadBg(); renderVideo();
   } });
   const lib = h('div', { class: 'medialib' });
   db.all('media').then((items) => {
-    lib.append(h('button', { type: 'button', class: 'media' + (!bg.mediaId ? ' on' : ''), onclick: async () => { bg.mediaId = null; save(); await loadBg(); renderVideo(); } }, h('span', {}, '🌈'), h('small', {}, 'Degradê')));
+    lib.append(h('button', { type: 'button', class: 'media' + (!bg.mediaId ? ' on' : ''), onclick: async () => { setBgMedia(null); save(); await loadBg(); renderVideo(); } }, h('span', {}, '🌈'), h('small', {}, 'Degradê')));
     for (const [id, it] of items.sort((a, b) => b[1].added - a[1].added)) {
-      const b = h('button', { type: 'button', class: 'media' + (bg.mediaId === id ? ' on' : ''), title: it.name, onclick: async () => { bg.mediaId = id; save(); await loadBg(); renderVideo(); } },
+      const b = h('button', { type: 'button', class: 'media' + (bg.mediaId === id ? ' on' : ''), title: it.name, onclick: async () => { setBgMedia(id); save(); await loadBg(); renderVideo(); } },
         h('span', {}, (it.type || '').startsWith('video') ? '🎞️' : /gif/.test(it.type) ? '🌀' : '🖼️'), h('small', {}, it.name.slice(0, 18)));
       const del = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Remover', onclick: async (e) => {
-        e.stopPropagation(); if (!confirmInline(it.name)) return; await db.del('media', id); if (bg.mediaId === id) { bg.mediaId = null; await loadBg(); } save(); renderVideo(); } }, '✕');
+        e.stopPropagation(); if (!confirmInline(it.name)) return; await db.del('media', id); if (bg.perMedia) delete bg.perMedia[id]; if (bg.mediaId === id) { setBgMedia(null); await loadBg(); } save(); renderVideo(); } }, '✕');
       lib.append(h('div', { class: 'mwrap' }, b, del));
     }
   });
@@ -812,6 +824,16 @@ function bgCard() {
 }
 
 // ---------- editar a mídia enviada (enquadramento, cor, vídeo)
+/** Troca a mídia do fundo: guarda a edição da anterior e a nova começa do padrão (ou da edição que já tinha). */
+function setBgMedia(id) {
+  const bg = state.scene.bg;
+  if (bg.mediaId === id) return;
+  bg.perMedia ||= {};
+  if (bg.mediaId) bg.perMedia[bg.mediaId] = Object.fromEntries(MEDIA_EDIT_KEYS.map((k) => [k, bg[k]]));
+  const saved = id && bg.perMedia[id];
+  for (const k of MEDIA_EDIT_KEYS) bg[k] = saved && saved[k] !== undefined ? saved[k] : BG_DEFAULTS[k];
+  bg.mediaId = id;
+}
 function bgFill(bg) { for (const k of MEDIA_EDIT_KEYS) if (bg[k] === undefined) bg[k] = BG_DEFAULTS[k]; return bg; }
 const startFmt = (v) => (v <= 0 ? 'início' : v.toFixed(1).replace('.', ',') + ' s');
 const pct = (v) => Math.round(v * 100) + '%';

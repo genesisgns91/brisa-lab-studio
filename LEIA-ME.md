@@ -289,3 +289,7 @@ tools/build_samples.py                     script que preparou as gravações
 - Categoria **🧾 Efeitos usados**: lista todos os efeitos do vídeo e de cada elemento, com ligar/desligar, remover um por um, **Desligar todos** e **Remover todos** (com confirmação e desfazer).
 - Tudo depende só do tempo dentro do loop, então o MP4 continua repetindo sem emenda.
 - Código: `js/video/elements.js` (textos, formas, efeitos de elemento, tempo). Teste: `tests/t41.mjs`.
+
+## Versão 1.25.1
+- Ao tocar num item da linha do tempo aparece uma barra com **✏️ Editar**, **⧉ Duplicar** e **🗑 Excluir** (↶ desfaz).
+- Trocar a imagem ou o vídeo do fundo não leva mais a edição da mídia anterior: a nova começa no padrão. Cada mídia guarda a própria edição (`bg.perMedia`), então voltar para a anterior recupera como estava.

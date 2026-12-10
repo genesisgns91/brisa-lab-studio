@@ -1236,3 +1236,7 @@ input[type=range]:focus-visible { box-shadow: none; }
 .usedname small { color: var(--mut); font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .btn.danger { color: #ffb4b4; }
 @media (max-width: 999px) { .vright .vcats, .vright > * { z-index: auto; } .vstage { z-index: 6; } }
+.vtsel { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; margin-top: 10px; padding: 8px 10px; border-radius: 14px; background: rgba(157, 140, 255, 0.12); border: 1px solid var(--acc2); }
+.vtselname { flex: 1 1 120px; min-width: 0; font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.vtsel .btn.small { min-height: 40px; padding: 6px 12px; }
+.vtselhint { margin-top: 8px; }

@@ -263,3 +263,13 @@ tools/build_samples.py                     script que preparou as gravações
 - Ícones de traço em SVG nas abas, no cabeçalho e na barra do editor (sem emoji, sem fonte de ícones).
 - Botões, chips, campos, seletores, controles deslizantes e interruptores redesenhados; foco visível para teclado; animações leves e respeito a "reduzir movimento".
 - Sem fontes ou bibliotecas externas: tudo em CSS (camada de tema no fim de css/app.css). O PNG 512 não entra no cache inicial.
+
+## Versão 1.23 (sincronizar aparelhos + melhorias de uso)
+- **Sincronizar celular e computador** (aba Exportar → "☁️ Sincronizar celular e computador", ou no menu Meus projetos): entre com a mesma conta Google nos dois aparelhos e os projetos vão sozinhos de um para o outro. Usa o **Firebase** (plano grátis Spark): login Google + Firestore. Tudo continua salvo primeiro no aparelho e funciona sem internet; sincroniza ao abrir o app, ao voltar para ele e a cada 45 s. Imagens e áudios importados (até 20 MB cada) vão junto, em pedaços. Projeto apagado num aparelho some no outro. Se os dois aparelhos editarem o mesmo projeto, vale a versão mais nova e a outra fica em "Cópias automáticas".
+  - SDK vendorizado em `vendor/firebase.mjs` (Firebase JS SDK 13.5.0, Apache-2.0, só app + auth + firestore/lite, gerado com esbuild) e carregado só quando a sincronização está ligada. Regras de segurança em `firestore.rules`.
+- **Aviso de nova versão**: quando o app novo termina de baixar aparece "Nova versão pronta · Atualizar"; o service worker só troca de versão com o toque (antes salva o projeto).
+- **Ajuda "?"** ao lado de termos técnicos (BPM, LUFS, fade, loop, preset, masterização, compressão, limitador, estéreo, reverb, binaural, swing, tonalidade, M/S…), com explicação em palavras simples (`js/ux.js`, GLOSSARY).
+- **Toque mais fácil**: área de toque invisível maior em M/S, ✕/↑/↓ das camadas, cores, zoom e chips (sem mudar o visual).
+- **Player compacto no celular**: ao rolar a página o player vira uma linha fina; toque para abrir.
+- **Proteção dos projetos**: lembrete semanal "Baixe uma cópia" (se a sincronização estiver desligada) e **cópia automática** antes de cada exportação (as 5 últimas ficam no cartão Backup, "Abrir" cria um projeto novo).
+- **Usar sem internet**: botão "Baixar todos os sons" (≈72 MB, 786 gravações; lista em `samples/list.json`, gerada por `tools/list_samples.py`).

@@ -13,6 +13,8 @@ import { FORMATS } from './video/formats.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
 import { masterBlocks, MASTER_DEFAULTS, TARGETS } from './audio/master.js';
 import { db, persist } from './db.js';
+import { setupUpdates, setupGlossary, setupCompactPlayer, backupReminder, helpBtn, offlineStatus, downloadAllSamples, fmtMB } from './ux.js';
+import { sync, initSync, signIn, signOutSync, syncNow, schedulePush, markDeleted, setSyncMedia, MEDIA_MAX } from './sync.js';
 import { AUTO_PARAMS, autoAt, lpFreq, Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, newInstClip, newFxClip, newAudioClip, clipName, unitLen, clipEnd, clipDur, setClipDur, setClipReps, splitClip, trackAudible, totalLen, newId } from './audio/timeline.js';
 import { CLIP_FX_DEF, CLIP_FX_CONTROLS, CLIP_FX_PRESETS, cleanFx, fxOn, lpHz, hpHz } from './audio/clipfx.js';
 import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, presetById, instFromPreset, instName, localOptions, notesFromAuto } from './audio/instruments.js';
@@ -78,7 +80,7 @@ function fmtTime(s) {
 
 // ------------------------------------------------------------------ estado
 let saveT;
-function save() { clearTimeout(saveT); saveT = setTimeout(() => { db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
+function save() { const pm = curMeta(); if (pm) pm.touched = 1; clearTimeout(saveT); saveT = setTimeout(() => { db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
 
 let audioT;
 function audioChanged(delay = 350) {
@@ -306,7 +308,7 @@ function renderMusic() {
     h('div', { class: 'row' },
       h('button', { class: 'btn', type: 'button', onclick: () => { m.seed = Math.floor(Math.random() * 1e9); changed(50); toast('Nova variação: outros acordes, melodia e ritmo'); } }, '🎲 Nova variação'),
       h('span', { class: 'hint' }, 'Semente ' + m.seed)),
-    slider('Andamento (BPM)', m.bpm, 40, 140, 1, (v) => { m.bpm = v; changed(900); }, (v) => v + ' BPM'),
+    slider('Velocidade (BPM)', m.bpm, 40, 140, 1, (v) => { m.bpm = v; changed(900); }, (v) => v + ' BPM'),
     select('Tom', KEYS.map((k, i) => ({ v: i, t: k })), m.key, (v) => { m.key = +v; changed(); }),
     select('Afinação', [{ v: 440, t: 'Lá = 440 Hz (padrão)' }, { v: 432, t: 'Lá = 432 Hz' }], m.tune || 440, (v) => { m.tune = +v; changed(); }),
     select('Compassos no loop', (STYLES[m.style].fixedBars || [4, 8, 16, 32]).map((v) => ({ v, t: `${v} compassos` })), m.bars, (v) => { m.bars = +v; changed(); renderMixer(); }),
@@ -1211,8 +1213,8 @@ function trackHead(tl, tr, RH) {
     onclick: (e) => { if (e.target.closest('button,input')) return; selTrackId = tr.id; selClipId = null; renderEditor(); } },
   h('div', { class: 'threw' },
     h('button', { type: 'button', class: 'tname', title: 'Selecionar faixa', onclick: () => { selTrackId = tr.id; selClipId = null; renderEditor(); } }, tr.name),
-    h('button', { type: 'button', class: 'ms' + (tr.mute ? ' on m' : ''), title: tr.mute ? 'Ativar faixa' : 'Silenciar faixa (mute)', 'aria-pressed': String(!!tr.mute), onclick: () => { tr.mute = !tr.mute; tlChanged(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } }, 'M'),
-    h('button', { type: 'button', class: 'ms' + (tr.solo ? ' on s' : ''), title: tr.solo ? 'Tirar do solo' : 'Ouvir só esta faixa (solo)', 'aria-pressed': String(!!tr.solo), onclick: () => { tr.solo = !tr.solo; tlChanged(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } }, 'S')),
+    h('button', { type: 'button', class: 'ms' + (tr.mute ? ' on m' : ''), title: tr.mute ? 'Ativar faixa' : 'Silenciar faixa (mute)', 'aria-label': 'Silenciar ' + tr.name, 'aria-pressed': String(!!tr.mute), onclick: () => { tr.mute = !tr.mute; tlChanged(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } }, 'M'),
+    h('button', { type: 'button', class: 'ms' + (tr.solo ? ' on s' : ''), title: tr.solo ? 'Tirar do solo' : 'Ouvir só esta faixa (solo)', 'aria-label': 'Ouvir só ' + tr.name, 'aria-pressed': String(!!tr.solo), onclick: () => { tr.solo = !tr.solo; tlChanged(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } }, 'S')),
   vol);
 }
 
@@ -1233,7 +1235,7 @@ function timelineCard(tl, scrollX) {
   const barPx = (240 / tl.bpm) * Z;
   const lanes = h('div', { class: 'lanes', style: `width:${width}px;--bar:${barPx}px` });
   const heads = h('div', { class: 'theads' },
-    h('div', { class: 'rulerpad' }, h('button', { type: 'button', class: 'addtrack', title: 'Nova faixa', onclick: () => { const tr = { id: newId(), name: 'Faixa ' + (tl.tracks.length + 1), vol: 1, mute: false }; tl.tracks.push(tr); selTrackId = tr.id; selClipId = null; tlChanged(); } }, '＋ Faixa')));
+    h('div', { class: 'rulerpad' }, h('button', { type: 'button', class: 'addtrack', title: 'Nova faixa', onclick: () => { const tr = { id: newId(), name: 'Faixa ' + (tl.tracks.length + 1), vol: 1, mute: false }; tl.tracks.push(tr); selTrackId = tr.id; selClipId = null; tlChanged(); } }, '＋ Faixa'), helpBtn('ms')));
   tl.tracks.forEach((tr, ti) => {
     const lane = h('div', { class: 'lane' + (tr.id === selTrackId ? ' sel' : '') + (!trackAudible(tl, tr) ? ' muted' : ''), style: `height:${RH}px;--tc:${trackColor(tl, tr)}`, 'data-track': tr.id,
       onclick: (e) => {
@@ -2272,7 +2274,7 @@ function soundTab(c, ch) {
         isKit ? null : select('Escala', Object.keys(SCALES).map((v) => ({ v, t: v })), k.scale, (v) => { k.scale = v; ch(); }),
         select('Tom', KEYS.map((x, i) => ({ v: i, t: x })), k.key, (v) => { k.key = +v; ch(); }),
         select('Compassos por repetição', [1, 2, 4, 8, 16].map((v) => ({ v, t: v + (v > 1 ? ' compassos' : ' compasso') })), k.bars, (v) => { k.bars = +v; ch(true); })),
-      slider('Andamento (BPM)', k.bpm, 40, 160, 1, (v) => { k.bpm = v; ch(); }, (v) => v + ' BPM'),
+      slider('Velocidade (BPM)', k.bpm, 40, 160, 1, (v) => { k.bpm = v; ch(); }, (v) => v + ' BPM'),
       isKit ? null : slider('Altura (oitava)', k.oct, -2, 2, 1, (v) => { k.oct = v; ch(); }, (v) => (v > 0 ? '+' : '') + v),
       slider('Quantidade de notas', k.dens, 0.1, 0.95, 0.05, (v) => { k.dens = v; ch(); }),
       slider('Espaço (reverb)', k.space, 0, 1, 0.05, (v) => { k.space = v; ch(); }),
@@ -2292,7 +2294,7 @@ function soundTab(c, ch) {
     const m = c.music;
     els.push(select('Estilo', Object.entries(STYLES).map(([v, st]) => ({ v, t: st.name })), m.style, (v) => { c.music = { ...defaultMusic(v), vol: m.vol }; ch(true); }),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { m.seed = Math.floor(Math.random() * 1e9); ch(true); toast('Nova composição para este bloco'); } }, '🎲 Nova variação'),
-      slider('Andamento (BPM)', m.bpm, 40, 140, 1, (v) => { m.bpm = v; ch(true); }, (v) => v + ' BPM'),
+      slider('Velocidade (BPM)', m.bpm, 40, 140, 1, (v) => { m.bpm = v; ch(true); }, (v) => v + ' BPM'),
       select('Tom', KEYS.map((k, i) => ({ v: i, t: k })), m.key, (v) => { m.key = +v; ch(); }),
       select('Compassos por repetição', (STYLES[m.style].fixedBars || [4, 8, 16, 32]).map((v) => ({ v, t: v + ' compassos' })), m.bars, (v) => { m.bars = +v; ch(true); }),
       chips(Object.entries(FX_PRESETS).map(([v, f]) => ({ v, t: f.name })), m.fx.preset, (v) => { m.fx = { ...FX_PRESETS[v], preset: v }; ch(true); }, 'small'),
@@ -2438,7 +2440,7 @@ function renderExport() {
     !fromTl && state.music.on ? select('Variações da música', [1, 2, 3, 4, 6, 8].map((v) => ({ v, t: v === 1 ? '1 (repete o mesmo loop)' : `${v} variações (${fmtTime(L * v)} sem repetir)` })), exp.variations, (v) => { exp.variations = +v; ch(); }) : null,
     h('p', { class: 'hint' }, `Resultado: ${fmtTime(total)} — ${repeats}× um bloco de ${fmtTime(block)}. O fim emenda no começo sem corte.`),
     !fromTl && state.music.on && K === 1 && total > 600 ? h('p', { class: 'warn' }, 'Dica para o YouTube: em vídeos longos use 4 ou mais variações para o áudio não ficar repetitivo.') : null,
-    select('Fade no início / fim', [{ v: '0/0', t: 'Sem fade (loop perfeito)' }, { v: '3/8', t: 'Entrada 3 s / saída 8 s' }, { v: '5/30', t: 'Entrada 5 s / saída 30 s' }], `${exp.fadeIn}/${exp.fadeOut}`, (v) => { const [a, b] = v.split('/').map(Number); exp.fadeIn = a; exp.fadeOut = b; ch(); })));
+    select('Entrada e saída suave (fade)', [{ v: '0/0', t: 'Sem fade (loop perfeito)' }, { v: '3/8', t: 'Entrada 3 s / saída 8 s' }, { v: '5/30', t: 'Entrada 5 s / saída 30 s' }], `${exp.fadeIn}/${exp.fadeOut}`, (v) => { const [a, b] = v.split('/').map(Number); exp.fadeIn = a; exp.fadeOut = b; ch(); })));
 
   const prog = h('div', { class: 'progress hidden' }, h('div', { class: 'pbar' }, h('i')), h('div', { class: 'ptext' }), h('button', { class: 'btn ghost', type: 'button', onclick: () => exporting?.abort() }, 'Cancelar'));
   root.append(card('Áudio WAV',
@@ -2462,7 +2464,7 @@ function renderExport() {
     h('li', {}, 'Use só imagens e clipes seus ou CC0, e guarde a origem (veja LICENCAS.md).'),
     h('li', {}, 'Título, descrição e capa feitos por você, explicando o propósito (dormir, estudar…).'),
     h('li', {}, 'Veja o LEIA-ME para o guia completo de monetização.'))));
-  root.append(masterCard(), pubCard(), queueCard(), licensesCard(), backupCard());
+  root.append(masterCard(), pubCard(), queueCard(), licensesCard(), syncCard(), backupCard(), offlineCard());
 }
 
 async function buildBlocks(K, onPhase, signal) {
@@ -2516,6 +2518,7 @@ async function doWav(repeats, K, prog, fname) {
   if (exporting) return;
   const ui = progUI(prog);
   exporting = new AbortController();
+  await autoSnapshot('exportação do WAV');
   try {
     const blocks = await buildBlocks(K, (phase) => ui({ phase, p: 0.3 }), exporting.signal);
     ui({ phase: 'Gerando WAV…', p: 0.8 });
@@ -2532,6 +2535,7 @@ async function doMp4(repeats, K, prog, fname) {
   if (exporting) return;
   const ui = progUI(prog);
   exporting = new AbortController();
+  await autoSnapshot('exportação do vídeo');
   const signal = exporting.signal;
   const name = safeName(fname || $('#vidName')?.value || state.presetName) + '.mp4';
   let writable = null;
@@ -2591,7 +2595,7 @@ function masterCard() {
   showReport(lastMaster);
   return card('Masterização final',
     toggle('Masterizar (compressor + limitador)', m.on, (v) => { m.on = v; ch(); }),
-    select('Volume alvo', TARGETS, exp.loud, (v) => { exp.loud = +v; state.exp = { ...exp }; ch(); }),
+    select('Volume do YouTube (alvo)', TARGETS, exp.loud, (v) => { exp.loud = +v; state.exp = { ...exp }; ch(); }),
     slider('Compressão (deixa o volume mais uniforme)', m.comp, 0, 1, 0.01, (v) => { m.comp = v; ch(); }),
     slider('Calor (saturação de fita)', m.warmth, 0, 1, 0.01, (v) => { m.warmth = v; ch(); }),
     slider('Largura estéreo', m.width, 0, 1.6, 0.01, (v) => { m.width = v; ch(); }),
@@ -2776,17 +2780,21 @@ function renderExportList() { const q = $('#tab-exportar .qlist'); if (!q) retur
 // ------------------------------------------------------------------ PROJETOS (vários, com nome)
 // Cada projeto guarda o estado inteiro (sons, música, linha do tempo, vídeo) em kv 'proj:<id>'.
 // O projeto aberto é salvo sozinho a cada mudança.
-let projIndex = [], curProj = null, projT = null;
+let projIndex = [], curProj = null, projT = null, lastJson = { id: null, j: '' };
 const projKey = (id) => 'proj:' + id;
 const curMeta = () => projIndex.find((p) => p.id === curProj) || null;
 function projStats(s) { const tl = s?.timeline; return { dur: tl ? totalLen(tl) : 0, clips: tl?.clips?.length || 0 }; }
-async function saveIndex() { await db.set('kv', 'projIndex', projIndex); await db.set('kv', 'curProj', curProj); }
+async function saveIndex() { await db.set('kv', 'projIndex', projIndex); await db.set('kv', 'curProj', curProj); schedulePush(); }
 async function flushProject() {
   clearTimeout(projT); projT = null;
   const p = curMeta(); if (!p) return;
-  await db.set('kv', projKey(p.id), JSON.parse(JSON.stringify(state)));
+  const j = JSON.stringify(state);
+  if (lastJson.id === p.id && lastJson.j === j) return; // nada mudou: não marca como editado (evita "editar" só por abrir)
+  lastJson = { id: p.id, j };
+  await db.set('kv', projKey(p.id), JSON.parse(j));
   Object.assign(p, { updated: Date.now() }, projStats(state));
   await saveIndex();
+  schedulePush();
 }
 function saveProject() { clearTimeout(projT); projT = setTimeout(() => flushProject().catch(console.warn), 700); }
 function updProjBtn() { const n = $('#projName'); if (n) n.textContent = curMeta()?.name || 'Projeto'; document.title = (curMeta()?.name ? curMeta().name + ' · ' : '') + 'Brisa Lab Studio'; }
@@ -2799,6 +2807,7 @@ async function loadProjects() {
     await db.set('kv', projKey(p.id), JSON.parse(JSON.stringify(state)));
     await saveIndex();
   } else if (!curMeta()) { curProj = [...projIndex].sort((a, b) => b.updated - a.updated)[0].id; await saveIndex(); }
+  else lastJson = { id: curProj, j: JSON.stringify(state) };
   updProjBtn();
 }
 function uniqueName(base) {
@@ -2814,6 +2823,7 @@ async function switchTo(id, newState) {
   if (!data) { toast('Não encontrei esse projeto.'); return; }
   state = migrate(JSON.parse(JSON.stringify(data)));
   curProj = id;
+  lastJson = { id, j: newState ? '' : JSON.stringify(state) };
   selClipId = null; selTrackId = null; playhead = 0; composeLast = null; previewAn = null;
   Object.assign(exp, { source: undefined }, state.exp || {});
   hist.past = []; hist.future = []; hist.last = JSON.stringify(state); updUndo();
@@ -2833,9 +2843,10 @@ async function newProject(name, fromState = null) {
   await switchTo(p.id, s);
   return p;
 }
-async function deleteProject(id) {
+async function deleteProject(id, fromSync = false) {
   projIndex = projIndex.filter((p) => p.id !== id);
   await db.del('kv', projKey(id));
+  if (!fromSync) markDeleted(id);
   if (id === curProj) {
     curProj = null;
     if (projIndex.length) await switchTo([...projIndex].sort((a, b) => b.updated - a.updated)[0].id);
@@ -2843,6 +2854,94 @@ async function deleteProject(id) {
   }
   await saveIndex(); updProjBtn();
 }
+// ------------------------------------------------------------------ sincronização entre aparelhos (Firebase)
+// Recebe uma versão mais nova de um projeto vinda de outro aparelho.
+async function syncWrite(m, st) {
+  m = { ...m, touched: 1 };
+  const i = projIndex.findIndex((p) => p.id === m.id);
+  if (i >= 0) projIndex[i] = { ...projIndex[i], ...m }; else projIndex.push(m);
+  await db.set('kv', projKey(m.id), st);
+  if (m.id === curProj) {
+    // troca o projeto aberto sem salvar por cima (o salvamento marcaria a hora de agora e reenviaria)
+    clearTimeout(saveT); clearTimeout(projT); projT = null;
+    if (timeline.playing) tlStop();
+    if (engine.playing) engine.stop();
+    state = migrate(JSON.parse(JSON.stringify(st)));
+    lastJson = { id: m.id, j: JSON.stringify(state) };
+    selClipId = null; selTrackId = null; composeLast = null; previewAn = null;
+    Object.assign(exp, { source: undefined }, state.exp || {});
+    hist.past = []; hist.future = []; hist.last = JSON.stringify(state); updUndo();
+    await db.set('kv', 'state', state);
+    await loadBg();
+    renderAll(); updatePlayer();
+    if (currentTab === 'video') { renderVideo(); schedulePreviewAnalysis(50); }
+  }
+  await db.set('kv', 'projIndex', projIndex);
+  updProjBtn(); document.dispatchEvent(new Event('brisa-projects'));
+}
+// "Meu projeto" vazio criado sozinho num aparelho novo: não vai para a nuvem e some quando chegam os projetos de verdade.
+const isPristine = (p) => p && !p.touched && !p.clips && p.name === 'Meu projeto';
+async function dropPristine() {
+  const p = curMeta();
+  if (!isPristine(p) || projIndex.length < 2) return;
+  const next = [...projIndex].filter((x) => x.id !== p.id).sort((a, b) => b.updated - a.updated)[0];
+  clearTimeout(saveT); clearTimeout(projT); projT = null;
+  projIndex = projIndex.filter((x) => x.id !== p.id); await db.del('kv', projKey(p.id));
+  curProj = null;
+  const st = await db.get('kv', projKey(next.id));
+  curProj = next.id;
+  await syncWrite(next, st);
+  await saveIndex();
+}
+async function syncRemove(id) {
+  if (!projIndex.some((p) => p.id === id)) return;
+  await deleteProject(id, true);
+  document.dispatchEvent(new Event('brisa-projects'));
+}
+async function syncSnapshot(id, why) {
+  const st = id === curProj ? state : await db.get('kv', projKey(id));
+  if (!st) return;
+  const snaps = ((await db.get('kv', 'snaps').catch(() => null)) || []).slice(0, 4);
+  snaps.unshift({ id: newId(), proj: id, name: projIndex.find((p) => p.id === id)?.name || 'Projeto', why, date: Date.now(), state: JSON.parse(JSON.stringify(st)) });
+  await db.set('kv', 'snaps', snaps);
+}
+function startSync() {
+  initSync({ db, list: () => projIndex, pristine: isPristine, read: async (id) => { if (id === curProj) { await flushProject(); return state; } return db.get('kv', projKey(id)); },
+    write: syncWrite, remove: syncRemove, snapshot: syncSnapshot, toast, afterPull: dropPristine }).catch(console.warn);
+  sync.listeners.add(updSyncBadge);
+}
+function updSyncBadge() {
+  const b = $('#projBtn'); if (!b) return;
+  b.dataset.sync = !sync.on ? '' : sync.status === 'busy' || sync.status === 'starting' ? 'busy' : sync.status === 'error' || sync.status === 'signedout' ? 'err' : sync.user ? 'ok' : '';
+  b.title = sync.on && sync.user ? 'Meus projetos (sincronizados com ' + (sync.user.email || 'sua conta') + ')' : 'Meus projetos: abrir, salvar, criar';
+}
+function syncStatusText() {
+  if (!sync.on) return 'Desligada: os projetos ficam só neste aparelho.';
+  if (!sync.user) return sync.status === 'starting' ? 'Conectando…' : 'Saiu da conta. Entre de novo para continuar sincronizando.';
+  const when = sync.last ? 'última vez ' + fmtDate(sync.last) : 'ainda não sincronizou';
+  return ({ busy: 'Sincronizando…', offline: 'Sem internet agora: sincroniza quando voltar.', error: sync.error })[sync.status] || `Ligada com ${sync.user.email || 'sua conta Google'} · ${when}.`;
+}
+function syncCard() {
+  const box = h('div', { class: 'syncbox' });
+  const draw = () => {
+    if (!box.isConnected && box.dataset.drawn) { sync.listeners.delete(draw); return; }
+    box.dataset.drawn = '1';
+    box.replaceChildren(
+      h('p', { class: 'syncstat ' + (sync.status === 'error' ? 'err' : sync.user ? 'ok' : '') }, h('span', { class: 'dot' }), syncStatusText()),
+      sync.on && sync.user
+        ? h('div', { class: 'row' },
+          h('button', { class: 'btn', type: 'button', disabled: sync.status === 'busy', onclick: () => syncNow() }, '↻ Sincronizar agora'),
+          h('button', { class: 'btn ghost', type: 'button', onclick: () => modal('Desligar a sincronização?', h('p', {}, 'Os projetos continuam neste aparelho e na sua conta, mas param de ir e vir entre os aparelhos.'), [{ t: 'Cancelar' }, { t: 'Desligar', primary: true, fn: () => { signOutSync(); } }]) }, 'Desligar'))
+        : h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: async () => { try { await signIn(); toast('Pronto! Seus projetos agora vão e vêm entre os aparelhos.'); } catch (e) { toast(e.message, 9000); } } }, 'Entrar com Google e ligar')),
+      sync.on && sync.user ? toggle(`Levar também imagens e áudios importados (até ${MEDIA_MAX / 1048576} MB cada)`, sync.withMedia, (v) => setSyncMedia(v)) : null,
+      sync.skipped?.length ? h('p', { class: 'warn' }, 'Ficaram só neste aparelho (grandes demais): ' + sync.skipped.join(', ')) : null);
+  };
+  sync.listeners.add(draw); draw();
+  return card('☁️ Sincronizar celular e computador',
+    h('p', { class: 'hint' }, 'Entre com a mesma conta Google no celular e no computador: os projetos vão sozinhos de um para o outro. Tudo continua funcionando sem internet e sincroniza quando a conexão volta. Só você vê os seus projetos.'),
+    box);
+}
+
 function askName(title, value, ok) {
   const inp = h('input', { type: 'text', class: 'title', value, maxlength: 60, 'aria-label': 'Nome do projeto' });
   const m = modal(title, h('div', {}, inp), [{ t: 'Cancelar' }, { t: 'Salvar', primary: true, fn: () => { const v = inp.value.trim(); if (!v) { toast('Dê um nome ao projeto.'); return false; } ok(v); } }]);
@@ -2872,7 +2971,7 @@ async function openProjects() {
           h('b', {}, (cur ? '● ' : '') + p.name),
           h('small', {}, `${cur ? 'aberto agora · ' : ''}salvo ${fmtDate(p.updated)}${p.clips ? ` · ${p.clips} blocos, ${fmtTime(p.dur)}` : ' · linha do tempo vazia'}`)),
         h('div', { class: 'projacts' },
-          h('button', { type: 'button', class: 'icon-btn', title: 'Renomear', 'aria-label': 'Renomear ' + p.name, onclick: () => askName('Renomear projeto', p.name, async (v) => { p.name = v; await saveIndex(); updProjBtn(); draw(); }) }, '✏️'),
+          h('button', { type: 'button', class: 'icon-btn', title: 'Renomear', 'aria-label': 'Renomear ' + p.name, onclick: () => askName('Renomear projeto', p.name, async (v) => { p.name = v; p.updated = Date.now(); await saveIndex(); schedulePush(1000); updProjBtn(); draw(); }) }, '✏️'),
           h('button', { type: 'button', class: 'icon-btn', title: 'Duplicar (fazer uma cópia)', 'aria-label': 'Duplicar ' + p.name, onclick: async () => {
             const s = cur ? state : await db.get('kv', projKey(p.id));
             const c = { id: newId(), name: uniqueName(p.name + ' (cópia)'), created: Date.now(), updated: Date.now(), ...projStats(s) };
@@ -2887,10 +2986,22 @@ async function openProjects() {
     }
   };
   draw();
+  const syncLine = h('div', { class: 'syncline' });
+  const drawSync = () => {
+    if (!m.isConnected && syncLine.dataset.drawn) { sync.listeners.delete(drawSync); return; }
+    syncLine.dataset.drawn = '1';
+    syncLine.replaceChildren(h('span', { class: 'syncstat ' + (sync.status === 'error' ? 'err' : sync.user ? 'ok' : '') }, h('span', { class: 'dot' }), '☁️ ' + syncStatusText()),
+      sync.user ? h('button', { class: 'btn ghost small', type: 'button', disabled: sync.status === 'busy', onclick: () => syncNow() }, '↻ Agora')
+        : h('button', { class: 'btn small', type: 'button', onclick: async () => { try { await signIn(); toast('Sincronização ligada.'); } catch (e) { toast(e.message, 9000); } } }, 'Ligar com Google'));
+  };
+  const onProj = () => draw();
+  document.addEventListener('brisa-projects', onProj);
+  if (sync.user) syncNow();
   const m = h('div', { class: 'modal projects', role: 'dialog', 'aria-label': 'Meus projetos', onclick: (e) => { if (e.target === m) close(); } },
     h('div', { class: 'modalbox' },
       h('div', { class: 'row' }, h('h3', {}, '📁 Meus projetos'), h('span', { class: 'grow' }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', onclick: () => close() }, '✕')),
       h('p', { class: 'hint' }, 'O projeto aberto é salvo sozinho a cada mudança, aqui no aparelho. Abra outro quando quiser: este fica guardado do jeito que está.'),
+      syncLine,
       h('div', { class: 'row projtop' },
         h('button', { class: 'btn primary small', type: 'button', onclick: () => askName('Novo projeto', uniqueName('Novo projeto'), async (v) => { close(); await newProject(v); toast('Projeto criado: ' + v); }) }, '＋ Novo projeto'),
         h('button', { class: 'btn small', type: 'button', onclick: () => askName('Salvar uma cópia com outro nome', uniqueName((curMeta()?.name || 'Projeto') + ' (cópia)'), async (v) => { close(); await newProject(v, state); toast('Agora você está editando a cópia "' + v + '"'); }) }, '💾 Salvar como…'),
@@ -2898,14 +3009,41 @@ async function openProjects() {
       list,
       h('p', { class: 'hint' }, 'Dica: "⬇" baixa o projeto como arquivo para guardar ou levar a outro aparelho (áudios e imagens importados ficam no backup completo, na aba Exportar).')));
   const esc = (e) => { if (e.key === 'Escape' && document.querySelectorAll('.modal').length === 1) close(); };
-  function close() { m.remove(); document.removeEventListener('keydown', esc); }
+  function close() { m.remove(); document.removeEventListener('keydown', esc); document.removeEventListener('brisa-projects', onProj); sync.listeners.delete(drawSync); }
   document.addEventListener('keydown', esc);
   document.body.append(m);
+  sync.listeners.add(drawSync); drawSync();
 }
 
 // ------------------------------------------------------------------ backup
 function toB64(blob) { return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); }); }
 async function fromB64(url) { return (await fetch(url)).blob(); }
+
+// cópia automática do projeto antes de cada exportação (guarda as 5 últimas, aqui no aparelho)
+async function autoSnapshot(why) {
+  try {
+    await flushProject();
+    const snaps = ((await db.get('kv', 'snaps').catch(() => null)) || []).slice(0, 4);
+    snaps.unshift({ id: newId(), proj: curProj, name: curMeta()?.name || 'Projeto', why, date: Date.now(), state: JSON.parse(JSON.stringify(state)) });
+    await db.set('kv', 'snaps', snaps);
+  } catch (e) { console.warn('snapshot', e); }
+}
+
+async function downloadBackup(withMedia = true) {
+  setBusy(true);
+  try {
+    await flushProject();
+    const projects = await Promise.all(projIndex.map(async (p) => ({ meta: p, state: p.id === curProj ? state : await db.get('kv', projKey(p.id)) })));
+    const data = { app: 'brisa-lab-studio', v: 2, date: new Date().toISOString(), state, projects, curProj, presets: await db.all('presets'), queue };
+    if (withMedia) {
+      data.media = await Promise.all((await db.all('media')).map(async ([id, m]) => ({ id, meta: { ...m, blob: undefined }, data: await toB64(m.blob) })));
+      data.audio = await Promise.all((await db.all('audio')).map(async ([id, a]) => ({ id, meta: { ...a, blob: undefined }, data: await toB64(a.blob) })));
+    }
+    download(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'brisa-backup-' + new Date().toISOString().slice(0, 10) + '.json');
+    await db.set('kv', 'lastBackup', Date.now());
+  } catch (err) { toast('Erro no backup: ' + err.message); }
+  setBusy(false);
+}
 
 function backupCard() {
   let withMedia = true;
@@ -2928,25 +3066,44 @@ function backupCard() {
       afterLoad(); toast('Backup restaurado.');
     } catch (err) { toast('Não consegui restaurar: ' + err.message, 7000); }
   } });
+  const snapsBox = h('div', { class: 'snaps' });
+  db.get('kv', 'snaps').then((snaps) => {
+    if (!snaps?.length) return;
+    snapsBox.append(h('p', { class: 'hint' }, 'Cópias automáticas (feitas antes de cada exportação). Abrir cria um projeto novo; o atual não muda.'),
+      ...snaps.map((sn) => h('div', { class: 'snaprow' },
+        h('span', {}, h('b', {}, sn.name), h('small', {}, `antes da ${sn.why} · ${fmtDate(sn.date)}`)),
+        h('button', { class: 'btn ghost small', type: 'button', onclick: async () => { await newProject(sn.name + ' (cópia de ' + new Date(sn.date).toLocaleDateString('pt-BR') + ')', sn.state); toast('Cópia aberta como projeto novo.'); } }, 'Abrir'))));
+  }).catch(() => {});
   return card('Backup e restauração',
-    h('p', { class: 'hint' }, 'Salve tudo num arquivo (projeto atual, seus presets, fila e, se quiser, imagens e áudios) para levar a outro aparelho ou guardar.'),
+    h('p', { class: 'hint' }, 'Salve tudo num arquivo (projetos, seus presets, fila e, se quiser, imagens e áudios) para levar a outro aparelho ou guardar.'),
     toggle('Incluir imagens, clipes e áudios (arquivo maior)', withMedia, (v) => { withMedia = v; }),
     h('div', { class: 'row' },
-      h('button', { class: 'btn', type: 'button', onclick: async () => {
-        setBusy(true);
-        try {
-          await flushProject();
-          const projects = await Promise.all(projIndex.map(async (p) => ({ meta: p, state: p.id === curProj ? state : await db.get('kv', projKey(p.id)) })));
-          const data = { app: 'brisa-lab-studio', v: 2, date: new Date().toISOString(), state, projects, curProj, presets: await db.all('presets'), queue };
-          if (withMedia) {
-            data.media = await Promise.all((await db.all('media')).map(async ([id, m]) => ({ id, meta: { ...m, blob: undefined }, data: await toB64(m.blob) })));
-            data.audio = await Promise.all((await db.all('audio')).map(async ([id, a]) => ({ id, meta: { ...a, blob: undefined }, data: await toB64(a.blob) })));
-          }
-          download(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'brisa-backup-' + new Date().toISOString().slice(0, 10) + '.json');
-        } catch (err) { toast('Erro no backup: ' + err.message); }
-        setBusy(false);
-      } }, '⬇ Baixar backup'),
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => file.click() }, '⬆ Restaurar backup'), file));
+      h('button', { class: 'btn', type: 'button', onclick: () => downloadBackup(withMedia) }, '⬇ Baixar backup'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => file.click() }, '⬆ Restaurar backup'), file),
+    snapsBox);
+}
+
+function offlineCard() {
+  const info = h('p', { class: 'hint' }, 'Verificando…');
+  const bar = h('div', { class: 'pbar hidden' }, h('i'));
+  let ctrl = null;
+  const btn = h('button', { class: 'btn', type: 'button', onclick: async () => {
+    if (ctrl) { ctrl.abort(); return; }
+    ctrl = new AbortController(); btn.textContent = 'Parar'; bar.classList.remove('hidden');
+    try {
+      const r = await downloadAllSamples((d, n, b, tb) => { bar.firstChild.style.width = (100 * d / n).toFixed(1) + "%"; info.textContent = `Baixando… ${d} de ${n} (${fmtMB(b)} de ${fmtMB(tb)})`; }, ctrl.signal);
+      toast(r.aborted ? 'Download pausado. Toque de novo para continuar.' : r.fail ? `Pronto, mas ${r.fail} arquivo(s) falharam. Tente de novo.` : 'Pronto! Todos os sons funcionam sem internet.');
+    } catch (e) { toast('Erro: ' + e.message); }
+    ctrl = null; bar.classList.add('hidden'); refresh();
+  } }, '⬇ Baixar todos os sons');
+  const refresh = () => offlineStatus().then((st) => {
+    const ok = st.have >= st.total;
+    info.textContent = ok ? `✓ Todos os ${st.total} sons já estão neste aparelho. Funciona sem internet.` : `${st.have} de ${st.total} sons já estão neste aparelho. Baixe o resto (${fmtMB(st.missing.reduce((a, [, b]) => a + b, 0))}) para usar tudo sem internet.`;
+    btn.textContent = ok ? '✓ Tudo baixado' : '⬇ Baixar todos os sons'; btn.disabled = ok;
+  }).catch((e) => { info.textContent = 'Não deu para verificar: ' + e.message; });
+  refresh();
+  return card('Usar sem internet', info, bar, h('div', { class: 'row' }, btn),
+    h('p', { class: 'hint' }, 'Sem isso, cada gravação real é guardada só na primeira vez que você usa. Use o Wi-Fi: são cerca de 74 MB.'));
 }
 
 function licensesCard() {
@@ -3100,6 +3257,7 @@ async function init() {
   document.addEventListener('keydown', onKey);
   $('#projBtn').addEventListener('click', openProjects);
   await loadProjects();
+  startSync();
   $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo); $('#help').addEventListener('click', showHelp);
   hist.last = JSON.stringify(state); updUndo();
   renderAll();
@@ -3112,9 +3270,11 @@ async function init() {
     navigator.mediaSession.setActionHandler('play', () => { if (!engine.playing) togglePlay(); });
     navigator.mediaSession.setActionHandler('pause', () => { if (engine.playing) togglePlay(); });
   }
-  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    navigator.serviceWorker.register('sw.js').catch((e) => console.warn('SW', e));
-  }
+  setupUpdates({ beforeReload: flushProject });
+  setupGlossary();
+  setupCompactPlayer();
+  backupReminder({ db, synced: () => sync.on, onBackup: () => downloadBackup(true),
+    hasContent: async () => projIndex.some((p) => p.clips > 0) || state.timeline?.clips?.length > 0 });
   if (!globalThis.Tone) toast('Tone.js não carregou — a música não vai funcionar.');
   // prepara os sons do projeto em segundo plano: quando você tocar ▶ já está pronto
   const idle = globalThis.requestIdleCallback || ((f) => setTimeout(f, 800));
@@ -3126,3 +3286,13 @@ init().catch((e) => { console.error(e); document.body.prepend(h('p', { class: 'w
 
 // para testes automatizados
 globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, startTour };
+globalThis.__brisaTest = {
+  names: () => projIndex.map((p) => p.name),
+  rename: async (n) => { const p = curMeta(); p.name = n; p.updated = Date.now(); p.touched = 1; await flushProject(); await saveIndex(); updProjBtn(); },
+  open: (n) => switchTo(projIndex.find((p) => p.name === n).id),
+  del: (n) => deleteProject(projIndex.find((p) => p.name === n).id),
+  save: () => save(),
+  syncNow: () => syncNow(),
+  meta: () => ({ cur: curProj, idx: projIndex.map((p) => [p.id, p.name, p.updated]) }),
+  sync: () => ({ status: sync.status, error: sync.error, user: !!sync.user }),
+};

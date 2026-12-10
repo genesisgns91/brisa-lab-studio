@@ -76,7 +76,7 @@ const LEVEL = { rPadNewAge: 0.8, rPadArco: 0.8, rPadCoral: 0.8, rGaitaFoles: 0.7
 
 /** Toca um buffer no contexto atual do Tone (funciona dentro de Tone.Offline). */
 function voice(Tone, out, buf, t, rate, gain, end, rel) {
-  const ctx = Tone.getContext();
+  const ctx = out?.context || Tone.getContext(); // contexto do nó de saída (ao vivo ou offline)
   const src = ctx.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = rate;

@@ -86,7 +86,7 @@ export function newFxClip(fxId, track, start) {
 
 export function clipName(c) {
   if (c.kind === 'audio') return '🎙️ ' + (c.name || 'Áudio');
-  if (c.kind === 'inst') return (THEMES[c.inst.theme]?.icon || '🎵') + ' ' + (c.inst.name || 'Instrumento');
+  if (c.kind === 'inst') return (c.inst.studio ? c.inst.icon || '🎛️' : THEMES[c.inst.theme]?.icon || '🎵') + ' ' + (c.inst.name || 'Instrumento');
   if (c.kind === 'efeito') return (effectById(c.ref)?.icon || '✨') + ' ' + (effectById(c.ref)?.name || c.ref);
   if (c.kind === 'som') return (soundById(c.ref)?.icon || '') + ' ' + (soundById(c.ref)?.name || c.ref);
   if (c.kind === 'musica') return '🎹 ' + (STYLES[c.music.style]?.name || 'Música');

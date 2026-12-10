@@ -295,6 +295,9 @@ function renderMusic() {
   root.append(card(null,
     toggle('Música ligada', m.on, (v) => { m.on = v; changed(100); renderMusic(); renderMixer(); }, 'big'),
     h('p', { class: 'hint' }, 'A música é composta por código a cada variação e renderizada em loop perfeito. Os instrumentos 🎙️ usam gravações reais em domínio público (CC0).')));
+  root.append(card('🎛️ Estúdio de instrumentos',
+    h('p', { class: 'hint' }, 'Crie seus próprios sons: escolha flauta, harpa, piano, baixo, ocarina e outros, toque as notas no piano roll e monte o ritmo em passos, com o BPM que quiser.'),
+    h('button', { class: 'btn primary', type: 'button', onclick: openStudioUI }, '🎛️ Abrir o estúdio')));
   root.append(card('Estilo',
     h('div', { class: 'styles' }, Object.entries(STYLES).map(([id, st]) => h('button', { type: 'button', class: 'style' + (m.style === id ? ' on' : ''),
       onclick: () => { const keep = { vol: m.vol, on: true }; state.music = { ...defaultMusic(id), ...keep }; changed(100); renderMusic(); } },
@@ -1064,6 +1067,17 @@ async function renderQuiz(box) {
     h('p', { class: 'hint' }, 'O que ficar em 🎲 é sorteado dentro das regras do objetivo, e o app evita repetir combinações que você já usou. As frequências são só estética, sem promessa de efeito terapêutico.'));
 }
 
+// estúdio de instrumentos (canais, passos e piano roll) — carregado só quando abre
+let studioOpen = null;
+async function openStudioUI() {
+  try {
+    const m = await import('./studio.js');
+    studioOpen?.close();
+    studioOpen = m.openStudio({ h, state, engine, save, toast, stopPreviews, tlState, tlStop, totalLen, newId, newInstClip, fmtTime,
+      showTab: (t) => showTab(t), onClose: () => { studioOpen = null; if (currentTab === 'editor') renderEditor(); } });
+  } catch (e) { console.error(e); toast('Não consegui abrir o estúdio: ' + e.message); }
+}
+
 function openComposer() {
   document.querySelector('.modal.composer')?.remove();
   const tl = tlState();
@@ -1140,6 +1154,7 @@ function projectBar(tl) {
       h('input', { type: 'number', min: 40, max: 160, step: 1, value: tl.bpm, 'aria-label': 'Andamento do projeto', onchange: (e) => { tl.bpm = Math.max(40, Math.min(160, Math.round(+e.target.value || 70))); tlChanged(); } })),
     h('span', { class: 'grow' }),
     h('button', { class: 'btn small composebtn', type: 'button', onclick: openComposer, title: 'Descreva o que você quer e a IA monta a linha do tempo' }, '✨ Compor com IA'),
+    h('button', { class: 'btn small studiobtn', type: 'button', onclick: openStudioUI, title: 'Criar seus próprios sons: instrumentos, notas, ritmo e BPM' }, '🎛️ Estúdio'),
     h('button', { class: 'btn primary small', type: 'button', onclick: sendToVideo, title: 'Usar este som no vídeo (aba Vídeo)' }, '🎬 Usar no vídeo'));
 }
 
@@ -1312,6 +1327,7 @@ function startCard(tl) {
   return card('Comece por aqui',
     h('p', { class: 'hint' }, 'Descreva o que você quer e a IA monta a composição inteira, ou arraste ambientes, efeitos e instrumentos do painel para as faixas.'),
     h('button', { class: 'btn primary', type: 'button', onclick: openComposer }, '✨ Compor com IA'),
+    h('button', { class: 'btn', type: 'button', onclick: openStudioUI }, '🎛️ Criar no estúdio (notas, ritmo, BPM)'),
     h('button', { class: 'btn', type: 'button', onclick: () => {
       const [t1, t2, t3, t4] = tl.tracks.map((t) => t.id);
       tl.key = 2; tl.bpm = 64;

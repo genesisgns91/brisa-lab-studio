@@ -71,7 +71,7 @@ export class AudioEngine {
     if (this.ctx) return this.ctx;
     try { this.ctx = new AudioContext({ sampleRate: SR, latencyHint: 'playback' }); }
     catch { this.ctx = new AudioContext({ latencyHint: 'playback' }); }
-    if (Tone) Tone.setContext(this.ctx);
+    if (Tone) { Tone.setContext(this.ctx); this.toneCtx = Tone.getContext(); }
     this.master = this.ctx.createGain();
     this.fade = this.ctx.createGain();
     this.limiter = this.ctx.createDynamicsCompressor();

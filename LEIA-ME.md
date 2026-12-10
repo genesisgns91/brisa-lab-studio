@@ -241,3 +241,12 @@ tools/build_samples.py                     script que preparou as gravações
 - Passo 7, **Detalhes em texto**: entende "minimalista", "sem batida", "sem canto", "sem pássaros", "55 bpm", "drone em 136,1 Hz", nomes de instrumentos, ondas etc.
 - Estilo "Só frequências e sons" (sem instrumentos).
 - As frequências são uso estético; o app não promete efeito terapêutico.
+
+## Versão 1.20 (estúdio de instrumentos)
+- Novo **🎛️ Estúdio** (aba Música ou barra do Editor), com fluxo de canais + passos + piano roll, como nas DAWs.
+- Canais de instrumento: escolha por tipo (flautas, ocarina, harpa, piano, baixo, violão, cordas, sinos, sitar e outros); 🎙️ = gravação real CC0. Toque ▶ para ouvir antes.
+- Canais de bateria/percussão: uma linha por peça, ritmos prontos (kits reais e sintetizados) e qualquer peça avulsa.
+- BPM (40–180), compassos (1, 2, 4, 8), tom, escala, swing, ambiência (reverb) e afinação 440/432 Hz.
+- Piano roll por canal: duração e intensidade da nota, oitavas, "só notas da escala", transpor e **ideia automática** (melodia, arpejo, acordes, baixo…).
+- Vários padrões (Padrão 1, 2…), mudo/solo e volume por canal; toca ao vivo no aparelho.
+- **Enviar para a linha do tempo**: cada canal vira uma faixa (repetida 4×, 8× ou por 1 a 30 minutos), pronta para efeitos e exportação.

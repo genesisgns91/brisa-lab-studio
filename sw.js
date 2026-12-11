@@ -1,5 +1,5 @@
 // Service Worker: guarda o app inteiro para funcionar offline.
-const VERSION = 'brisa-v1.39.0';
+const VERSION = 'brisa-v1.39.1';
 // Amostras reais (samples/) ficam num cache próprio, que não é apagado a cada versão.
 const SAMPLES = 'brisa-samples-v1';
 // Bibliotecas de IA (MediaPipe, Transformers.js): grandes, ficam num cache próprio (trocar o nome ao atualizar a biblioteca).

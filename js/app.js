@@ -219,6 +219,7 @@ let mixGroup = 'Chuva';
 function renderMixer() {
   const root = $('#tab-mixer'); root.innerHTML = '';
   const tags = [...new Set(PRESETS.map((p) => p.tag))];
+  root.append(editorCard('sons'));
   root.append(nichesCard());
   root.append(card('Presets prontos',
     h('p', { class: 'hint' }, 'Toque para carregar. Cada preset monta sons, música e visual. Depois ajuste à vontade.'),
@@ -241,6 +242,55 @@ function renderMixer() {
     h('button', { class: 'btn ghost', type: 'button', onclick: () => { state.seed = Math.floor(Math.random() * 1e9); audioChanged(); toast('Nova variação dos sons de natureza'); } }, '🎲 Nova variação dos sons'),
     h('p', { class: 'hint' }, 'Gera outra versão (gotas, ondas, pássaros em outros lugares) — bom para não repetir o mesmo áudio entre vídeos.')));
   root.append(timerCard());
+}
+
+// ---------- Levar o que está tocando (Sons / Música) para o Editor (v1.39.1)
+/** what: 'sons' | 'musica' | 'tudo'. Cada som ligado vira uma faixa própria; a música vira outra. Nada é apagado. */
+function sendToEditor(what = 'tudo') {
+  const tl = tlState();
+  const sons = what === 'musica' ? [] : SOUNDS.filter((s) => state.stems[s.id]?.on && state.stems[s.id].vol > 0);
+  const withMusic = what !== 'sons' && state.music.on;
+  if (!sons.length && !withMusic) { toast(what === 'musica' ? 'Ligue a música primeiro.' : 'Ligue pelo menos um som primeiro.'); return; }
+  const start = tl.clips.length ? Math.ceil(totalLen(tl)) : 0; // se já houver algo, entra depois do que existe
+  const free = tl.tracks.filter((t) => !tl.clips.some((c) => c.track === t.id));
+  const nextTrack = (name) => {
+    let tr = start === 0 ? free.shift() : null;
+    if (!tr) { tr = { id: newId(), name, vol: 1, mute: false }; tl.tracks.push(tr); } else tr.name = name;
+    return tr.id;
+  };
+  const TARGET = 120; // cerca de 2 minutos; depois é só esticar o bloco no Editor
+  const made = [];
+  if (withMusic) {
+    const c = newMusicClip(state.music, nextTrack('Música'), start);
+    c.vol = Math.min(1, state.music.vol ?? 0.8);
+    c.reps = Math.max(1, Math.round(TARGET / loopSeconds(state.music)));
+    made.push(c);
+  }
+  for (const snd of sons) {
+    const st = state.stems[snd.id];
+    const c = newSoundClip(snd.id, nextTrack(snd.name.slice(0, 24)), start);
+    c.params = JSON.parse(JSON.stringify(st.params || c.params));
+    c.vol = Math.min(1, st.vol);
+    c.seed = (state.seed || 1) % 1e6;
+    c.reps = Math.max(1, Math.round(TARGET / c.loopSec));
+    made.push(c);
+  }
+  tl.clips.push(...made);
+  selClipId = made[0].id; selTrackId = made[0].track; playhead = start;
+  if (engine.playing) engine.stop();
+  fitZoom(tl); save();
+  showTab('editor');
+  toast(`${made.length} ${made.length === 1 ? 'bloco levado' : 'blocos levados'} para o Editor${start ? ' (depois do que já existia)' : ''}. Toque ▶ Tocar.`);
+}
+function editorCard(what) {
+  const isMus = what === 'musica';
+  return h('section', { class: 'card toeditor' },
+    h('div', { class: 'toeditor-row' },
+      h('div', { class: 'grow' }, h('b', {}, isMus ? 'Gostou desta música?' : 'Gostou desta mistura?'),
+        h('small', {}, isMus ? 'Leve para o Editor e continue criando: cortar, alongar, juntar com sons e outras músicas.'
+          : 'Leve para o Editor: cada som vira uma faixa que você pode cortar, alongar e misturar com música.')),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => sendToEditor(isMus ? 'musica' : 'tudo') }, '✏️ Continuar no Editor')),
+    !isMus && state.music.on ? h('button', { class: 'btn ghost small', type: 'button', onclick: () => sendToEditor('sons') }, 'Levar só os sons (sem a música)') : null);
 }
 
 function soundTile(snd) {
@@ -371,6 +421,7 @@ function renderMusic() {
   root.append(card(null,
     toggle('Música ligada', m.on, (v) => { m.on = v; changed(100); renderMusic(); renderMixer(); }, 'big'),
     h('p', { class: 'hint' }, 'A música é composta por código a cada variação e renderizada em loop perfeito. Os instrumentos 🎙️ usam gravações reais em domínio público (CC0).')));
+  if (m.on) root.append(editorCard('musica'));
   root.append(card('🎛️ Estúdio de instrumentos',
     h('p', { class: 'hint' }, 'Crie seus próprios sons: escolha flauta, harpa, piano, baixo, ocarina e outros, toque as notas no piano roll e monte o ritmo em passos, com o BPM que quiser.'),
     h('button', { class: 'btn primary', type: 'button', onclick: openStudioUI }, '🎛️ Abrir o estúdio')));

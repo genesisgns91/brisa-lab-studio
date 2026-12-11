@@ -165,6 +165,12 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.39.1 (levar Sons e Música para o Editor)
+
+- Novo cartão **"✏️ Continuar no Editor"** no topo da aba Sons e logo abaixo de "Música ligada" na aba Música. Ele leva o que está tocando para a linha do tempo: cada som ligado vira uma faixa própria (com volume e ajustes) e a música vira outra faixa (com o estilo, instrumentos e ajustes), com cerca de 2 minutos para esticar, cortar e misturar.
+- Se o Editor já tiver blocos, nada é apagado: o novo material entra depois do que já existe. "Desfazer" volta atrás.
+- Na aba Sons também há "Levar só os sons (sem a música)".
+
 ## Versão 1.8.1 (celular)
 - Nada mais vaza para o lado no celular (testado de 320 a 430 px de largura): o aviso "gerando…" não empurra mais a tela, e listas de modelos, presets, fundos, categorias de vídeo e ferramentas do Editor viram grade em vez de rolar para o lado. Só a linha do tempo rola para o lado, como em qualquer editor.
 

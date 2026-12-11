@@ -90,6 +90,55 @@ export const STYLES = {
     drums: 'latinJazz', bass: 'bossa', comp: 'chop', humanize: 0.008,
     parts: { drums: P(true, 0.55), bass: P(true, 0.7, 'jzBassE'), chords: P(true, 0.6, 'jzRhodes'), melody: P(true, 0.5, 'jzTrombone'), pad: P(false, 0.25, 'jzOrgan'), extra: P(false, 0.3, 'jzVibra') },
   },
+  // v1.38 — pacote Eletrônica e house
+  house: {
+    name: 'House clássico (piano e palmas)', uso: 'festa / treino / energia', bpm: [120, 126], swing: 0.08, swing8: false, scale: 'minor', fx: 'limpo', bars: 16, pack: 'eletro',
+    progs: [[[0, 'm7'], [8, 'maj7'], [3, 'maj7'], [10, '9sus']], [[0, 'm9'], [5, 'm9'], [0, 'm9'], [5, 'm9']], [[9, 'm7'], [5, 'maj7'], [0, 'M'], [7, 'M']]],
+    drums: 'house', bass: 'house', comp: 'stab', humanize: 0.002,
+    parts: { drums: P(true, 0.45), bass: P(true, 1, 'elHouseBass'), chords: P(true, 0.55, 'elPianoHouse'), melody: P(false, 0.35, 'elVox'), pad: P(true, 0.25, 'elPad'), extra: P(false, 0.3, 'elOrgan') },
+  },
+  deepHouse: {
+    name: 'Deep house (Rhodes e grave redondo)', uso: 'pôr do sol / dirigir / trabalhar', bpm: [116, 122], swing: 0.1, swing8: false, scale: 'dorian', fx: 'sonho', bars: 16, chordBars: 2, pack: 'eletro',
+    progs: [[[0, 'm9'], [5, '9'], [10, 'maj9'], [7, 'm7']], [[2, 'm9'], [7, '13'], [0, 'maj9'], [9, 'm9']]],
+    drums: 'deepHouse', bass: 'house', comp: 'chop', humanize: 0.003,
+    parts: { drums: P(true, 0.45), bass: P(true, 0.85, 'elDeepBass'), chords: P(true, 0.55, 'elRhodes'), melody: P(true, 0.9, 'elPluck'), pad: P(true, 0.25, 'elPad'), extra: P(false, 0.3, 'elVox') },
+  },
+  techHouse: {
+    name: 'Tech house (grave rolando)', uso: 'treino / foco com energia', bpm: [124, 128], swing: 0.06, swing8: false, scale: 'minor', fx: 'limpo', bars: 16, chordBars: 4, pack: 'eletro',
+    progs: [[[0, 'm7'], [0, 'm7'], [5, 'm7'], [0, 'm7']], [[0, 'm'], [8, 'M'], [0, 'm'], [10, 'M']]],
+    drums: 'techHouse', bass: 'rolling', comp: 'stab', humanize: 0.002,
+    parts: { drums: P(true, 0.45), bass: P(true, 0.85, 'elHouseBass'), chords: P(true, 0.8, 'elStab'), melody: P(false, 0.3, 'elBell'), pad: P(false, 0.25, 'elPad'), extra: P(true, 0.5, 'elVox') },
+  },
+  techno: {
+    name: 'Techno melódico (hipnótico)', uso: 'foco profundo / programar', bpm: [124, 130], swing: 0, swing8: false, scale: 'minor', fx: 'neon', bars: 16, chordBars: 4, pack: 'eletro',
+    progs: [[[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], [[0, 'm'], [0, 'm'], [5, 'm'], [7, 'm']]],
+    drums: 'techno', bass: 'rolling', comp: 'arp16', humanize: 0.001,
+    parts: { drums: P(true, 0.45), bass: P(true, 1, 'elReese'), chords: P(true, 0.7, 'elArp'), melody: P(false, 0.3, 'elLead'), pad: P(true, 0.25, 'elPad'), extra: P(false, 0.3, 'elBell') },
+  },
+  chillEletro: {
+    name: 'Eletrônica chill (downtempo)', uso: 'relaxar / estudar / café', bpm: [96, 108], swing: 0.12, swing8: false, scale: 'major', fx: 'sonho', bars: 16, pack: 'eletro',
+    progs: [[[0, 'maj9'], [9, 'm9'], [5, 'maj9'], [7, '9sus']], [[5, 'maj7'], [4, 'm7'], [2, 'm9'], [7, '13sus']]],
+    drums: 'chillout', bass: 'smooth', comp: 'rnb', humanize: 0.005,
+    parts: { drums: P(true, 0.65), bass: P(true, 0.7, 'elDeepBass'), chords: P(true, 0.8, 'elChill'), melody: P(true, 1, 'elPluck'), pad: P(false, 0.25, 'elPad'), extra: P(true, 0.8, 'elBell') },
+  },
+  dnbLiquid: {
+    name: 'Drum & bass liquid', uso: 'foco / correr / estudar acelerado', bpm: [168, 176], swing: 0, swing8: false, scale: 'minor', fx: 'sonho', bars: 16, chordBars: 2, pack: 'eletro',
+    progs: [[[0, 'm9'], [8, 'maj9'], [3, 'maj7'], [10, '9sus']], [[5, 'm9'], [0, 'm9'], [8, 'maj7'], [7, 'm7']]],
+    drums: 'dnb', bass: 'root', comp: 'sustain', humanize: 0.002,
+    parts: { drums: P(true, 0.7), bass: P(true, 0.5, 'elReese'), chords: P(true, 0.4, 'elPad'), melody: P(true, 0.4, 'elPianoHouse'), pad: P(false, 0.25, 'elChill'), extra: P(false, 0.3, 'elBell') },
+  },
+  futureGarage: {
+    name: 'Future garage (vozes e chuva)', uso: 'noite / chuva / pensar', bpm: [128, 136], swing: 0.15, swing8: false, scale: 'minor', fx: 'sonho', bars: 16, chordBars: 2, pack: 'eletro',
+    progs: [[[0, 'm9'], [8, 'maj7'], [5, 'm9'], [7, 'm7']], [[0, 'm7'], [3, 'maj7'], [10, 'M'], [8, 'maj7']]],
+    drums: 'garage', bass: 'smooth', comp: 'chop', humanize: 0.004,
+    parts: { drums: P(true, 0.65), bass: P(true, 0.55, 'elDeepBass'), chords: P(true, 0.45, 'elVox'), melody: P(false, 0.3, 'elPluck'), pad: P(true, 0.9, 'elChill'), extra: P(false, 0.3, 'elBell') },
+  },
+  progressivo: {
+    name: 'House progressivo (arpejo e lead)', uso: 'motivação / viagem', bpm: [120, 126], swing: 0, swing8: false, scale: 'minor', fx: 'neon', bars: 16, pack: 'eletro',
+    progs: [[[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], [[8, 'M'], [10, 'M'], [0, 'm'], [0, 'm']], [[5, 'm'], [8, 'M'], [10, 'M'], [3, 'M']]],
+    drums: 'progressivo', bass: 'house', comp: 'arp16', humanize: 0.001,
+    parts: { drums: P(true, 0.5), bass: P(true, 0.75, 'elHouseBass'), chords: P(true, 0.65, 'elArp'), melody: P(true, 0.35, 'elLead'), pad: P(true, 0.25, 'elPad'), extra: P(false, 0.3, 'elPluck') },
+  },
   // v1.37 — pacote Rock e indie
   rockClassico: {
     name: 'Rock clássico (guitarra crunch)', uso: 'energia / treino / estrada', bpm: [100, 124], swing: 0, swing8: false, scale: 'mixolydian', fx: 'limpo', bars: 16, pack: 'rock',
@@ -650,6 +699,13 @@ export function compose(m) {
     } else if (bassStyle === 'lofi' || bassStyle === 'smooth') {
       add(0, root, 1.6); add(10, r() < 0.5 ? root : root + 7, 1.2, 0.7);
       if (r() < 0.5) add(14, next.root - 12 + (r() < 0.5 ? -1 : 0), 0.4, 0.6);
+    } else if (bassStyle === 'house') {
+      // baixo de house: nota no contratempo (entre os bumbos), às vezes saltando a oitava
+      [2, 6, 10, 14].forEach((s2, k) => add(s2, k === 3 && r() < 0.4 ? root + 12 : root, 0.38, k % 2 ? 0.72 : 0.82));
+      if (r() < 0.3) add(7, root + 7, 0.2, 0.55);
+    } else if (bassStyle === 'rolling') {
+      // grave "rolando" de tech house/techno: semicolcheias que desviam do bumbo
+      for (let s2 = 0; s2 < 16; s2++) if (s2 % 4) add(s2, s2 % 4 === 3 && r() < 0.25 ? root + 12 : root, 0.18, s2 % 4 === 2 ? 0.78 : 0.58);
     } else if (bassStyle === 'samba') {
       // baixo de samba: semínima pontuada no 1 e no 2 imitando o surdo, com baixaria de passagem
       add(0, root, 0.9, 0.8); add(6, root + 7 - 12, 0.4, 0.6); add(8, root, 0.9, 0.9);
@@ -998,6 +1054,10 @@ export function makeDrums(out, pitch = 0) {
   // trap / R&B / anos 80 (filtros criados só quando a peça é usada)
   const lazy = (make) => { let f = null; return () => (f ||= make()); };
   const hatTF = lazy(() => new Tone.Filter(9000, 'highpass').connect(out));
+  // eletrônica / house
+  const hatEF = lazy(() => new Tone.Filter({ type: 'bandpass', frequency: 10000, Q: 0.7 }).connect(out));
+  const rideEF = lazy(() => new Tone.Filter({ type: 'bandpass', frequency: 7000, Q: 2 }).connect(out));
+  const riserF = lazy(() => new Tone.Filter(1800, 'highpass').connect(out));
   const clapTF = lazy(() => new Tone.Filter({ type: 'bandpass', frequency: 1500, Q: 1.1 }).connect(out));
   const snTF = lazy(() => new Tone.Filter({ type: 'highpass', frequency: 1200 }).connect(out));
   const cowF = lazy(() => new Tone.Filter({ type: 'bandpass', frequency: 1000, Q: 2.5 }).connect(out));
@@ -1044,6 +1104,12 @@ export function makeDrums(out, pitch = 0) {
     sn80: pool(() => new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.12, sustain: 0.45, release: 0.025 }, volume: -6 }).connect(sn80F()), 0.32),
     tamb: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.01, octaves: 1.2, envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.02 }, volume: -9 }).connect(out), 0.12),
     cuica: pool(() => new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.012, decay: 0.2, sustain: 0, release: 0.05 }, volume: -10 }).connect(out), 0.3),
+    kHouse: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.045, octaves: 6.5, oscillator: { type: 'sine' }, envelope: { attack: 0.001, decay: 0.55, sustain: 0, release: 0.05 }, volume: -1 }).connect(out), 0.6),
+    hatE: pool(() => noise('white', 0.0005, 0.045, -13, hatEF())(), 0.06),
+    hatEO: pool(() => noise('white', 0.002, 0.32, -17, hatEF())(), 0.4),
+    rideE: pool(() => noise('white', 0.001, 0.7, -20, rideEF())(), 0.8),
+    riser: pool(() => noise('white', 1.7, 0.08, -15, riserF())(), 1.9),
+    drop: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.9, octaves: 3, oscillator: { type: 'sine' }, envelope: { attack: 0.005, decay: 1.6, sustain: 0, release: 0.1 }, volume: -4 }).connect(out), 1.8),
     tom80: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.22, octaves: 1.9, oscillator: { type: 'sine' }, envelope: { attack: 0.002, decay: 0.55, sustain: 0, release: 0.05 }, volume: -5 }).connect(out), 0.6),
   };
   return (drum, t, vel) => {
@@ -1088,6 +1154,12 @@ export function makeDrums(out, pitch = 0) {
       case 'snare80': P.sn80(t, (s) => s.triggerAttackRelease(0.24, t, vel)); P.snBody(t, (s) => s.triggerAttack(N('A2'), t, vel)); break;
       case 'tom80H': P.tom80(t, (s) => s.triggerAttack(N('A2'), t, vel)); break;
       case 'tom80L': P.tom80(t, (s) => s.triggerAttack(N('D2'), t, vel)); break;
+      case 'kHouse': P.kHouse(t, (s) => s.triggerAttack(N('B0'), t, vel)); P.click(t, (s) => s.triggerAttack(t, vel * 0.6)); break;
+      case 'hatE': P.hatE(t, (s) => s.triggerAttack(t, vel)); break;
+      case 'hatEO': P.hatEO(t, (s) => s.triggerAttack(t, vel)); break;
+      case 'rideE': P.rideE(t, (s) => s.triggerAttack(t, vel)); break;
+      case 'riser': P.riser(t, (s) => s.triggerAttack(t, vel)); break;
+      case 'drop': P.drop(t, (s) => s.triggerAttack(N('A1'), t, vel)); break;
       case 'tamborim': P.tamb(t, (s) => s.triggerAttack(N('D5'), t, vel)); break;
       case 'cuicaA': case 'cuicaG': P.cuica(t, (s) => {
         const f0 = Tone.Frequency(N(drum === 'cuicaA' ? 'G4' : 'D4')).toFrequency();

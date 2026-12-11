@@ -3,6 +3,7 @@
 // toca ao vivo no Tone.js e envia cada canal como um bloco de instrumento para a linha do tempo.
 import { INSTRUMENTS, SCALES, makeInstrument, drumsFor } from './audio/music.js';
 import { KIT_COLORS } from './audio/lofi.js';
+import { PACKS } from './audio/packs.js';
 import { KITS, DRUM_NAMES, PATTERNS, THEMES, notesFromAuto, hitVel } from './audio/instruments.js';
 import { availableTypes } from './audio/inst-types.js';
 import { preloadSamples, isSampleInst } from './audio/samples.js';
@@ -27,7 +28,7 @@ const nid = () => Date.now().toString(36) + (uid++).toString(36);
 function kitOptions(h) {
   const grp = (label, list) => h('optgroup', { label }, list.map(([k, K]) => h('option', { value: k }, K.name)));
   const all = Object.entries(KITS);
-  return [grp('🎧 Lo-fi hip hop', all.filter(([, K]) => K.style === 'lofi')), grp('Outros ritmos', all.filter(([, K]) => K.style !== 'lofi'))];
+  return [...Object.entries(PACKS).map(([pk, P]) => grp(P.icon + ' ' + P.name, all.filter(([, K]) => K.style === pk))), grp('Outros ritmos', all.filter(([, K]) => !PACKS[K.style]))];
 }
 function typeOf(inst) { return availableTypes().find((t) => t.insts.includes(inst)); }
 function defaultBase(inst, key = 0) { const t = typeOf(inst); return (t?.bass ? 36 : t?.drone ? 48 : 60) + key; }
@@ -607,7 +608,7 @@ export function openStudio(api) {
       h('button', { type: 'button', class: 'st-pickname', onclick: onUse }, h('b', {}, clean(name)), sub ? h('small', {}, sub) : null),
       h('button', { type: 'button', class: 'st-btn', onclick: onUse }, 'Usar'));
     const list = showKits
-      ? [...Object.entries(KITS)].sort((a, b) => (b[1].style === 'lofi') - (a[1].style === 'lofi')).map(([k, K]) => item((K.style === 'lofi' ? '🎧 ' : '') + K.name, K.style === 'lofi' ? 'pacote lo-fi hip hop' : /real/.test(K.name) ? 'gravação real' : 'sintetizado', () => tryKit(k), () => pickKit(k)))
+      ? [...Object.entries(KITS)].sort((a, b) => !!PACKS[b[1].style] - !!PACKS[a[1].style]).map(([k, K]) => item((PACKS[K.style] ? PACKS[K.style].icon + ' ' : '') + K.name, PACKS[K.style] ? 'pacote ' + PACKS[K.style].name.toLowerCase() : /real/.test(K.name) ? 'gravação real' : 'sintetizado', () => tryKit(k), () => pickKit(k)))
       : (types.find((x) => x.id === curType) || types[0]).insts.map((id) => item(INSTRUMENTS[id] || id, /^🎙️/.test(INSTRUMENTS[id] || '') ? 'gravação real' : 'sintetizado', () => tryInst(id), () => pickInst(id)));
     return h('section', { class: 'st-card st-picker' },
       h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, '🎼'), h('span', { class: 'st-chtxt' }, h('b', {}, target ? 'Trocar ' + target.name : 'Escolher instrumento'), h('small', {}, 'toque ▶ para ouvir antes de usar')),

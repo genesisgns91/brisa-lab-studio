@@ -1206,3 +1206,44 @@ Gravações do projeto radio aporee no archive.org, marcadas com **Public Domain
 | `samples/kit/rBHatB_0.mp3` | `karoryfer.big-rusty-drums/Samples/hihat_14/cl_brush/cl/ht_cl_b_vl4_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
 
 </details>
+
+## v1.31 — Jazz de café e Bossa nova (bateria e percussão reais CC0)
+
+<details><summary><code>samples/kit/</code> — 23 arquivo(s) — Virtuosity Drums (sfzinstruments, CC0 1.0)</summary>
+
+| Arquivo no app | Arquivo original | Licença |
+|---|---|---|
+| `samples/kit/rJKick_0.mp3` | `virtuosity_drums/Samples/kickmic/kick/kickmic_kick_snoff_vl2_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJKick_1.mp3` | `virtuosity_drums/Samples/kickmic/kick/kickmic_kick_snoff_vl2_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJSnare_0.mp3` | `virtuosity_drums/Samples/snaremic/snare/snaremic_snare_center_vl16.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJSnare_1.mp3` | `virtuosity_drums/Samples/snaremic/snare/snaremic_snare_center_vl17.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJSide_0.mp3` | `virtuosity_drums/Samples/snaremic/snare/snaremic_snare_crossstick_vl9.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJSide_1.mp3` | `virtuosity_drums/Samples/snaremic/snare/snaremic_snare_crossstick_vl10.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJRide_0.mp3` | `virtuosity_drums/Samples/oh/ride/oh_ride_ride_vl2_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJRide_1.mp3` | `virtuosity_drums/Samples/oh/ride/oh_ride_ride_vl2_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJRideB_0.mp3` | `virtuosity_drums/Samples/oh/ride/oh_ride_bell_vl2_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJHatP_0.mp3` | `virtuosity_drums/Samples/oh/hh/oh_hh_pedal_vl2_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJHatP_1.mp3` | `virtuosity_drums/Samples/oh/hh/oh_hh_pedal_vl2_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJHat_0.mp3` | `virtuosity_drums/Samples/oh/hh/oh_hh_closed_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rJHat_1.mp3` | `virtuosity_drums/Samples/oh/hh/oh_hh_closed_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPCabasa_0.mp3` | `virtuosity_drums/Samples/perc/close/cabasa/Cabasa1_Rub_v2_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPCabasa_1.mp3` | `virtuosity_drums/Samples/perc/close/cabasa/Cabasa1_Rub_v2_rr2_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPGuiro_0.mp3` | `virtuosity_drums/Samples/perc/close/guiro/Guiro_Fast_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPGuiro_1.mp3` | `virtuosity_drums/Samples/perc/close/guiro/Guiro_Fast_rr2_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPAgogoH_0.mp3` | `virtuosity_drums/Samples/perc/close/agogo/Agogo_High_v2_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPAgogoL_0.mp3` | `virtuosity_drums/Samples/perc/close/agogo/Agogo_Low_v2_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPTriM_0.mp3` | `virtuosity_drums/Samples/perc/close/triangle/Triangle1_HitM_v1_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPTriM_1.mp3` | `virtuosity_drums/Samples/perc/close/triangle/Triangle1_HitM_v1_rr2_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPGanza_0.mp3` | `virtuosity_drums/Samples/perc/close/shaker/LShaker_Shake1D_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPGanza_1.mp3` | `virtuosity_drums/Samples/perc/close/shaker/LShaker_Shake1D_rr2_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+
+</details>
+
+<details><summary><code>samples/kit/</code> — 2 arquivo(s) — Karoryfer Samples — Big Rusty Drums (CC0 1.0)</summary>
+
+| Arquivo no app | Arquivo original | Licença |
+|---|---|---|
+| `samples/kit/rBRideB_0.mp3` | `karoryfer.big-rusty-drums/Samples/ride_22/brush/cl/rd_b_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBRideB_1.mp3` | `karoryfer.big-rusty-drums/Samples/ride_22/brush/cl/rd_b_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+
+</details>

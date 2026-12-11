@@ -47,7 +47,7 @@ export const KIT_COLORS = {
  * L = duração do loop (o LFO tem ciclos inteiros no loop). Devolve o nó de entrada.
  */
 export function colorChain(Tone, def, L, out) {
-  if (!def || (!def.lp && !def.hp && !def.sat && !def.wow)) return out;
+  if (!def || (!def.lp && !def.hp && !def.sat && !def.wow && !def.chorus && !def.trem)) return out;
   const qL = (f) => (L ? Math.max(1, Math.round(f * L)) / L : f);
   const nodes = [];
   if (def.hp) nodes.push(new Tone.Filter({ type: 'highpass', frequency: def.hp, Q: 0.5 }));
@@ -55,6 +55,7 @@ export function colorChain(Tone, def, L, out) {
   if (def.sat) nodes.push(new Tone.Distortion({ distortion: def.sat * 0.5, wet: Math.min(0.7, def.sat), oversample: 'none' }));
   if (def.crush) nodes.push(new Tone.Chebyshev({ order: 3, wet: 0.12 }));
   if (def.chorus) nodes.push(new Tone.Chorus({ frequency: qL(0.5), delayTime: 3, depth: 0.4, wet: def.chorus }).start());
+  if (def.trem) nodes.push(new Tone.Tremolo({ frequency: qL(5.2), depth: def.trem, spread: 60 }).start(0));
   if (def.wow) nodes.push(new Tone.Vibrato({ frequency: qL(0.55), depth: Math.min(0.5, def.wow * 0.12) }));
   if (def.vol) nodes.push(new Tone.Volume(def.vol));
   for (let i = 0; i < nodes.length - 1; i++) nodes[i].connect(nodes[i + 1]);

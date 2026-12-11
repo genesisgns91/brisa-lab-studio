@@ -309,6 +309,14 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.31 (pacote de estilo 2: Jazz de café e Bossa nova)
+
+- **14 peças reais novas (CC0)**: bumbo, caixa, aro (cross-stick), ride, chimbal de pé e chimbal de jazz gravados com microfone de sala; percussão brasileira e latina (ganzá, cabaça, guiro, agogô agudo e grave, triângulo abafado). Origem em LICENCAS.md.
+- **16 instrumentos do pacote** (prefixo 🎷 na lista, tipo "Jazz e bossa"): piano de jazz, piano suave, Rhodes com trêmolo, órgão, guitarra de jazz, violão de bossa nova (nylon), contrabaixo, baixo elétrico macio, sax, trompete com surdina, trombone, clarinete, flauta de bossa, vibrafone, cordas de arranjo e vozes "uuh".
+- **7 ritmos novos**: Swing de jazz, Escovinha, Balada de jazz, Bossa nova (aro + chimbal + ganzá), Bossa leve (só percussão), Samba-canção (com agogô) e Latin jazz (congas).
+- **6 estilos novos na aba Música** (grupo "🎷 Pacote Jazz de café e Bossa nova"): Jazz de café, Jazz da noite, Bossa nova, Bossa leve, Samba-canção e Latin jazz, com acordes de jazz (6/9, m6, 7#11, diminuto), baixo caminhando ou de bossa e acompanhamento de bossa/balada.
+- **Estúdio**: ritmos agrupados por pacote; o assistente ganhou os estilos "Jazz de café" (com swing) e "Bossa nova" (sem swing, 68–92 BPM).
+
 ## Versão 1.30 (pacote de estilo 1: Lo-fi hip hop)
 
 Primeira etapa da atualização por estilos.

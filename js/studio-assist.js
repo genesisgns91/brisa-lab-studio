@@ -22,6 +22,10 @@ export const STYLES = {
   moderno: { name: 'Moderno / neutro', icon: '✨' },
   lofi: { name: 'Lo-fi hip hop', icon: '🎧', pack: { lofi: true, theme: 'hiphop', leads: ['lfPiano', 'lfGuitar', 'lfVibra', 'lfSax', 'lfTrumpet', 'lfKalimba', 'lfFlute', 'lfNylon'], pads: ['lfRhodes', 'lfPianoFelt', 'lfRhodesSynth', 'lfGuitar'],
     soft: ['lfKalimba', 'lfMusicBox', 'lfVibra', 'lfHarp'], basses: ['lfBass', 'lfBassE', 'lfSub'], kits: ['lofiDusty', 'lofiLazy', 'boombap90', 'chillhop', 'jazzhop', 'lofiEstalo', 'lofiHalf'], calmKits: ['lofiLeve', 'lofiHalf', 'lofiSintetico'], subs: 'Pacote lo-fi: instrumentos com som de fita e vinil, bateria real com balanço humano.' } },
+  jazz: { name: 'Jazz de café', icon: '🎷', pack: { band: true, swing: 0.6, bpmRange: [80, 112], theme: 'jazz', leads: ['jzSax', 'jzTrumpet', 'jzPiano', 'jzGuitar', 'jzClarinet', 'jzVibra', 'jzTrombone'], pads: ['jzPianoSoft', 'jzRhodes', 'jzGuitar', 'jzOrgan'],
+    soft: ['jzVibra', 'jzPianoSoft'], basses: ['jzBass'], kits: ['jazzSwing', 'jazzBrush', 'latinJazz'], calmKits: ['jazzBalada', 'jazzBrush'], subs: 'Pacote jazz: piano, sax e contrabaixo com bateria real de escovinha e ride.' } },
+  bossa: { name: 'Bossa nova', icon: '🌴', pack: { band: true, swing: 0, bpmRange: [68, 92], theme: 'brasileiro', leads: ['bsFlute', 'jzSax', 'jzPianoSoft', 'bsVoices', 'jzClarinet', 'jzVibra'], pads: ['bsViolao', 'jzRhodes', 'bsStrings'],
+    soft: ['jzVibra', 'bsFlute'], basses: ['jzBass', 'jzBassE'], kits: ['bossaNova', 'sambaCancao', 'bossaLeve'], calmKits: ['bossaLeve', 'bossaNova'], subs: 'Pacote bossa: violão de nylon, flauta e baixo com aro, chimbal e ganzá reais.' } },
   oriental: { name: 'Oriental (japonês)', icon: '🎋', c: 'japones' },
   chines: { name: 'Chinês', icon: '🏮', c: 'chines' },
   hindu: { name: 'Hindu / indiano', icon: '🪔', c: 'indiano' },
@@ -67,7 +71,9 @@ export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, ma
   const G = GOALS[goalId] || GOALS.relaxar;
   const St = STYLES[styleId] || STYLES.moderno;
   const C = St.pack || (St.c ? CULTURES[St.c] : null);
-  const LF = !!St.pack?.lofi;
+  const LF = !!(St.pack?.lofi || St.pack?.band);
+  const PSW = St.pack?.swing ?? 0.5;
+  const PBPM = St.pack?.bpmRange || [70, 92];
   const r = rng(seed >>> 0);
   const pick = (arr) => (arr && arr.length ? arr[Math.floor(r() * arr.length)] : null);
   const forbid = new Set(G.calm ? PURPOSES.sono.forbid : []);
@@ -164,10 +170,11 @@ export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, ma
     k.role = 'Ritmo';
     ch.push(k);
   }
+  const fbpm = !LF || speed !== 'auto' ? bpm : G.calm ? Math.max(PBPM[0] - 8, Math.min(PBPM[0] + 4, bpm)) : Math.max(PBPM[0], Math.min(PBPM[1], bpm + 8));
   const nomeStyle = St.name.split(' (')[0].split(' /')[0];
   return {
     name: name || `${G.name.split(' /')[0]} · ${nomeStyle}`,
-    bpm: LF && speed === 'auto' && !G.calm ? Math.max(70, Math.min(92, bpm + 8)) : bpm, bars, key, scale, theme, swing: LF ? 0.5 : G.swing || 0, space: G.space, tune: 440, ch,
-    resumo: `${ch.map((c) => `${c.role}: ${clean(c.name)}`).join(' · ')}. Velocidade ${bpm} BPM.` + (C?.subs ? ' ' + C.subs : ''),
+    bpm: fbpm, bars, key, scale, theme, swing: LF ? PSW : G.swing || 0, space: G.space, tune: 440, ch,
+    resumo: `${ch.map((c) => `${c.role}: ${clean(c.name)}`).join(' · ')}. Velocidade ${fbpm} BPM.` + (C?.subs ? ' ' + C.subs : ''),
   };
 }

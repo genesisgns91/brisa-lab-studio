@@ -3,7 +3,7 @@
 // andamento do projeto, para que tudo o que você arrastar para a linha do tempo combine.
 import { rng } from './dsp.js';
 import { SR, Q, SCALES, INSTRUMENTS, TUNING, makeInstrument, makeBass, drumsFor, postFx } from './music.js';
-import { LOFI_KITS } from './lofi.js';
+import { PACK_KITS as LOFI_KITS } from './packs.js';
 import { preloadSamples } from './samples.js';
 import { makeNotePlayer } from './noteplay.js';
 
@@ -147,6 +147,16 @@ export const LIBRARY = {
     PR('ori-pad', 'Pad zen', 'padEspacial', 'acordes', 0, 0.5),
   ],
   jazz: [
+    PR('jz-p-piano', '🎷 Piano de jazz (acordes)', 'jzPiano', 'acordes', 0, 0.55),
+    PR('jz-p-rhodes', '🎷 Rhodes de jazz', 'jzRhodes', 'acordes', 0, 0.5),
+    PR('jz-p-sax', '🎷 Sax tenor de jazz (frase)', 'jzSax', 'melodia', -1, 0.45),
+    PR('jz-p-trompete', '🎷 Trompete com surdina (noite)', 'jzTrumpet', 'melodia', 0, 0.4),
+    PR('jz-p-baixo', '🎷 Contrabaixo caminhante', 'jzBass', 'walking', -1, 0.6),
+    PR('jz-p-violao', '🎷 Violão de bossa nova', 'bsViolao', 'dedilhado', 0, 0.55),
+    PR('jz-p-flauta', '🎷 Flauta de bossa nova', 'bsFlute', 'melodia', 0, 0.4),
+    PR('jz-p-swing', '🎷 Swing de jazz (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'jazzSwing' }),
+    PR('jz-p-bossa', '🎷 Bossa nova (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'bossaNova' }),
+    PR('jz-p-escova', '🎷 Balada de escovinha (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'jazzBrush' }),
     PR('jz-r-piano', '🎙️ Piano de jazz (real)', 'rPiano', 'acordes', 0, 0.6),
     PR('jz-r-contrabaixo', '🎙️ Contrabaixo caminhante (real)', 'rContrabaixo', 'walking', -1, 0.6),
     PR('jz-r-sax', '🎙️ Sax tenor (real)', 'rSax', 'melodia', -1, 0.45),
@@ -642,4 +652,6 @@ export const DRUM_NAMES = { kick: 'Bumbo', snare: 'Caixa', hat: 'Chimbal', hatf:
   rLKick: 'Bumbo lo-fi (real)', rLKickP: 'Bumbo encorpado (real)', rLSnare: 'Caixa lo-fi (real)', rLSnareM: 'Caixa abafada (real)', rLRim: 'Aro lo-fi (real)', rLRimS: 'Caixa com aro forte (real)',
   rLHat: 'Chimbal lo-fi (real)', rLHatH: 'Chimbal meio aberto (real)', rLHatO: 'Chimbal aberto lo-fi (real)', rLHatP: 'Chimbal de pé (real)', rLRide: 'Prato ride lo-fi (real)', rLTom: 'Tom grave (real)', rLTomH: 'Tom agudo (real)',
   rBKick: 'Bumbo boom bap (real)', rBSnare: 'Caixa boom bap (real)', rBSide: 'Aro boom bap (real)', rBBrush: 'Escovinha na caixa (real)', rBStir: 'Escovinha girando (real)', rBHat: 'Chimbal boom bap (real)', rBHatB: 'Chimbal com escovinha (real)',
+  rJKick: 'Bumbo de jazz (real)', rJSnare: 'Caixa de jazz (real)', rJSide: 'Aro de bossa (real)', rJRide: 'Prato ride de jazz (real)', rJRideB: 'Cúpula do ride (real)', rJHatP: 'Chimbal de pé de jazz (real)', rJHat: 'Chimbal de jazz (real)', rBRideB: 'Ride com escovinha (real)',
+  rPCabasa: 'Cabaça / afoxé (real)', rPGuiro: 'Reco-reco / guiro (real)', rPAgogoH: 'Agogô agudo (real)', rPAgogoL: 'Agogô grave (real)', rPTriM: 'Triângulo abafado (real)', rPGanza: 'Ganzá (real)',
   kickSoft: 'Bumbo macio', kick808: 'Bumbo 808 longo', snapLo: 'Estalo de dedo', clapLo: 'Palmas abafadas', snareLo: 'Caixa abafada', vinyl: 'Clique de vinil' };

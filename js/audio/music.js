@@ -4,7 +4,8 @@
 import { rng, TAU, filt, scale, peak } from './dsp.js';
 import { GEN_INST, BASE_INST_NAMES, makeGenInst, TUNING, midiHz } from './inst-defs.js';
 import { SAMPLE_INST, makeSampler, makeSampleDrums, preloadSamples } from './samples.js';
-import { LOFI_INST, KIT_COLORS, LOFI_KITS, colorChain } from './lofi.js';
+import { KIT_COLORS, colorChain } from './lofi.js';
+import { PACK_INST as LOFI_INST, PACK_KITS as LOFI_KITS, PACKS, packOfInst } from './packs.js';
 export { TUNING };
 
 const Tone = globalThis.Tone;
@@ -15,7 +16,7 @@ export const Q = {
   M: [0, 4, 7], m: [0, 3, 7], 5: [0, 7, 12], sus2: [0, 2, 7], sus4: [0, 5, 7], add9: [0, 4, 7, 14],
   6: [0, 4, 7, 9], maj7: [0, 4, 7, 11], m7: [0, 3, 7, 10], 7: [0, 4, 7, 10], maj9: [0, 4, 7, 11, 14],
   m9: [0, 3, 7, 10, 14], 9: [0, 4, 7, 10, 14], 13: [0, 4, 10, 14, 21], '9sus': [0, 5, 10, 14],
-  '13sus': [0, 5, 10, 14, 21], '7b9': [0, 4, 10, 13], m11: [0, 3, 10, 14, 17], m7b5: [0, 3, 6, 10],
+  '13sus': [0, 5, 10, 14, 21], '7b9': [0, 4, 10, 13], m11: [0, 3, 10, 14, 17], m7b5: [0, 3, 6, 10], 69: [0, 4, 7, 9, 14], m6: [0, 3, 7, 9], '7#11': [0, 4, 10, 18], dim7: [0, 3, 6, 9],
 };
 
 export const SCALES = {
@@ -27,7 +28,7 @@ export const SCALES = {
 };
 
 export const INSTRUMENTS = { ...BASE_INST_NAMES, ...Object.fromEntries(Object.entries(GEN_INST).map(([k, d]) => [k, d.name])),
-  ...Object.fromEntries(Object.entries(SAMPLE_INST).map(([k, d]) => [k, '🎙️ ' + d.name])), ...Object.fromEntries(Object.entries(LOFI_INST).map(([k, d]) => [k, '📼 ' + d.name])) };
+  ...Object.fromEntries(Object.entries(SAMPLE_INST).map(([k, d]) => [k, '🎙️ ' + d.name])), ...Object.fromEntries(Object.entries(LOFI_INST).map(([k, d]) => [k, PACKS[packOfInst(k)].prefix + ' ' + d.name])) };
 /** Instrumentos com amostras reais (para listas separadas na interface). */
 export const REAL_INSTRUMENTS = Object.fromEntries(Object.entries(SAMPLE_INST).map(([k, d]) => [k, d.name]));
 
@@ -48,6 +49,43 @@ export const STYLES = {
       [[9, 'm9'], [2, 'm9'], [7, '9sus'], [0, 'maj9']], [[5, 'maj9'], [7, '9sus'], [4, 'm7'], [9, 'm9']]],
     drums: 'lofiDusty', bass: 'lofi', comp: 'lofi', humanize: 0.012,
     parts: { drums: P(true, 0.7), bass: P(true, 0.65, 'lfBass'), chords: P(true, 0.7, 'lfRhodes'), melody: P(true, 0.45, 'lfPiano'), pad: P(false, 0.35, 'lfPad'), extra: P(false, 0.3, 'lfKalimba') },
+  },
+  // v1.31 — pacote Jazz de café e Bossa nova
+  jazzCafe: {
+    name: 'Jazz de café (piano trio)', uso: 'café / trabalhar', bpm: [92, 118], swing: 0.62, swing8: true, scale: 'dorian', fx: 'limpo', bars: 16, pack: 'jazz',
+    progs: [[[2, 'm9'], [7, '13'], [0, 'maj9'], [9, '7b9']], [[0, 'maj9'], [9, 'm9'], [2, 'm9'], [7, '13']], [[4, 'm7'], [9, '7b9'], [2, 'm9'], [7, '13']], [[5, 'maj9'], [5, 'm6'], [4, 'm7'], [9, '7b9']]],
+    drums: 'jazzSwing', bass: 'walk', comp: 'jazz', humanize: 0.012,
+    parts: { drums: P(true, 0.55), bass: P(true, 0.75, 'jzBass'), chords: P(true, 0.6, 'jzPiano'), melody: P(true, 0.5, 'jzSax'), pad: P(false, 0.3, 'bsStrings'), extra: P(false, 0.3, 'jzVibra') },
+  },
+  jazzNoite: {
+    name: 'Jazz da noite (balada)', uso: 'relaxar / vinho', bpm: [58, 72], swing: 0.6, swing8: true, scale: 'dorian', fx: 'sonho', bars: 16, pack: 'jazz',
+    progs: [[[0, 'maj9'], [9, 'm9'], [2, 'm11'], [7, '13sus']], [[5, 'maj9'], [4, 'm7'], [9, '7b9'], [2, 'm9']], [[0, '69'], [5, '7#11'], [4, 'm7'], [9, '7b9']]],
+    drums: 'jazzBrush', bass: 'ballad', comp: 'ballad', humanize: 0.015,
+    parts: { drums: P(true, 0.45), bass: P(true, 0.65, 'jzBass'), chords: P(true, 0.6, 'jzPianoSoft'), melody: P(true, 0.45, 'jzTrumpet'), pad: P(true, 0.25, 'bsStrings'), extra: P(false, 0.25, 'jzVibra') },
+  },
+  bossaNova: {
+    name: 'Bossa nova', uso: 'café / tarde tranquila', bpm: [66, 78], swing: 0, swing8: false, scale: 'major', fx: 'limpo', bars: 16, pack: 'jazz',
+    progs: [[[0, 'maj9'], [2, '9'], [2, 'm9'], [7, '13']], [[0, '69'], [9, 'm9'], [2, 'm9'], [7, '7b9']], [[5, 'maj9'], [5, 'm6'], [0, 'maj9'], [9, '7b9']], [[2, 'm9'], [7, '13'], [0, 'maj9'], [0, '69']]],
+    drums: 'bossaNova', bass: 'bossa', comp: 'bossa', humanize: 0.008,
+    parts: { drums: P(true, 0.5), bass: P(true, 0.7, 'jzBass'), chords: P(true, 0.65, 'bsViolao'), melody: P(true, 0.45, 'bsFlute'), pad: P(false, 0.25, 'bsStrings'), extra: P(false, 0.25, 'bsVoices') },
+  },
+  bossaLeve: {
+    name: 'Bossa leve (violão e ganzá)', uso: 'manhã / leitura', bpm: [64, 74], swing: 0, swing8: false, scale: 'major', fx: 'sonho', bars: 16, pack: 'jazz',
+    progs: [[[0, 'maj7'], [9, 'm7'], [2, 'm9'], [7, '9sus']], [[5, 'maj9'], [4, 'm7'], [2, 'm9'], [7, '13']]],
+    drums: 'bossaLeve', bass: 'bossa', comp: 'bossa', humanize: 0.008,
+    parts: { drums: P(true, 0.42), bass: P(true, 0.6, 'jzBass'), chords: P(true, 0.7, 'bsViolao'), melody: P(true, 0.4, 'jzVibra'), pad: P(false, 0.25, 'bsVoices'), extra: P(false, 0.25, 'bsFlute') },
+  },
+  sambaCancao: {
+    name: 'Samba-canção / MPB lenta', uso: 'saudade / fim de tarde', bpm: [60, 72], swing: 0.15, swing8: false, scale: 'minor', fx: 'sonho', bars: 16, pack: 'jazz',
+    progs: [[[0, 'm9'], [5, 'm7'], [10, '7'], [3, 'maj7']], [[8, 'maj7'], [2, 'm7b5'], [7, '7b9'], [0, 'm9']], [[0, 'm6'], [9, 'm7b5'], [2, 'm7b5'], [7, '7b9']]],
+    drums: 'sambaCancao', bass: 'bossa', comp: 'bossa', humanize: 0.01,
+    parts: { drums: P(true, 0.5), bass: P(true, 0.65, 'jzBass'), chords: P(true, 0.65, 'bsViolao'), melody: P(true, 0.45, 'jzClarinet'), pad: P(true, 0.25, 'bsStrings'), extra: P(false, 0.25, 'bsFlute') },
+  },
+  latinJazz: {
+    name: 'Latin jazz suave', uso: 'jantar / conversa', bpm: [88, 104], swing: 0.1, swing8: false, scale: 'dorian', fx: 'limpo', bars: 16, pack: 'jazz',
+    progs: [[[2, 'm9'], [7, '13'], [2, 'm9'], [7, '13']], [[9, 'm9'], [2, '9'], [9, 'm9'], [4, '7b9']], [[0, 'maj9'], [10, '9'], [0, 'maj9'], [10, '9']]],
+    drums: 'latinJazz', bass: 'bossa', comp: 'chop', humanize: 0.008,
+    parts: { drums: P(true, 0.55), bass: P(true, 0.7, 'jzBassE'), chords: P(true, 0.6, 'jzRhodes'), melody: P(true, 0.5, 'jzTrombone'), pad: P(false, 0.25, 'jzOrgan'), extra: P(false, 0.3, 'jzVibra') },
   },
   // v1.30 — pacote Lo-fi hip hop
   boombapLofi: {
@@ -346,7 +384,12 @@ export function compose(m) {
     const c = chords[b], next = chords[(b + 1) % m.bars];
     const root = c.root - 12;
     const add = (step, n, durBeats, vel = 0.8) => ev.bass.push({ t: tStep(b, step) + hum(0.006), n, d: durBeats * beat, vel });
-    if (bassStyle === 'lofi' || bassStyle === 'smooth') {
+    if (bassStyle === 'bossa') {
+      // baixo de bossa: tônica e quinta em ritmo pontuado (como o polegar do violão)
+      add(0, root, 1.3, 0.85); add(6, root + 7 - (r() < 0.3 ? 12 : 0), 0.4, 0.7); add(8, root, 1.3, 0.8); add(14, root + 7 - 12, 0.4, 0.65);
+    } else if (bassStyle === 'ballad') {
+      add(0, root, 2.5, 0.75); add(8, r() < 0.5 ? root + 7 : root + c.iv[1], 1.8, 0.6); if (r() < 0.35) add(14, next.root - 12 + (r() < 0.5 ? 1 : -1), 0.4, 0.55);
+    } else if (bassStyle === 'lofi' || bassStyle === 'smooth') {
       add(0, root, 1.6); add(10, r() < 0.5 ? root : root + 7, 1.2, 0.7);
       if (r() < 0.5) add(14, next.root - 12 + (r() < 0.5 ? -1 : 0), 0.4, 0.6);
     } else if (bassStyle === '808') {
@@ -381,7 +424,12 @@ export function compose(m) {
     const v = guitar ? guitarVoicing(c) : voiceChord([...new Set(pcs)], prev, 55, 77);
     prev = v;
     const chord = (step, durBeats, vel = 0.7, strum = 0.012) => v.forEach((n, k) => ev.chords.push({ t: tStep(b, step) + k * strum + hum(0.005), n, d: durBeats * beat, vel: vel * (0.85 + r() * 0.15) }));
-    if (comp === 'chop') { chord(0, 0.55, 0.7, 0.004); chord(3, 0.45, 0.55, 0.004); chord(6, 1.2, 0.62, 0.006); if (r() < 0.6) chord(11, 0.45, 0.5, 0.004); if (r() < 0.4) chord(14, 0.4, 0.45, 0.004); }
+    if (comp === 'bossa') {
+      // batida de violão de bossa nova (acordes sincopados em volta do baixo)
+      const v2 = r() < 0.5 ? [0, 3, 6, 10, 12] : [2, 5, 8, 11, 14];
+      v2.forEach((st2, k) => chord(st2, 0.38, k === 0 ? 0.6 : 0.5, 0.006));
+    } else if (comp === 'ballad') { chord(0, 3.6, 0.55, 0.03); if (r() < 0.5) chord(12, 1, 0.42, 0.02); }
+    else if (comp === 'chop') { chord(0, 0.55, 0.7, 0.004); chord(3, 0.45, 0.55, 0.004); chord(6, 1.2, 0.62, 0.006); if (r() < 0.6) chord(11, 0.45, 0.5, 0.004); if (r() < 0.4) chord(14, 0.4, 0.45, 0.004); }
     else if (comp === 'lofi') { chord(0, 3.5, 0.7, 0.018); if (r() < 0.4) chord(10, 1.5, 0.5, 0.012); }
     else if (comp === 'jazz') { chord(0, 1.2, 0.65); chord(6, 1, 0.55); if (r() < 0.3) chord(12, 0.8, 0.45); }
     else if (comp === 'blues') { [2, 6, 10, 14].forEach((s) => chord(s, 0.5, 0.55, 0.008)); }

@@ -1268,3 +1268,33 @@ Gravações do projeto radio aporee no archive.org, marcadas com **Public Domain
 | `samples/kit/rPClaves_1.mp3` | `virtuosity_drums/Samples/perc/close/claves/Claves1_Hit_v2_rr2_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
 
 </details>
+
+## v1.33 — Ambiente e cinematográfico: tambores épicos, pratos e sinos
+
+<details><summary><code>samples/kit/</code> — 13 arquivo(s) — Karoryfer Samples — Big Rusty Drums (CC0 1.0)</summary>
+
+| Arquivo no app | Arquivo original | Licença |
+|---|---|---|
+| `samples/kit/rCBoom_0.mp3` | `karoryfer.big-rusty-drums/Samples/kick_24_nodamp/kick/oh/k_nodamp_vl5_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCBoom_1.mp3` | `karoryfer.big-rusty-drums/Samples/kick_24_nodamp/kick/oh/k_nodamp_vl5_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCTomG_0.mp3` | `karoryfer.big-rusty-drums/Samples/tom_22/mallet/oh/t22_m_vl6_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCTomG_1.mp3` | `karoryfer.big-rusty-drums/Samples/tom_22/mallet/oh/t22_m_vl6_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCTomM_0.mp3` | `karoryfer.big-rusty-drums/Samples/tom_18/mallet/oh/t18_m_vl6_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCTomM_1.mp3` | `karoryfer.big-rusty-drums/Samples/tom_18/mallet/oh/t18_m_vl6_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCSnare_0.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/center/oh/sn_center_vl7_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCSnare_1.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/center/oh/sn_center_vl7_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCSnareM_0.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/mallet/oh/sn_m_vl5_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCSnareM_1.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/mallet/oh/sn_m_vl5_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCCrash_0.mp3` | `karoryfer.big-rusty-drums/Samples/crash_17/mallet/oh/cr_m_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCSwell_0.mp3` | `karoryfer.big-rusty-drums/Samples/crash_17/mallet/oh/cr_m_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rCMetal_0.mp3` | `karoryfer.big-rusty-drums/Samples/stack_3_layer/ed/oh/st_ed_vl5_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+
+</details>
+
+<details><summary><code>samples/kit/</code> — 1 arquivo(s) — Virtuosity Drums (sfzinstruments, CC0 1.0)</summary>
+
+| Arquivo no app | Arquivo original | Licença |
+|---|---|---|
+| `samples/kit/rPBellTree_0.mp3` | `virtuosity_drums/Samples/perc/close/belltree/BellTree_Stroke_rr10_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+
+</details>

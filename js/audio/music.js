@@ -39,6 +39,7 @@ export const FX_PRESETS = {
   limpo: { name: 'Limpo', lofi: 0, space: 0.25, warmth: 0.15, bright: 0.9 },
   neon: { name: 'Neon (anos 80)', lofi: 0, space: 0.6, warmth: 0.2, bright: 0.8 },
   vapor: { name: 'Vaporwave', lofi: 0.35, space: 0.7, warmth: 0.5, bright: 0.4 },
+  cinema: { name: 'Cinema (sala grande)', lofi: 0, space: 0.85, warmth: 0.25, bright: 0.65 },
 };
 
 // Partes: drums, bass, chords, melody, pad, extra
@@ -88,6 +89,37 @@ export const STYLES = {
     progs: [[[2, 'm9'], [7, '13'], [2, 'm9'], [7, '13']], [[9, 'm9'], [2, '9'], [9, 'm9'], [4, '7b9']], [[0, 'maj9'], [10, '9'], [0, 'maj9'], [10, '9']]],
     drums: 'latinJazz', bass: 'bossa', comp: 'chop', humanize: 0.008,
     parts: { drums: P(true, 0.55), bass: P(true, 0.7, 'jzBassE'), chords: P(true, 0.6, 'jzRhodes'), melody: P(true, 0.5, 'jzTrombone'), pad: P(false, 0.25, 'jzOrgan'), extra: P(false, 0.3, 'jzVibra') },
+  },
+  // v1.33 — pacote Ambiente e cinematográfico
+  cineEpico: {
+    name: 'Épico (tambores e cordas)', uso: 'treino / motivação / trailer', bpm: [70, 86], swing: 0, swing8: false, scale: 'minor', fx: 'cinema', bars: 16, chordBars: 2, pack: 'cine',
+    progs: [[[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], [[0, 'm'], [5, 'm'], [8, 'M'], [7, 'M']], [[0, 'm'], [10, 'M'], [8, 'M'], [10, 'M']]],
+    drums: 'epico', bass: 'root', comp: 'sustain', humanize: 0.004,
+    parts: { drums: P(true, 0.7), bass: P(true, 0.6, 'cnCello'), chords: P(true, 0.6, 'cnStrings'), melody: P(true, 0.5, 'cnHorn'), pad: P(true, 0.8, 'cnChoir'), extra: P(false, 0.3, 'cnBrass') },
+  },
+  cineEmocao: {
+    name: 'Emocionante (piano e cordas)', uso: 'vídeos emotivos / reflexão', bpm: [62, 76], swing: 0, swing8: false, scale: 'major', fx: 'cinema', bars: 16, chordBars: 2, pack: 'cine',
+    progs: [[[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], [[9, 'm'], [5, 'M'], [0, 'M'], [7, 'M']], [[5, 'maj7'], [7, 'M'], [4, 'm'], [9, 'm']]],
+    drums: 'coracao', bass: 'drone', comp: 'arpeggio', humanize: 0.008,
+    parts: { drums: P(false, 0.4), bass: P(true, 0.5, 'cnCello'), chords: P(true, 0.6, 'cnPiano'), melody: P(true, 0.6, 'cnStrings'), pad: P(true, 0.35, 'cnBowPad'), extra: P(false, 0.3, 'cnGlock') },
+  },
+  cineTensao: {
+    name: 'Suspense / tensão', uso: 'mistério / documentário', bpm: [80, 96], swing: 0, swing8: false, scale: 'harmMinor', fx: 'cinema', bars: 16, chordBars: 4, pack: 'cine',
+    progs: [[[0, 'm'], [0, 'm'], [1, 'M'], [0, 'm']], [[0, 'm'], [8, 'M'], [0, 'm'], [7, 'sus4']]],
+    drums: 'tensao', bass: 'pulse', comp: 'sustain', humanize: 0.002,
+    parts: { drums: P(true, 0.55), bass: P(true, 0.9, 'cnPulse'), chords: P(true, 0.3, 'cnDrone'), melody: P(true, 0.7, 'cnBell'), pad: P(true, 0.2, 'cnSub'), extra: P(false, 0.3, 'cnStringsSoft') },
+  },
+  ambEspacial: {
+    name: 'Ambiente espacial (texturas)', uso: 'dormir / meditar / espaço', bpm: [54, 66], swing: 0, swing8: false, scale: 'lydian', fx: 'cinema', bars: 16, chordBars: 4, pack: 'cine',
+    progs: [[[0, 'maj9'], [2, 'add9'], [0, 'maj9'], [7, 'sus2']], [[0, 'sus2'], [5, 'maj7'], [0, 'sus2'], [9, 'm9']]],
+    drums: null, bass: 'drone', comp: 'sustain', humanize: 0.01,
+    parts: { drums: P(false, 0.3), bass: P(true, 0.4, 'cnSub'), chords: P(true, 0.35, 'cnShimmer'), melody: P(true, 0.45, 'cnVibBow'), pad: P(true, 0.25, 'cnDrone'), extra: P(true, 0.7, 'cnBell') },
+  },
+  cineMagia: {
+    name: 'Mágico / fantasia', uso: 'histórias / infantil / sonhos', bpm: [66, 80], swing: 0, swing8: false, scale: 'lydian', fx: 'cinema', bars: 16, chordBars: 2, pack: 'cine',
+    progs: [[[0, 'M'], [2, 'M'], [0, 'M'], [7, 'M']], [[0, 'maj7'], [2, 'M'], [9, 'm'], [7, 'sus4']]],
+    drums: 'magico', bass: 'drone', comp: 'arpeggio', humanize: 0.006,
+    parts: { drums: P(true, 1), bass: P(true, 0.4, 'cnCello'), chords: P(true, 0.55, 'cnHarp'), melody: P(true, 0.8, 'cnGlock'), pad: P(true, 0.6, 'cnChoirPad'), extra: P(false, 0.3, 'cnStringsSoft') },
   },
   // v1.32 — pacote Trap e R&B
   trapSombrio: {

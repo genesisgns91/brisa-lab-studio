@@ -309,6 +309,14 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.33 (pacote de estilo 4: Ambiente e cinematográfico)
+
+- **9 gravações reais novas (CC0)**: bumbo gigante aberto, tambores grandes com baqueta de feltro (grave e médio), caixa de cinema, caixa marcial com feltro, prato com baqueta, prato invertido (a "subida" dos trailers), impacto metálico e árvore de sinos. Origem em LICENCAS.md.
+- **19 instrumentos 🎬**: cordas de cinema, cordas distantes, violoncelos, trompas épicas, metais graves, piano de cinema, piano distante, harpa, glockenspiel mágico, coro, coro etéreo, pad de cordas com arco, vibrafone com arco, drone escuro, brilho celestial, pulso de tensão, sino longo e sub grave. Volumes medidos e equilibrados.
+- **7 ritmos**: Épico, Trailer, Marcha (caixa com rolos), Tensão, Batida de coração, Mágico e Subida (prato invertido).
+- **5 estilos na aba Música**: Épico, Emocionante (piano e cordas), Suspense/tensão, Ambiente espacial e Mágico/fantasia, com o novo efeito "Cinema (sala grande)".
+- **Estúdio e Editor**: o assistente ganhou "Cinema / épico"; a biblioteca do Editor ganhou o tema 🎬 Cinema e ambiente.
+
 ## Versão 1.32 (pacote de estilo 3: Trap/R&B e Synthwave)
 
 - **8 gravações reais novas (CC0)**: bumbo e caixa de sala grande com "gate" (o som de caixa gigante dos anos 80), tom agudo e grave, prato de ataque, pandeirola, cowbell e claves. Origem em LICENCAS.md.

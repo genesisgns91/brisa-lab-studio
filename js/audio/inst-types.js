@@ -10,6 +10,8 @@ export const INST_TYPES = [
   { id: 'trap', name: 'Trap e R&B', icon: '💎', insts: ['tpBell', 'tpPluck', 'tpPiano', 'tpFlute', 'tpPizz', 'tpStrings', 'tpChoir', 'tpPad', 'rbRhodes', 'rbGuitar', 'rbPad', 'rbLead'] },
   { id: 'trapGrave', name: 'Trap e R&B: graves (808)', icon: '💎', bass: true, insts: ['tp808', 'tp808D', 'tpSub', 'rbBass'] },
   { id: 'synth', name: 'Synthwave (anos 80)', icon: '🌆', insts: ['swLead', 'swPad', 'swBrass', 'swArp', 'swEP', 'swBell', 'swChoir', 'swStrings', 'swVapor'] },
+  { id: 'cine', name: 'Cinema e ambiente', icon: '🎬', insts: ['cnStrings', 'cnStringsSoft', 'cnHorn', 'cnBrass', 'cnPiano', 'cnPianoFar', 'cnHarp', 'cnGlock', 'cnChoir', 'cnChoirPad', 'cnBowPad', 'cnVibBow', 'cnShimmer', 'cnBell', 'cnPulse'] },
+  { id: 'cineGrave', name: 'Cinema: graves e drones', icon: '🎬', bass: true, insts: ['cnCello', 'cnSub', 'cnDrone'] },
   { id: 'synthGrave', name: 'Synthwave: baixos', icon: '🌆', bass: true, insts: ['swBass'] },
   { id: 'flautas', name: 'Flautas', icon: '🪈', insts: ['rFlauta', 'flauta', 'flautaDoce', 'bansuri', 'flautaNativa', 'flautaPa', 'shakuhachi', 'quena', 'siku', 'flautaBambu', 'rBansuri', 'rFlautaBambu', 'rDizi', 'rXiao', 'rFlautaPa', 'rFlautaDoce'] },
   { id: 'ocarina', name: 'Ocarina', icon: '🥚', insts: ['rOcarina', 'ocarina'] },
@@ -31,7 +33,7 @@ export const INST_TYPES = [
 ];
 
 // instrumentos que tocam bem acordes (polifônicos)
-const POLY = new Set(['tpPiano', 'tpStrings', 'tpChoir', 'tpPad', 'tpPluck', 'tpPizz', 'rbRhodes', 'rbGuitar', 'rbPad', 'swPad', 'swBrass', 'swEP', 'swChoir', 'swStrings', 'swVapor', 'swArp', 'jzPiano', 'jzPianoSoft', 'jzRhodes', 'jzOrgan', 'jzGuitar', 'bsViolao', 'jzVibra', 'bsStrings', 'bsVoices', 'lfRhodes', 'lfPiano', 'lfPianoFelt', 'lfRhodesSynth', 'lfGuitar', 'lfNylon', 'lfVibra', 'lfKalimba', 'lfHarp', 'lfStrings', 'lfChoir', 'lfPad', 'lfSynthPad', 'rRhodes', 'rViolaoNylon', 'rUkulele', 'rHarmonio', 'rSanfona', 'rOrgaoTubos', 'rHarpaCelta', 'rLira', 'rKora', 'rDanTranh', 'rKhim', 'rTaisho', 'rHang', 'rCoroVoz', 'rPadNewAge', 'rPadArco', 'rPadCoral', 'rPiano', 'piano', 'epiano', 'rCravo', 'cravo', 'orgao', 'orgaoIgreja', 'rHarpa', 'harpa', 'koto', 'rViolao', 'violao', 'rGuitarraJazz', 'guitarra',
+const POLY = new Set(['cnStrings', 'cnStringsSoft', 'cnHorn', 'cnPiano', 'cnPianoFar', 'cnHarp', 'cnChoir', 'cnChoirPad', 'cnBowPad', 'cnVibBow', 'cnShimmer', 'cnDrone', 'tpPiano', 'tpStrings', 'tpChoir', 'tpPad', 'tpPluck', 'tpPizz', 'rbRhodes', 'rbGuitar', 'rbPad', 'swPad', 'swBrass', 'swEP', 'swChoir', 'swStrings', 'swVapor', 'swArp', 'jzPiano', 'jzPianoSoft', 'jzRhodes', 'jzOrgan', 'jzGuitar', 'bsViolao', 'jzVibra', 'bsStrings', 'bsVoices', 'lfRhodes', 'lfPiano', 'lfPianoFelt', 'lfRhodesSynth', 'lfGuitar', 'lfNylon', 'lfVibra', 'lfKalimba', 'lfHarp', 'lfStrings', 'lfChoir', 'lfPad', 'lfSynthPad', 'rRhodes', 'rViolaoNylon', 'rUkulele', 'rHarmonio', 'rSanfona', 'rOrgaoTubos', 'rHarpaCelta', 'rLira', 'rKora', 'rDanTranh', 'rKhim', 'rTaisho', 'rHang', 'rCoroVoz', 'rPadNewAge', 'rPadArco', 'rPadCoral', 'rPiano', 'piano', 'epiano', 'rCravo', 'cravo', 'orgao', 'orgaoIgreja', 'rHarpa', 'harpa', 'koto', 'rViolao', 'violao', 'rGuitarraJazz', 'guitarra',
   'guitarraBlues', 'acordeon', 'acordeonSuave', 'bandoneon', 'harmonium', 'rCordas', 'cordas', 'rPizz', 'pizzicato', 'rKalimba', 'kalimba', 'rVibra', 'vibrafone', 'rMarimba', 'marimba',
   'celesta', 'caixinhaMusica', 'santoor', 'rSitar', 'sitar', 'rSalterio', 'handpan', 'hang', 'steelTongue', 'coro', 'pad', 'padEspacial', 'rSinosMao']);
 

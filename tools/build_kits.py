@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pacotes de bateria/percussão por estilo a partir de bibliotecas CC0 (sfzinstruments).
 Uso: python3 -I build_kits.py <pacote> <pasta_com_os_repos> <saida_samples>
-Pacotes: jazz (v1.31: jazz de café e bossa nova), retro (v1.32: trap/R&B e synthwave)."""
+Pacotes: jazz (v1.31: jazz de café e bossa nova), retro (v1.32: trap/R&B e synthwave), cine (v1.33: ambiente e cinematográfico)."""
 import glob, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sampler_lib import decode, trim, enc
@@ -56,6 +56,18 @@ PACKS = {
     'rPCowbell':(V, pc + 'cowbell/Cowbell1_Normal_*', 0.6, 1, 0.5),
     'rPClaves': (V, pc + 'claves/Claves1_Hit_*', 0.6, 2, 0.3),
   },
+  'cine': {
+    # cinema / épico: tambores grandes com baqueta de feltro, bumbo aberto, prato com baqueta e prato invertido (subida)
+    'rCBoom':   (K, kd + 'kick_24_nodamp/kick/oh/*', 0.9, 2, 2.4),
+    'rCTomG':   (K, kd + 'tom_22/mallet/oh/*', 0.85, 2, 2.0),
+    'rCTomM':   (K, kd + 'tom_18/mallet/oh/*', 0.8, 2, 1.6),
+    'rCSnare':  (K, kd + 'snare_14/center/oh/*', 0.7, 2, 0.8),
+    'rCSnareM': (K, kd + 'snare_14/mallet/oh/*', 0.6, 2, 0.7),
+    'rCCrash':  (K, kd + 'crash_17/mallet/oh/*', 0.8, 1, 4.0),
+    'rCSwell':  (K, kd + 'crash_17/mallet/oh/*', 0.8, 1, 2.6, 'rev'),
+    'rCMetal':  (K, kd + 'stack_3_layer/ed/oh/*', 0.7, 1, 0.7),
+    'rPBellTree': (V, pc + 'belltree/*', 0.6, 1, 2.5),
+  },
 }
 man = {'kit': {}, 'files': []}
 os.makedirs(os.path.join(OUT, 'kit'), exist_ok=True)
@@ -72,7 +84,11 @@ for kid, (S, pat, frac, n, dur, *mode) in PACKS[PACK].items():
     if not files: print('SEM ARQUIVOS', kid, pat); continue
     man['kit'][kid] = len(files)
     for i, p in enumerate(files):
-        x = decode(p); y = gate(x, dur) if mode and mode[0] == 'gate' else trim(x, dur, 'hold'); pk = float(np.max(np.abs(y))) or 1
+        x = decode(p); y = gate(x, dur) if mode and mode[0] == 'gate' else trim(x, dur, 'hold')
+        if mode and mode[0] == 'rev':
+            # prato invertido: começa baixinho e cresce até o fim (subida de cinema)
+            y = y[::-1].copy(); f = int(0.05 * 44100); y[:f] *= np.linspace(0, 1, f)
+        pk = float(np.max(np.abs(y))) or 1
         enc(y, os.path.join(OUT, 'kit', f'{kid}_{i}.mp3'), 64, 0.89 / pk)
         man['files'].append({'file': f'samples/kit/{kid}_{i}.mp3', 'src': S[0], 'url': S[1], 'orig': os.path.relpath(p, SRC)})
     print(kid, len(files), [os.path.basename(f) for f in files], flush=True)

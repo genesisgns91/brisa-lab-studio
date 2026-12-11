@@ -32,6 +32,8 @@ export const STYLES = {
     soft: ['jzVibra', 'tpBell'], basses: ['rbBass', 'tpSub'], kits: ['rnbSlow', 'neoSoul', 'rnb2000'], calmKits: ['rnbSlow'], subs: 'Pacote R&B: Rhodes com chorus, baixo macio e batida de estalo.' } },
   synthwave: { name: 'Synthwave (anos 80)', icon: '🌆', pack: { band: true, swing: 0, bpmRange: [92, 118], theme: 'synthwave', leads: ['swLead', 'swEP', 'swBell', 'swBrass'], pads: ['swPad', 'swStrings', 'swChoir', 'swEP'],
     soft: ['swBell', 'swArp'], basses: ['swBass'], kits: ['sw80', 'swDrive', 'sw808', 'synthPop'], calmKits: ['swLento', 'vapor'], subs: 'Pacote synthwave: sintetizadores anos 80, baixo pulsante e caixa gigante.' } },
+  cinema: { name: 'Cinema / épico', icon: '🎬', pack: { band: true, swing: 0, bpmRange: [64, 86], theme: 'cinema', leads: ['cnHorn', 'cnStrings', 'cnPiano', 'cnChoir', 'cnCello'], pads: ['cnStringsSoft', 'cnChoirPad', 'cnBowPad', 'cnChoir'],
+    soft: ['cnHarp', 'cnGlock', 'cnBell'], basses: ['cnCello', 'cnSub'], kits: ['epico', 'trailer', 'marcha', 'tensao'], calmKits: ['coracao', 'magico'], subs: 'Pacote cinema: cordas, trompas e coro reais com tambores épicos.' } },
   oriental: { name: 'Oriental (japonês)', icon: '🎋', c: 'japones' },
   chines: { name: 'Chinês', icon: '🏮', c: 'chines' },
   hindu: { name: 'Hindu / indiano', icon: '🪔', c: 'indiano' },

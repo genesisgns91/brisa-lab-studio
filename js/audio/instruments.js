@@ -31,6 +31,7 @@ export const THEMES = {
   arabe: { name: 'Árabe / deserto', icon: '🏜️', scale: 'hijaz', bpm: 66, prog: [[0, 'M'], [1, 'M'], [0, 'M'], [10, 'm']], space: 0.6, bright: 0.55, lofi: 0 },
   acustico: { name: 'Acústico', icon: '🪕', scale: 'major', bpm: 78, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], space: 0.35, bright: 0.65, lofi: 0 },
   trap: { name: 'Trap e R&B', icon: '💎', scale: 'harmMinor', bpm: 140, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [7, 'M']], space: 0.3, bright: 0.6, lofi: 0 },
+  cinema: { name: 'Cinema e ambiente', icon: '🎬', scale: 'minor', bpm: 76, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], space: 0.8, bright: 0.6, lofi: 0 },
   synthwave: { name: 'Synthwave (anos 80)', icon: '🌆', scale: 'minor', bpm: 104, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], space: 0.5, bright: 0.7, lofi: 0 },
 };
 
@@ -280,6 +281,19 @@ export const LIBRARY = {
     PR('tp-k-dark', '💎 Trap sombrio (rolos de chimbal)', 'kit', 'ritmo', 0, 0.55, { kit: 'trapDark' }),
     PR('tp-k-chill', '💎 Trap tranquilo', 'kit', 'ritmo', 0, 0.5, { kit: 'trapChill' }),
     PR('rb-k-slow', '💎 R&B lento', 'kit', 'ritmo', 0, 0.5, { kit: 'rnbSlow' }),
+  ],
+  cinema: [
+    PR('cn-cordas', '🎬 Cordas de cinema', 'cnStrings', 'acordes', 0, 0.4),
+    PR('cn-cello', '🎬 Violoncelos (notas longas)', 'cnCello', 'lenta', -1, 0.4),
+    PR('cn-trompa', '🎬 Trompas épicas', 'cnHorn', 'melodia', 0, 0.4),
+    PR('cn-piano', '🎬 Piano de cinema (arpejo)', 'cnPiano', 'arpejo', 0, 0.5),
+    PR('cn-coro', '🎬 Coro de cinema', 'cnChoir', 'acordes', 0, 0.35),
+    PR('cn-harpa', '🎬 Harpa em cascata', 'cnHarp', 'cascata', 0, 0.45),
+    PR('cn-drone', '🎬 Drone escuro', 'cnDrone', 'drone', -1, 0.3),
+    PR('cn-brilho', '🎬 Brilho celestial', 'cnShimmer', 'acordes', 0, 0.3),
+    PR('cn-k-epico', '🎬 Tambores épicos (real)', 'kit', 'ritmo', 0, 0.55, { kit: 'epico' }),
+    PR('cn-k-trailer', '🎬 Trailer (real)', 'kit', 'ritmo', 0, 0.55, { kit: 'trailer' }),
+    PR('cn-k-marcha', '🎬 Marcha (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'marcha' }),
   ],
   synthwave: [
     PR('sw-lead', '🌆 Lead de synthwave', 'swLead', 'melodia', 0, 0.5),
@@ -683,6 +697,7 @@ export const DRUM_NAMES = { kick: 'Bumbo', snare: 'Caixa', hat: 'Chimbal', hatf:
   rBKick: 'Bumbo boom bap (real)', rBSnare: 'Caixa boom bap (real)', rBSide: 'Aro boom bap (real)', rBBrush: 'Escovinha na caixa (real)', rBStir: 'Escovinha girando (real)', rBHat: 'Chimbal boom bap (real)', rBHatB: 'Chimbal com escovinha (real)',
   rJKick: 'Bumbo de jazz (real)', rJSnare: 'Caixa de jazz (real)', rJSide: 'Aro de bossa (real)', rJRide: 'Prato ride de jazz (real)', rJRideB: 'Cúpula do ride (real)', rJHatP: 'Chimbal de pé de jazz (real)', rJHat: 'Chimbal de jazz (real)', rBRideB: 'Ride com escovinha (real)',
   rPCabasa: 'Cabaça / afoxé (real)', rPGuiro: 'Reco-reco / guiro (real)', rPAgogoH: 'Agogô agudo (real)', rPAgogoL: 'Agogô grave (real)', rPTriM: 'Triângulo abafado (real)', rSWKick: 'Bumbo anos 80 (real, sala)', rSWSnare: 'Caixa gigante anos 80 (real)', rSWTomH: 'Tom agudo de sala (real)', rSWTomL: 'Tom grave de sala (real)', rSWCrash: 'Prato de ataque (real)', rPTamb: 'Pandeirola (real)', rPCowbell: 'Cowbell (real)', rPClaves: 'Claves (real)',
+  rCBoom: 'Bumbo gigante de cinema (real)', rCTomG: 'Tambor épico grave (real)', rCTomM: 'Tambor épico médio (real)', rCSnare: 'Caixa de cinema (real)', rCSnareM: 'Caixa marcial com feltro (real)', rCCrash: 'Prato com baqueta (real)', rCSwell: 'Prato invertido / subida (real)', rCMetal: 'Impacto metálico (real)', rPBellTree: 'Árvore de sinos (real)',
   kTrap: 'Bumbo de trap', hatT: 'Chimbal de trap', hatTO: 'Chimbal aberto de trap', clapT: 'Palmas de trap', snareT: 'Caixa de trap', cow: 'Cowbell 808', kick80: 'Bumbo eletrônico anos 80', snare80: 'Caixa eletrônica anos 80', tom80H: 'Tom eletrônico agudo', tom80L: 'Tom eletrônico grave',
   rPGanza: 'Ganzá (real)',
   kickSoft: 'Bumbo macio', kick808: 'Bumbo 808 longo', snapLo: 'Estalo de dedo', clapLo: 'Palmas abafadas', snareLo: 'Caixa abafada', vinyl: 'Clique de vinil' };

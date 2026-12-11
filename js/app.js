@@ -1455,7 +1455,7 @@ const CAP_STYLES = {
   destaque: { t: 'Destaque grande (Reels/Shorts)', o: { font: 'sans', bold: true, upper: true, y: 0.7, size: 0.5, color: '#ffffff', stroke: 0.5, strokeColor: '#000000', shadow: 0.4, anIn: 'pop', anOut: 'nenhuma', anDur: 0.18 } },
   suave: { t: 'Suave (meditação)', o: { font: 'serif', italic: true, y: 0.82, size: 0.32, color: '#fff7e8', shadow: 0.7, anIn: 'fade', anOut: 'fade', anDur: 0.5 } },
 };
-const CAPTIONS_ON = false; // liga quando vendor/transformers estiver publicado
+const CAPTIONS_ON = true;
 function captionsBox(sc) {
   if (!CAPTIONS_ON && !globalThis.__capTest) return null;
   const cap = (vid.cap ||= { src: 'arquivo', lang: 'portuguese', model: 'rapido', style: 'baixo', file: null, busy: false, msg: '' });

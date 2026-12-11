@@ -309,6 +309,16 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.32 (pacote de estilo 3: Trap/R&B e Synthwave)
+
+- **8 gravações reais novas (CC0)**: bumbo e caixa de sala grande com "gate" (o som de caixa gigante dos anos 80), tom agudo e grave, prato de ataque, pandeirola, cowbell e claves. Origem em LICENCAS.md.
+- **10 peças sintetizadas novas**: bumbo, chimbal, chimbal aberto, palmas e caixa de trap, cowbell 808, bumbo, caixa e tons eletrônicos dos anos 80.
+- **Rolos de chimbal**: nos ritmos, os números 2, 3 e 4 tocam 2, 3 ou 4 batidas rápidas dentro da mesma casa. No Estúdio, escolha "Toque novo entra → Rolo de 3 (trap)" e toque na casa.
+- **26 instrumentos**: 💎 sinos de trap, pluck, piano sombrio, flauta, pizzicato, cordas, coro, pad escuro, 808 limpo, 808 distorcido, sub grave, Rhodes, guitarra, pad, lead e baixo de R&B; 🌆 lead de serra, pad anos 80, metais, arpejo, piano elétrico FM, sino de cristal, baixo de sintetizador, coro, cordas com chorus e piano vaporwave. Volumes medidos e equilibrados com o resto do app.
+- **13 ritmos**: Trap sombrio, Trap tranquilo, Trap saltitante, Drill, R&B lento, Neo soul, R&B anos 2000, Synthwave, Dirigindo à noite, Bateria eletrônica anos 80, Synth-pop, Synthwave lento e Vaporwave. Duas cores novas de bateria: "Pesado (trap)" e "Neon anos 80".
+- **8 estilos na aba Música**: Trap sombrio, Trap tranquilo, R&B lento, Neo soul, Synthwave, Noite neon, Synth-pop e Vaporwave, com baixo 808 de trap, baixo pulsante e arpejo de synthwave.
+- **Estúdio e Editor**: o assistente ganhou "Trap", "R&B" e "Synthwave"; a biblioteca do Editor ganhou os temas 💎 Trap e R&B e 🌆 Synthwave.
+
 ## Versão 1.31 (pacote de estilo 2: Jazz de café e Bossa nova)
 
 - **14 peças reais novas (CC0)**: bumbo, caixa, aro (cross-stick), ride, chimbal de pé e chimbal de jazz gravados com microfone de sala; percussão brasileira e latina (ganzá, cabaça, guiro, agogô agudo e grave, triângulo abafado). Origem em LICENCAS.md.

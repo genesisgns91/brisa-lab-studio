@@ -1382,3 +1382,5 @@ body.on-video main { max-width: none; }
 .st-kitopts select { width: 100%; min-width: 0; font-size: 0.85rem; padding: 6px 8px; }
 .st-cell.on.ghost { opacity: 0.55; transform: scale(0.86); }
 .st-cell.on.acc { box-shadow: 0 0 0 2px #ffd28a inset, 0 0 12px rgba(255, 210, 138, 0.45) !important; }
+.st-cell.on.roll { background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.55) 0 2px, transparent 2px 6px) !important; }
+.st-cell.on.r2 { background-size: 50% 100%; } .st-cell.on.r4 { background-size: 25% 100%; }

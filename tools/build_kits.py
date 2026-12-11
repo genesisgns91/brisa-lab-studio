@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pacotes de bateria/percussão por estilo a partir de bibliotecas CC0 (sfzinstruments).
 Uso: python3 -I build_kits.py <pacote> <pasta_com_os_repos> <saida_samples>
-Pacotes: jazz (v1.31: jazz de café e bossa nova)."""
+Pacotes: jazz (v1.31: jazz de café e bossa nova), retro (v1.32: trap/R&B e synthwave)."""
 import glob, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sampler_lib import decode, trim, enc
@@ -44,15 +44,35 @@ PACKS = {
     'rPTriM':   (V, pc + 'triangle/Triangle1_HitM_*', 0.6, 2, 0.3),
     'rPGanza':  (V, pc + 'shaker/LShaker_Shake1D_*', 0.5, 2, 0.35),
   },
+  'retro': {
+    # anos 80 / synthwave: bateria de sala grande (caixa com "gate"), tons enormes, prato de ataque
+    'rSWKick':  (V, vd + 'room/kick/room_kick_snoff_*', 0.75, 2, 0.5, 'gate'),
+    'rSWSnare': (V, vd + 'room/snare/room_snare_center_*', 0.8, 2, 0.34, 'gate'),
+    'rSWTomH':  (V, vd + 'room/htom/room_htom_center_*', 0.75, 1, 0.8),
+    'rSWTomL':  (V, vd + 'room/ltom/room_ltom_center_*', 0.75, 1, 1.0),
+    'rSWCrash': (V, vd + 'room/crash/room_crash_crash_*', 0.6, 1, 3.0),
+    # percussão de R&B / pop
+    'rPTamb':   (V, pc + 'tambourine/Tamb1_Shake_*', 0.5, 2, 0.45),
+    'rPCowbell':(V, pc + 'cowbell/Cowbell1_Normal_*', 0.6, 1, 0.5),
+    'rPClaves': (V, pc + 'claves/Claves1_Hit_*', 0.6, 2, 0.3),
+  },
 }
 man = {'kit': {}, 'files': []}
 os.makedirs(os.path.join(OUT, 'kit'), exist_ok=True)
-for kid, (S, pat, frac, n, dur) in PACKS[PACK].items():
+def gate(x, dur):
+    pk = np.max(np.abs(x)) or 1
+    idx = np.nonzero(np.abs(x) > pk * 0.01)[0]
+    st = max(0, (idx[0] if len(idx) else 0) - int(0.003 * 44100))
+    y = x[st: st + int(dur * 44100)].copy(); f = int(0.03 * 44100)
+    y[-f:] *= np.linspace(1, 0, f) ** 1.5
+    return y
+
+for kid, (S, pat, frac, n, dur, *mode) in PACKS[PACK].items():
     files = pick(pat, frac, n)
     if not files: print('SEM ARQUIVOS', kid, pat); continue
     man['kit'][kid] = len(files)
     for i, p in enumerate(files):
-        x = decode(p); y = trim(x, dur, 'hold'); pk = float(np.max(np.abs(y))) or 1
+        x = decode(p); y = gate(x, dur) if mode and mode[0] == 'gate' else trim(x, dur, 'hold'); pk = float(np.max(np.abs(y))) or 1
         enc(y, os.path.join(OUT, 'kit', f'{kid}_{i}.mp3'), 64, 0.89 / pk)
         man['files'].append({'file': f'samples/kit/{kid}_{i}.mp3', 'src': S[0], 'url': S[1], 'orig': os.path.relpath(p, SRC)})
     print(kid, len(files), [os.path.basename(f) for f in files], flush=True)

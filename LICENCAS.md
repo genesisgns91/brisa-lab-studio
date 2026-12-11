@@ -1247,3 +1247,24 @@ Gravações do projeto radio aporee no archive.org, marcadas com **Public Domain
 | `samples/kit/rBRideB_1.mp3` | `karoryfer.big-rusty-drums/Samples/ride_22/brush/cl/rd_b_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
 
 </details>
+
+## v1.32 — Trap/R&B e Synthwave: bateria de sala anos 80 e percussão
+
+<details><summary><code>samples/kit/</code> — 12 arquivo(s) — Virtuosity Drums (sfzinstruments, CC0 1.0)</summary>
+
+| Arquivo no app | Arquivo original | Licença |
+|---|---|---|
+| `samples/kit/rSWKick_0.mp3` | `virtuosity_drums/Samples/room/kick/room_kick_snoff_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rSWKick_1.mp3` | `virtuosity_drums/Samples/room/kick/room_kick_snoff_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rSWSnare_0.mp3` | `virtuosity_drums/Samples/room/snare/room_snare_center_vl28.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rSWSnare_1.mp3` | `virtuosity_drums/Samples/room/snare/room_snare_center_vl29.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rSWTomH_0.mp3` | `virtuosity_drums/Samples/room/htom/room_htom_center_vl12.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rSWTomL_0.mp3` | `virtuosity_drums/Samples/room/ltom/room_ltom_center_vl12.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rSWCrash_0.mp3` | `virtuosity_drums/Samples/room/crash/room_crash_crash_vl2_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPTamb_0.mp3` | `virtuosity_drums/Samples/perc/close/tambourine/Tamb1_Shake_rr10_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPTamb_1.mp3` | `virtuosity_drums/Samples/perc/close/tambourine/Tamb1_Shake_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPCowbell_0.mp3` | `virtuosity_drums/Samples/perc/close/cowbell/Cowbell1_Normal_v2_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPClaves_0.mp3` | `virtuosity_drums/Samples/perc/close/claves/Claves1_Hit_v2_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rPClaves_1.mp3` | `virtuosity_drums/Samples/perc/close/claves/Claves1_Hit_v2_rr2_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+
+</details>

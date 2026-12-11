@@ -30,6 +30,8 @@ export const THEMES = {
   brasileiro: { name: 'Brasileiro (bossa)', icon: '🇧🇷', scale: 'major', bpm: 72, swing: 0.15, prog: [[0, 'maj7'], [2, 'm7'], [7, '9'], [0, 'maj7']], space: 0.4, bright: 0.6, lofi: 0 },
   arabe: { name: 'Árabe / deserto', icon: '🏜️', scale: 'hijaz', bpm: 66, prog: [[0, 'M'], [1, 'M'], [0, 'M'], [10, 'm']], space: 0.6, bright: 0.55, lofi: 0 },
   acustico: { name: 'Acústico', icon: '🪕', scale: 'major', bpm: 78, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], space: 0.35, bright: 0.65, lofi: 0 },
+  trap: { name: 'Trap e R&B', icon: '💎', scale: 'harmMinor', bpm: 140, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [7, 'M']], space: 0.3, bright: 0.6, lofi: 0 },
+  synthwave: { name: 'Synthwave (anos 80)', icon: '🌆', scale: 'minor', bpm: 104, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], space: 0.5, bright: 0.7, lofi: 0 },
 };
 
 export const PATTERNS = {
@@ -71,7 +73,9 @@ export const KITS = {
   ...LOFI_KITS,
 };
 /** Força de cada batida no texto do ritmo: X forte, x normal, o fantasma (baixinho). */
-export const hitVel = (c) => (c === 'X' ? 1 : c === 'x' ? 0.8 : c === 'o' ? 0.38 : 0);
+export const hitVel = (c) => (c === 'X' ? 1 : c === 'x' ? 0.8 : c === 'o' ? 0.38 : c === '2' || c === '3' ? 0.7 : c === '4' ? 0.65 : 0);
+/** Rolo: '2', '3' ou '4' toques rápidos dentro da mesma casa (chimbal de trap). */
+export const hitRoll = (c) => (c === '2' || c === '3' || c === '4' ? +c : 0);
 
 // Presets da biblioteca: [id, nome, instrumento, padrão, oitava, densidade, opções]
 const PR = (id, name, inst, pat, oct = 0, dens = 0.5, o = {}) => ({ id, name, inst, pat, oct, dens, ...o });
@@ -264,6 +268,31 @@ export const LIBRARY = {
     PR('ac-bongo', 'Bongô', 'kit', 'ritmo', 0, 0.5, { kit: 'bongo' }),
     PR('ac-shaker', 'Chocalho suave', 'kit', 'ritmo', 0, 0.5, { kit: 'shaker' }),
   ],
+  trap: [
+    PR('tp-bell', '💎 Sinos de trap (melodia)', 'tpBell', 'melodia', 1, 0.5),
+    PR('tp-pluck', '💎 Pluck de trap (riff)', 'tpPluck', 'riff', 0, 0.5),
+    PR('tp-piano', '💎 Piano sombrio (acordes)', 'tpPiano', 'acordes', 0, 0.45),
+    PR('tp-flute', '💎 Flauta de trap', 'tpFlute', 'melodia', 0, 0.45),
+    PR('tp-pad', '💎 Pad escuro', 'tpPad', 'acordes', 0, 0.4),
+    PR('tp-808', '💎 808 distorcido', 'tp808D', 'baixo', -1, 0.5),
+    PR('rb-rhodes', '💎 Rhodes de R&B', 'rbRhodes', 'acordes', 0, 0.5),
+    PR('rb-guitar', '💎 Guitarra de R&B', 'rbGuitar', 'dedilhado', 0, 0.5),
+    PR('tp-k-dark', '💎 Trap sombrio (rolos de chimbal)', 'kit', 'ritmo', 0, 0.55, { kit: 'trapDark' }),
+    PR('tp-k-chill', '💎 Trap tranquilo', 'kit', 'ritmo', 0, 0.5, { kit: 'trapChill' }),
+    PR('rb-k-slow', '💎 R&B lento', 'kit', 'ritmo', 0, 0.5, { kit: 'rnbSlow' }),
+  ],
+  synthwave: [
+    PR('sw-lead', '🌆 Lead de synthwave', 'swLead', 'melodia', 0, 0.5),
+    PR('sw-pad', '🌆 Pad anos 80', 'swPad', 'acordes', 0, 0.4),
+    PR('sw-arp', '🌆 Arpejo pulsante', 'swArp', 'arpejo', 0, 0.6),
+    PR('sw-ep', '🌆 Piano elétrico FM', 'swEP', 'acordes', 0, 0.5),
+    PR('sw-brass', '🌆 Metais de sintetizador', 'swBrass', 'acordes', 0, 0.45),
+    PR('sw-bass', '🌆 Baixo de sintetizador', 'swBass', 'baixo', -1, 0.6),
+    PR('sw-bell', '🌆 Sino de cristal', 'swBell', 'gotas', 1, 0.3),
+    PR('sw-k-80', '🌆 Synthwave (caixa gigante, real)', 'kit', 'ritmo', 0, 0.55, { kit: 'sw80' }),
+    PR('sw-k-drive', '🌆 Dirigindo à noite', 'kit', 'ritmo', 0, 0.55, { kit: 'swDrive' }),
+    PR('sw-k-vapor', '🌆 Vaporwave', 'kit', 'ritmo', 0, 0.45, { kit: 'vapor' }),
+  ],
 };
 
 LIBRARY.tibetano = [
@@ -425,7 +454,7 @@ export function composeInst(c) {
     for (const nt of c.notes) {
       if (nt.s >= c.bars * 16) continue;
       const b = Math.floor(nt.s / 16), st = nt.s % 16;
-      if (nt.drum) { const hr = c.human ? (r() - 0.5) : 0; ev.push({ t: tStep(b, st) + hr * 0.014 * c.human, drum: nt.drum, vel: Math.max(0.05, (nt.v ?? 0.8) * (1 + hr * 0.3 * c.human)) }); }
+      if (nt.drum) { const hr = c.human ? (r() - 0.5) : 0; ev.push({ t: tStep(b, st) + hr * 0.014 * c.human, drum: nt.drum, roll: nt.r || 0, vel: Math.max(0.05, (nt.v ?? 0.8) * (1 + hr * 0.3 * c.human)) }); }
       else ev.push({ t: tStep(b, st), n: nt.n, d: Math.max(1, nt.d || 1) * s16, vel: nt.v ?? 0.7, nt });
     }
     for (const e of ev) e.t = ((e.t % L) + L) % L;
@@ -547,7 +576,7 @@ export function composeInst(c) {
             if (!hit && dens > 0.6 && r() < (dens - 0.6) * 0.3) hit = true;
             if (hit && dens < 0.4 && s % 4 !== 0 && r() < (0.4 - dens)) hit = false;
             if (!hit) continue;
-            ev.push({ t: tStep(b, s) + hum(0.005), drum, vel: (hv ? hv * 1.1 : 0.6) * (s % 4 === 0 ? 1 : 0.9) * (0.8 + r() * 0.2) });
+            ev.push({ t: tStep(b, s) + hum(0.005), drum, roll: hv ? hitRoll(str[s]) : 0, vel: (hv ? hv * 1.1 : 0.6) * (s % 4 === 0 ? 1 : 0.9) * (0.8 + r() * 0.2) });
           }
         }
       }
@@ -579,8 +608,8 @@ export async function renderInst(c) {
     TUNING.a4 = c.tune || 440;
     const all = ev.map((e) => ({ ...e, t: e.t + 0.001 })).sort((a, b) => a.t - b.t);
     if (c.inst === 'kit') {
-      const d = drumsFor(dry, { color: c.color !== undefined ? c.color : KITS[c.kit]?.color, pitch: c.pitch || 0, L });
-      for (const e of all) d(e.drum, e.t, e.vel);
+      const d = drumsFor(dry, { color: c.color !== undefined ? c.color : KITS[c.kit]?.color, pitch: c.pitch || 0, L, step: 15 / c.bpm });
+      for (const e of all) d(e.drum, e.t, e.vel, e.roll);
     } else if (['baixo808'].includes(c.inst) && c.pat === 'baixo') {
       const b = makeBass('808', dry); let last = -1;
       for (const e of all) { if (e.t <= last) continue; last = e.t; b(e.n, e.t, e.d, e.vel); }
@@ -640,7 +669,7 @@ export function localOptions(text, project, count = 4) {
 export function notesFromAuto(c) {
   const { ev } = composeInst({ ...c, notes: undefined, swing: 0 });
   const s16 = 60 / c.bpm / 4;
-  return ev.map((e) => (e.drum ? { s: Math.round(e.t / s16) % (c.bars * 16), drum: e.drum, v: +e.vel.toFixed(2) }
+  return ev.map((e) => (e.drum ? { s: Math.round(e.t / s16) % (c.bars * 16), drum: e.drum, v: +e.vel.toFixed(2), ...(e.roll > 1 ? { r: e.roll } : {}) }
     : { s: Math.round(e.t / s16) % (c.bars * 16), n: e.n, d: Math.max(1, Math.round(e.d / s16)), v: +e.vel.toFixed(2) }));
 }
 export const DRUM_NAMES = { kick: 'Bumbo', snare: 'Caixa', hat: 'Chimbal', hatf: 'Chimbal pé', ride: 'Prato ride', brush: 'Escovinha', clap: 'Palmas', rim: 'Aro', snap: 'Estalo', shaker: 'Chocalho', maraca: 'Maracá', tom: 'Tom', frame: 'Tambor xamânico', taiko: 'Taiko', timp: 'Tímpano', bongo: 'Bongô', na: 'Tabla (na)', ge: 'Tabla (ge)',
@@ -653,5 +682,7 @@ export const DRUM_NAMES = { kick: 'Bumbo', snare: 'Caixa', hat: 'Chimbal', hatf:
   rLHat: 'Chimbal lo-fi (real)', rLHatH: 'Chimbal meio aberto (real)', rLHatO: 'Chimbal aberto lo-fi (real)', rLHatP: 'Chimbal de pé (real)', rLRide: 'Prato ride lo-fi (real)', rLTom: 'Tom grave (real)', rLTomH: 'Tom agudo (real)',
   rBKick: 'Bumbo boom bap (real)', rBSnare: 'Caixa boom bap (real)', rBSide: 'Aro boom bap (real)', rBBrush: 'Escovinha na caixa (real)', rBStir: 'Escovinha girando (real)', rBHat: 'Chimbal boom bap (real)', rBHatB: 'Chimbal com escovinha (real)',
   rJKick: 'Bumbo de jazz (real)', rJSnare: 'Caixa de jazz (real)', rJSide: 'Aro de bossa (real)', rJRide: 'Prato ride de jazz (real)', rJRideB: 'Cúpula do ride (real)', rJHatP: 'Chimbal de pé de jazz (real)', rJHat: 'Chimbal de jazz (real)', rBRideB: 'Ride com escovinha (real)',
-  rPCabasa: 'Cabaça / afoxé (real)', rPGuiro: 'Reco-reco / guiro (real)', rPAgogoH: 'Agogô agudo (real)', rPAgogoL: 'Agogô grave (real)', rPTriM: 'Triângulo abafado (real)', rPGanza: 'Ganzá (real)',
+  rPCabasa: 'Cabaça / afoxé (real)', rPGuiro: 'Reco-reco / guiro (real)', rPAgogoH: 'Agogô agudo (real)', rPAgogoL: 'Agogô grave (real)', rPTriM: 'Triângulo abafado (real)', rSWKick: 'Bumbo anos 80 (real, sala)', rSWSnare: 'Caixa gigante anos 80 (real)', rSWTomH: 'Tom agudo de sala (real)', rSWTomL: 'Tom grave de sala (real)', rSWCrash: 'Prato de ataque (real)', rPTamb: 'Pandeirola (real)', rPCowbell: 'Cowbell (real)', rPClaves: 'Claves (real)',
+  kTrap: 'Bumbo de trap', hatT: 'Chimbal de trap', hatTO: 'Chimbal aberto de trap', clapT: 'Palmas de trap', snareT: 'Caixa de trap', cow: 'Cowbell 808', kick80: 'Bumbo eletrônico anos 80', snare80: 'Caixa eletrônica anos 80', tom80H: 'Tom eletrônico agudo', tom80L: 'Tom eletrônico grave',
+  rPGanza: 'Ganzá (real)',
   kickSoft: 'Bumbo macio', kick808: 'Bumbo 808 longo', snapLo: 'Estalo de dedo', clapLo: 'Palmas abafadas', snareLo: 'Caixa abafada', vinyl: 'Clique de vinil' };

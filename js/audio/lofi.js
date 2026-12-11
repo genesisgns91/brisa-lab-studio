@@ -40,6 +40,8 @@ export const KIT_COLORS = {
   abafado: { name: 'Abafado (como no quarto ao lado)', lp: 1800, hp: 60, sat: 0.2, wow: 0 },
   radio: { name: 'Rádio antigo (fino e distante)', lp: 3200, hp: 420, sat: 0.5, wow: 0 },
   sp: { name: 'Sampler anos 90 (crocante)', lp: 9000, hp: 35, sat: 0.6, crush: 1, wow: 0 },
+  pesado: { name: 'Pesado (trap, com mais punch)', lp: 14000, hp: 28, sat: 0.3, wow: 0 },
+  neon: { name: 'Neon anos 80 (brilhante, com chorus)', lp: 11000, hp: 40, sat: 0.12, chorus: 0.25, wow: 0 },
 };
 
 /**

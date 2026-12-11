@@ -29,7 +29,9 @@ export const SHAPES = {
 const STYLE = { blend: 'normal', lock: false, rot: 0, flipH: false, flipV: false, stroke: 0, strokeColor: '#000000', shadow: 0.55, shadowColor: '#000000', shadowBlur: 0.45, shadowX: 0, shadowY: 0,
   grad: false, t0: 0, t1: null, anIn: 'nenhuma', anOut: 'nenhuma', anDur: 0.8, fx: [] };
 export const TEXT_DEF = { ...STYLE, text: 'Brisa Lab', font: 'serif', bold: false, italic: false, align: 'center', spacing: 0, lineH: 1.2, upper: false, box: 0, boxColor: '#000000', boxRadius: 0.3 };
-export const IMAGE_DEF = { ...STYLE, mediaId: null, radius: 0, shadow: 0.35, stroke: 0, strokeColor: '#ffffff' };
+export const IMAGE_DEF = { ...STYLE, mediaId: null, radius: 0, shadow: 0.35, stroke: 0, strokeColor: '#ffffff', mask: 'nenhuma', cropL: 0, cropR: 0, cropT: 0, cropB: 0,
+  bright: 1, contrast: 1, sat: 1, ck: false, ckColor: '#00ff00', ckTol: 0.35, ckSoft: 0.15, vstart: 0, vend: 0, vspeed: 1, vloop: 'normal', mute: true };
+export const MASKS = [{ v: 'nenhuma', t: 'Sem máscara' }, { v: 'circulo', t: 'Círculo' }, { v: 'elipse', t: 'Oval' }, { v: 'coracao', t: 'Coração' }, { v: 'estrela', t: 'Estrela' }, { v: 'hexagono', t: 'Hexágono' }, { v: 'losango', t: 'Losango' }, { v: 'triangulo', t: 'Triângulo' }];
 export const SHAPE_DEF = { ...STYLE, shape: 'circulo', w: 0.35, h: 0.35, fill: true, radius: 0, ring: 0.25, shadow: 0.3 };
 
 export const BLENDS = [{ v: 'normal', t: 'Normal' }, { v: 'screen', t: 'Clarear (tela)' }, { v: 'lighter', t: 'Somar luz' }, { v: 'multiply', t: 'Escurecer (multiplicar)' },
@@ -68,6 +70,7 @@ export function keyAt(o, t, L, create = true) {
 
 // ------------------------------------------------------------------ imagens sobrepostas (logo, foto, figurinha)
 export const OVERLAY_IMAGES = new Map(); // mediaId -> ImageBitmap
+export const OVERLAY_FRAMES = new Map(); // id da camada -> quadro atual (vídeo/GIF por cima)
 
 // controles padronizados (mesmo formato dos outros painéis)
 export const TEXT_GROUPS = [
@@ -94,7 +97,8 @@ export const BOX_GROUP = ['Fundo do texto', [{ key: 'box', label: 'Fundo atrás 
 
 // ------------------------------------------------------------------ tempo e animação de entrada/saída
 export const ANIMS = [{ v: 'nenhuma', t: 'Nenhuma' }, { v: 'fade', t: 'Aparecer suave' }, { v: 'zoom', t: 'Crescer' }, { v: 'subir', t: 'Subir' }, { v: 'descer', t: 'Descer' },
-  { v: 'esquerda', t: 'Deslizar da esquerda' }, { v: 'direita', t: 'Deslizar da direita' }, { v: 'girar', t: 'Girando' }, { v: 'desfoque', t: 'Sair do desfoque' }];
+  { v: 'esquerda', t: 'Deslizar da esquerda' }, { v: 'direita', t: 'Deslizar da direita' }, { v: 'girar', t: 'Girando' }, { v: 'desfoque', t: 'Sair do desfoque' },
+  { v: 'pop', t: 'Pop (estoura)' }, { v: 'quicar', t: 'Quicar' }, { v: 'cair', t: 'Cair de cima' }, { v: 'esticar', t: 'Esticar' }, { v: 'balanco', t: 'Balançar' }];
 export const TIME_GROUP = ['Tempo no vídeo', [{ key: 't0', label: 'Aparece em', type: 'time' }, { key: 't1', label: 'Some em', type: 'time' },
   { key: 'anIn', label: 'Animação de entrada', type: 'select', options: ANIMS }, { key: 'anOut', label: 'Animação de saída', type: 'select', options: ANIMS },
   { key: 'anDur', label: 'Duração da animação', min: 0.1, max: 4, step: 0.1, unit: 's' }]];
@@ -111,7 +115,7 @@ export function timing(o, t, L) {
   const [a, b] = span(o, L);
   const full = a <= 0.001 && b >= L - 0.001;
   if (!full && (t < a || t >= b)) return null;
-  const st = { vis: 1, dx: 0, dy: 0, sc: 1, rot: 0, blur: 0 };
+  const st = { vis: 1, dx: 0, dy: 0, sc: 1, sx: 1, rot: 0, blur: 0 };
   const d = Math.max(0.05, Math.min(o.anDur ?? 0.8, (b - a) / 2));
   const apply = (kind, k) => { // k: 0 = escondido … 1 = no lugar
     const e = ease(k);
@@ -123,6 +127,11 @@ export function timing(o, t, L) {
     else if (kind === 'direita') { st.dx += (1 - e) * 0.25; st.vis *= e; }
     else if (kind === 'girar') { st.rot += (1 - e) * -Math.PI; st.sc *= 0.4 + 0.6 * e; st.vis *= e; }
     else if (kind === 'desfoque') { st.blur += (1 - e) * 18; st.vis *= e; }
+    else if (kind === 'pop') { const x = Math.max(0, Math.min(1, k)); st.sc *= x < 0.7 ? (x / 0.7) * 1.15 : 1.15 - 0.15 * ((x - 0.7) / 0.3); st.vis *= Math.min(1, x * 3); }
+    else if (kind === 'quicar') { const x = Math.max(0, Math.min(1, k)); st.dy += 0.25 * Math.abs(Math.cos(x * Math.PI * 2.5)) * (1 - x); st.vis *= Math.min(1, x * 4); }
+    else if (kind === 'cair') { const x = Math.max(0, Math.min(1, k)); const b = x < 0.6 ? 1 - (x / 0.6) ** 2 : 0.12 * Math.sin(((x - 0.6) / 0.4) * Math.PI) ; st.dy -= 0.45 * Math.max(0, b); st.vis *= Math.min(1, x * 3); }
+    else if (kind === 'esticar') { st.sx *= e; st.vis *= Math.min(1, e * 2); }
+    else if (kind === 'balanco') { const x = Math.max(0, Math.min(1, k)); st.rot += (1 - x) * 0.5 * Math.sin(x * Math.PI * 4); st.vis *= Math.min(1, x * 3); }
   };
   if (!full || o.anIn !== 'nenhuma' || o.anOut !== 'nenhuma') {
     if (o.anIn && o.anIn !== 'nenhuma' && t - a < d) apply(o.anIn, (t - a) / d);
@@ -198,7 +207,7 @@ export function beginElement(ctx, W, H, t, L, fd, o, S) {
   const rot = ((o.rot || 0) * Math.PI) / 180 + tm.rot + fs.rot;
   if (rot) ctx.rotate(rot);
   const sc = tm.sc * fs.sc;
-  ctx.scale(sc * (o.flipH ? -1 : 1), sc * (o.flipV ? -1 : 1));
+  ctx.scale(sc * (tm.sx ?? 1) * (o.flipH ? -1 : 1), sc * (o.flipV ? -1 : 1));
   const filt = [];
   if (tm.blur + fs.blur > 0.2) filt.push(`blur(${((tm.blur + fs.blur) * S).toFixed(1)}px)`);
   if (fs.hue) filt.push(`hue-rotate(${Math.round(fs.hue % 360)}deg)`);
@@ -313,20 +322,65 @@ export function drawShape(ctx, W, H, t, L, fd, o, S) {
   }
 }
 
+export function overlaySrc(o) { return OVERLAY_FRAMES.get(o.id) || OVERLAY_IMAGES.get(o.mediaId) || null; }
+const srcW = (img) => img.videoWidth || img.displayWidth || img.width, srcH = (img) => img.videoHeight || img.displayHeight || img.height;
 export function imageSize(o, M) {
-  const img = OVERLAY_IMAGES.get(o.mediaId); const ar = img ? img.width / Math.max(1, img.height) : 1;
+  const img = overlaySrc(o);
+  const cw = 1 - (o.cropL || 0) - (o.cropR || 0), ch = 1 - (o.cropT || 0) - (o.cropB || 0);
+  const ar = img ? (srcW(img) * Math.max(0.05, cw)) / Math.max(1, srcH(img) * Math.max(0.05, ch)) : 1;
   const k = M * 0.5 * (o.size ?? 0.6);
   return ar >= 1 ? [k, k / ar, img] : [k * ar, k, img];
 }
+// fundo verde (chroma key): deixa transparente a cor escolhida
+const ckCache = new Map();
+function hexRgb(hex) { const n = parseInt(String(hex || '#00ff00').replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function chromaKey(img, o) {
+  const w0 = srcW(img), h0 = srcH(img), sc = Math.min(1, 640 / Math.max(w0, h0));
+  const w = Math.max(1, Math.round(w0 * sc)), h = Math.max(1, Math.round(h0 * sc));
+  const key = o.id, sig = [o.ckColor, o.ckTol, o.ckSoft, w, h].join('|');
+  let c = ckCache.get(key);
+  if (c && c.src === img && c.sig === sig && !c.live) return c.cv;
+  if (!c) { c = { cv: document.createElement('canvas') }; ckCache.set(key, c); }
+  c.cv.width = w; c.cv.height = h;
+  const g = c.cv.getContext('2d', { willReadFrequently: true });
+  g.clearRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+  const d = g.getImageData(0, 0, w, h), px = d.data;
+  const [kr, kg, kb] = hexRgb(o.ckColor);
+  const kcb = -0.1687 * kr - 0.3313 * kg + 0.5 * kb, kcr = 0.5 * kr - 0.4187 * kg - 0.0813 * kb;
+  const tol = (o.ckTol ?? 0.35) * 180, soft = Math.max(1, (o.ckSoft ?? 0.15) * 180);
+  const greenish = kg > kr && kg > kb, bluish = kb > kr && kb > kg;
+  for (let i = 0; i < px.length; i += 4) {
+    const r = px[i], gg = px[i + 1], b = px[i + 2];
+    const cb = -0.1687 * r - 0.3313 * gg + 0.5 * b, cr = 0.5 * r - 0.4187 * gg - 0.0813 * b;
+    const dist = Math.hypot(cb - kcb, cr - kcr);
+    const a = dist <= tol ? 0 : dist >= tol + soft ? 1 : (dist - tol) / soft;
+    px[i + 3] = Math.round(px[i + 3] * a);
+    if (a < 1 || true) { // tira o reflexo verde/azul das bordas
+      if (greenish && gg > Math.max(r, b)) px[i + 1] = Math.max(r, b) + (gg - Math.max(r, b)) * a * 0.5;
+      if (bluish && b > Math.max(r, gg)) px[i + 2] = Math.max(r, gg) + (b - Math.max(r, gg)) * a * 0.5;
+    }
+  }
+  g.putImageData(d, 0, 0);
+  c.src = img; c.sig = sig; c.live = OVERLAY_FRAMES.has(o.id);
+  return c.cv;
+}
 export function drawImageEl(ctx, W, H, t, L, fd, o, S) {
   o = posed(o, t, L);
-  const [w0, h0, img] = imageSize(o, Math.min(W, H)); if (!img) return;
+  let [w0, h0, img] = imageSize(o, Math.min(W, H)); if (!img) return;
   const st = beginElement(ctx, W, H, t, L, fd, o, S); if (!st) return;
+  if (o.ck) img = chromaKey(img, o);
+  const IW = srcW(img), IH = srcH(img);
+  const sx = (o.cropL || 0) * IW, sy = (o.cropT || 0) * IH, sw = Math.max(1, (1 - (o.cropL || 0) - (o.cropR || 0)) * IW), sh = Math.max(1, (1 - (o.cropT || 0) - (o.cropB || 0)) * IH);
   const w = w0, h = h0, r = (o.radius || 0) * Math.min(w, h) / 2;
+  const path = () => { if (o.mask && o.mask !== 'nenhuma') shapePath(ctx, { shape: o.mask }, w, h); else rrect(ctx, -w / 2, -h / 2, w, h, r); };
+  const cf = (o.bright ?? 1) !== 1 || (o.contrast ?? 1) !== 1 || (o.sat ?? 1) !== 1 ? `brightness(${o.bright ?? 1}) contrast(${o.contrast ?? 1}) saturate(${o.sat ?? 1})` : '';
   setShadow(ctx, o, S, st, st.M);
-  if (o.shadow > 0.01 || st.fs.glow > 0.01) { ctx.fillStyle = '#000'; rrect(ctx, -w / 2, -h / 2, w, h, r); ctx.fill(); ctx.shadowColor = 'transparent'; }
-  ctx.save(); rrect(ctx, -w / 2, -h / 2, w, h, r); ctx.clip(); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
-  if (o.stroke > 0.01) { ctx.lineWidth = o.stroke * st.M * 0.02; ctx.strokeStyle = o.strokeColor || '#ffffff'; rrect(ctx, -w / 2, -h / 2, w, h, r); ctx.stroke(); }
+  if (!o.ck && (o.shadow > 0.01 || st.fs.glow > 0.01)) { ctx.fillStyle = '#000'; path(); ctx.fill(); ctx.shadowColor = 'transparent'; }
+  ctx.save(); path(); ctx.clip();
+  if (cf) ctx.filter = (ctx.filter && ctx.filter !== 'none' ? ctx.filter + ' ' : '') + cf;
+  if (o.ck && (o.shadow > 0.01 || st.fs.glow > 0.01)) { /* com fundo verde, a sombra acompanha o recorte */ } else { ctx.shadowColor = 'transparent'; }
+  ctx.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h); ctx.restore();
+  if (o.stroke > 0.01) { ctx.shadowColor = 'transparent'; ctx.lineWidth = o.stroke * st.M * 0.02; ctx.strokeStyle = o.strokeColor || '#ffffff'; path(); ctx.stroke(); }
 }
 
 /** Para as camadas antigas (visualizadores): aplica tempo e efeitos em volta do desenho original. */

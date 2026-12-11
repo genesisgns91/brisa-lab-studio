@@ -215,30 +215,49 @@ export class BgSeq {
     return this.clips.map((c) => { const len = (Math.max(0.01, c.f || 1) / tot) * L; const seg = { c, s, e: s + len, len }; s += len; return seg; });
   }
   xf(segs) { const x = this.base?.().xf ?? 1.2; return Math.max(0, Math.min(x, ...segs.map((g) => g.len * 0.8))); }
-  /** Quais mídias aparecem no tempo t: [{seg, u (tempo dentro da mídia), a (opacidade)}], a de baixo primeiro. */
+  /** Quais mídias aparecem no tempo t: [{seg, u (tempo dentro da mídia), a (opacidade), tr (transição)}], a de baixo primeiro. */
   plan(t, L) {
     const segs = this.segs(L), n = segs.length; if (!n) return [];
     const X = this.xf(segs);
     let i = segs.findIndex((g) => t >= g.s && t < g.e); if (i < 0) i = t < 0 ? 0 : n - 1;
-    const g = segs[i], smooth = (v) => Math.sin(Math.max(0, Math.min(1, v)) * Math.PI / 2) ** 2;
+    const g = segs[i];
     if (n > 1 && X > 0.01 && t - g.s < X / 2) {
       const j = (i - 1 + n) % n, p = segs[j];
-      const up = i === 0 ? t + L - p.s : t - p.s;
-      return [{ seg: p, u: up, a: 1 }, { seg: g, u: t - g.s, a: smooth((t - g.s + X / 2) / X) }];
+      return this.trans(p, i === 0 ? t + L - p.s : t - p.s, g, t - g.s, (t - g.s + X / 2) / X);
     }
     if (n > 1 && X > 0.01 && g.e - t < X / 2) {
       const j = (i + 1) % n, q = segs[j];
-      const uq = i === n - 1 ? t - L - q.s : t - q.s;
-      return [{ seg: g, u: t - g.s, a: 1 }, { seg: q, u: uq, a: smooth((t - g.e + X / 2) / X) }];
+      return this.trans(g, t - g.s, q, i === n - 1 ? t - L - q.s : t - q.s, (t - g.e + X / 2) / X);
     }
     return [{ seg: g, u: t - g.s, a: 1 }];
+  }
+  /** Transição entre a mídia que sai (A) e a que entra (B); p vai de 0 a 1. */
+  trans(A, ua, B, ub, p) {
+    p = Math.max(0, Math.min(1, p));
+    const e = Math.sin(p * Math.PI / 2) ** 2, peak = 1 - Math.abs(2 * p - 1);
+    const kind = B.c.tr && B.c.tr !== 'padrao' ? B.c.tr : this.base?.().tr || 'suave';
+    const out = (a, tr) => ({ seg: A, u: ua, a, tr }), inn = (a, tr) => ({ seg: B, u: ub, a, tr });
+    switch (kind) {
+      case 'escurecer': case 'clarear': { const fl = { c: kind === 'clarear' ? '#ffffff' : '#000000', a: Math.sin(peak * Math.PI / 2) }; return [p < 0.5 ? out(1, { fl }) : inn(1, { fl })]; }
+      case 'zoom': return [out(1, { sc: 1 + e * 0.6 }), inn(e, { sc: 1.35 - 0.35 * e })];
+      case 'esquerda': return [out(1, { dx: -e }), inn(1, { dx: 1 - e })];
+      case 'direita': return [out(1, { dx: e }), inn(1, { dx: e - 1 })];
+      case 'cima': return [out(1, { dy: -e }), inn(1, { dy: 1 - e })];
+      case 'baixo': return [out(1, { dy: e }), inn(1, { dy: e - 1 })];
+      case 'desfoque': return [out(1, { blur: peak }), inn(e, { blur: peak })];
+      case 'girar': return [out(1, { rot: e * 0.6, sc: 1 + e * 0.4 }), inn(e, { rot: -(1 - e) * 0.6, sc: 1.4 - 0.4 * e })];
+      case 'cortina': return [out(1), inn(1, { wipe: e })];
+      case 'circulo': return [out(1), inn(1, { iris: e })];
+      case 'corte': return [p < 0.5 ? out(1) : inn(1)];
+      default: return [out(1), inn(e)];
+    }
   }
   previewLayers(t, L) {
     const out = [];
     for (const p of this.plan(t, L)) {
       const it = this.items.get(p.seg.c.id); if (!it || it.kind === 'none') continue;
       const o = it.opts;
-      for (const l of it.previewLayers(p.u, p.seg.len)) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o });
+      for (const l of it.previewLayers(p.u, p.seg.len)) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o, tr: p.tr });
     }
     return out;
   }
@@ -257,8 +276,8 @@ export class BgSeq {
         const out = [];
         for (const p of plans[i]) {
           const R = readers.get(p.seg.c.id); if (!R) continue;
-          const ls = await R.r.next(R.k++);
-          for (const l of ls) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o: R.it.opts });
+          const ls = await R.r.next(R.k++), o = R.it.opts;
+          for (const l of ls) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o, tr: p.tr });
         }
         return out;
       },

@@ -179,12 +179,25 @@ function drawBackground(ctx, W, H, t, L, fd, bg, bgLayers, frameIdx) {
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   } else if (bgLayers.some((l) => l.o)) {
     // sequência de mídias: cada uma com a própria edição
-    let i = 0;
+    let i = 0, flash = null;
+    if (bgLayers.some((l) => l.tr)) { ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H); }
     while (i < bgLayers.length) {
-      const o = bgLayers[i].o; let j = i; while (j < bgLayers.length && bgLayers[j].o === o) j++;
-      drawMediaLayers(ctx, W, H, t, L, fd, o ? { ...o, darken: 0, tintAmt: 0 } : bg, bgLayers.slice(i, j));
+      const o = bgLayers[i].o, tr = bgLayers[i].tr; let j = i; while (j < bgLayers.length && bgLayers[j].o === o) j++;
+      const ob = o ? { ...o, darken: 0, tintAmt: 0 } : bg;
+      if (tr) {
+        ctx.save();
+        if (tr.dx || tr.dy) ctx.translate((tr.dx || 0) * W, (tr.dy || 0) * H);
+        if (tr.sc || tr.rot) { ctx.translate(W / 2, H / 2); if (tr.rot) ctx.rotate(tr.rot); if (tr.sc) ctx.scale(tr.sc, tr.sc); ctx.translate(-W / 2, -H / 2); }
+        if (tr.wipe != null) { ctx.beginPath(); ctx.rect(0, 0, W * tr.wipe, H); ctx.clip(); }
+        if (tr.iris != null) { ctx.beginPath(); ctx.arc(W / 2, H / 2, Math.max(0.5, tr.iris * Math.hypot(W, H) / 2), 0, TAU); ctx.clip(); }
+        if (tr.blur) ob.blur = Math.max(ob.blur || 0, tr.blur * 0.8);
+        if (tr.fl) flash = tr.fl;
+      }
+      drawMediaLayers(ctx, W, H, t, L, fd, ob, bgLayers.slice(i, j));
+      if (tr) ctx.restore();
       i = j;
     }
+    if (flash?.a > 0.001) { ctx.fillStyle = rgba(flash.c, flash.a); ctx.fillRect(0, 0, W, H); }
   } else drawMediaLayers(ctx, W, H, t, L, fd, bg, bgLayers);
   if (bg.darken > 0) { ctx.fillStyle = `rgba(0,0,0,${bg.darken * 0.75})`; ctx.fillRect(0, 0, W, H); }
   if (bg.tintAmt > 0) { ctx.fillStyle = rgba(bg.tint, bg.tintAmt * 0.45); ctx.fillRect(0, 0, W, H); }

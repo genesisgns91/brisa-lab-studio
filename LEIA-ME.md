@@ -309,6 +309,19 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.28 (editor de vídeo: recursos de editores profissionais)
+
+Inspirado no jeito de editar do CapCut, Clipchamp, Canva, Movie Maker e DaVinci (sem copiar visual ou marca):
+
+- **Vídeo por cima (picture-in-picture):** em "Imagem/vídeo" agora entram vídeos e GIFs, numa janelinha por cima do fundo, com corte (começo/fim), velocidade e repetição normal ou ida e volta. Exporta junto no MP4.
+- **Recorte:** nova seção nas imagens/vídeos por cima com máscaras (círculo, oval, coração, estrela, hexágono, losango, triângulo), cortar bordas, brilho/contraste/saturação e **tirar fundo verde (chroma key)** com cor, quanto tirar e borda suave.
+- **Transições entre mídias da sequência:** suave, escurecer, flash branco, zoom, desfoque, deslizar (4 direções), girar, cortina, círculo e corte seco. Uma para todas ou uma por mídia ("Transição ao entrar nesta mídia").
+- **Várias mídias de uma vez:** escolha vários arquivos no Fundo e eles viram uma sequência (estilo álbum do Movie Maker).
+- **Modelos de texto animados:** Título que sobe, Pop colorido, Impacto, Faixa inferior, Citação, Etiqueta que quica, Cai do céu, Calmo flutuando. Novas animações de entrada/saída: pop, quicar, cair, esticar, balançar.
+- **Cor:** 10 filtros novos (Blockbuster, Melancólico, Pastel, Filme analógico, Desbotado, Cores vivas, Outono, Floresta, Lavanda, Contraste alto) e o efeito **Curvas e tons** (sombras, meios-tons, luzes e cor nas sombras/luzes, como a correção de cor dos editores profissionais).
+
+Ainda não tem: rampa de velocidade (acelerar/desacelerar dentro do clipe), estabilização, importar LUT (.cube), legendas automáticas, remover fundo sem tela verde e som do próprio vídeo (o áudio vem do Mixer/Editor).
+
 ## Versão 1.27 (editor de vídeo reformulado)
 - **Tela fixa, sem rolar a página**: prévia, linha do tempo e painel ficam sempre visíveis; cada área rola por dentro.
   - Celular: prévia em cima, linha do tempo no meio, painel e barra de ferramentas embaixo. Ao escolher um item, a barra vira as ferramentas dele (Texto/Forma/Imagem, Estilo, Efeitos, Animação, Posição, Duplicar, Dividir, Excluir).

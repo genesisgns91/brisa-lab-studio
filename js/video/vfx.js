@@ -13,7 +13,13 @@ export const VFX_TYPES = {
   filtro: { name: 'Filtro de cor', icon: '🎨', group: 'Cor', def: { amount: 0.7, preset: 'cinema' },
     controls: [C.amount, { key: 'preset', label: 'Filtro', type: 'select', options: [
       { v: 'cinema', t: 'Cinema (laranja e azul)' }, { v: 'quente', t: 'Quente' }, { v: 'frio', t: 'Frio' }, { v: 'vintage', t: 'Vintage' },
-      { v: 'pb', t: 'Preto e branco' }, { v: 'sepia', t: 'Sépia' }, { v: 'sonho', t: 'Sonho (pastel)' }, { v: 'noite', t: 'Noite' }, { v: 'neon', t: 'Neon vibrante' }, { v: 'dourado', t: 'Dourado' }] }] },
+      { v: 'pb', t: 'Preto e branco' }, { v: 'sepia', t: 'Sépia' }, { v: 'sonho', t: 'Sonho (pastel)' }, { v: 'noite', t: 'Noite' }, { v: 'neon', t: 'Neon vibrante' }, { v: 'dourado', t: 'Dourado' },
+      { v: 'tealOrange', t: 'Blockbuster (azul e laranja forte)' }, { v: 'moody', t: 'Melancólico (escuro e frio)' }, { v: 'pastel', t: 'Pastel suave' }, { v: 'filme', t: 'Filme analógico' },
+      { v: 'desbotado', t: 'Desbotado (matte)' }, { v: 'vivo', t: 'Cores vivas' }, { v: 'outono', t: 'Outono' }, { v: 'floresta', t: 'Floresta (verde)' }, { v: 'lavanda', t: 'Lavanda' }, { v: 'contraste', t: 'Contraste alto' }] }] },
+  curvas: { name: 'Curvas e tons (avançado)', icon: '📈', group: 'Cor', def: { amount: 1, sombras: 0, meios: 0, luzes: 0, corSombra: '#1d4f7a', tomSombra: 0, corLuz: '#ffb36b', tomLuz: 0 },
+    controls: [C.amount, { key: 'sombras', label: 'Sombras (escuros)', min: -1, max: 1, step: 0.01 }, { key: 'meios', label: 'Meios-tons', min: -1, max: 1, step: 0.01 }, { key: 'luzes', label: 'Luzes (claros)', min: -1, max: 1, step: 0.01 },
+      { key: 'corSombra', label: 'Cor nas sombras', type: 'color' }, { key: 'tomSombra', label: 'Quanto de cor nas sombras', min: 0, max: 1, step: 0.01 },
+      { key: 'corLuz', label: 'Cor nas luzes', type: 'color' }, { key: 'tomLuz', label: 'Quanto de cor nas luzes', min: 0, max: 1, step: 0.01 }] },
   ajustes: { name: 'Ajustes de imagem', icon: '🎚️', group: 'Cor', def: { amount: 1, bright: 1, contrast: 1, sat: 1, hue: 0, temp: 0, fade: 0 },
     controls: [{ key: 'bright', label: 'Brilho', min: 0.4, max: 1.6, step: 0.01 }, { key: 'contrast', label: 'Contraste', min: 0.5, max: 1.8, step: 0.01 },
       { key: 'sat', label: 'Saturação', min: 0, max: 2.5, step: 0.01 }, { key: 'hue', label: 'Matiz (graus)', min: -180, max: 180, step: 1 },
@@ -92,7 +98,39 @@ const PRESET_FILTERS = {
   noite: ['brightness(0.78) saturate(0.7) hue-rotate(18deg)', [['#1b2b6b', 'soft-light', 0.45]]],
   neon: ['saturate(1.8) contrast(1.2)', [['#a24bff', 'soft-light', 0.25]]],
   dourado: ['sepia(0.25) saturate(1.3) contrast(1.05)', [['#ffc65a', 'soft-light', 0.4]]],
+  tealOrange: ['contrast(1.2) saturate(1.25)', [['#ff8a3d', 'soft-light', 0.45], ['#00707a', 'soft-light', 0.4]]],
+  moody: ['brightness(0.85) contrast(1.15) saturate(0.7)', [['#1a3346', 'soft-light', 0.5], ['#0b1420', 'multiply', 0.15]]],
+  pastel: ['brightness(1.1) contrast(0.8) saturate(0.75)', [['#ffd6f0', 'soft-light', 0.3], ['#c8f0ff', 'screen', 0.08]]],
+  filme: ['sepia(0.18) contrast(1.08) saturate(0.9)', [['#2a4d3a', 'soft-light', 0.25], ['#ffd9a0', 'soft-light', 0.25]]],
+  desbotado: ['contrast(0.78) brightness(1.06) saturate(0.8)', [['#3a3550', 'screen', 0.12]]],
+  vivo: ['saturate(1.6) contrast(1.1)', []],
+  outono: ['sepia(0.2) saturate(1.35) hue-rotate(-14deg)', [['#ff7a2f', 'soft-light', 0.35]]],
+  floresta: ['saturate(1.15) hue-rotate(-6deg) contrast(1.05)', [['#2f8a4a', 'soft-light', 0.35]]],
+  lavanda: ['saturate(0.85) brightness(1.05)', [['#b08cff', 'soft-light', 0.4]]],
+  contraste: ['contrast(1.45) saturate(1.1)', []],
 };
+// curvas: tabela de tons (sombras/meios/luzes) + cor nas sombras e nas luzes, aplicada pixel a pixel
+const curveCache = { sig: '', lut: null };
+function hexRgb3(hex) { const n = parseInt(String(hex || '#000000').replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
+function curveLut(o) {
+  const sig = [o.amount, o.sombras, o.meios, o.luzes, o.corSombra, o.tomSombra, o.corLuz, o.tomLuz].join('|');
+  if (curveCache.sig === sig) return curveCache.lut;
+  const lut = [new Uint8ClampedArray(256), new Uint8ClampedArray(256), new Uint8ClampedArray(256)];
+  const cs = hexRgb3(o.corSombra), cl = hexRgb3(o.corLuz), A = o.amount ?? 1;
+  const g = Math.pow(2, -(o.meios || 0) * 0.9);
+  for (let i = 0; i < 256; i++) {
+    let x = i / 255;
+    x = x + (o.sombras || 0) * 0.35 * Math.pow(1 - x, 2.2);      // levanta/abaixa os escuros
+    x = x + (o.luzes || 0) * 0.35 * Math.pow(x, 2.2);            // levanta/abaixa os claros
+    x = Math.pow(Math.max(0, Math.min(1, x)), g);                // meios-tons (gama)
+    const ws = Math.pow(1 - x, 1.5) * (o.tomSombra || 0), wl = Math.pow(x, 1.5) * (o.tomLuz || 0);
+    for (let c = 0; c < 3; c++) {
+      const y = x + ws * (cs[c] / 255 - 0.5) * 0.7 + wl * (cl[c] / 255 - 0.5) * 0.7;
+      lut[c][i] = Math.round(255 * ((1 - A) * (i / 255) + A * Math.max(0, Math.min(1, y))));
+    }
+  }
+  curveCache.sig = sig; curveCache.lut = lut; return lut;
+}
 
 function rgba(hex, a) {
   const hh = hex.replace('#', '');
@@ -218,6 +256,13 @@ const FX = {
     ctx.save(); ctx.globalCompositeOperation = v > 0.5 ? 'screen' : 'multiply';
     ctx.fillStyle = v > 0.5 ? `rgba(255,240,220,${(v - 0.5) * 0.5 * o.amount})` : `rgba(40,40,60,${(0.5 - v) * 0.6 * o.amount})`;
     ctx.fillRect(0, 0, W, H); ctx.restore();
+  },
+  curvas(ctx, W, H, t, L, fd, o) {
+    const [lr, lg, lb] = curveLut(o);
+    let d; try { d = ctx.getImageData(0, 0, W, H); } catch { return; }
+    const px = d.data;
+    for (let i = 0; i < px.length; i += 4) { px[i] = lr[px[i]]; px[i + 1] = lg[px[i + 1]]; px[i + 2] = lb[px[i + 2]]; }
+    ctx.putImageData(d, 0, 0);
   },
   filtro(ctx, W, H, t, L, fd, o) {
     const [filter, overlays] = PRESET_FILTERS[o.preset] || PRESET_FILTERS.cinema;

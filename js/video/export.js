@@ -153,6 +153,7 @@ export async function exportMp4(blocks, opts) {
       const an = analyze(blocks[b].audio, sr, F / L);
       const times = Array.from({ length: F }, (_, i) => i * frameDur);
       const reader = await background.exportReader(MB, L, times, { w: W, h: H });
+      const ovr = opts.overlays ? await opts.overlays(MB, L, times, { w: W, h: H }) : null;
       const base = (rep * K + b) * L;
       try {
         for (let i = 0; i < F; i++) {
@@ -160,6 +161,7 @@ export async function exportMp4(blocks, opts) {
           if (encErr) throw encErr;
           const t = times[i];
           const bgLayers = await reader.next(i);
+          if (ovr) await ovr.next(i);
           drawScene(ctx, W, H, t, L, frameAt(an, t), scene, bgLayers);
           const frame = new VideoFrame(canvas, { timestamp: Math.round((base + t) * 1e6), duration: Math.round(frameDur * 1e6) });
           encoder.encode(frame, { keyFrame: i === 0 || i % Math.round(fps * 2) === 0 });
@@ -169,7 +171,7 @@ export async function exportMp4(blocks, opts) {
           work++;
           if (i % 10 === 0) report(`Desenhando quadros (bloco ${b + 1}/${K})${label}…`);
         }
-      } finally { reader.close(); }
+      } finally { reader.close(); ovr?.close(); }
       await encoder.flush();
       if (encErr) throw encErr;
       await flushPending(0);

@@ -309,6 +309,14 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.38 (pacote de estilo 8: Eletrônica e house)
+
+- **Bateria eletrônica feita por código:** bumbo de house, chimbal eletrônico fechado e aberto, prato eletrônico, subida (efeito de tensão) e queda grave, além de palmas, caixas e chocalho real já existentes.
+- **Ritmos:** house clássico, deep house, tech house, techno, future garage (2-step), drum & bass, downtempo e progressivo.
+- **Instrumentos 🎛️:** baixo de house, baixo deep, baixo reese, stab de acorde, órgão de house, piano de house, Rhodes de deep house, pad de deep house, pad chill, pluck, lead supersaw, arpejo, sino FM e vozes cortadas.
+- **Músicas prontas:** House clássico, Deep house, Tech house, Techno melódico, Eletrônica chill, Drum & bass liquid, Future garage e House progressivo. Linhas de baixo novas: baixo no contratempo (house) e grave rolando (tech/techno).
+- **Assistente do Estúdio:** estilos House/deep house, Eletrônica chill e Drum & bass. Novo tema "Eletrônica e house".
+
 ## Versão 1.37 (pacote de estilo 7: Rock/indie e Piano solo/clássico)
 
 - **Bateria acústica real (CC0, Big Rusty Drums):** bumbo, caixa, aro, rimshot, chimbal fechado/meio aberto/aberto, três tons, prato de ataque, ride, cúpula e china.

@@ -46,6 +46,12 @@ export const STYLES = {
     soft: ['brFlauta'], basses: ['brBaixo'], kits: ['baiao', 'xote'], calmKits: ['xote'], subs: 'Pacote forró: sanfona, zabumba e triângulo reais.' } },
   gospelPack: { name: 'Gospel / louvor', icon: '🙏', pack: { band: true, swing: 0, bpmRange: [62, 84], theme: 'louvor', leads: ['gsPiano', 'gsShimmer', 'gsEGuitar', 'gsRhodes'], pads: ['gsPad', 'gsPianoAmb', 'gsGuitar', 'gsOrgan', 'gsChoirPad'],
     soft: ['gsPianoAmb', 'gsChoirPad', 'gsShimmer'], basses: ['gsBass'], kits: ['worship', 'louvorAcustico', 'gospelShuffle', 'worshipLento'], calmKits: ['worshipLento', 'louvorAcustico'], subs: 'Pacote louvor: piano, pad de adoração, coral, órgão e bateria real com viradas.' } },
+  rockPack: { name: 'Rock', icon: '🎸', pack: { band: true, swing: 0, bpmRange: [96, 126], theme: 'rock', leads: ['rkLead', 'rkClean', 'rkPiano'], pads: ['rkCrunch', 'rkAcoustic', 'rkOrgan'],
+    soft: ['rkAcoustic', 'rkPiano', 'rkClean'], basses: ['rkBass', 'rkBassDrive'], kits: ['rockBasico', 'rockPesado', 'punkPop', 'rockViradas'], calmKits: ['baladaRock', 'rockBasico'], subs: 'Pacote rock: guitarras crunch e distorcida, baixo de rock e bateria acústica real.' } },
+  indiePack: { name: 'Indie', icon: '🎧', pack: { band: true, swing: 0, bpmRange: [86, 122], theme: 'rock', leads: ['rkClean', 'rkSynth', 'rkGlock', 'rkTrem'], pads: ['rkJangle', 'rkTrem', 'rkStrings'],
+    soft: ['rkGlock', 'rkTrem', 'rkStrings'], basses: ['rkBass'], kits: ['indie', 'indieDanca', 'tonsIndie', 'meioTempo'], calmKits: ['meioTempo', 'baladaRock'], subs: 'Pacote indie: guitarra brilhante, tremolo, glockenspiel e bateria real.' } },
+  classicoPack: { name: 'Piano solo / clássico', icon: '🎹', pack: { band: true, swing: 0, bpmRange: [58, 80], theme: 'classica', leads: ['clGrand', 'clViolino', 'clFlauta', 'clIntimo'], pads: ['clGrand', 'clIntimo', 'clQuarteto', 'clCravo'],
+    soft: ['clIntimo', 'clHarpa', 'clCelesta'], basses: ['clCello'], noDrums: true, kits: [], calmKits: [], subs: 'Pacote clássico: piano de concerto, cravo, quarteto de cordas, violino e violoncelo reais, sem bateria.' } },
   oriental: { name: 'Oriental (japonês)', icon: '🎋', c: 'japones' },
   chines: { name: 'Chinês', icon: '🏮', c: 'chines' },
   hindu: { name: 'Hindu / indiano', icon: '🪔', c: 'indiano' },
@@ -168,7 +174,7 @@ export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, ma
     if (ch.length > count) ch.splice(Math.max(count, chosen.length));
   }
   // ritmo
-  const wantDrums = drums === 'sim' ? true : drums === 'nao' ? false : !!G.drums || LF;
+  const wantDrums = drums === 'sim' ? true : drums === 'nao' ? false : C?.noDrums ? false : !!G.drums || LF;
   if (wantDrums) {
     const kits = ((LF && G.calm ? C.calmKits : C?.kits) || []).filter((k) => KITS[k]);
     let kit = pick(kits) || pick(M.kits || ['maosReal', 'frameReal']) || 'frameReal';

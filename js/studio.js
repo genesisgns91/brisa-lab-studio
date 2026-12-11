@@ -28,7 +28,7 @@ const nid = () => Date.now().toString(36) + (uid++).toString(36);
 function kitOptions(h) {
   const grp = (label, list) => h('optgroup', { label }, list.map(([k, K]) => h('option', { value: k }, K.name)));
   const all = Object.entries(KITS);
-  return [...Object.entries(PACKS).map(([pk, P]) => grp(P.icon + ' ' + P.name, all.filter(([, K]) => K.style === pk))), grp('Outros ritmos', all.filter(([, K]) => !PACKS[K.style]))];
+  return [...Object.entries(PACKS).filter(([pk]) => all.some(([, K]) => K.style === pk)).map(([pk, P]) => grp(P.icon + ' ' + P.name, all.filter(([, K]) => K.style === pk))), grp('Outros ritmos', all.filter(([, K]) => !PACKS[K.style]))];
 }
 function typeOf(inst) { return availableTypes().find((t) => t.insts.includes(inst)); }
 function defaultBase(inst, key = 0) { const t = typeOf(inst); return (t?.bass ? 36 : t?.drone ? 48 : 60) + key; }

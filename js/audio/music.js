@@ -90,6 +90,80 @@ export const STYLES = {
     drums: 'latinJazz', bass: 'bossa', comp: 'chop', humanize: 0.008,
     parts: { drums: P(true, 0.55), bass: P(true, 0.7, 'jzBassE'), chords: P(true, 0.6, 'jzRhodes'), melody: P(true, 0.5, 'jzTrombone'), pad: P(false, 0.25, 'jzOrgan'), extra: P(false, 0.3, 'jzVibra') },
   },
+  // v1.37 — pacote Rock e indie
+  rockClassico: {
+    name: 'Rock clássico (guitarra crunch)', uso: 'energia / treino / estrada', bpm: [100, 124], swing: 0, swing8: false, scale: 'mixolydian', fx: 'limpo', bars: 16, pack: 'rock',
+    progs: [[[0, 'M'], [10, 'M'], [5, 'M'], [0, 'M']], [[0, 'M'], [5, 'M'], [7, 'M'], [5, 'M']], [[9, 'm'], [7, 'M'], [5, 'M'], [7, 'M']]],
+    drums: 'rockBasico', bass: 'rock', comp: 'power', humanize: 0.005,
+    parts: { drums: P(true, 0.85), bass: P(true, 0.4, 'rkBass'), chords: P(true, 0.55, 'rkCrunch'), melody: P(true, 0.4, 'rkLead'), pad: P(false, 0.3, 'rkOrgan'), extra: P(false, 0.3, 'rkPiano') },
+  },
+  rockPesado: {
+    name: 'Rock pesado (distorção)', uso: 'treino forte / games', bpm: [110, 132], swing: 0, swing8: false, scale: 'minor', fx: 'limpo', bars: 16, pack: 'rock',
+    progs: [[[0, 'm'], [8, 'M'], [10, 'M'], [0, 'm']], [[0, 'm'], [3, 'M'], [10, 'M'], [5, 'm']], [[0, 'm'], [0, 'm'], [8, 'M'], [10, 'M']]],
+    drums: 'rockPesado', bass: 'rock', comp: 'power', humanize: 0.004,
+    parts: { drums: P(true, 0.7), bass: P(true, 0.4, 'rkBassDrive'), chords: P(true, 0.55, 'rkDist'), melody: P(false, 0.35, 'rkLead'), pad: P(false, 0.3, 'rkStrings'), extra: P(false, 0.3, 'rkOrgan') },
+  },
+  indieRock: {
+    name: 'Indie rock (guitarra brilhante)', uso: 'estudar / caminhar / vlog', bpm: [104, 124], swing: 0, swing8: false, scale: 'major', fx: 'limpo', bars: 16, pack: 'rock',
+    progs: [[[0, 'M'], [4, 'm'], [9, 'm'], [5, 'M']], [[5, 'M'], [0, 'M'], [7, 'M'], [9, 'm']], [[0, 'add9'], [7, 'M'], [9, 'm7'], [5, 'maj7']]],
+    drums: 'indie', bass: 'rock', comp: 'jangle', humanize: 0.005,
+    parts: { drums: P(true, 0.65), bass: P(true, 0.4, 'rkBass'), chords: P(true, 0.6, 'rkJangle'), melody: P(true, 0.4, 'rkClean'), pad: P(false, 0.3, 'rkSynth'), extra: P(true, 1, 'rkGlock') },
+  },
+  indieDanca: {
+    name: 'Indie dançante', uso: 'festa / vlog animado', bpm: [112, 126], swing: 0, swing8: false, scale: 'dorian', fx: 'limpo', bars: 16, pack: 'rock',
+    progs: [[[0, 'm7'], [5, '9'], [0, 'm7'], [5, '9']], [[0, 'm'], [10, 'M'], [8, 'M'], [10, 'M']]],
+    drums: 'indieDanca', bass: 'pulse', comp: 'chop', humanize: 0.004,
+    parts: { drums: P(true, 0.65), bass: P(true, 0.45, 'rkBass'), chords: P(true, 0.55, 'rkClean'), melody: P(true, 0.6, 'rkSynth'), pad: P(false, 0.3, 'rkStrings'), extra: P(false, 0.3, 'rkGlock') },
+  },
+  baladaRock: {
+    name: 'Balada rock (violão e piano)', uso: 'emoção / fim de tarde', bpm: [66, 80], swing: 0, swing8: false, scale: 'major', fx: 'sonho', bars: 16, pack: 'rock',
+    progs: [[[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], [[9, 'm'], [5, 'M'], [0, 'M'], [7, 'M']], [[0, 'M'], [4, 'm'], [5, 'M'], [7, 'sus4']]],
+    drums: 'baladaRock', bass: 'ballad', comp: 'strum', humanize: 0.006,
+    parts: { drums: P(true, 0.85), bass: P(true, 0.6, 'rkBass'), chords: P(true, 0.6, 'rkAcoustic'), melody: P(true, 0.4, 'rkPiano'), pad: P(true, 0.2, 'rkStrings'), extra: P(false, 0.3, 'rkLead') },
+  },
+  postRock: {
+    name: 'Post-rock (guitarras e espaço)', uso: 'foco / contemplar / timelapse', bpm: [70, 86], swing: 0, swing8: false, scale: 'major', fx: 'sonho', bars: 16, chordBars: 2, pack: 'rock',
+    progs: [[[0, 'add9'], [9, 'm7'], [5, 'maj7'], [7, 'sus4']], [[5, 'maj9'], [0, 'add9'], [9, 'm9'], [7, 'sus2']]],
+    drums: 'meioTempo', bass: 'root', comp: 'jangle', humanize: 0.006,
+    parts: { drums: P(true, 0.85), bass: P(true, 0.7, 'rkBass'), chords: P(true, 0.75, 'rkTrem'), melody: P(true, 0.55, 'rkLead'), pad: P(true, 0.25, 'rkStrings'), extra: P(true, 1, 'rkGlock') },
+  },
+  // v1.37 — pacote Piano solo e clássico
+  pianoSolo: {
+    name: 'Piano solo (concerto)', uso: 'estudar / ler / relaxar', bpm: [62, 76], swing: 0, swing8: false, scale: 'major', fx: 'sonho', bars: 16, pack: 'classico',
+    progs: [[[0, 'M'], [9, 'm'], [5, 'M'], [7, 'M']], [[0, 'maj7'], [4, 'm7'], [9, 'm7'], [2, 'm7']], [[5, 'M'], [7, 'M'], [4, 'm'], [9, 'm']]],
+    drums: null, bass: null, comp: 'nocturne', humanize: 0.012,
+    parts: { drums: P(false, 0.3), bass: P(false, 0.5), chords: P(true, 0.6, 'clGrand'), melody: P(true, 0.85, 'clGrand'), pad: P(false, 0.25, 'clQuarteto'), extra: P(false, 0.25, 'clCelesta') },
+  },
+  pianoNoturno: {
+    name: 'Noturno (piano melancólico)', uso: 'noite / saudade / dormir', bpm: [56, 68], swing: 0, swing8: false, scale: 'minor', fx: 'sonho', bars: 16, pack: 'classico',
+    progs: [[[0, 'm'], [8, 'M'], [5, 'm'], [7, 'M']], [[0, 'm'], [5, 'm'], [10, 'M'], [3, 'M']], [[0, 'm'], [7, '7'], [8, 'M'], [2, 'm7b5']]],
+    drums: null, bass: null, comp: 'nocturne', humanize: 0.015,
+    parts: { drums: P(false, 0.3), bass: P(false, 0.5), chords: P(true, 0.6, 'clIntimo'), melody: P(true, 0.8, 'clIntimo'), pad: P(false, 0.25, 'clQuarteto'), extra: P(false, 0.25, 'clCelesta') },
+  },
+  pianoMinimal: {
+    name: 'Piano minimalista (neoclássico)', uso: 'foco profundo / trabalho', bpm: [64, 80], swing: 0, swing8: false, scale: 'minor', fx: 'sonho', bars: 16, chordBars: 2, pack: 'classico',
+    progs: [[[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], [[0, 'm'], [5, 'm'], [8, 'M'], [7, 'm']]],
+    drums: null, bass: 'drone', comp: 'minimal', humanize: 0.008,
+    parts: { drums: P(false, 0.3), bass: P(true, 0.35, 'clCello'), chords: P(true, 0.6, 'clIntimo'), melody: P(false, 0.4, 'clGrand'), pad: P(true, 0.18, 'clQuarteto'), extra: P(false, 0.25, 'clCelesta') },
+  },
+  barroco: {
+    name: 'Barroco (cravo e cordas)', uso: 'estudo / elegância', bpm: [76, 92], swing: 0, swing8: false, scale: 'major', fx: 'limpo', bars: 16, pack: 'classico',
+    progs: [[[0, 'M'], [7, 'M'], [9, 'm'], [4, 'm'], [5, 'M'], [0, 'M'], [5, 'M'], [7, 'M']], [[0, 'M'], [5, 'M'], [7, '7'], [0, 'M']]],
+    drums: null, bass: 'walk', comp: 'alberti', humanize: 0.006,
+    parts: { drums: P(false, 0.3), bass: P(true, 0.55, 'clCello'), chords: P(true, 0.6, 'clCravo'), melody: P(true, 0.45, 'clViolino'), pad: P(false, 0.25, 'clQuarteto'), extra: P(false, 0.3, 'clFlauta') },
+  },
+  quarteto: {
+    name: 'Quarteto de cordas', uso: 'jantar / leitura / casamento', bpm: [60, 72], swing: 0, swing8: false, scale: 'major', fx: 'sonho', bars: 16, pack: 'classico',
+    progs: [[[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], [[0, 'M'], [5, 'M'], [2, 'm'], [7, 'M']], [[9, 'm'], [5, 'M'], [7, 'M'], [0, 'M']]],
+    drums: null, bass: 'root', comp: 'ballad', humanize: 0.01,
+    parts: { drums: P(false, 0.3), bass: P(true, 0.5, 'clCello'), chords: P(true, 0.3, 'clQuarteto'), melody: P(true, 0.45, 'clViolino'), pad: P(false, 0.25, 'clHarpa'), extra: P(false, 0.3, 'clPizz') },
+  },
+  valsaPiano: {
+    name: 'Piano romântico (arpejos)', uso: 'casamento / romance', bpm: [66, 80], swing: 0, swing8: false, scale: 'major', fx: 'sonho', bars: 16, pack: 'classico',
+    progs: [[[0, 'M'], [4, 'm'], [5, 'M'], [7, 'M']], [[0, 'maj7'], [9, 'm7'], [2, 'm7'], [7, '7']]],
+    drums: null, bass: null, comp: 'arpeggio', humanize: 0.012,
+    parts: { drums: P(false, 0.3), bass: P(false, 0.5), chords: P(true, 0.6, 'clBrilho'), melody: P(true, 0.85, 'clBrilho'), pad: P(true, 0.14, 'clQuarteto'), extra: P(false, 0.25, 'clHarpa') },
+  },
   // v1.36 — pacote Samba, MPB e forró
   sambaRaiz: {
     name: 'Samba de roda (raiz)', uso: 'alegria / almoço de domingo', bpm: [92, 104], swing: 0.12, swing8: false, scale: 'major', fx: 'limpo', bars: 16, pack: 'brasil',
@@ -645,6 +719,33 @@ export function compose(m) {
     else if (comp === 'rap') { chord(0, 2, 0.65, 0.006); chord(8, 2, 0.55, 0.006); }
     else if (comp === 'rnb') { chord(0, 2.5, 0.65, 0.02); chord(11, 1.5, 0.5, 0.02); }
     else if (comp === 'skank') { [4, 12].forEach((s) => chord(s, 0.35, 0.62, 0.006)); if (r() < 0.5) chord(14, 0.25, 0.4, 0.006); }
+    else if (comp === 'power') {
+      // power chords de guitarra (tônica, quinta e oitava) em colcheias, com a última abafada
+      const pr = c.root - 12 >= 40 ? c.root - 12 : c.root;
+      for (let s2 = 0; s2 < 16; s2 += 2) { const acc = s2 === 0 || s2 === 6 || s2 === 8; [pr, pr + 7, pr + 12].forEach((n, k) => ev.chords.push({ t: tStep(b, s2) + k * 0.005 + hum(0.003), n, d: beat * (acc ? 0.9 : 0.4), vel: (acc ? 0.68 : 0.5) * (0.9 + r() * 0.1) })); }
+    }
+    else if (comp === 'jangle') {
+      // guitarra indie: notas do acorde dedilhadas em colcheias, deixando soar
+      const up = [...v, v[1] + 12]; const seq = [0, 2, 1, 3, 2, 4, 1, 3];
+      seq.forEach((i2, k) => ev.chords.push({ t: tStep(b, k * 2) + hum(0.004), n: up[i2 % up.length], d: beat * 1.4, vel: (k % 4 === 0 ? 0.6 : 0.46) * (0.9 + r() * 0.1) }));
+    }
+    else if (comp === 'nocturne') {
+      // mão esquerda de noturno: arpejo largo (fundamental grave, quinta, décima) e acorde na mão direita
+      const low = c.root - 12, th = c.iv[1];
+      const arp = [low, low + 7, low + 12 + th, low + 19, low + 24, low + 19, low + 12 + th, low + 7];
+      arp.forEach((n, k) => ev.chords.push({ t: tStep(b, k * 2) + hum(0.01), n, d: beat * (k === 0 ? 3.5 : 1.6), vel: (k === 0 ? 0.6 : 0.4) * (0.85 + r() * 0.15) }));
+    }
+    else if (comp === 'alberti') {
+      // baixo de Alberti (clássico/barroco): grave, agudo, meio, agudo em semicolcheias
+      const lo = voiceChord([...new Set(pcs)], null, 48, 64); const a = lo[0], hi = lo[lo.length - 1], mid = lo[1] ?? lo[0] + 7;
+      for (let s2 = 0; s2 < 16; s2++) ev.chords.push({ t: tStep(b, s2) + hum(0.004), n: [a, hi, mid, hi][s2 % 4], d: beat * 0.3, vel: (s2 % 4 === 0 ? 0.55 : 0.4) * (0.9 + r() * 0.1) });
+    }
+    else if (comp === 'minimal') {
+      // ostinato neoclássico: três notas que se repetem em colcheias e mudam só a nota de baixo do acorde
+      const o = [v[0], v[1] ?? v[0] + 7, v[2] ?? v[0] + 12];
+      const seq = [0, 1, 2, 1, 0, 1, 2, 1];
+      seq.forEach((i2, k) => ev.chords.push({ t: tStep(b, k * 2) + hum(0.003), n: o[i2], d: beat * 0.9, vel: (k === 0 ? 0.55 : 0.42) * (0.92 + r() * 0.08) }));
+    }
     else if (comp === 'samba') {
       // cavaquinho de samba: palhetada em semicolcheias com acentos do "telecoteco"
       const acc = r() < 0.5 ? [0, 3, 6, 10, 12, 14] : [0, 2, 5, 8, 11, 14];

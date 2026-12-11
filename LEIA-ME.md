@@ -309,6 +309,15 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.37 (pacote de estilo 7: Rock/indie e Piano solo/clássico)
+
+- **Bateria acústica real (CC0, Big Rusty Drums):** bumbo, caixa, aro, rimshot, chimbal fechado/meio aberto/aberto, três tons, prato de ataque, ride, cúpula e china.
+- **Ritmos de rock:** rock básico, rock pesado, indie, indie dançante, balada rock, tons tribais, pop punk, meio-tempo (post-rock) e rock com virada.
+- **Instrumentos 🎸:** guitarras limpa, brilhante (jangle), crunch, distorcida, solo e com tremolo (o pedal de distorção e a caixa do amplificador são feitos por código sobre uma guitarra real), violão de aço, baixo, baixo com drive, órgão, piano de balada, sintetizador indie, cordas e glockenspiel.
+- **Instrumentos 🎹:** piano de concerto, piano íntimo, piano brilhante, cravo barroco, harpa, violino, violoncelo, quarteto de cordas, pizzicato, flauta, oboé, clarinete, trompa, órgão barroco e celesta.
+- **Músicas prontas:** Rock clássico, Rock pesado, Indie rock, Indie dançante, Balada rock, Post-rock, Piano solo, Noturno, Piano minimalista, Barroco, Quarteto de cordas e Piano romântico. Acompanhamentos novos: power chords, guitarra dedilhada indie, mão esquerda de noturno, baixo de Alberti e ostinato minimalista.
+- **Assistente do Estúdio:** estilos Rock, Indie e Piano solo/clássico (este sem bateria). Novo tema "Rock e indie".
+
 ## Versão 1.36 (pacote de estilo 6: Samba, MPB, forró e Gospel/louvor)
 
 - **Percussão brasileira real (CC0):** surdo de primeira e surdo abafado, repique/tantã e zabumba, além de tamborim e cuíca (sobe e desce) feitos por código. Usa também o pandeiro, triângulo, agogô e ganzá reais que já existiam.

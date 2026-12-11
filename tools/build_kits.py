@@ -73,6 +73,23 @@ PACKS = {
     'rSRepique':(K, kd + 'tom_18/rc/oh/*', 0.7, 2, 0.5),
     'rSZabumba':(K, kd + 'tom_22/mallet/cl/*', 0.75, 2, 0.6),
   },
+  'rock': {
+    # rock / indie: bateria acústica grande (Big Rusty Drums), microfones de perto e prato de ambiente
+    'rOKick':   (K, kd + 'kick_24/kick/kick/*', 0.85, 2, 0.6),
+    'rOSnare':  (K, kd + 'snare_14/center/top/*', 0.8, 2, 0.6),
+    'rORim':    (K, kd + 'snare_14/rimshot/top/*', 0.75, 2, 0.6),
+    'rOSide':   (K, kd + 'snare_14/sidestick/top/*', 0.7, 2, 0.35),
+    'rOHat':    (K, kd + 'hihat_14/cl/cl/*', 0.6, 2, 0.35),
+    'rOHatH':   (K, kd + 'hihat_14/ho/cl/*', 0.6, 2, 0.6),
+    'rOHatO':   (K, kd + 'hihat_14/open/oh/*', 0.65, 2, 1.2),
+    'rOTomH':   (K, kd + 'tom_14/center/cl/*', 0.75, 2, 0.9),
+    'rOTomM':   (K, kd + 'tom_15/center/cl/*', 0.75, 2, 1.0),
+    'rOTomF':   (K, kd + 'tom_18/center/cl/*', 0.75, 2, 1.2),
+    'rOCrash':  (K, kd + 'crash_17/cr/oh/*', 0.75, 1, 3.0),
+    'rORide':   (K, kd + 'ride_22/rd/oh/*', 0.6, 2, 1.8),
+    'rORideB':  (K, kd + 'ride_22/bl/oh/*', 0.6, 1, 1.8),
+    'rOChina':  (K, kd + 'china_18/cn/oh/*', 0.7, 1, 2.0),
+  },
   'cine': {
     # cinema / épico: tambores grandes com baqueta de feltro, bumbo aberto, prato com baqueta e prato invertido (subida)
     'rCBoom':   (K, kd + 'kick_24_nodamp/kick/oh/*', 0.9, 2, 2.4),

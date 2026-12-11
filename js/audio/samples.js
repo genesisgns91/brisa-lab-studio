@@ -132,7 +132,8 @@ export function makeSampleDrums(Tone, out, pitch = 0) {
     rSWKick: 0.9, rSWSnare: 0.6, rSWTomH: 0.55, rSWTomL: 0.6, rSWCrash: 0.32, rPTamb: 0.3, rPCowbell: 0.3, rPClaves: 0.35,
     rCBoom: 1, rCTomG: 0.8, rCTomM: 0.7, rCSnare: 0.55, rCSnareM: 0.5, rCCrash: 0.35, rCSwell: 0.4, rCMetal: 0.4, rPBellTree: 0.3,
     rRRim: 0.5, rRHatH: 0.3, rRHatO: 0.28, rRBongoH: 0.45, rRBongoL: 0.5, rRTumba: 0.55, rRVibra: 0.35,
-    rSSurdo: 0.9, rSSurdoM: 0.7, rSRepique: 0.55, rSZabumba: 0.8 };
+    rSSurdo: 0.9, rSSurdoM: 0.7, rSRepique: 0.55, rSZabumba: 0.8,
+    rOKick: 1, rOSnare: 0.85, rORim: 0.8, rOSide: 0.5, rOHat: 0.4, rOHatH: 0.4, rOHatO: 0.4, rOTomH: 0.7, rOTomM: 0.7, rOTomF: 0.75, rOCrash: 0.5, rORide: 0.4, rORideB: 0.4, rOChina: 0.4 };
   return (drum, t, vel = 0.8) => {
     const list = loaded.get(drum);
     if (!list) return;

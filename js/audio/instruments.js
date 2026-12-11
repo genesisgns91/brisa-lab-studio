@@ -32,6 +32,7 @@ export const THEMES = {
   acustico: { name: 'Acústico', icon: '🪕', scale: 'major', bpm: 78, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], space: 0.35, bright: 0.65, lofi: 0 },
   trap: { name: 'Trap e R&B', icon: '💎', scale: 'harmMinor', bpm: 140, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [7, 'M']], space: 0.3, bright: 0.6, lofi: 0 },
   cinema: { name: 'Cinema e ambiente', icon: '🎬', scale: 'minor', bpm: 76, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], space: 0.8, bright: 0.6, lofi: 0 },
+  rock: { name: 'Rock e indie', icon: '🎸', scale: 'major', bpm: 112, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], space: 0.3, bright: 0.65, lofi: 0 },
   louvor: { name: 'Gospel e louvor', icon: '🙏', scale: 'major', bpm: 72, prog: [[0, 'add9'], [7, 'sus4'], [9, 'm7'], [5, 'maj7']], space: 0.7, bright: 0.6, lofi: 0 },
   synthwave: { name: 'Synthwave (anos 80)', icon: '🌆', scale: 'minor', bpm: 104, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], space: 0.5, bright: 0.7, lofi: 0 },
 };
@@ -433,6 +434,29 @@ LIBRARY.arabe = [
   PR('ar-r-qanun', '🎙️ Khim (no lugar do qanun, real)', 'rKhim', 'cascata', 0, 0.4),
   PR('ar-r-darbuka', '🎙️ Darbuka (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'darbuka' }),
 ];
+LIBRARY.rock = [
+  PR('rk-clean', '🎸 Guitarra limpa (indie)', 'rkClean', 'dedilhado', 0, 0.5),
+  PR('rk-jangle', '🎸 Guitarra brilhante (jangle)', 'rkJangle', 'arpejo', 0, 0.5),
+  PR('rk-crunch', '🎸 Guitarra crunch', 'rkCrunch', 'acordes', -1, 0.45),
+  PR('rk-dist', '🎸 Guitarra distorcida', 'rkDist', 'riff', -1, 0.45),
+  PR('rk-lead', '🎸 Guitarra solo', 'rkLead', 'melodia', 0, 0.4),
+  PR('rk-trem', '🎸 Guitarra com tremolo', 'rkTrem', 'lenta', 0, 0.45),
+  PR('rk-acoustic', '🎸 Violão de aço', 'rkAcoustic', 'dedilhado', 0, 0.5),
+  PR('rk-bass', '🎸 Baixo de rock', 'rkBass', 'baixo', -1, 0.6),
+  PR('rk-bassdrive', '🎸 Baixo com drive', 'rkBassDrive', 'baixo', -1, 0.55),
+  PR('rk-organ', '🎸 Órgão de rock', 'rkOrgan', 'acordes', 0, 0.4),
+  PR('rk-piano', '🎸 Piano de balada', 'rkPiano', 'acordes', 0, 0.45),
+  PR('rk-synth', '🎸 Sintetizador indie', 'rkSynth', 'riff', 0, 0.4),
+  PR('rk-glock', '🎸 Glockenspiel', 'rkGlock', 'gotas', 1, 0.35),
+  PR('rk-k-basico', '🎸 Rock básico (real)', 'kit', 'ritmo', 0, 0.55, { kit: 'rockBasico' }),
+  PR('rk-k-pesado', '🎸 Rock pesado (real)', 'kit', 'ritmo', 0, 0.55, { kit: 'rockPesado' }),
+  PR('rk-k-indie', '🎸 Indie (real)', 'kit', 'ritmo', 0, 0.55, { kit: 'indie' }),
+  PR('rk-k-danca', '🎸 Indie dançante (real)', 'kit', 'ritmo', 0, 0.55, { kit: 'indieDanca' }),
+  PR('rk-k-balada', '🎸 Balada rock (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'baladaRock' }),
+  PR('rk-k-tons', '🎸 Tons tribais (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'tonsIndie' }),
+  PR('rk-k-punk', '🎸 Pop punk (real)', 'kit', 'ritmo', 0, 0.55, { kit: 'punkPop' }),
+  PR('rk-k-post', '🎸 Post-rock meio-tempo (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'meioTempo' }),
+];
 LIBRARY.reggae = [
   PR('rg-skank', '🎙️ Guitarra skank (real)', 'rGuitarraJazz', 'contratempo', 0, 0.5),
   PR('rg-baixo', '🎙️ Baixo reggae (real)', 'rBaixo', 'baixo', -1, 0.6),
@@ -450,6 +474,15 @@ LIBRARY.reggae = [
   PR('rg-p-steppers', '🌞 Steppers (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'steppers' }),
 ];
 LIBRARY.classica = [
+  PR('cl-p-grand', '🎹 Piano de concerto', 'clGrand', 'arpejo', 0, 0.5),
+  PR('cl-p-intimo', '🎹 Piano íntimo (abafado)', 'clIntimo', 'melodia', 0, 0.45),
+  PR('cl-p-brilho', '🎹 Piano brilhante', 'clBrilho', 'acordes', 0, 0.45),
+  PR('cl-p-cravo', '🎹 Cravo barroco', 'clCravo', 'arpejo', 0, 0.45),
+  PR('cl-p-harpa', '🎹 Harpa de concerto', 'clHarpa', 'cascata', 0, 0.45),
+  PR('cl-p-quarteto', '🎹 Quarteto de cordas', 'clQuarteto', 'acordes', 0, 0.4),
+  PR('cl-p-cello', '🎹 Violoncelo solo', 'clCello', 'melodia', -1, 0.4),
+  PR('cl-p-orgao', '🎹 Órgão barroco', 'clOrgao', 'lenta', 0, 0.35),
+  PR('cl-p-celesta', '🎹 Celesta (caixinha de música)', 'clCelesta', 'gotas', 1, 0.35),
   PR('cl-piano', '🎙️ Piano arpejado (real)', 'rPiano', 'arpejo', 0, 0.5),
   PR('cl-piano-mel', '🎙️ Piano melodia (real)', 'rPiano', 'melodia', 0, 0.4),
   PR('cl-violino', '🎙️ Violino solo (real)', 'rViolino', 'melodia', 0, 0.4),
@@ -734,7 +767,7 @@ export function notesFromAuto(c) {
   return ev.map((e) => (e.drum ? { s: Math.round(e.t / s16) % (c.bars * 16), drum: e.drum, v: +e.vel.toFixed(2), ...(e.roll > 1 ? { r: e.roll } : {}) }
     : { s: Math.round(e.t / s16) % (c.bars * 16), n: e.n, d: Math.max(1, Math.round(e.d / s16)), v: +e.vel.toFixed(2) }));
 }
-export const DRUM_NAMES = { rSSurdo: 'Surdo de primeira', rSSurdoM: 'Surdo abafado', rSRepique: 'Repique / tantã', rSZabumba: 'Zabumba', tamborim: 'Tamborim', cuicaA: 'Cuíca (sobe)', cuicaG: 'Cuíca (desce)', kick: 'Bumbo', snare: 'Caixa', hat: 'Chimbal', hatf: 'Chimbal pé', ride: 'Prato ride', brush: 'Escovinha', clap: 'Palmas', rim: 'Aro', snap: 'Estalo', shaker: 'Chocalho', maraca: 'Maracá', tom: 'Tom', frame: 'Tambor xamânico', taiko: 'Taiko', timp: 'Tímpano', bongo: 'Bongô', na: 'Tabla (na)', ge: 'Tabla (ge)',
+export const DRUM_NAMES = { rOKick: 'Bumbo de rock', rOSnare: 'Caixa de rock', rORim: 'Caixa com aro (rimshot)', rOSide: 'Aro da caixa', rOHat: 'Chimbal fechado (rock)', rOHatH: 'Chimbal meio aberto', rOHatO: 'Chimbal aberto (rock)', rOTomH: 'Tom agudo', rOTomM: 'Tom médio', rOTomF: 'Surdo da bateria', rOCrash: 'Prato de ataque', rORide: 'Prato de condução', rORideB: 'Cúpula do ride', rOChina: 'Prato china', rSSurdo: 'Surdo de primeira', rSSurdoM: 'Surdo abafado', rSRepique: 'Repique / tantã', rSZabumba: 'Zabumba', tamborim: 'Tamborim', cuicaA: 'Cuíca (sobe)', cuicaG: 'Cuíca (desce)', kick: 'Bumbo', snare: 'Caixa', hat: 'Chimbal', hatf: 'Chimbal pé', ride: 'Prato ride', brush: 'Escovinha', clap: 'Palmas', rim: 'Aro', snap: 'Estalo', shaker: 'Chocalho', maraca: 'Maracá', tom: 'Tom', frame: 'Tambor xamânico', taiko: 'Taiko', timp: 'Tímpano', bongo: 'Bongô', na: 'Tabla (na)', ge: 'Tabla (ge)',
   rKick: 'Bumbo (real)', rSnare: 'Caixa (real)', rRim: 'Aro (real)', rHat: 'Chimbal (real)', rHatO: 'Chimbal aberto (real)', rRide: 'Prato (real)',
   rConga: 'Conga (real)', rCongaG: 'Tumbadora (real)', rBongo: 'Bongô agudo (real)', rBongoG: 'Bongô grave (real)', rDarbDum: 'Darbuka dum (real)', rDarbTek: 'Darbuka tek (real)',
   rFrame: 'Tambor de moldura (real)', rFrameM: 'Moldura abafado (real)', rCajon: 'Cajón grave (real)', rCajonS: 'Cajón agudo (real)', rShaker: 'Chocalho (real)',

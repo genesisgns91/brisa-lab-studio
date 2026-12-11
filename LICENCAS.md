@@ -1343,3 +1343,37 @@ Gravações do projeto radio aporee no archive.org, marcadas com **Public Domain
 | `samples/kit/rSZabumba_1.mp3` | `karoryfer.big-rusty-drums/Samples/tom_22/mallet/cl/t22_m_vl5_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
 
 </details>
+
+## Rock e indie
+
+<details><summary><code>samples/kit/</code> — 25 arquivo(s) — Karoryfer Samples — Big Rusty Drums (CC0 1.0)</summary>
+
+| Arquivo no app | Arquivo original | Licença |
+|---|---|---|
+| `samples/kit/rOKick_0.mp3` | `karoryfer.big-rusty-drums/Samples/kick_24/kick/kick/k_vl12_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOKick_1.mp3` | `karoryfer.big-rusty-drums/Samples/kick_24/kick/kick/k_vl12_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOSnare_0.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/center/top/sn_center_vl8_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOSnare_1.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/center/top/sn_center_vl8_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rORim_0.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/rimshot/top/sn_rims_vl5_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rORim_1.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/rimshot/top/sn_rims_vl5_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOSide_0.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/sidestick/top/sn_ss_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOSide_1.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/sidestick/top/sn_ss_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOHat_0.mp3` | `karoryfer.big-rusty-drums/Samples/hihat_14/cl/cl/ht_cl_vl4_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOHat_1.mp3` | `karoryfer.big-rusty-drums/Samples/hihat_14/cl/cl/ht_cl_vl4_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOHatH_0.mp3` | `karoryfer.big-rusty-drums/Samples/hihat_14/ho/cl/ht_ho_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOHatH_1.mp3` | `karoryfer.big-rusty-drums/Samples/hihat_14/ho/cl/ht_ho_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOHatO_0.mp3` | `karoryfer.big-rusty-drums/Samples/hihat_14/open/oh/ht_open_vl4_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOHatO_1.mp3` | `karoryfer.big-rusty-drums/Samples/hihat_14/open/oh/ht_open_vl4_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOTomH_0.mp3` | `karoryfer.big-rusty-drums/Samples/tom_14/center/cl/t14_vl5_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOTomH_1.mp3` | `karoryfer.big-rusty-drums/Samples/tom_14/center/cl/t14_vl5_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOTomM_0.mp3` | `karoryfer.big-rusty-drums/Samples/tom_15/center/cl/t15_vl5_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOTomM_1.mp3` | `karoryfer.big-rusty-drums/Samples/tom_15/center/cl/t15_vl5_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOTomF_0.mp3` | `karoryfer.big-rusty-drums/Samples/tom_18/center/cl/t18_vl6_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOTomF_1.mp3` | `karoryfer.big-rusty-drums/Samples/tom_18/center/cl/t18_vl6_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOCrash_0.mp3` | `karoryfer.big-rusty-drums/Samples/crash_17/cr/oh/cr_vl4_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rORide_0.mp3` | `karoryfer.big-rusty-drums/Samples/ride_22/rd/oh/rd_vl6_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rORide_1.mp3` | `karoryfer.big-rusty-drums/Samples/ride_22/rd/oh/rd_vl6_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rORideB_0.mp3` | `karoryfer.big-rusty-drums/Samples/ride_22/bl/oh/rd_bl_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rOChina_0.mp3` | `karoryfer.big-rusty-drums/Samples/china_18/cn/oh/cn_vl4_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+
+</details>

@@ -49,10 +49,12 @@ export const KIT_COLORS = {
  * L = duração do loop (o LFO tem ciclos inteiros no loop). Devolve o nó de entrada.
  */
 export function colorChain(Tone, def, L, out) {
-  if (!def || (!def.lp && !def.hp && !def.sat && !def.wow && !def.chorus && !def.trem)) return out;
+  if (!def || (!def.lp && !def.hp && !def.drive && !def.sat && !def.wow && !def.chorus && !def.trem)) return out;
   const qL = (f) => (L ? Math.max(1, Math.round(f * L)) / L : f);
   const nodes = [];
   if (def.hp) nodes.push(new Tone.Filter({ type: 'highpass', frequency: def.hp, Q: 0.5 }));
+  // pedal de distorção (rock): antes do passa-baixa, que faz o papel da caixa do amplificador
+  if (def.drive) nodes.push(new Tone.Distortion({ distortion: def.drive, wet: 1, oversample: '2x' }), new Tone.Filter({ type: 'peaking', frequency: 900, Q: 0.8, gain: 3 }));
   if (def.lp) nodes.push(new Tone.Filter({ type: 'lowpass', frequency: def.lp, Q: 0.6, rolloff: -24 }));
   if (def.sat) nodes.push(new Tone.Distortion({ distortion: def.sat * 0.5, wet: Math.min(0.7, def.sat), oversample: 'none' }));
   if (def.crush) nodes.push(new Tone.Chebyshev({ order: 3, wet: 0.12 }));

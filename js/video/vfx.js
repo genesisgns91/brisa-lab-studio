@@ -16,6 +16,7 @@ export const VFX_TYPES = {
       { v: 'pb', t: 'Preto e branco' }, { v: 'sepia', t: 'Sépia' }, { v: 'sonho', t: 'Sonho (pastel)' }, { v: 'noite', t: 'Noite' }, { v: 'neon', t: 'Neon vibrante' }, { v: 'dourado', t: 'Dourado' },
       { v: 'tealOrange', t: 'Blockbuster (azul e laranja forte)' }, { v: 'moody', t: 'Melancólico (escuro e frio)' }, { v: 'pastel', t: 'Pastel suave' }, { v: 'filme', t: 'Filme analógico' },
       { v: 'desbotado', t: 'Desbotado (matte)' }, { v: 'vivo', t: 'Cores vivas' }, { v: 'outono', t: 'Outono' }, { v: 'floresta', t: 'Floresta (verde)' }, { v: 'lavanda', t: 'Lavanda' }, { v: 'contraste', t: 'Contraste alto' }] }] },
+  lut: { name: 'LUT importado (.cube)', icon: '🎞️', group: 'Cor', def: { amount: 1, lutId: null, lutName: '' }, controls: [C.amount] },
   curvas: { name: 'Curvas e tons (avançado)', icon: '📈', group: 'Cor', def: { amount: 1, sombras: 0, meios: 0, luzes: 0, corSombra: '#1d4f7a', tomSombra: 0, corLuz: '#ffb36b', tomLuz: 0 },
     controls: [C.amount, { key: 'sombras', label: 'Sombras (escuros)', min: -1, max: 1, step: 0.01 }, { key: 'meios', label: 'Meios-tons', min: -1, max: 1, step: 0.01 }, { key: 'luzes', label: 'Luzes (claros)', min: -1, max: 1, step: 0.01 },
       { key: 'corSombra', label: 'Cor nas sombras', type: 'color' }, { key: 'tomSombra', label: 'Quanto de cor nas sombras', min: 0, max: 1, step: 0.01 },
@@ -109,6 +110,34 @@ const PRESET_FILTERS = {
   lavanda: ['saturate(0.85) brightness(1.05)', [['#b08cff', 'soft-light', 0.4]]],
   contraste: ['contrast(1.45) saturate(1.1)', []],
 };
+// LUT 3D (.cube): guardado reamostrado numa grade 64×64×64 (busca rápida por pixel)
+export const LUTS = new Map(); // id -> Uint8Array(64^3*3)
+export function parseCube(text) {
+  let N = 0, dmin = [0, 0, 0], dmax = [1, 1, 1]; const vals = [];
+  for (const raw of text.split(/\r?\n/)) {
+    const ln = raw.trim(); if (!ln || ln[0] === '#') continue;
+    const up = ln.toUpperCase();
+    if (up.startsWith('LUT_3D_SIZE')) { N = parseInt(ln.split(/\s+/)[1], 10); continue; }
+    if (up.startsWith('DOMAIN_MIN')) { dmin = ln.split(/\s+/).slice(1, 4).map(Number); continue; }
+    if (up.startsWith('DOMAIN_MAX')) { dmax = ln.split(/\s+/).slice(1, 4).map(Number); continue; }
+    if (/^[A-Z_]/.test(up)) continue;
+    const p = ln.split(/\s+/).map(Number); if (p.length >= 3 && p.every(Number.isFinite)) vals.push(p[0], p[1], p[2]);
+  }
+  if (!N || N < 2 || N > 256 || vals.length < N * N * N * 3) throw new Error('Arquivo .cube inválido (só LUT 3D).');
+  const G = 64, out = new Uint8Array(G * G * G * 3);
+  const src = (r, g, b, c) => vals[((b * N + g) * N + r) * 3 + c];
+  for (let bi = 0; bi < G; bi++) for (let gi = 0; gi < G; gi++) for (let ri = 0; ri < G; ri++) {
+    const fr = ((ri / (G - 1)) - dmin[0]) / ((dmax[0] - dmin[0]) || 1) * (N - 1), fg = ((gi / (G - 1)) - dmin[1]) / ((dmax[1] - dmin[1]) || 1) * (N - 1), fb = ((bi / (G - 1)) - dmin[2]) / ((dmax[2] - dmin[2]) || 1) * (N - 1);
+    const r0 = Math.max(0, Math.min(N - 2, Math.floor(fr))), g0 = Math.max(0, Math.min(N - 2, Math.floor(fg))), b0 = Math.max(0, Math.min(N - 2, Math.floor(fb)));
+    const kr = Math.max(0, Math.min(1, fr - r0)), kg = Math.max(0, Math.min(1, fg - g0)), kb = Math.max(0, Math.min(1, fb - b0));
+    for (let c = 0; c < 3; c++) {
+      const v = ((src(r0, g0, b0, c) * (1 - kr) + src(r0 + 1, g0, b0, c) * kr) * (1 - kg) + (src(r0, g0 + 1, b0, c) * (1 - kr) + src(r0 + 1, g0 + 1, b0, c) * kr) * kg) * (1 - kb)
+        + ((src(r0, g0, b0 + 1, c) * (1 - kr) + src(r0 + 1, g0, b0 + 1, c) * kr) * (1 - kg) + (src(r0, g0 + 1, b0 + 1, c) * (1 - kr) + src(r0 + 1, g0 + 1, b0 + 1, c) * kr) * kg) * kb;
+      out[((bi * G + gi) * G + ri) * 3 + c] = Math.max(0, Math.min(255, Math.round(v * 255)));
+    }
+  }
+  return out;
+}
 // curvas: tabela de tons (sombras/meios/luzes) + cor nas sombras e nas luzes, aplicada pixel a pixel
 const curveCache = { sig: '', lut: null };
 function hexRgb3(hex) { const n = parseInt(String(hex || '#000000').replace('#', ''), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; }
@@ -256,6 +285,17 @@ const FX = {
     ctx.save(); ctx.globalCompositeOperation = v > 0.5 ? 'screen' : 'multiply';
     ctx.fillStyle = v > 0.5 ? `rgba(255,240,220,${(v - 0.5) * 0.5 * o.amount})` : `rgba(40,40,60,${(0.5 - v) * 0.6 * o.amount})`;
     ctx.fillRect(0, 0, W, H); ctx.restore();
+  },
+  lut(ctx, W, H, t, L, fd, o) {
+    const T = LUTS.get(o.lutId); if (!T) return;
+    let d; try { d = ctx.getImageData(0, 0, W, H); } catch { return; }
+    const px = d.data, A = Math.max(0, Math.min(1, o.amount ?? 1)), B = 1 - A;
+    for (let i = 0; i < px.length; i += 4) {
+      const k = (((px[i + 2] >> 2) << 12) | ((px[i + 1] >> 2) << 6) | (px[i] >> 2)) * 3;
+      if (A >= 0.999) { px[i] = T[k]; px[i + 1] = T[k + 1]; px[i + 2] = T[k + 2]; }
+      else { px[i] = px[i] * B + T[k] * A; px[i + 1] = px[i + 1] * B + T[k + 1] * A; px[i + 2] = px[i + 2] * B + T[k + 2] * A; }
+    }
+    ctx.putImageData(d, 0, 0);
   },
   curvas(ctx, W, H, t, L, fd, o) {
     const [lr, lg, lb] = curveLut(o);

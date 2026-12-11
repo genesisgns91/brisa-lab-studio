@@ -7,7 +7,7 @@ import { STYLES, INSTRUMENTS, FX_PRESETS, PART_NAMES, KEYS, SR, SCALES, defaultM
 import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
 import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene } from './video/visuals.js';
-import { VFX_TYPES, VFX_GROUPS, newVfx, applyVfx } from './video/vfx.js';
+import { VFX_TYPES, VFX_GROUPS, newVfx, applyVfx, LUTS, parseCube } from './video/vfx.js';
 import { SHAPES, ELFX_TYPES, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS } from './video/elements.js';
 import { Background, BgSeq } from './video/background.js';
 import { FORMATS } from './video/formats.js';
@@ -783,7 +783,8 @@ function vInspector(it) {
       body.push(groupBox('🎞️ Vídeo por cima: corte, velocidade e repetição', [
         { key: 'vstart', label: 'Começa em (s)', min: 0, max: D, step: 0.1, unit: 's' }, { key: 'vend', label: 'Termina em (s, 0 = fim)', min: 0, max: D, step: 0.1, unit: 's' },
         { key: 'vspeed', label: 'Velocidade', min: 0.25, max: 3, step: 0.05, unit: '×' },
-        { key: 'vloop', label: 'Repetição', type: 'select', options: [{ v: 'normal', t: 'Volta ao começo' }, { v: 'pingpong', t: 'Vai e volta (ping-pong)' }] }], o, true));
+        { key: 'vloop', label: 'Repetição', type: 'select', options: [{ v: 'normal', t: 'Volta ao começo' }, { v: 'pingpong', t: 'Vai e volta (ping-pong)' }] },
+        { key: 'vramp', label: 'Rampa de velocidade', type: 'select', options: RAMPS }, { key: 'vrampAmt', label: 'Força da rampa', min: 0.1, max: 0.9, step: 0.01 }], o, true));
     }
     body.push(h('span', { class: 'wgroup' }, 'Trocar a imagem ou vídeo'), pick,
       h('div', { class: 'grid2' }, [STYLE_GROUPS[3][1].find((c) => c.key === 'size'), { key: 'radius', label: 'Cantos arredondados', min: 0, max: 1, step: 0.01 }, { key: 'stroke', label: 'Borda', min: 0, max: 1, step: 0.01 }, { key: 'strokeColor', label: 'Cor da borda', type: 'color' }].map((c) => ctrlFor(c, o))));
@@ -1035,7 +1036,7 @@ function catPanel() {
   if (c === 'efeitos') {
     const groups = VFX_GROUPS.filter((g) => g !== 'Cor');
     if (!groups.includes(vid.fxGroup)) vid.fxGroup = groups[0];
-    const tiles = Object.entries(VFX_TYPES).filter(([, d]) => d.group === vid.fxGroup).map(([type, d]) => {
+    const tiles = Object.entries(VFX_TYPES).filter(([t, d]) => d.group === vid.fxGroup && t !== 'lut').map(([type, d]) => {
       const has = sc.fx.find((x) => x.type === type);
       return h('button', { type: 'button', class: 'vfxtile' + (has?.on ? ' on' : ''), title: has ? 'Toque para ajustar' : 'Toque para adicionar', onclick: () => {
         if (!has) { const n = newVfx(type); sc.fx.push(n); vid.sel = { k: 'fx', id: n.id }; }
@@ -1170,12 +1171,52 @@ function filtersCard() {
   return card('Filtros de cor',
     grid,
     cur ? slider('Intensidade do filtro', cur.amount, 0, 1, 0.01, (v) => { cur.amount = v; vchanged(); }) : null,
+    lutCard(),
     h('p', { class: 'hint' }, 'Para mais controle (duas cores, cores girando) veja Efeitos → Cor; para brilho e contraste, Ajustes.'),
-    h('div', { class: 'vfxgrid' }, Object.entries(VFX_TYPES).filter(([t, d]) => d.group === 'Cor' && t !== 'filtro' && t !== 'ajustes').map(([type, d]) => {
+    h('div', { class: 'vfxgrid' }, Object.entries(VFX_TYPES).filter(([t, d]) => d.group === 'Cor' && t !== 'filtro' && t !== 'ajustes' && t !== 'lut').map(([type, d]) => {
       const has = sc.fx.find((x) => x.type === type);
       return h('button', { type: 'button', class: 'vfxtile' + (has?.on ? ' on' : ''), onclick: () => { if (!has) { const n = newVfx(type); sc.fx.push(n); vid.sel = { k: 'fx', id: n.id }; } else vid.sel = { k: 'fx', id: has.id }; vchanged(); renderVideo(); } },
         h('span', {}, d.icon), h('small', {}, d.name));
     })));
+}
+/** LUTs (.cube) do usuário: ficam guardados no aparelho e viram um efeito de cor. */
+async function loadLuts() {
+  let changed = false;
+  for (const f of state.scene.fx) if (f.type === 'lut' && f.lutId && !LUTS.has(f.lutId)) {
+    const it = await db.get('kv', 'lut:' + f.lutId).catch(() => null);
+    if (it?.text) { try { LUTS.set(f.lutId, parseCube(it.text)); changed = true; } catch (e) { console.warn('LUT', e); } }
+  }
+  return changed;
+}
+function lutCard() {
+  const sc = state.scene;
+  const useLut = (id, name) => {
+    let f = sc.fx.find((x) => x.type === 'lut');
+    if (!f) { f = newVfx('lut'); sc.fx.unshift(f); }
+    Object.assign(f, { lutId: id, lutName: name, on: true }); vid.sel = { k: 'fx', id: f.id };
+    loadLuts().then(() => { vchanged(); renderVideo(); });
+  };
+  const file = h('input', { type: 'file', accept: '.cube', class: 'hidden', onchange: async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    if (f.size > 20 * 1024 * 1024) { toast('LUT muito grande (máx. 20 MB).'); return; }
+    const text = await f.text();
+    try { LUTS.set('tmp', parseCube(text)); LUTS.delete('tmp'); } catch (err) { toast(err.message); return; }
+    const id = 'l' + Date.now(), name = f.name.replace(/\.cube$/i, '');
+    await db.set('kv', 'lut:' + id, { name, text });
+    const idx = (await db.get('kv', 'lutIndex').catch(() => null)) || [];
+    idx.unshift({ id, name }); await db.set('kv', 'lutIndex', idx);
+    useLut(id, name);
+  } });
+  const cur = sc.fx.find((x) => x.type === 'lut');
+  const list = h('div', { class: 'chips small' });
+  db.get('kv', 'lutIndex').then((idx) => { for (const x of idx || []) list.append(h('button', { type: 'button', class: 'chip' + (cur?.lutId === x.id && cur.on ? ' on' : ''), onclick: () => useLut(x.id, x.name) }, x.name.slice(0, 24))); }).catch(() => {});
+  return h('div', { class: 'pgroup' },
+    h('span', { class: 'wgroup' }, '🎞️ LUT de cor (.cube)'),
+    h('p', { class: 'hint' }, 'Importe um LUT .cube (o mesmo arquivo usado no DaVinci, Premiere, CapCut PC). Use LUTs seus ou de licença livre.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => file.click() }, '📥 Importar LUT'), file,
+      cur ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { sc.fx = sc.fx.filter((x) => x !== cur); vid.sel = null; vchanged(); renderVideo(); } }, 'Tirar LUT') : null),
+    list,
+    cur ? slider('Intensidade do LUT', cur.amount ?? 1, 0, 1, 0.01, (v) => { cur.amount = v; vchanged(); }) : null);
 }
 function drawFilterThumbs(grid) {
   if (!previewCanvas) return;
@@ -1186,6 +1227,7 @@ function drawFilterThumbs(grid) {
   }
 }
 
+const RAMPS = [{ v: 'nenhuma', t: 'Constante' }, { v: 'lentoMeio', t: 'Câmera lenta no meio' }, { v: 'rapidoMeio', t: 'Rápido no meio' }, { v: 'acelerar', t: 'Acelerando' }, { v: 'desacelerar', t: 'Desacelerando' }, { v: 'pulsos', t: 'Lento e rápido (2×)' }];
 const TRANSITIONS = [{ v: 'suave', t: 'Suave' }, { v: 'escurecer', t: 'Escurecer' }, { v: 'clarear', t: 'Flash branco' }, { v: 'zoom', t: 'Zoom' }, { v: 'desfoque', t: 'Desfoque' },
   { v: 'esquerda', t: 'Deslizar ←' }, { v: 'direita', t: 'Deslizar →' }, { v: 'cima', t: 'Deslizar ↑' }, { v: 'baixo', t: 'Deslizar ↓' }, { v: 'girar', t: 'Girar' }, { v: 'cortina', t: 'Cortina' }, { v: 'circulo', t: 'Círculo' }, { v: 'corte', t: 'Corte seco' }];
 function bgCard() {
@@ -1281,6 +1323,17 @@ function mediaEditCard() {
       slider('Começar em', Math.min(bg.vstart, D), 0, Math.max(0.1, D - 0.3), 0.1, (v) => { bg.vstart = v; ch(); }, startFmt),
       slider('Terminar em', bg.vend > 0 ? Math.min(bg.vend, D) : D, 0.3, Math.max(0.4, D), 0.1, (v) => { bg.vend = v >= D - 0.05 ? 0 : v; ch(); }, (v) => (v >= D - 0.05 ? 'fim' : v.toFixed(1).replace('.', ',') + ' s'))),
     h('p', { class: 'hint' }, `Duração original: ${D.toFixed(1).replace('.', ',')} s. ${background.building ? 'Preparando a prévia…' : 'O loop sempre fecha certinho com o áudio.'}`),
+    h('span', { class: 'wgroup' }, '🎢 Rampa de velocidade'),
+    chips(RAMPS, bg.vramp || 'nenhuma', (v) => { bg.vramp = v; ch(); renderVideo(); }, 'small'),
+    bg.vramp && bg.vramp !== 'nenhuma' ? slider('Força da rampa', bg.vrampAmt ?? 0.6, 0.1, 0.9, 0.01, (v) => { bg.vrampAmt = v; ch(); }) : null,
+    kind === 'video' ? h('span', { class: 'wgroup' }, '🫳 Estabilizar (tirar a tremida)') : null,
+    kind === 'video' ? toggle(background.stabBusy ? 'Estabilizar (analisando o vídeo…)' : 'Estabilizar o vídeo', !!bg.stab, (v) => { bg.stab = v; ch(); if (v) { background.analyzeStab()?.then(() => renderVideo()); toast('Analisando a tremida do vídeo…'); } renderVideo(); }) : null,
+    kind === 'video' && bg.stab ? slider('Quanto estabilizar', bg.stabAmt ?? 0.8, 0.2, 1, 0.01, (v) => { bg.stabAmt = v; ch(); }) : null,
+    kind === 'video' && bg.stab ? h('p', { class: 'hint' }, 'A imagem é ampliada um pouco para esconder as bordas que se movem. Funciona melhor com tremidas de mão (câmera andando para o lado não é corrigida).') : null,
+    kind === 'video' && !isSeq() ? h('span', { class: 'wgroup' }, '🔊 Som do vídeo') : null,
+    kind === 'video' && !isSeq() ? toggle('Usar o som do próprio vídeo no MP4', !!base.vaudio, (v) => { base.vaudio = v; ch(); renderVideo(); }) : null,
+    kind === 'video' && !isSeq() && base.vaudio ? slider('Volume do som do vídeo', base.vavol ?? 0.8, 0, 1.5, 0.01, (v) => { base.vavol = v; ch(); }, (v) => Math.round(v * 100) + '%') : null,
+    kind === 'video' && !isSeq() && base.vaudio ? h('p', { class: 'hint' }, 'O som do vídeo entra misturado com os sons do Mixer/Editor no arquivo final, seguindo o mesmo loop, corte e velocidade do vídeo. Use só vídeos seus ou CC0.') : null,
   ] : [];
   const seq = isSeq(), cl = seq ? base.clips : null, ci = seq ? cl.indexOf(selBgClip()) : 0;
   return card(seq ? `Editar a mídia ${ci + 1} de ${cl.length}` : 'Editar a mídia',
@@ -1376,6 +1429,7 @@ const PREVIEW_MAX = 600; // a análise da prévia usa no máximo 10 min
 const OVERLAY_BGS = new Map(); // id da camada -> { bg: Background, mediaId }
 const mediaIcon = (m) => (/^video\//.test(m.type || '') ? '🎞️' : /gif$/.test(m.type || '') ? '🌀' : '🖼️');
 async function loadOverlays() {
+  loadLuts();
   const layers = state.scene.layers.filter((l) => l.type === 'imagem' && l.mediaId);
   let changed = false;
   const live = new Set();
@@ -3190,6 +3244,14 @@ async function buildBlocks(K, onPhase, signal) {
     blocks = [];
     for (let k = 0; k < K; k++) blocks.push(await engine.mixdown(state, { musicData: xf[k] }));
   }
+  if (state.scene.bg.vaudio && !isSeq() && background.kind === 'video') {
+    onPhase('Misturando o som do vídeo…');
+    for (const bl of blocks) {
+      const va = await background.audioLoop(bl[0].length / SR, SR, state.scene.bg.vavol ?? 0.8);
+      if (!va) { toast('Este vídeo não tem som (ou o navegador não conseguiu ler).'); break; }
+      for (let c = 0; c < 2; c++) { const d = (bl[c] = Float32Array.from(bl[c])), v = va[c]; for (let i = 0; i < d.length; i++) d[i] += v[i]; }
+    }
+  }
   onPhase('Masterizando (compressor, limitador e volume final)…');
   await new Promise((r) => setTimeout(r, 0));
   lastMaster = masterBlocks(blocks, SR, { ...MASTER_DEFAULTS, ...(state.mastering || {}), target: exp.loud ?? -14 });
@@ -3249,7 +3311,7 @@ async function doMp4(repeats, K, prog, fname) {
     const blocks = await buildBlocks(K, (phase) => ui({ phase, p: 0 }), signal);
     const [W, H] = FORMATS[state.aspect || '16:9'].sizes[exp.res];
     const wasPlaying = engine.playing;
-    await loadOverlays();
+    await loadOverlays(); await loadLuts();
     const res = await exportMp4(blocks.map((audio) => ({ audio })), {
       width: W, height: H, fps: exp.fps, repeats, scene: state.scene, background: bgSource(), sr: SR, overlays: overlayReaders,
       fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, onProgress: ui, signal, writable, title: state.presetName,

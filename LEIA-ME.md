@@ -309,6 +309,13 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.29 (rampa de velocidade, estabilizar, LUT, som do vídeo)
+
+- **Rampa de velocidade** (Editar mídia e vídeos por cima): câmera lenta no meio, rápido no meio, acelerando, desacelerando ou lento e rápido (2×), com força ajustável. O loop continua fechando certinho.
+- **Estabilizar:** analisa a tremida do vídeo no próprio aparelho (compara os quadros em miniatura), suaviza o caminho da câmera e corrige deslocando e ampliando um pouco a imagem. No teste, a tremida caiu de 16,8 px para 2,1 px.
+- **LUT (.cube):** em Filtros → "Importar LUT". O arquivo fica guardado no aparelho e vira um efeito de cor com intensidade.
+- **Som do vídeo:** em Editar mídia, "Usar o som do próprio vídeo no MP4", com volume. O som segue o mesmo loop, corte, velocidade e rampa do vídeo e é misturado antes da masterização. (Só no fundo único, não na sequência; a prévia não toca esse som.)
+
 ## Versão 1.28 (editor de vídeo: recursos de editores profissionais)
 
 Inspirado no jeito de editar do CapCut, Clipchamp, Canva, Movie Maker e DaVinci (sem copiar visual ou marca):
@@ -320,7 +327,7 @@ Inspirado no jeito de editar do CapCut, Clipchamp, Canva, Movie Maker e DaVinci 
 - **Modelos de texto animados:** Título que sobe, Pop colorido, Impacto, Faixa inferior, Citação, Etiqueta que quica, Cai do céu, Calmo flutuando. Novas animações de entrada/saída: pop, quicar, cair, esticar, balançar.
 - **Cor:** 10 filtros novos (Blockbuster, Melancólico, Pastel, Filme analógico, Desbotado, Cores vivas, Outono, Floresta, Lavanda, Contraste alto) e o efeito **Curvas e tons** (sombras, meios-tons, luzes e cor nas sombras/luzes, como a correção de cor dos editores profissionais).
 
-Ainda não tem: rampa de velocidade (acelerar/desacelerar dentro do clipe), estabilização, importar LUT (.cube), legendas automáticas, remover fundo sem tela verde e som do próprio vídeo (o áudio vem do Mixer/Editor).
+Ainda não tem: legendas automáticas e remover fundo sem tela verde (precisam de biblioteca nova, aguardando aprovação).
 
 ## Versão 1.27 (editor de vídeo reformulado)
 - **Tela fixa, sem rolar a página**: prévia, linha do tempo e painel ficam sempre visíveis; cada área rola por dentro.

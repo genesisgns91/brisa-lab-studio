@@ -49,11 +49,11 @@ export const BG_DEFAULTS = {
   // v1.16: edição da mídia (enquadramento, cor, vídeo) e movimento animado
   posX: 0, posY: 0, scale: 1, rot: 0, flipH: false, flipV: false,
   bright: 1, contrast: 1, sat: 1, hue: 0,
-  vloop: 'normal', vspeed: 1, vstart: 0, vend: 0,
+  vloop: 'normal', vspeed: 1, vstart: 0, vend: 0, vramp: 'nenhuma', vrampAmt: 0.6, stab: false, stabAmt: 0.8, vaudio: false, vavol: 0.8,
   motion: 'nenhum', mAmt: 0.5, mSpeed: 1, hand: 0,
 };
 /** Valores da edição da mídia que voltam ao padrão com "Restaurar". */
-export const MEDIA_EDIT_KEYS = ['posX', 'posY', 'scale', 'rot', 'flipH', 'flipV', 'bright', 'contrast', 'sat', 'hue', 'vloop', 'vspeed', 'vstart', 'vend', 'motion', 'mAmt', 'mSpeed', 'hand'];
+export const MEDIA_EDIT_KEYS = ['posX', 'posY', 'scale', 'rot', 'flipH', 'flipV', 'bright', 'contrast', 'sat', 'hue', 'vloop', 'vspeed', 'vstart', 'vend', 'vramp', 'vrampAmt', 'stab', 'stabAmt', 'motion', 'mAmt', 'mSpeed', 'hand'];
 
 /** Movimentos animados do fundo. oneWay: vai num sentido só (a volta é uma emenda suave). */
 export const MOTIONS = {
@@ -149,7 +149,7 @@ function drawImageFit(ctx, img, W, H, mode) {
 }
 
 /** Desenha a mídia do fundo com enquadramento, posição, escala, giro e espelho. */
-function drawMedia(ctx, img, W, H, mode, bg) {
+function drawMedia(ctx, img, W, H, mode, bg, st) {
   if (!img) return;
   const iw = img.videoWidth || img.width, ih = img.videoHeight || img.height;
   if (!iw || !ih) return;
@@ -165,6 +165,7 @@ function drawMedia(ctx, img, W, H, mode, bg) {
   ctx.translate(W / 2 + (bg.posX || 0) * W * 0.5, H / 2 + (bg.posY || 0) * H * 0.5);
   if (rot) ctx.rotate(rot * Math.PI / 180);
   ctx.scale((bg.flipH ? -1 : 1) * sc, (bg.flipV ? -1 : 1) * sc);
+  if (st) { ctx.scale(st.z, st.z); ctx.translate(st.dx * sw, st.dy * sh); }
   ctx.drawImage(img, -sw / 2, -sh / 2, sw, sh);
   ctx.restore();
 }
@@ -237,7 +238,7 @@ function drawMediaLayers(ctx, W, H, t, L, fd, bg, bgLayers) {
       ctx.scale(z, z); ctx.translate(-W / 2, -H / 2);
       const f = [bg.blur > 0 ? `blur(${(bg.blur * 20 * S).toFixed(1)}px)` : '', colorF].filter(Boolean).join(' ');
       if (f && canF) ctx.filter = f;
-      for (const l of bgLayers) { ctx.globalAlpha = l.a * alphaMul; drawMedia(ctx, l.img, W, H, mode, bg); }
+      for (const l of bgLayers) { ctx.globalAlpha = l.a * alphaMul; drawMedia(ctx, l.img, W, H, mode, bg, l.st); }
       ctx.restore();
     };
     const m0 = mt ? motionAt(mt, A, p, q, L, msp) : { z: 1, x: 0, y: 0, r: 0 };

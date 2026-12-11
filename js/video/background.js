@@ -1,5 +1,6 @@
 // Fundo do vídeo: imagem, GIF animado ou clipe de vídeo, sempre em loop circular.
 // O tempo do fundo é ajustado para caber um número inteiro de ciclos no loop do áudio.
+const TAU = Math.PI * 2;
 
 export class Background {
   constructor() { this.kind = 'none'; this.name = ''; }
@@ -63,7 +64,7 @@ export class Background {
     const s1 = o.vend > s0 + 0.2 ? Math.min(D, o.vend) : D;
     return { s0, s1, sp: Math.max(0.1, o.vspeed || 1), pp: o.vloop === 'pingpong' };
   }
-  get edited() { const o = this.opts || {}; return this.forceCache || o.vloop === 'pingpong' || (o.vspeed && o.vspeed !== 1) || o.vstart > 0 || o.vend > 0; }
+  get edited() { const o = this.opts || {}; return this.forceCache || (o.vramp && o.vramp !== 'nenhuma') || o.vloop === 'pingpong' || (o.vspeed && o.vspeed !== 1) || o.vstart > 0 || o.vend > 0; }
 
   /**
    * Mapeia o tempo do loop t para o tempo da mídia (ciclos inteiros, o vídeo fecha o loop).
@@ -76,15 +77,112 @@ export class Background {
     const Ds = (s1 - s0) / sp;
     if (pp) {
       const Dc = 2 * Ds, k = Math.max(1, Math.round(L / Dc));
-      const u = (((t / L) * k * Dc) % Dc + Dc) % Dc;
+      const u = this.warp((((t / L) * k * Dc) % Dc + Dc) % Dc, Dc);
       return { a: u < Ds ? s0 + u * sp : s1 - (u - Ds) * sp, b: null, w: 1 };
     }
     const xf = this.opts?.xf ?? 1.2;
     const F = this.kind === 'video' || this.kind === 'gif' ? Math.min(xf, Ds * 0.4) : 0;
     const Dc = Ds - F, k = Math.max(1, Math.round(L / Dc));
-    const u = (((t / L) * k * Dc) % Dc + Dc) % Dc;
+    const u = this.warp((((t / L) * k * Dc) % Dc + Dc) % Dc, Dc);
     if (u < F) return { a: s0 + u * sp, b: s0 + (Dc + u) * sp, w: Math.sin((u / F) * Math.PI / 2) ** 2 };
     return { a: s0 + u * sp, b: null, w: 1 };
+  }
+
+  /** Rampa de velocidade: deforma o tempo dentro do ciclo (começa e termina no mesmo ponto, o loop continua fechando). */
+  warp(u, Dc) {
+    const kind = this.opts?.vramp; if (!kind || kind === 'nenhuma' || !Dc) return u;
+    const a = Math.max(0, Math.min(0.92, this.opts.vrampAmt ?? 0.6)), x = u / Dc;
+    let w = x;
+    if (kind === 'lentoMeio') w = x + (a * Math.sin(TAU * x)) / TAU;
+    else if (kind === 'rapidoMeio') w = x - (a * Math.sin(TAU * x)) / TAU;
+    else if (kind === 'acelerar') w = (1 - a) * x + a * x * x;
+    else if (kind === 'desacelerar') w = (1 + a) * x - a * x * x;
+    else if (kind === 'pulsos') w = x + (a * Math.sin(2 * TAU * x)) / (2 * TAU);
+    return Math.max(0, Math.min(Dc - 1e-4, w * Dc));
+  }
+
+  /**
+   * Estabilização: mede quanto a imagem anda entre quadros (busca do melhor encaixe em tons de cinza),
+   * suaviza o caminho e guarda a correção. Só desloca e amplia um pouco a imagem (não deforma).
+   */
+  async analyzeStab() {
+    if (this.kind !== 'video' || !this.file) return null;
+    const key = this.file.name + ':' + this.file.size;
+    if (this.stab?.key === key) return this.stab;
+    if (this.stabBusy) return this.stabBusy;
+    const file = this.file;
+    this.stabBusy = (async () => {
+      const MB = await import('../../vendor/mediabunny.min.mjs');
+      const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
+      const track = await input.getPrimaryVideoTrack();
+      const SW = 160, SH = Math.max(40, Math.round(160 * this.h / this.w));
+      const sink = new MB.CanvasSink(track, { width: SW, height: SH, fit: 'fill', poolSize: 1 });
+      const fps = Math.max(4, Math.min(15, 900 / Math.max(1, this.D)));
+      const first = (await track.getFirstTimestamp?.()) || 0;
+      const ts = []; for (let x = 0; x < this.D; x += 1 / fps) ts.push(first + x);
+      const g = document.createElement('canvas'); g.width = SW; g.height = SH;
+      const gx = g.getContext('2d', { willReadFrequently: true });
+      const R = 6, B = 8;
+      let prev = null; const px = [0], py = [0];
+      for await (const c of sink.canvasesAtTimestamps(ts)) {
+        if (this.file !== file) { input.dispose?.(); return null; }
+        if (!c) { if (prev) { px.push(px.at(-1)); py.push(py.at(-1)); } continue; }
+        gx.drawImage(c.canvas, 0, 0, SW, SH);
+        const d = gx.getImageData(0, 0, SW, SH).data, cur = new Uint8Array(SW * SH);
+        for (let i = 0, j = 0; j < cur.length; i += 4, j++) cur[j] = (d[i] * 77 + d[i + 1] * 150 + d[i + 2] * 29) >> 8;
+        if (prev) {
+          let best = Infinity, bx = 0, by = 0;
+          for (let dy = -R; dy <= R; dy++) for (let dx = -R; dx <= R; dx++) {
+            let sad = 0;
+            for (let y = B; y < SH - B; y += 2) { const ro = y * SW, rc = (y + dy) * SW + dx; for (let x = B; x < SW - B; x += 2) sad += Math.abs(prev[ro + x] - cur[rc + x]); }
+            if (sad < best) { best = sad; bx = dx; by = dy; }
+          }
+          px.push(px.at(-1) + bx); py.push(py.at(-1) + by);
+        }
+        prev = cur;
+      }
+      input.dispose?.();
+      const n = px.length;
+      const res = { key, fps, n, cx: new Float32Array(n), cy: new Float32Array(n), max: 0 };
+      const win = Math.max(2, Math.round(fps * 1.5));
+      for (let i = 0; i < n; i++) {
+        let sx = 0, sy = 0, k = 0;
+        for (let j = Math.max(0, i - win); j <= Math.min(n - 1, i + win); j++) { sx += px[j]; sy += py[j]; k++; }
+        res.cx[i] = (sx / k - px[i]) / SW; res.cy[i] = (sy / k - py[i]) / SH;
+        res.max = Math.max(res.max, Math.abs(res.cx[i]), Math.abs(res.cy[i]));
+      }
+      res.max = Math.min(0.12, res.max);
+      this.stab = res; return res;
+    })().catch((e) => { console.warn('estabilizar', e); return null; }).finally(() => { this.stabBusy = null; });
+    return this.stabBusy;
+  }
+  /** Correção da tremida no tempo src da mídia: { dx, dy, z } em fração da imagem. */
+  stabAt(src) {
+    const o = this.opts || {};
+    if (!o.stab || this.kind !== 'video') return null;
+    if (!this.stab) { this.analyzeStab(); return null; }
+    const st = this.stab, f = Math.max(0, Math.min(st.n - 1, src * st.fps)), i = Math.floor(f), k = f - i, j = Math.min(st.n - 1, i + 1);
+    const A = o.stabAmt ?? 0.8, lim = st.max;
+    const cl = (v) => Math.max(-lim, Math.min(lim, v));
+    return { dx: cl(st.cx[i] * (1 - k) + st.cx[j] * k) * A, dy: cl(st.cy[i] * (1 - k) + st.cy[j] * k) * A, z: 1 + 2 * lim * A };
+  }
+
+  /** Som do próprio vídeo, já no tempo do loop (mesmos ciclos, velocidade e emendas do vídeo). */
+  async audioLoop(L, sr, vol = 1) {
+    if (this.kind !== 'video' || !this.file) return null;
+    let ab;
+    try { ab = await new OfflineAudioContext(2, 1, sr).decodeAudioData(await this.file.arrayBuffer()); } catch { return null; }
+    if (!ab || !ab.length) return null;
+    const n = Math.round(L * sr), l = new Float32Array(n), r = new Float32Array(n);
+    const c0 = ab.getChannelData(0), c1 = ab.numberOfChannels > 1 ? ab.getChannelData(1) : c0, N = c0.length, sr0 = ab.sampleRate;
+    const at = (ch, s) => { const f = Math.max(0, Math.min(N - 1.001, s * sr0)), i = f | 0, k = f - i; return ch[i] * (1 - k) + ch[i + 1] * k; };
+    for (let i = 0; i < n; i++) {
+      const m = this.mapTime(i / sr, L);
+      let a = at(c0, m.a), b = at(c1, m.a);
+      if (m.b != null) { const w = m.w; a = a * w + at(c0, m.b) * (1 - w); b = b * w + at(c1, m.b) * (1 - w); }
+      l[i] = a * vol; r[i] = b * vol;
+    }
+    return [l, r];
   }
 
   gifFrameAt(src) {
@@ -135,9 +233,9 @@ export class Background {
         if (this.cache?.key !== s0.toFixed(2) + ':' + s1.toFixed(2)) this.buildCache();
         const m = this.mapTime(t, L);
         const a = this.cacheFrame(m.a);
-        if (a) return m.b != null ? [{ img: this.cacheFrame(m.b), a: 1 }, { img: a, a: m.w }] : [{ img: a, a: 1 }];
+        if (a) return m.b != null ? [{ img: this.cacheFrame(m.b), a: 1, st: this.stabAt(m.b) }, { img: a, a: m.w, st: this.stabAt(m.a) }] : [{ img: a, a: 1, st: this.stabAt(m.a) }];
       }
-      if (this.video?.readyState >= 2) return [{ img: this.video, a: 1 }];
+      if (this.video?.readyState >= 2) return [{ img: this.video, a: 1, st: this.stabAt(this.video.currentTime) }];
     }
     return [];
   }
@@ -145,6 +243,7 @@ export class Background {
   /** Prepara a leitura quadro a quadro para exportação (vídeo usa Mediabunny). */
   async exportReader(MB, L, frameTimes, size) {
     if (this.kind !== 'video') return { next: async (i) => this.previewLayers(frameTimes[i], L), close() {} };
+    if (this.opts?.stab) await this.analyzeStab();
     const input = new MB.Input({ source: new MB.BlobSource(this.file), formats: MB.ALL_FORMATS });
     const track = await input.getPrimaryVideoTrack();
     if (!track) throw new Error('O clipe não tem trilha de vídeo.');
@@ -168,9 +267,9 @@ export class Background {
         if (a) last = a.canvas;
         if (m.b != null && itB) {
           const b = (await itB.next()).value;
-          return [b ? { img: b.canvas, a: 1 } : null, ca ? { img: ca, a: m.w } : null].filter(Boolean);
+          return [b ? { img: b.canvas, a: 1, st: this.stabAt(m.b) } : null, ca ? { img: ca, a: m.w, st: this.stabAt(m.a) } : null].filter(Boolean);
         }
-        return ca ? [{ img: ca, a: 1 }] : [];
+        return ca ? [{ img: ca, a: 1, st: this.stabAt(m.a) }] : [];
       },
       close() { itA.return?.(); itB?.return?.(); input.dispose?.(); },
     };
@@ -181,7 +280,7 @@ export class Background {
     if (this.url) URL.revokeObjectURL(this.url);
     this.frames?.forEach((f) => f.close?.());
     this.img?.close?.();
-    Object.assign(this, { kind: 'none', video: null, url: null, frames: null, img: null, D: 0, cache: null, building: null, file: null });
+    Object.assign(this, { kind: 'none', video: null, url: null, frames: null, img: null, D: 0, cache: null, building: null, file: null, stab: null });
   }
 }
 
@@ -257,7 +356,7 @@ export class BgSeq {
     for (const p of this.plan(t, L)) {
       const it = this.items.get(p.seg.c.id); if (!it || it.kind === 'none') continue;
       const o = it.opts;
-      for (const l of it.previewLayers(p.u, p.seg.len)) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o, tr: p.tr });
+      for (const l of it.previewLayers(p.u, p.seg.len)) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o, tr: p.tr, st: l.st });
     }
     return out;
   }
@@ -277,7 +376,7 @@ export class BgSeq {
         for (const p of plans[i]) {
           const R = readers.get(p.seg.c.id); if (!R) continue;
           const ls = await R.r.next(R.k++), o = R.it.opts;
-          for (const l of ls) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o, tr: p.tr });
+          for (const l of ls) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o, tr: p.tr, st: l.st });
         }
         return out;
       },

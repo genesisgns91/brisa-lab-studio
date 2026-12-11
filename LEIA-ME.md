@@ -308,3 +308,16 @@ tools/build_samples.py                     script que preparou as gravações
 - **Batida binaural**: digite a frequência de cada ouvido (20 a 1500 Hz, com − / + e atalhos). O app mostra a diferença e o tipo de onda (Delta, Theta, Alfa, Beta, Gama). Os botões de onda ajustam o ouvido direito. Ex.: 432 Hz e 438 Hz = 6 Hz (Theta).
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
+
+## Versão 1.27 (editor de vídeo reformulado)
+- **Tela fixa, sem rolar a página**: prévia, linha do tempo e painel ficam sempre visíveis; cada área rola por dentro.
+  - Celular: prévia em cima, linha do tempo no meio, painel e barra de ferramentas embaixo. Ao escolher um item, a barra vira as ferramentas dele (Texto/Forma/Imagem, Estilo, Efeitos, Animação, Posição, Duplicar, Dividir, Excluir).
+  - PC (1200 px ou mais): ferramentas à esquerda, biblioteca, prévia no centro, painel de propriedades à direita e linha do tempo larga embaixo.
+- **Linha do tempo**: zoom (－/＋) com rolagem lateral, barras que grudam no cursor e nas pontas dos outros itens, ✂️ Dividir no cursor, 🔒 travar, ◆ quadros-chave visíveis.
+- **Quadros-chave (◆)**: posição, tamanho, giro e transparência mudam sozinhos de um ponto ao outro, com opção de voltar ao primeiro no fim do loop (sem emenda). Mexer na prévia ou nos controles ajusta o ◆ do ponto atual.
+- **Imagem/logo por cima do vídeo** (nova categoria), com cantos, borda, sombra, mistura, animação e efeitos.
+- **Mistura com o fundo** (clarear, somar luz, multiplicar, sobrepor, luz suave, diferença…) em textos, formas, imagens e visualizadores.
+- **Alinhar na tela** (bordas, centro), ordem das camadas (frente/trás de tudo), **guias** (terços e área segura) e botão ⏮.
+- **Efeitos novos**: Luzes desfocadas (bokeh), Neve, Chuva na tela, Poeira dourada, Aurora boreal, TV antiga, Vinheta colorida e Luz respirando (grupo novo "Clima").
+- Atalhos no PC (aba Vídeo): Delete exclui, Ctrl+D duplica, setas movem (Shift = mais), Esc tira a seleção.
+- Testes: `tests/t47.mjs` (mob|pc largura), `tests/t48.mjs` (exporta com ◆, imagem e efeitos novos).

@@ -212,6 +212,7 @@ function mediaRefs(st) {
   const out = [];
   if (st?.scene?.bg?.mediaId) out.push(['media', st.scene.bg.mediaId]);
   for (const c of st?.scene?.bg?.clips || []) if (c.mediaId && c.mediaId !== st.scene.bg.mediaId) out.push(['media', c.mediaId]);
+  for (const l of st?.scene?.layers || []) if (l.type === 'imagem' && l.mediaId) out.push(['media', l.mediaId]);
   for (const c of st?.timeline?.clips || []) if (c.kind === 'audio' && c.ref) out.push(['audio', c.ref]);
   return out;
 }

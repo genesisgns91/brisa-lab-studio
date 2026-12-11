@@ -60,8 +60,22 @@ export const VFX_TYPES = {
   bordas: { name: 'Desfoque nas bordas', icon: '🫧', group: 'Estilo', def: { amount: 0.5, size: 0.5 },
     controls: [C.amount, { key: 'size', label: 'Área nítida', min: 0.1, max: 0.9, step: 0.01 }] },
   cinema: { name: 'Barras de cinema', icon: '🎬', group: 'Estilo', def: { amount: 0.5 }, controls: [C.amount] },
+  bokeh: { name: 'Luzes desfocadas (bokeh)', icon: '🔆', group: 'Luz', def: { amount: 0.6, speed: 1, count: 18, color: '#ffd59a', react: 0.3 },
+    controls: [C.amount, C.speed, { key: 'count', label: 'Quantidade', min: 4, max: 50, step: 1 }, { key: 'color', label: 'Cor', type: 'color' }, { key: 'react', label: 'Reage ao som', min: 0, max: 1, step: 0.01 }] },
+  neve: { name: 'Neve caindo', icon: '❄️', group: 'Clima', def: { amount: 0.6, speed: 1, count: 120, wind: 0.2 },
+    controls: [C.amount, C.speed, { key: 'count', label: 'Quantidade', min: 20, max: 400, step: 10 }, { key: 'wind', label: 'Vento', min: -1, max: 1, step: 0.05 }] },
+  chuvaFx: { name: 'Chuva na tela', icon: '🌧️', group: 'Clima', def: { amount: 0.5, speed: 1, count: 160, wind: 0.15 },
+    controls: [C.amount, C.speed, { key: 'count', label: 'Quantidade', min: 30, max: 500, step: 10 }, { key: 'wind', label: 'Vento', min: -1, max: 1, step: 0.05 }] },
+  poeira: { name: 'Poeira dourada no ar', icon: '🌟', group: 'Clima', def: { amount: 0.6, speed: 1, count: 70, color: '#ffe2a6' },
+    controls: [C.amount, C.speed, { key: 'count', label: 'Quantidade', min: 10, max: 200, step: 5 }, { key: 'color', label: 'Cor', type: 'color' }] },
+  aurora: { name: 'Aurora boreal', icon: '🌌', group: 'Luz', def: { amount: 0.55, speed: 1, color: '#46f0b0', color2: '#8a6bff' },
+    controls: [C.amount, C.speed, { key: 'color', label: 'Cor 1', type: 'color' }, { key: 'color2', label: 'Cor 2', type: 'color' }] },
+  crt: { name: 'TV antiga (linhas)', icon: '📺', group: 'Retrô', def: { amount: 0.5 }, controls: [C.amount] },
+  vinhetaCor: { name: 'Vinheta colorida', icon: '⭕', group: 'Cor', def: { amount: 0.5, size: 0.5, color: '#3a1d6e' },
+    controls: [C.amount, { key: 'size', label: 'Tamanho', min: 0, max: 1, step: 0.01 }, { key: 'color', label: 'Cor', type: 'color' }] },
+  respirarLuz: { name: 'Luz respirando', icon: '🫁', group: 'Luz', def: { amount: 0.4, speed: 0.5 }, controls: [C.amount, C.speed] },
 };
-export const VFX_GROUPS = ['Cor', 'Luz', 'Câmera', 'Estilo', 'Retrô'];
+export const VFX_GROUPS = ['Cor', 'Luz', 'Clima', 'Câmera', 'Estilo', 'Retrô'];
 
 export function newVfx(type) {
   return { id: Math.random().toString(36).slice(2, 9), type, on: true, ...JSON.parse(JSON.stringify(VFX_TYPES[type].def)) };
@@ -112,7 +126,99 @@ function redraw(ctx, src, W, H, alpha = 1, filter = 'none', op = 'source-over') 
 }
 const qL = (f, L) => Math.max(1, Math.round(f * L)) / L;
 
+// partículas que fecham o loop: cada uma percorre a tela um número inteiro de vezes por loop
+function loopParticles(n, seed, L, speed) {
+  const r = rng(seed); const out = [];
+  for (let i = 0; i < n; i++) out.push({ x: r(), ph: r(), cyc: Math.max(1, Math.round(L * speed * (0.04 + r() * 0.05))), s: r(), w: r() * TAU, k: r() });
+  return out;
+}
 const FX = {
+  bokeh(ctx, W, H, t, L, fd, o, S) {
+    const M = Math.min(W, H), ps = loopParticles(o.count | 0, 91, L, o.speed * 0.5);
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    for (const p of ps) {
+      const q = ((t / L) * p.cyc + p.ph) % 1;
+      const x = (p.x + 0.04 * Math.sin(TAU * (q + p.w))) * W, y = (1.1 - q * 1.2) * H;
+      const rad = M * (0.03 + p.s * 0.07) * (1 + o.react * fd.bass * 0.4);
+      const a = o.amount * 0.35 * Math.sin(Math.PI * q) * (0.5 + p.k * 0.5);
+      const g = ctx.createRadialGradient(x, y, 0, x, y, rad); g.addColorStop(0, rgba(o.color, a)); g.addColorStop(0.7, rgba(o.color, a * 0.6)); g.addColorStop(1, rgba(o.color, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, rad, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  },
+  neve(ctx, W, H, t, L, fd, o, S) {
+    const ps = loopParticles(o.count | 0, 17, L, o.speed * 1.4);
+    ctx.save(); ctx.fillStyle = `rgba(255,255,255,${Math.min(1, 0.85 * o.amount + 0.1)})`;
+    for (const p of ps) {
+      const q = ((t / L) * p.cyc + p.ph) % 1, y = (q * 1.1 - 0.05) * H;
+      const x = ((p.x + o.wind * q * 0.3 + 0.015 * Math.sin(TAU * (q * 3 + p.w))) % 1 + 1) % 1 * W;
+      ctx.globalAlpha = 0.4 + p.k * 0.6; ctx.beginPath(); ctx.arc(x, y, (1 + p.s * 3) * S * 1.6, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  },
+  chuvaFx(ctx, W, H, t, L, fd, o, S) {
+    const ps = loopParticles(o.count | 0, 23, L, o.speed * 4);
+    ctx.save(); ctx.strokeStyle = `rgba(210,225,255,${0.25 + 0.45 * o.amount})`; ctx.lineCap = 'round';
+    for (const p of ps) {
+      const q = ((t / L) * p.cyc + p.ph) % 1, y = (q * 1.2 - 0.1) * H, len = (18 + p.s * 30) * S;
+      const x = ((p.x + o.wind * q * 0.2) % 1 + 1) % 1 * W;
+      ctx.lineWidth = (0.8 + p.k * 1.2) * S; ctx.globalAlpha = 0.4 + p.k * 0.6;
+      ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + o.wind * len * 0.5, y + len); ctx.stroke();
+    }
+    ctx.restore();
+  },
+  poeira(ctx, W, H, t, L, fd, o, S) {
+    const ps = loopParticles(o.count | 0, 57, L, o.speed * 0.4);
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    for (const p of ps) {
+      const q = ((t / L) * p.cyc + p.ph) % 1;
+      const x = (p.x + 0.06 * Math.sin(TAU * (q * 2 + p.w))) * W, y = ((p.s + 0.08 * Math.sin(TAU * (q + p.k))) % 1) * H;
+      const tw = 0.5 + 0.5 * Math.sin(TAU * (q * 3 + p.w));
+      ctx.fillStyle = rgba(o.color, o.amount * (0.25 + 0.6 * tw) * (0.4 + p.k * 0.6));
+      ctx.beginPath(); ctx.arc(x, y, (0.8 + p.k * 2.4) * S * 1.4, 0, TAU); ctx.fill();
+    }
+    ctx.restore();
+  },
+  aurora(ctx, W, H, t, L, fd, o, S) {
+    const f = qL(0.03 * o.speed, L), ph = TAU * f * t;
+    ctx.save(); ctx.globalCompositeOperation = 'screen';
+    for (let band = 0; band < 3; band++) {
+      const col = band % 2 ? o.color2 : o.color;
+      ctx.beginPath();
+      for (let i = 0; i <= 40; i++) {
+        const x = (i / 40) * W;
+        const y = H * (0.22 + band * 0.08) + Math.sin(i * 0.35 + ph * (1 + band * 0.5) + band) * H * 0.06 + Math.sin(i * 0.12 - ph) * H * 0.05;
+        i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+      }
+      ctx.lineTo(W, 0); ctx.lineTo(0, 0); ctx.closePath();
+      const g = ctx.createLinearGradient(0, 0, 0, H * 0.55);
+      g.addColorStop(0, rgba(col, 0)); g.addColorStop(0.6, rgba(col, 0.28 * o.amount)); g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; if (canFilter(ctx)) ctx.filter = `blur(${Math.round(18 * S)}px)`; ctx.fill(); ctx.filter = 'none';
+    }
+    ctx.restore();
+  },
+  crt(ctx, W, H, t, L, fd, o, S) {
+    ctx.save(); ctx.globalAlpha = 0.28 * o.amount; ctx.fillStyle = '#000';
+    const step = Math.max(2, Math.round(4 * S));
+    for (let y = 0; y < H; y += step) ctx.fillRect(0, y, W, Math.max(1, step / 2));
+    ctx.globalAlpha = 1;
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * 0.35, W / 2, H / 2, Math.hypot(W, H) * 0.6);
+    g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, `rgba(0,0,0,${0.7 * o.amount})`);
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
+    ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = `rgba(90,255,170,${0.12 * o.amount})`; ctx.fillRect(0, 0, W, H);
+    ctx.restore();
+  },
+  vinhetaCor(ctx, W, H, t, L, fd, o) {
+    const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * (0.15 + o.size * 0.45), W / 2, H / 2, Math.hypot(W, H) / 2);
+    g.addColorStop(0, rgba(o.color, 0)); g.addColorStop(1, rgba(o.color, 0.9 * o.amount));
+    ctx.save(); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore();
+  },
+  respirarLuz(ctx, W, H, t, L, fd, o) {
+    const f = qL(0.1 * o.speed, L), v = 0.5 - 0.5 * Math.cos(TAU * f * t);
+    ctx.save(); ctx.globalCompositeOperation = v > 0.5 ? 'screen' : 'multiply';
+    ctx.fillStyle = v > 0.5 ? `rgba(255,240,220,${(v - 0.5) * 0.5 * o.amount})` : `rgba(40,40,60,${(0.5 - v) * 0.6 * o.amount})`;
+    ctx.fillRect(0, 0, W, H); ctx.restore();
+  },
   filtro(ctx, W, H, t, L, fd, o) {
     const [filter, overlays] = PRESET_FILTERS[o.preset] || PRESET_FILTERS.cinema;
     if (canFilter(ctx)) redraw(ctx, snapshot(ctx, W, H), W, H, o.amount, filter);

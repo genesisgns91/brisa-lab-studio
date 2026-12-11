@@ -26,10 +26,48 @@ export const SHAPES = {
 };
 
 // estilo comum de texto e formas
-const STYLE = { rot: 0, flipH: false, flipV: false, stroke: 0, strokeColor: '#000000', shadow: 0.55, shadowColor: '#000000', shadowBlur: 0.45, shadowX: 0, shadowY: 0,
+const STYLE = { blend: 'normal', lock: false, rot: 0, flipH: false, flipV: false, stroke: 0, strokeColor: '#000000', shadow: 0.55, shadowColor: '#000000', shadowBlur: 0.45, shadowX: 0, shadowY: 0,
   grad: false, t0: 0, t1: null, anIn: 'nenhuma', anOut: 'nenhuma', anDur: 0.8, fx: [] };
 export const TEXT_DEF = { ...STYLE, text: 'Brisa Lab', font: 'serif', bold: false, italic: false, align: 'center', spacing: 0, lineH: 1.2, upper: false, box: 0, boxColor: '#000000', boxRadius: 0.3 };
+export const IMAGE_DEF = { ...STYLE, mediaId: null, radius: 0, shadow: 0.35, stroke: 0, strokeColor: '#ffffff' };
 export const SHAPE_DEF = { ...STYLE, shape: 'circulo', w: 0.35, h: 0.35, fill: true, radius: 0, ring: 0.25, shadow: 0.3 };
+
+export const BLENDS = [{ v: 'normal', t: 'Normal' }, { v: 'screen', t: 'Clarear (tela)' }, { v: 'lighter', t: 'Somar luz' }, { v: 'multiply', t: 'Escurecer (multiplicar)' },
+  { v: 'overlay', t: 'Sobrepor' }, { v: 'soft-light', t: 'Luz suave' }, { v: 'difference', t: 'Diferença' }, { v: 'color-dodge', t: 'Brilho forte' }];
+
+// ------------------------------------------------------------------ quadros-chave (posição, tamanho, giro e transparência ao longo do tempo)
+export const KF_KEYS = ['x', 'y', 'size', 'rot', 'opacity'];
+const easeIO = (u) => (u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2);
+/** Pose interpolada no tempo t. Com kfLoop (padrão), o último ponto volta ao primeiro na virada do loop. */
+export function poseAt(o, t, L) {
+  const kf = o.kf; if (!kf?.length) return null;
+  const pick = (k) => Object.fromEntries(KF_KEYS.map((n) => [n, k[n] ?? o[n]]));
+  if (kf.length === 1) return pick(kf[0]);
+  const loop = o.kfLoop !== false;
+  let a = null, b = null, u = 0;
+  for (let i = 0; i < kf.length; i++) if (kf[i].t <= t) a = i;
+  if (a === null) {
+    if (!loop) return pick(kf[0]);
+    const A = kf[kf.length - 1], B = kf[0], span = B.t + L - A.t; u = span > 0 ? (t + L - A.t) / span : 0; a = A; b = B;
+  } else if (a === kf.length - 1) {
+    if (!loop) return pick(kf[a]);
+    const A = kf[a], B = kf[0], span = B.t + L - A.t; u = span > 0 ? (t - A.t) / span : 0; a = A; b = B;
+  } else { const A = kf[a], B = kf[a + 1]; u = (t - A.t) / Math.max(1e-6, B.t - A.t); a = A; b = B; }
+  const e = easeIO(Math.max(0, Math.min(1, u))), pa = pick(a), pb = pick(b);
+  return Object.fromEntries(KF_KEYS.map((n) => [n, pa[n] + (pb[n] - pa[n]) * e]));
+}
+/** O elemento com a pose do tempo t aplicada (sem quadros-chave devolve o próprio objeto). */
+export function posed(o, t, L) { const p = poseAt(o, t, L); return p ? { ...o, ...p } : o; }
+/** Quadro-chave no tempo t (cria um com a pose atual se não houver um a menos de 0,05 s). */
+export function keyAt(o, t, L, create = true) {
+  o.kf ||= [];
+  let k = o.kf.find((x) => Math.abs(x.t - t) < 0.05);
+  if (!k && create) { k = { t: Math.round(t * 100) / 100, ...(poseAt(o, t, L) || Object.fromEntries(KF_KEYS.map((n) => [n, o[n] ?? (n === 'rot' ? 0 : n === 'opacity' ? 1 : n === 'size' ? 1 : 0.5)]))) }; o.kf.push(k); o.kf.sort((a, b) => a.t - b.t); }
+  return k;
+}
+
+// ------------------------------------------------------------------ imagens sobrepostas (logo, foto, figurinha)
+export const OVERLAY_IMAGES = new Map(); // mediaId -> ImageBitmap
 
 // controles padronizados (mesmo formato dos outros painéis)
 export const TEXT_GROUPS = [
@@ -166,6 +204,7 @@ export function beginElement(ctx, W, H, t, L, fd, o, S) {
   if (fs.hue) filt.push(`hue-rotate(${Math.round(fs.hue % 360)}deg)`);
   if (filt.length) ctx.filter = filt.join(' ');
   ctx.globalAlpha = Math.min(1, alpha);
+  if (o.blend && o.blend !== 'normal') ctx.globalCompositeOperation = o.blend;
   return { M, fs, alpha };
 }
 function setShadow(ctx, o, S, st, M) {
@@ -187,6 +226,7 @@ function paint(ctx, o, x0, y0, x1, y1) {
 // ------------------------------------------------------------------ texto
 export function drawText(ctx, W, H, t, L, fd, o, S) {
   if (!o.text) return;
+  o = posed(o, t, L);
   const st = beginElement(ctx, W, H, t, L, fd, o, S); if (!st) return;
   const { M } = st;
   const px = Math.max(4, Math.round(M * 0.12 * o.size * (1 + (fd?.bass ?? 0) * (o.intensity || 0) * 0.08)));
@@ -255,6 +295,7 @@ export function shapePath(ctx, o, w, h) {
   }
 }
 export function drawShape(ctx, W, H, t, L, fd, o, S) {
+  o = posed(o, t, L);
   const st = beginElement(ctx, W, H, t, L, fd, o, S); if (!st) return;
   const { M } = st;
   const k = M * (o.size ?? 1) * (1 + (fd?.bass ?? 0) * (o.intensity || 0) * 0.15);
@@ -272,12 +313,28 @@ export function drawShape(ctx, W, H, t, L, fd, o, S) {
   }
 }
 
+export function imageSize(o, M) {
+  const img = OVERLAY_IMAGES.get(o.mediaId); const ar = img ? img.width / Math.max(1, img.height) : 1;
+  const k = M * 0.5 * (o.size ?? 0.6);
+  return ar >= 1 ? [k, k / ar, img] : [k * ar, k, img];
+}
+export function drawImageEl(ctx, W, H, t, L, fd, o, S) {
+  o = posed(o, t, L);
+  const [w0, h0, img] = imageSize(o, Math.min(W, H)); if (!img) return;
+  const st = beginElement(ctx, W, H, t, L, fd, o, S); if (!st) return;
+  const w = w0, h = h0, r = (o.radius || 0) * Math.min(w, h) / 2;
+  setShadow(ctx, o, S, st, st.M);
+  if (o.shadow > 0.01 || st.fs.glow > 0.01) { ctx.fillStyle = '#000'; rrect(ctx, -w / 2, -h / 2, w, h, r); ctx.fill(); ctx.shadowColor = 'transparent'; }
+  ctx.save(); rrect(ctx, -w / 2, -h / 2, w, h, r); ctx.clip(); ctx.drawImage(img, -w / 2, -h / 2, w, h); ctx.restore();
+  if (o.stroke > 0.01) { ctx.lineWidth = o.stroke * st.M * 0.02; ctx.strokeStyle = o.strokeColor || '#ffffff'; rrect(ctx, -w / 2, -h / 2, w, h, r); ctx.stroke(); }
+}
+
 /** Para as camadas antigas (visualizadores): aplica tempo e efeitos em volta do desenho original. */
 export function wrapLayer(ctx, W, H, t, L, fd, o, S, draw) {
   const hasFx = (o.fx || []).some((f) => f.on);
   const [a, b] = span(o, L);
   const timed = !(a <= 0.001 && b >= L - 0.001) || (o.anIn && o.anIn !== 'nenhuma') || (o.anOut && o.anOut !== 'nenhuma');
-  if (!hasFx && !timed) { draw(); return; }
+  if (!hasFx && !timed) { if (o.blend && o.blend !== 'normal') ctx.globalCompositeOperation = o.blend; draw(); return; }
   const tm = timing(o, t, L); if (!tm) return;
   const fs = fxState(o.fx, t, L, fd);
   const cx = (o.x ?? 0.5) * W, cy = (o.y ?? 0.5) * H;
@@ -291,6 +348,7 @@ export function wrapLayer(ctx, W, H, t, L, fd, o, S, draw) {
   if (fs.hue) filt.push(`hue-rotate(${Math.round(fs.hue % 360)}deg)`);
   if (fs.glow > 0.01) filt.push(`drop-shadow(0 0 ${((8 + fs.glow * 30) * S).toFixed(1)}px ${rgba(fs.glowColor, 0.9)})`);
   if (filt.length) ctx.filter = filt.join(' ');
+  if (o.blend && o.blend !== 'normal') ctx.globalCompositeOperation = o.blend;
   draw();
 }
 
@@ -324,6 +382,7 @@ export function elementBox(ctx, W, H, o) {
     const fx = o.flipH ? -1 : 1;
     return { cx: cx + Math.cos(rot) * off * fx, cy: cy + Math.sin(rot) * off * fx, w, h, rot };
   }
+  if (o.type === 'imagem') { const [w, h] = imageSize(o, M); return { cx, cy, w, h, rot }; }
   const s = M * 0.5 * (o.size ?? 1);
   return { cx, cy, w: s, h: s, rot: 0 };
 }

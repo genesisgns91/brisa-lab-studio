@@ -1270,3 +1270,106 @@ input[type=range]:focus-visible { box-shadow: none; }
 .hzrow .hzin { flex: 0 0 100px; width: 100px !important; }
 .hzrow .icon-btn, .hzrow .hzu { flex: none; }
 .hzrow .hzpre { flex: 1 1 100% !important; max-width: none !important; }
+
+/* ===== v1.27: editor de vídeo em tela fixa (prévia, linha do tempo e painel sempre visíveis) ===== */
+body.on-video { padding-bottom: 0; }
+body.on-video .player { display: none !important; }
+body.on-video main { max-width: none; }
+#tab-video.ved.active { display: flex; flex-direction: column; gap: 6px; height: var(--vedh, calc(100dvh - 130px)); overflow: hidden; padding-bottom: 4px; }
+.ved > * { margin: 0 !important; min-width: 0; }
+.ved .card { margin: 0; }
+.ved-top { flex: none; display: flex; align-items: center; gap: 6px; }
+.ved-top .fmtsel { min-height: 32px; }
+.ved-top .chip.on { background: rgba(110, 231, 210, 0.18); border-color: var(--acc); }
+.ved-stage { flex: none; position: relative; background: none !important; box-shadow: none !important; padding: 0 !important; }
+.ved-canvas { height: calc(var(--vedh, 700px) * 0.3); display: flex; align-items: center; justify-content: center; background: #05070d; border-radius: 12px; overflow: hidden; }
+.ved .preview { display: block; max-width: none !important; max-height: none !important; border-radius: 6px; margin: 0; }
+.ved .vtransport { display: flex; align-items: center; gap: 6px; margin-top: 4px; }
+.ved .vtransport .vplay { width: 40px; height: 40px; }
+.ved .vtl { flex: none; height: calc(var(--vedh, 700px) * 0.27); display: flex; flex-direction: column; padding: 6px 8px; gap: 4px; }
+.ved .vthead { display: flex; align-items: center; gap: 4px; flex: none; flex-wrap: nowrap; }
+.ved .vthtitle { font-size: 13px; }
+.ved .vttime { font-size: 12px; color: #ff9ab2; font-variant-numeric: tabular-nums; }
+.ved .vthead .chip { min-height: 30px; padding: 2px 9px; }
+.vtscroll { flex: 1; min-height: 0; overflow: auto; overscroll-behavior: contain; scrollbar-width: thin; }
+.ved .vtgrid { --lw: 132px; gap: 2px; width: calc(var(--lw) + (100% - var(--lw)) * var(--z, 1)); min-width: 100%; }
+.ved .vtrow { min-height: 28px; gap: 4px; }
+.ved .vtname { height: 28px; position: sticky; left: 0; z-index: 4; background: #151b2c; border-radius: 8px; }
+.ved .vtrow.sel .vtname { background: #2a2650; }
+.ved .vttrack { height: 28px; border-radius: 7px; }
+.ved .vtrulerrow { position: sticky; top: 0; z-index: 5; background: #121827; }
+.ved .vtrulerrow .vtname, .ved .vtrulerrow .vttrack { height: 22px; }
+.ved .vtrulerrow { min-height: 22px; }
+.ved .vtplayhead { left: calc(var(--lw) + 4px + (100% - var(--lw) - 4px) * var(--p)); }
+.ved .vtname .eye { width: 24px; height: 26px; font-size: 12px; }
+.ved .vtname .eye.lk { opacity: 0.45; } .ved .vtname .eye.lk.on { opacity: 1; }
+.vtkf { position: absolute; top: 50%; width: 12px; height: 12px; margin: -6px 0 0 -6px; background: #ffcf8a; border: 2px solid #0b1220; transform: rotate(45deg); z-index: 3; cursor: pointer; touch-action: none; }
+.ved .vtbar .vtlbl { font-size: 11px; padding: 0 12px; overflow: hidden; text-overflow: ellipsis; }
+.ved-lib, .ved-insp { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 16px; }
+.ved-lib > .card, .ved-insp > .card { margin: 0; }
+.ved-rail { flex: none; display: flex; gap: 2px; overflow-x: auto; scrollbar-width: none; padding: 4px; border-radius: 16px; background: rgba(0, 0, 0, 0.3); border: 1px solid var(--line); }
+.ved-rail::-webkit-scrollbar { display: none; }
+.vrb { flex: 0 0 auto; min-width: 62px; min-height: 52px; border: 0; background: none; color: var(--mut); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px 6px; border-radius: 12px; cursor: pointer; font: inherit; }
+.vrb span { font-size: 19px; line-height: 1.1; }
+.vrb small { font-size: 10.5px; white-space: nowrap; }
+.vrb.on { background: rgba(110, 231, 210, 0.18); color: var(--txt); }
+.vrb.back { color: var(--txt); }
+.vrb.danger small { color: #ffb4b4; }
+.vrsep { flex: 0 0 1px; background: var(--line); margin: 6px 2px; }
+.vinsp .insphead { position: sticky; top: -1px; z-index: 3; background: inherit; }
+.vsecs { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0 10px; }
+.vsec { border: 1px solid var(--line); background: rgba(0, 0, 0, 0.2); color: var(--mut); border-radius: 999px; padding: 6px 11px; font: inherit; font-size: 12.5px; cursor: pointer; min-height: 34px; }
+.vsec.on { color: var(--txt); background: rgba(157, 140, 255, 0.22); border-color: var(--acc2); }
+.ved:not(.wide) .vsecs { display: none; }
+.vsecbody { display: flex; flex-direction: column; gap: 8px; }
+.tbtn.wide { width: auto; padding: 0 10px; }
+.tbtn.danger { color: #ffb4b4; }
+.kfbox { border: 1px dashed rgba(255, 207, 138, 0.45); border-radius: 12px; padding: 10px; }
+.kfchip { display: inline-flex; align-items: center; gap: 2px; padding: 0 4px 0 0; }
+.kfchip button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; padding: 4px 6px; }
+.kfchip.on { border-color: #ffcf8a; color: #ffcf8a; }
+.kfnote { color: #ffcf8a; }
+.ved .pactions { position: sticky; bottom: -1px; background: inherit; padding-top: 8px; margin-top: 8px; border-top: 1px solid var(--line); flex-wrap: wrap; gap: 6px; }
+.ved .vstage.vbig .ved-canvas { height: auto; flex: 1; width: 100%; background: #000; }
+@media (min-width: 1200px) {
+  #tab-video.ved.active { display: grid; gap: 10px; grid-template-columns: 78px minmax(260px, 300px) minmax(0, 1fr) minmax(300px, 350px);
+    grid-template-rows: auto minmax(0, 1fr) minmax(170px, 32%); grid-template-areas: "rail lib top insp" "rail lib stage insp" "rail tl tl tl"; }
+  .ved-rail { grid-area: rail; flex-direction: column; overflow-y: auto; overflow-x: hidden; }
+  .vrb { min-width: 0; width: 100%; }
+  .vrb small { white-space: normal; text-align: center; line-height: 1.15; }
+  .ved-lib { grid-area: lib; } .ved-insp { grid-area: insp; } .ved-top { grid-area: top; }
+  .ved-stage { grid-area: stage; display: flex; flex-direction: column; min-height: 0; }
+  .ved-canvas { height: auto; flex: 1; min-height: 0; }
+  .ved .vtl { grid-area: tl; height: auto; min-height: 0; }
+  .ved .vtgrid { --lw: 190px; }
+}
+@media (max-width: 520px) { .ved .vtgrid { --lw: 104px; } .ved .bbtxt { display: none; } .ved .vthtitle { display: none; } }
+.ved > * { order: 0 !important; }
+.vtransport .ved-top { flex: 0 1 auto; min-width: 0; }
+.vtransport .ved-top .grow { display: none; }
+@media (max-width: 1199px) {
+  .ved-canvas { height: calc(var(--vedh, 700px) * 0.27); }
+  .ved .vtl { height: calc(var(--vedh, 700px) * 0.21); min-height: 128px; }
+  .ved .vtransport { gap: 4px; }
+  .ved .vtransport .fmtsel { max-width: 96px; padding: 2px 6px; font-size: 12px; }
+  .ved .vtransport .srcchip { max-width: 92px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ved .vtransport .chip { min-height: 32px; padding: 2px 8px; }
+}
+.ved .vinsp .insphead, .ved .pactions { background: #141a2b; }
+.ved .vinsp .insphead { margin: -4px -4px 0; padding: 4px; }
+.ved-lib > .card, .ved-insp > .card { border-radius: 16px; }
+.ved .ved-stage { top: auto !important; position: relative !important; z-index: 1 !important; }
+.ved .vstage.vbig { position: fixed !important; inset: 0 !important; z-index: 90 !important; }
+@media (max-width: 1199px) {
+  .ved:not(.wide) .pactions { display: none; }
+  .ved .vinsp { padding: 8px 10px; }
+  .ved .vinsp .insphead { gap: 6px; }
+  .ved .vinsp .insphead .picon { font-size: 18px; }
+  .ved .vinsp .insphead h3 { font-size: 14px; margin: 0; }
+  .ved .vinsp .insphead .icon-btn { width: 34px; height: 34px; }
+  .ved-canvas { height: calc(var(--vedh, 700px) * 0.25); }
+  .ved .vtl { height: calc(var(--vedh, 700px) * 0.23); }
+}
+@media (min-width: 1200px) { #tab-video.ved > .vtl { grid-column: 2 / 5 !important; grid-row: 3 !important; } }
+#tab-video.ved.active { align-items: stretch !important; }
+@media (max-width: 360px) { .ved .vtransport .srcchip { display: none; } .ved .vtransport .tltime { font-size: 11px; } }

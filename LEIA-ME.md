@@ -309,6 +309,12 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.34 (legendas automáticas e remover fundo sem tela verde)
+
+- **Remover fundo de pessoas sem tela verde**: na imagem/vídeo por cima, aba "✂️ Recorte" → "🧍 Remover fundo sem tela verde". A IA (MediaPipe, grátis, roda no aparelho) reconhece a pessoa e apaga o resto, em fotos e vídeos, na prévia e no MP4. Na 1ª vez baixa ~15 MB do próprio app. Para objetos, continue usando o fundo verde.
+- **Legendas automáticas** (chega na próxima atualização): aba "Texto" → "🎙️ Legendas automáticas da sua voz". Escolha um arquivo de áudio/vídeo com a fala (ou o vídeo de fundo), o idioma, a qualidade e o estilo (clássica, destaque grande para Reels/Shorts, suave). A IA Whisper escuta e cria um texto para cada trecho, no tempo certo; depois é só tocar numa legenda para corrigir. Roda no aparelho, grátis e sem conta; na 1ª vez baixa o modelo do Hugging Face (~40 MB "rápida" ou ~80 MB "mais precisa").
+- Funciona no PC e no celular (Chrome, Edge, Safari e Firefox recentes). No celular a legenda leva mais tempo: use a qualidade "rápida".
+
 ## Versão 1.33 (pacote de estilo 4: Ambiente e cinematográfico)
 
 - **9 gravações reais novas (CC0)**: bumbo gigante aberto, tambores grandes com baqueta de feltro (grave e médio), caixa de cinema, caixa marcial com feltro, prato com baqueta, prato invertido (a "subida" dos trailers), impacto metálico e árvore de sinos. Origem em LICENCAS.md.

@@ -30,6 +30,12 @@ O assistente (opcional) usa Workers do Cloudflare da própria usuária com model
 |---|---|---|---|
 | `vendor/tone.js` | Tone.js 15.1.22 | MIT (`vendor/TONE-LICENSE.md`, `vendor/Tone.js.LICENSE.txt`) | pacote npm `tone` |
 | `vendor/mediabunny.min.mjs` | Mediabunny 1.66.5 | MPL-2.0 (`vendor/MEDIABUNNY-LICENSE.txt`) | pacote npm `mediabunny` |
+| `vendor/mediapipe/vision_bundle.mjs`, `vendor/mediapipe/wasm/*` | MediaPipe Tasks Vision 1.3.0 | Apache-2.0 (`vendor/mediapipe/LICENSE`) | pacote npm `@mediapipe/tasks-vision` |
+| `vendor/mediapipe/selfie_segmenter.tflite` | Selfie Segmenter (float16) | Apache-2.0 | storage.googleapis.com/mediapipe-models (modelo oficial do MediaPipe) |
+| `vendor/transformers/transformers.min.js` | Transformers.js 4.3.2 | Apache-2.0 (`vendor/transformers/LICENSE-transformers`) | pacote npm `@huggingface/transformers` |
+| `vendor/transformers/ort-wasm-simd-threaded.asyncify.*` | ONNX Runtime Web 1.31.0-dev | MIT (`vendor/transformers/LICENSE-onnxruntime`) | pacote npm `onnxruntime-web` |
+
+Os modelos de voz Whisper (`Xenova/whisper-tiny` e `Xenova/whisper-base`, licença MIT, OpenAI) não ficam no repositório: o navegador de quem usa as legendas automáticas baixa do Hugging Face na primeira vez (grátis, sem conta) e guarda no cache. As legendas geradas são texto da própria fala da pessoa.
 
 O MPL-2.0 permite usar o Mediabunny em projetos de qualquer licença; se o arquivo `mediabunny.min.mjs` for modificado, o código modificado desse arquivo deve continuar disponível. Nós não o modificamos.
 

@@ -10,7 +10,7 @@ import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
 import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene } from './video/visuals.js';
 import { VFX_TYPES, VFX_GROUPS, newVfx, applyVfx, LUTS, parseCube } from './video/vfx.js';
-import { SHAPES, ELFX_TYPES, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS } from './video/elements.js';
+import { SHAPES, ELFX_TYPES, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG } from './video/elements.js';
 import { Background, BgSeq } from './video/background.js';
 import { FORMATS } from './video/formats.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
@@ -812,7 +812,9 @@ function vInspector(it) {
       groupBox('✂️ Cortar as bordas', [{ key: 'cropL', label: 'Esquerda', min: 0, max: 0.45, step: 0.01 }, { key: 'cropR', label: 'Direita', min: 0, max: 0.45, step: 0.01 }, { key: 'cropT', label: 'Em cima', min: 0, max: 0.45, step: 0.01 }, { key: 'cropB', label: 'Embaixo', min: 0, max: 0.45, step: 0.01 }], o, true),
       groupBox('🌈 Cor da imagem', [{ key: 'bright', label: 'Brilho', min: 0.3, max: 2, step: 0.01 }, { key: 'contrast', label: 'Contraste', min: 0.3, max: 2, step: 0.01 }, { key: 'sat', label: 'Saturação (cor viva)', min: 0, max: 2, step: 0.01 }], o),
       groupBox('🟩 Tirar fundo verde (chroma key)', [{ key: 'ck', label: 'Deixar o fundo transparente', type: 'check' }, { key: 'ckColor', label: 'Cor do fundo a tirar', type: 'color' }, { key: 'ckTol', label: 'Quanto tirar', min: 0.05, max: 0.9, step: 0.01 }, { key: 'ckSoft', label: 'Suavizar a borda', min: 0, max: 0.6, step: 0.01 }], o, !!o.ck),
-      h('p', { class: 'hint' }, 'Dica: grave com um pano verde (ou azul) atrás. Ligue o chroma key e aumente "Quanto tirar" até o fundo sumir.'));
+      h('p', { class: 'hint' }, 'Dica: grave com um pano verde (ou azul) atrás. Ligue o chroma key e aumente "Quanto tirar" até o fundo sumir.'),
+      groupBox('🧍 Remover fundo sem tela verde (pessoas)', [{ key: 'rmbg', label: 'Tirar o fundo atrás da pessoa', type: 'check' }, { key: 'rbCut', label: 'Quanto recortar', min: 0.1, max: 0.9, step: 0.01 }, { key: 'rbSoft', label: 'Suavizar a borda', min: 0.02, max: 0.4, step: 0.01 }], o, !!o.rmbg),
+      h('p', { class: 'hint' }, 'A IA reconhece pessoas (rosto, corpo, mãos) e apaga o resto. Roda no seu aparelho, grátis; na 1ª vez baixa uns 15 MB. Funciona melhor com uma pessoa bem iluminada; para objetos, use o fundo verde.'));
   } else if (sec === 'estilo') {
     if (o.type !== 'imagem') { body.push(groupBox('🎨 Cores', STYLE_GROUPS[0][1], o, true)); body.push(groupBox('✏️ Contorno', STYLE_GROUPS[1][1], o)); }
     else body.push(h('div', { class: 'grid2' }, ctrlFor({ key: 'opacity', label: 'Transparência', min: 0, max: 1, step: 0.01 }, o)));
@@ -1087,6 +1089,7 @@ function catPanel() {
         sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; vchanged(); renderVideo();
         setTimeout(() => { const t = $('.propcard .txtedit'); t?.focus(); t?.select(); }, 60);
       } }, h('span', { style: `font-family:${fontCss(st.o.font)};${st.o.bold ? 'font-weight:700;' : ''}${st.o.italic ? 'font-style:italic;' : ''}` }, 'Aa'), h('small', {}, st.t)))),
+      captionsBox(sc),
       texts.length ? h('div', { class: 'ellist' }, h('span', { class: 'wgroup' }, `Seus textos (${texts.length})`), texts.map((l) => h('button', { type: 'button', class: 'elrow' + (vid.sel?.id === l.id ? ' on' : ''), onclick: () => { vid.sel = { k: 'layer', id: l.id }; renderVideo(); } },
         h('span', { style: `font-family:${fontCss(l.font)}` }, 'Aa'), h('b', {}, (l.text || '(vazio)').replace(/\n/g, ' ').slice(0, 40)), h('small', {}, (l.fx?.length ? '✨' + l.fx.length + ' · ' : '') + 'editar')))) : null);
   }
@@ -1446,6 +1449,73 @@ const PREVIEW_MAX = 600; // a análise da prévia usa no máximo 10 min
 /** Carrega as imagens sobrepostas (logo, foto) e os vídeos/GIFs por cima (picture-in-picture). */
 const OVERLAY_BGS = new Map(); // id da camada -> { bg: Background, mediaId }
 const mediaIcon = (m) => (/^video\//.test(m.type || '') ? '🎞️' : /gif$/.test(m.type || '') ? '🌀' : '🖼️');
+// ------------------------------------------------------------------ legendas automáticas (Whisper no aparelho)
+const CAP_STYLES = {
+  baixo: { t: 'Legenda clássica (embaixo)', o: { font: 'sans', y: 0.86, size: 0.3, color: '#ffffff', box: 0.5, boxColor: '#000000', shadow: 0, anIn: 'fade', anOut: 'nenhuma', anDur: 0.2 } },
+  destaque: { t: 'Destaque grande (Reels/Shorts)', o: { font: 'sans', bold: true, upper: true, y: 0.7, size: 0.5, color: '#ffffff', stroke: 0.5, strokeColor: '#000000', shadow: 0.4, anIn: 'pop', anOut: 'nenhuma', anDur: 0.18 } },
+  suave: { t: 'Suave (meditação)', o: { font: 'serif', italic: true, y: 0.82, size: 0.32, color: '#fff7e8', shadow: 0.7, anIn: 'fade', anOut: 'fade', anDur: 0.5 } },
+};
+const CAPTIONS_ON = false; // liga quando vendor/transformers estiver publicado
+function captionsBox(sc) {
+  if (!CAPTIONS_ON && !globalThis.__capTest) return null;
+  const cap = (vid.cap ||= { src: 'arquivo', lang: 'portuguese', model: 'rapido', style: 'baixo', file: null, busy: false, msg: '' });
+  const bgVideo = !!state.scene.bg.mediaId;
+  const sel = (label, opts, v, on) => h('label', { class: 'field' }, h('span', {}, label), h('select', { onchange: (e) => { on(e.target.value); } }, Object.entries(opts).map(([k, t]) => h('option', { value: k, selected: v === k }, t))));
+  const fileIn = h('input', { type: 'file', accept: 'audio/*,video/*', onchange: (e) => { cap.file = e.target.files[0] || null; } });
+  const msg = h('p', { class: 'hint capmsg' }, cap.msg || '');
+  const old = sc.layers.filter((l) => l.cap).length;
+  return h('details', { class: 'pgroup pdet capbox', open: vid.capOpen || null, ontoggle: (e) => { vid.capOpen = e.target.open; } },
+    h('summary', { class: 'wgroup' }, '🎙️ Legendas automáticas da sua voz'),
+    h('p', { class: 'hint' }, 'A IA escuta a fala e cria os textos no tempo certo. Roda no seu aparelho, grátis e sem conta. Na 1ª vez baixa o modelo (precisa de internet); depois funciona mais rápido.'),
+    h('div', { class: 'grid2' },
+      sel('De onde vem a voz', { arquivo: 'Um arquivo de áudio ou vídeo', ...(bgVideo ? { fundo: 'O vídeo de fundo' } : {}) }, cap.src, (v) => { cap.src = v; renderVideo(); }),
+      sel('Idioma da fala', { portuguese: 'Português', english: 'Inglês', spanish: 'Espanhol', auto: 'Detectar sozinho' }, cap.lang, (v) => { cap.lang = v; }),
+      sel('Qualidade', { rapido: 'Rápida (~40 MB, boa no celular)', preciso: 'Mais precisa (~80 MB, mais lenta)' }, cap.model, (v) => { cap.model = v; }),
+      sel('Estilo da legenda', Object.fromEntries(Object.entries(CAP_STYLES).map(([k, x]) => [k, x.t])), cap.style, (v) => { cap.style = v; })),
+    cap.src === 'arquivo' ? h('label', { class: 'field' }, h('span', {}, 'Arquivo com a voz'), fileIn) : null,
+    h('div', { class: 'row' },
+      h('button', { type: 'button', class: 'btn primary', disabled: cap.busy || null, onclick: () => runCaptions(sc, cap, msg) }, cap.busy ? '⏳ Gerando…' : '✨ Gerar legendas'),
+      old ? h('button', { type: 'button', class: 'btn ghost danger', onclick: () => { sc.layers = sc.layers.filter((l) => !l.cap); vchanged(); renderVideo(); toast('Legendas automáticas removidas'); } }, `🗑 Tirar as ${old} legendas`) : null),
+    msg);
+}
+async function runCaptions(sc, cap, msgEl) {
+  const say = (t) => { cap.msg = t; const el = document.querySelector('.capmsg'); if (el) el.textContent = t; };
+  try {
+    let file = cap.src === 'fundo' ? await mediaFile(state.scene.bg.mediaId) : cap.file;
+    if (!file) { say('Escolha primeiro o arquivo com a voz.'); return; }
+    cap.busy = true; renderVideo();
+    say('Preparando o áudio…');
+    const ai = await import('./video/ai-tools.js');
+    const L = previewLen() || engine.loopSamples(state) / SR;
+    const { pcm } = await ai.decodeTo16k(file, Math.min(600, Math.max(L, 5)));
+    const chunks = await ai.transcribe(pcm, { model: cap.model, lang: cap.lang, onProgress: (e) => {
+      if (e.phase === 'baixando') say(`Baixando a IA de voz (só na 1ª vez): ${Math.round(e.p * 100)}%${e.mb ? ' de ' + Math.round(e.mb) + ' MB' : ''}`);
+      else say('Ouvindo e escrevendo as legendas… (pode levar uns minutos no celular)');
+    } });
+    const all = ai.shapeCaptions(chunks), lines = all.filter((c) => c.t0 < L);
+    if (!lines.length) { say('Não encontrei fala nesse áudio. Confira o idioma ou tente a qualidade "Mais precisa".'); return; }
+    const st = CAP_STYLES[cap.style] || CAP_STYLES.baixo;
+    sc.layers = sc.layers.filter((l) => !l.cap);
+    for (const c of lines) sc.layers.push({ ...newLayer('texto'), ...JSON.parse(JSON.stringify(st.o)), text: c.text, t0: +c.t0.toFixed(2), t1: +Math.min(L, c.t1).toFixed(2), cap: true });
+    vchanged();
+    say(`Pronto: ${lines.length} legendas criadas ✓` + (all.length > lines.length ? ` (o vídeo tem ${fmtTime(L)}; ${all.length - lines.length} trecho(s) de fala depois disso ficaram de fora)` : '') + '. Toque numa legenda para corrigir o texto.');
+  } catch (e) {
+    console.warn(e);
+    say('Não consegui gerar as legendas: ' + (e.message || e) + (/fetch|network|Failed/i.test(String(e.message)) ? ' (precisa de internet na 1ª vez)' : ''));
+  } finally { cap.busy = false; renderVideo(); }
+}
+
+// IA de recorte (MediaPipe) carregada só quando alguma imagem usa "remover fundo"
+RMBG.want = () => {
+  if (RMBG.loading) return;
+  RMBG.loading = import('./video/ai-tools.js').then((m) => m.loadSegmenter()).then((seg) => { RMBG.seg = seg; toast('IA de recorte pronta ✓'); })
+    .catch((e) => { RMBG.loading = null; toast('Não consegui carregar a IA de recorte: ' + (e.message || e)); });
+  toast('Carregando a IA que remove o fundo (só na 1ª vez)…');
+};
+async function ensureRmbg() {
+  if (!state.scene.layers.some((l) => l.type === 'imagem' && l.rmbg) || RMBG.seg) return;
+  RMBG.want(); await RMBG.loading;
+}
 async function loadOverlays() {
   loadLuts();
   const layers = state.scene.layers.filter((l) => l.type === 'imagem' && l.mediaId);
@@ -3329,7 +3399,7 @@ async function doMp4(repeats, K, prog, fname) {
     const blocks = await buildBlocks(K, (phase) => ui({ phase, p: 0 }), signal);
     const [W, H] = FORMATS[state.aspect || '16:9'].sizes[exp.res];
     const wasPlaying = engine.playing;
-    await loadOverlays(); await loadLuts();
+    await loadOverlays(); await loadLuts(); await ensureRmbg();
     const res = await exportMp4(blocks.map((audio) => ({ audio })), {
       width: W, height: H, fps: exp.fps, repeats, scene: state.scene, background: bgSource(), sr: SR, overlays: overlayReaders,
       fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, onProgress: ui, signal, writable, title: state.presetName,

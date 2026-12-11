@@ -2,6 +2,7 @@
 // tempo na linha do tempo (aparece/some, animação de entrada e saída) e efeitos por elemento.
 // Tudo depende só do tempo dentro do loop: os efeitos usam ciclos inteiros e o vídeo continua
 // fechando o loop sem emenda.
+import { personMask } from './ai-tools.js';
 
 const TAU = Math.PI * 2;
 
@@ -30,7 +31,7 @@ const STYLE = { blend: 'normal', lock: false, rot: 0, flipH: false, flipV: false
   grad: false, t0: 0, t1: null, anIn: 'nenhuma', anOut: 'nenhuma', anDur: 0.8, fx: [] };
 export const TEXT_DEF = { ...STYLE, text: 'Brisa Lab', font: 'serif', bold: false, italic: false, align: 'center', spacing: 0, lineH: 1.2, upper: false, box: 0, boxColor: '#000000', boxRadius: 0.3 };
 export const IMAGE_DEF = { ...STYLE, mediaId: null, radius: 0, shadow: 0.35, stroke: 0, strokeColor: '#ffffff', mask: 'nenhuma', cropL: 0, cropR: 0, cropT: 0, cropB: 0,
-  bright: 1, contrast: 1, sat: 1, ck: false, ckColor: '#00ff00', ckTol: 0.35, ckSoft: 0.15, vstart: 0, vend: 0, vspeed: 1, vloop: 'normal', mute: true };
+  bright: 1, contrast: 1, sat: 1, ck: false, ckColor: '#00ff00', ckTol: 0.35, ckSoft: 0.15, rmbg: false, rbCut: 0.5, rbSoft: 0.15, vstart: 0, vend: 0, vspeed: 1, vloop: 'normal', mute: true };
 export const MASKS = [{ v: 'nenhuma', t: 'Sem máscara' }, { v: 'circulo', t: 'Círculo' }, { v: 'elipse', t: 'Oval' }, { v: 'coracao', t: 'Coração' }, { v: 'estrela', t: 'Estrela' }, { v: 'hexagono', t: 'Hexágono' }, { v: 'losango', t: 'Losango' }, { v: 'triangulo', t: 'Triângulo' }];
 export const SHAPE_DEF = { ...STYLE, shape: 'circulo', w: 0.35, h: 0.35, fill: true, radius: 0, ring: 0.25, shadow: 0.3 };
 
@@ -364,10 +365,45 @@ function chromaKey(img, o) {
   c.src = img; c.sig = sig; c.live = OVERLAY_FRAMES.has(o.id);
   return c.cv;
 }
+// remover fundo sem tela verde (pessoas): a IA é carregada sob demanda pelo app (RMBG.want)
+export const RMBG = { seg: null, want: null, err: null };
+const rbCache = new Map();
+function removeBg(img, o) {
+  if (!RMBG.seg) { RMBG.want?.(); return img; }
+  const live = OVERLAY_FRAMES.has(o.id);
+  const w0 = srcW(img), h0 = srcH(img), sc = Math.min(1, (live ? 448 : 720) / Math.max(w0, h0));
+  const w = Math.max(1, Math.round(w0 * sc)), h = Math.max(1, Math.round(h0 * sc));
+  const sig = [o.rbCut, o.rbSoft, w, h].join('|');
+  let c = rbCache.get(o.id);
+  if (c && c.src === img && c.sig === sig && !c.live) return c.cv;
+  if (!c) { c = { cv: document.createElement('canvas') }; rbCache.set(o.id, c); }
+  c.cv.width = w; c.cv.height = h;
+  const g = c.cv.getContext('2d', { willReadFrequently: true });
+  g.clearRect(0, 0, w, h); g.drawImage(img, 0, 0, w, h);
+  let m = null;
+  try { m = personMask(RMBG.seg, c.cv); } catch (e) { RMBG.err = e; }
+  if (!m) return img;
+  const d = g.getImageData(0, 0, w, h), px = d.data;
+  const cut = o.rbCut ?? 0.5, soft = Math.max(0.01, o.rbSoft ?? 0.15);
+  const lo = cut - soft, hi = cut + soft;
+  for (let y = 0; y < h; y++) {
+    const my = Math.min(m.h - 1, Math.floor((y * m.h) / h)) * m.w;
+    for (let x = 0; x < w; x++) {
+      const v = m.a[my + Math.min(m.w - 1, Math.floor((x * m.w) / w))];
+      const a = v <= lo ? 0 : v >= hi ? 1 : (v - lo) / (hi - lo);
+      const i = (y * w + x) * 4 + 3;
+      px[i] = Math.round(px[i] * a * a * (3 - 2 * a));
+    }
+  }
+  g.putImageData(d, 0, 0);
+  c.src = img; c.sig = sig; c.live = live;
+  return c.cv;
+}
 export function drawImageEl(ctx, W, H, t, L, fd, o, S) {
   o = posed(o, t, L);
   let [w0, h0, img] = imageSize(o, Math.min(W, H)); if (!img) return;
   const st = beginElement(ctx, W, H, t, L, fd, o, S); if (!st) return;
+  if (o.rmbg) img = removeBg(img, o);
   if (o.ck) img = chromaKey(img, o);
   const IW = srcW(img), IH = srcH(img);
   const sx = (o.cropL || 0) * IW, sy = (o.cropT || 0) * IH, sw = Math.max(1, (1 - (o.cropL || 0) - (o.cropR || 0)) * IW), sh = Math.max(1, (1 - (o.cropT || 0) - (o.cropB || 0)) * IH);
@@ -375,10 +411,10 @@ export function drawImageEl(ctx, W, H, t, L, fd, o, S) {
   const path = () => { if (o.mask && o.mask !== 'nenhuma') shapePath(ctx, { shape: o.mask }, w, h); else rrect(ctx, -w / 2, -h / 2, w, h, r); };
   const cf = (o.bright ?? 1) !== 1 || (o.contrast ?? 1) !== 1 || (o.sat ?? 1) !== 1 ? `brightness(${o.bright ?? 1}) contrast(${o.contrast ?? 1}) saturate(${o.sat ?? 1})` : '';
   setShadow(ctx, o, S, st, st.M);
-  if (!o.ck && (o.shadow > 0.01 || st.fs.glow > 0.01)) { ctx.fillStyle = '#000'; path(); ctx.fill(); ctx.shadowColor = 'transparent'; }
+  if (!o.ck && !o.rmbg && (o.shadow > 0.01 || st.fs.glow > 0.01)) { ctx.fillStyle = '#000'; path(); ctx.fill(); ctx.shadowColor = 'transparent'; }
   ctx.save(); path(); ctx.clip();
   if (cf) ctx.filter = (ctx.filter && ctx.filter !== 'none' ? ctx.filter + ' ' : '') + cf;
-  if (o.ck && (o.shadow > 0.01 || st.fs.glow > 0.01)) { /* com fundo verde, a sombra acompanha o recorte */ } else { ctx.shadowColor = 'transparent'; }
+  if ((o.ck || o.rmbg) && (o.shadow > 0.01 || st.fs.glow > 0.01)) { /* com fundo verde, a sombra acompanha o recorte */ } else { ctx.shadowColor = 'transparent'; }
   ctx.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h); ctx.restore();
   if (o.stroke > 0.01) { ctx.shadowColor = 'transparent'; ctx.lineWidth = o.stroke * st.M * 0.02; ctx.strokeStyle = o.strokeColor || '#ffffff'; path(); ctx.stroke(); }
 }

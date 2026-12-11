@@ -309,6 +309,14 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.35 (pacote de estilo 5: Reggae e afrobeat)
+
+- **7 gravações reais novas (CC0)**: caixa rimshot seca de reggae, chimbal meio aberto e aberto, bongô agudo e grave, tumbadora e vibraslap. Origem em LICENCAS.md.
+- **17 instrumentos 🌞**: órgão "bubble", guitarra skank, piano de reggae, melódica dub, baixo grave de reggae, sub baixo de dub, metais, sax e trompete de afrobeat, guitarra afro, violão highlife, kalimba, balafon, kora, baixo de afrobeat, pad quente e o log drum do amapiano. Volumes medidos e equilibrados.
+- **8 ritmos**: One drop, Rockers, Steppers, Dub lento (com vibraslap), Afrobeat (shekere e congas), Afrobeats moderno (3-3-2), Amapiano e Highlife.
+- **7 estilos na aba Música**: Reggae roots, Dub, Steppers, Afrobeat, Afrobeats moderno, Amapiano e Highlife, com baixo de afrobeat, log drum e guitarra afro em semicolcheias.
+- **Estúdio e Editor**: o assistente ganhou "Reggae" e "Afrobeat / afro"; a biblioteca do Editor ganhou os presets 🌞 nos temas Reggae e Africano.
+
 ## Versão 1.34 (legendas automáticas e remover fundo sem tela verde)
 
 - **Remover fundo de pessoas sem tela verde**: na imagem/vídeo por cima, aba "✂️ Recorte" → "🧍 Remover fundo sem tela verde". A IA (MediaPipe, grátis, roda no aparelho) reconhece a pessoa e apaga o resto, em fotos e vídeos, na prévia e no MP4. Na 1ª vez baixa ~15 MB do próprio app. Para objetos, continue usando o fundo verde.

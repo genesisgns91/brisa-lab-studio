@@ -90,6 +90,49 @@ export const STYLES = {
     drums: 'latinJazz', bass: 'bossa', comp: 'chop', humanize: 0.008,
     parts: { drums: P(true, 0.55), bass: P(true, 0.7, 'jzBassE'), chords: P(true, 0.6, 'jzRhodes'), melody: P(true, 0.5, 'jzTrombone'), pad: P(false, 0.25, 'jzOrgan'), extra: P(false, 0.3, 'jzVibra') },
   },
+  // v1.35 — pacote Reggae e afrobeat
+  reggaeRoots: {
+    name: 'Reggae roots (one drop)', uso: 'relaxar / tarde de sol', bpm: [68, 80], swing: 0.18, swing8: false, scale: 'major', fx: 'limpo', bars: 16, pack: 'reggae',
+    progs: [[[0, 'M'], [5, 'M'], [0, 'M'], [7, 'M']], [[9, 'm'], [5, 'M'], [0, 'M'], [7, 'M']], [[0, 'M'], [10, 'M'], [5, 'M'], [0, 'M']]],
+    drums: 'oneDrop', bass: 'reggae', comp: 'skank', humanize: 0.008,
+    parts: { drums: P(true, 0.9), bass: P(true, 0.75, 'rgBass'), chords: P(true, 0.75, 'rgSkank'), melody: P(true, 0.4, 'rgMelodica'), pad: P(false, 0.3, 'afPad'), extra: P(true, 0.7, 'rgOrgan') },
+  },
+  dub: {
+    name: 'Dub (grave e espaço)', uso: 'relaxar / meditar com balanço', bpm: [64, 76], swing: 0.15, swing8: false, scale: 'minor', fx: 'sonho', bars: 16, chordBars: 2, pack: 'reggae',
+    progs: [[[0, 'm'], [0, 'm'], [10, 'M'], [10, 'M']], [[0, 'm7'], [5, 'm7'], [0, 'm7'], [7, 'm7']]],
+    drums: 'dubLento', bass: 'reggae', comp: 'skank', humanize: 0.008,
+    parts: { drums: P(true, 0.85), bass: P(true, 0.55, 'rgSub'), chords: P(true, 0.8, 'rgOrgan'), melody: P(true, 0.35, 'rgMelodica'), pad: P(false, 0.3, 'afPad'), extra: P(false, 0.3, 'rgSkank') },
+  },
+  steppers: {
+    name: 'Reggae steppers', uso: 'caminhar / energia leve', bpm: [72, 84], swing: 0.1, swing8: false, scale: 'minor', fx: 'limpo', bars: 16, pack: 'reggae',
+    progs: [[[0, 'm'], [8, 'M'], [10, 'M'], [0, 'm']], [[0, 'm'], [5, 'm'], [10, 'M'], [7, 'm']]],
+    drums: 'steppers', bass: 'reggae', comp: 'skank', humanize: 0.006,
+    parts: { drums: P(true, 0.6), bass: P(true, 0.75, 'rgBass'), chords: P(true, 0.55, 'rgSkank'), melody: P(true, 0.4, 'rgHorns'), pad: P(false, 0.3, 'afPad'), extra: P(true, 0.6, 'rgOrgan') },
+  },
+  afrobeat: {
+    name: 'Afrobeat (anos 70)', uso: 'energia / dançar / cozinhar', bpm: [100, 116], swing: 0.12, swing8: false, scale: 'dorian', fx: 'limpo', bars: 16, chordBars: 2, pack: 'reggae',
+    progs: [[[0, 'm7'], [0, 'm7'], [5, '9'], [5, '9']], [[0, 'm7'], [10, 'M'], [0, 'm7'], [5, '7']]],
+    drums: 'afrobeat', bass: 'afro', comp: 'afroGtr', humanize: 0.006,
+    parts: { drums: P(true, 0.6), bass: P(true, 0.7, 'afBass'), chords: P(true, 0.75, 'afGuitar'), melody: P(true, 0.45, 'afSax'), pad: P(false, 0.3, 'rgOrgan'), extra: P(false, 0.3, 'afTrumpet') },
+  },
+  afrobeats: {
+    name: 'Afrobeats moderno (afro pop)', uso: 'verão / dançar leve', bpm: [98, 110], swing: 0.08, swing8: false, scale: 'minor', fx: 'sonho', bars: 16, pack: 'reggae',
+    progs: [[[0, 'm7'], [8, 'maj7'], [3, 'maj7'], [10, 'M']], [[5, 'm7'], [0, 'm7'], [8, 'maj7'], [7, 'm7']]],
+    drums: 'afroPop', bass: 'afro', comp: 'rnb', humanize: 0.005,
+    parts: { drums: P(true, 0.65), bass: P(true, 0.5, 'tp808'), chords: P(true, 0.5, 'afPad'), melody: P(true, 0.45, 'afGuitar'), pad: P(false, 0.3, 'rbRhodes'), extra: P(true, 0.8, 'afKalimba') },
+  },
+  amapiano: {
+    name: 'Amapiano (log drum e piano)', uso: 'festa calma / pôr do sol', bpm: [108, 116], swing: 0.06, swing8: false, scale: 'minor', fx: 'sonho', bars: 16, chordBars: 2, pack: 'reggae',
+    progs: [[[0, 'm9'], [5, 'm9'], [8, 'maj7'], [7, 'm7']], [[2, 'm9'], [7, '13'], [0, 'maj9'], [9, 'm9']]],
+    drums: 'amapiano', bass: 'logdrum', comp: 'chop', humanize: 0.004,
+    parts: { drums: P(true, 0.6), bass: P(true, 0.7, 'afLog'), chords: P(true, 0.55, 'rgPiano'), melody: P(false, 0.35, 'rbLead'), pad: P(true, 0.7, 'afPad'), extra: P(false, 0.3, 'afKalimba') },
+  },
+  highlife: {
+    name: 'Highlife (violão alegre)', uso: 'alegria / manhã', bpm: [104, 120], swing: 0.1, swing8: false, scale: 'major', fx: 'limpo', bars: 16, pack: 'reggae',
+    progs: [[[0, 'M'], [5, 'M'], [7, 'M'], [0, 'M']], [[0, 'M'], [9, 'm'], [5, 'M'], [7, 'M']]],
+    drums: 'highlife', bass: 'afro', comp: 'afroGtr', humanize: 0.006,
+    parts: { drums: P(true, 1), bass: P(true, 0.65, 'afBass'), chords: P(true, 0.55, 'afHighlife'), melody: P(true, 0.45, 'afBalafon'), pad: P(false, 0.3, 'afPad'), extra: P(true, 0.8, 'afKora') },
+  },
   // v1.33 — pacote Ambiente e cinematográfico
   cineEpico: {
     name: 'Épico (tambores e cordas)', uso: 'treino / motivação / trailer', bpm: [70, 86], swing: 0, swing8: false, scale: 'minor', fx: 'cinema', bars: 16, chordBars: 2, pack: 'cine',
@@ -477,6 +520,14 @@ export function compose(m) {
     } else if (bassStyle === 'lofi' || bassStyle === 'smooth') {
       add(0, root, 1.6); add(10, r() < 0.5 ? root : root + 7, 1.2, 0.7);
       if (r() < 0.5) add(14, next.root - 12 + (r() < 0.5 ? -1 : 0), 0.4, 0.6);
+    } else if (bassStyle === 'afro') {
+      // baixo de afrobeat: sincopado e repetitivo (o groove é o baixo)
+      add(0, root, 0.6, 0.9); add(3, root, 0.3, 0.6); add(6, root + 7, 0.5, 0.75); add(10, root + 12, 0.3, 0.7);
+      add(12, root + c.iv[1], 0.4, 0.7); if (r() < 0.6) add(14, root + 7, 0.3, 0.6);
+    } else if (bassStyle === 'logdrum') {
+      // log drum do amapiano: notas curtas e saltitantes
+      add(0, root, 0.4, 0.9); add(3, root + 12, 0.3, 0.7); add(6, root + 7, 0.3, 0.7); add(10, root, 0.4, 0.85);
+      if (r() < 0.7) add(11, root + 12, 0.25, 0.6); if (r() < 0.5) add(14, root + 10, 0.3, 0.65);
     } else if (bassStyle === 'trap808') {
       // 808 de trap: nota longa no 1, repiques curtos e às vezes um salto de oitava
       add(0, root, 1.8, 0.95); if (r() < 0.7) add(6, root, 0.4, 0.7);
@@ -528,6 +579,11 @@ export function compose(m) {
     else if (comp === 'rap') { chord(0, 2, 0.65, 0.006); chord(8, 2, 0.55, 0.006); }
     else if (comp === 'rnb') { chord(0, 2.5, 0.65, 0.02); chord(11, 1.5, 0.5, 0.02); }
     else if (comp === 'skank') { [4, 12].forEach((s) => chord(s, 0.35, 0.62, 0.006)); if (r() < 0.5) chord(14, 0.25, 0.4, 0.006); }
+    else if (comp === 'afroGtr') {
+      // guitarra afro: notas agudas curtas em semicolcheias, alternando duas notas do acorde
+      const top = v.slice(-2);
+      [0, 2, 3, 6, 8, 10, 11, 14].forEach((s2, k) => ev.chords.push({ t: tStep(b, s2) + hum(0.004), n: top[k % top.length] + (top[0] < 64 ? 12 : 0), d: beat * 0.2, vel: (s2 % 4 === 0 ? 0.6 : 0.48) * (0.9 + r() * 0.1) }));
+    }
     else if (comp === 'stab') { [0, 3, 6, 10, 12].forEach((s2, k) => chord(s2, k === 2 ? 1 : 0.5, k === 0 ? 0.7 : 0.55, 0.004)); }
     else if (comp === 'arp16') {
       // arpejo de 16 sobe-e-desce, típico de synthwave

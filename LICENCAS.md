@@ -1304,3 +1304,25 @@ Gravações do projeto radio aporee no archive.org, marcadas com **Public Domain
 | `samples/kit/rPBellTree_0.mp3` | `virtuosity_drums/Samples/perc/close/belltree/BellTree_Stroke_rr10_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
 
 </details>
+
+## v1.35 — Reggae e afrobeat: caixa rimshot, chimbal aberto, bongôs, tumbadora e vibraslap
+
+<details><summary><code>samples/kit/</code> — 13 arquivo(s) — Virtuosity Drums (sfzinstruments, CC0 1.0)</summary>
+
+| Arquivo no app | Arquivo original | Licença |
+|---|---|---|
+| `samples/kit/rRRim_0.mp3` | `virtuosity_drums/Samples/snaremic/snare/snaremic_snare_rimshot_vl7.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRRim_1.mp3` | `virtuosity_drums/Samples/snaremic/snare/snaremic_snare_rimshot_vl8.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRHatH_0.mp3` | `virtuosity_drums/Samples/oh/hh/oh_hh_half_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRHatH_1.mp3` | `virtuosity_drums/Samples/oh/hh/oh_hh_half_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRHatO_0.mp3` | `virtuosity_drums/Samples/oh/hh/oh_hh_open_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRHatO_1.mp3` | `virtuosity_drums/Samples/oh/hh/oh_hh_open_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRBongoH_0.mp3` | `virtuosity_drums/Samples/perc/close/bongoh/BongoH_Hit1_v2_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRBongoH_1.mp3` | `virtuosity_drums/Samples/perc/close/bongoh/BongoH_Hit1_v2_rr2_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRBongoL_0.mp3` | `virtuosity_drums/Samples/perc/close/bongol/BongoL_Hit1_v2_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRBongoL_1.mp3` | `virtuosity_drums/Samples/perc/close/bongol/BongoL_Hit1_v2_rr2_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRTumba_0.mp3` | `virtuosity_drums/Samples/perc/close/tumba/Tumba_24_HitN_71_100_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRTumba_1.mp3` | `virtuosity_drums/Samples/perc/close/tumba/Tumba_24_HitN_71_100_rr2_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rRVibra_0.mp3` | `virtuosity_drums/Samples/perc/close/vibraslap/Vibraslap1_1_Hit_71_127_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+
+</details>

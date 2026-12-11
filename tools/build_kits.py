@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pacotes de bateria/percussão por estilo a partir de bibliotecas CC0 (sfzinstruments).
 Uso: python3 -I build_kits.py <pacote> <pasta_com_os_repos> <saida_samples>
-Pacotes: jazz (v1.31: jazz de café e bossa nova), retro (v1.32: trap/R&B e synthwave), cine (v1.33: ambiente e cinematográfico)."""
+Pacotes: jazz (v1.31: jazz de café e bossa nova), retro (v1.32: trap/R&B e synthwave), cine (v1.33: ambiente e cinematográfico), reggae (v1.35: reggae e afrobeat)."""
 import glob, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sampler_lib import decode, trim, enc
@@ -55,6 +55,16 @@ PACKS = {
     'rPTamb':   (V, pc + 'tambourine/Tamb1_Shake_*', 0.5, 2, 0.45),
     'rPCowbell':(V, pc + 'cowbell/Cowbell1_Normal_*', 0.6, 1, 0.5),
     'rPClaves': (V, pc + 'claves/Claves1_Hit_*', 0.6, 2, 0.3),
+  },
+  'reggae': {
+    # reggae e afrobeat: caixa "rimshot" seca, chimbal meio aberto/aberto, bongôs, tumbadora e vibraslap
+    'rRRim':    (V, vd + 'snaremic/snare/snaremic_snare_rimshot_*', 0.6, 2, 0.5),
+    'rRHatH':   (V, vd + 'oh/hh/oh_hh_half_*', 0.55, 2, 0.45),
+    'rRHatO':   (V, vd + 'oh/hh/oh_hh_open_*', 0.55, 2, 0.8),
+    'rRBongoH': (V, pc + 'bongoh/BongoH_Hit1_*', 0.6, 2, 0.4),
+    'rRBongoL': (V, pc + 'bongol/BongoL_Hit1_*', 0.6, 2, 0.45),
+    'rRTumba':  (V, pc + 'tumba/Tumba_24_HitN_71_100*', 0.6, 2, 0.7),
+    'rRVibra':  (V, pc + 'vibraslap/Vibraslap1_1_Hit_71_127*', 0.6, 1, 1.2),
   },
   'cine': {
     # cinema / épico: tambores grandes com baqueta de feltro, bumbo aberto, prato com baqueta e prato invertido (subida)

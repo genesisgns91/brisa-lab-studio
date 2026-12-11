@@ -376,6 +376,13 @@ LIBRARY.africano = [
   PR('af-r-kalimba', '🎙️ Kalimba (real)', 'rKalimba', 'gotas', 0, 0.4),
   PR('af-r-maos', '🎙️ Percussão de mão (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'maosReal' }),
   PR('af-cerimonial', 'Tambores cerimoniais', 'kit', 'ritmo', 0, 0.5, { kit: 'cerimonial' }),
+  PR('af-p-guitarra', '🌞 Guitarra afro', 'afGuitar', 'ostinato', 0, 0.55),
+  PR('af-p-sax', '🌞 Sax de afrobeat', 'afSax', 'riff', 0, 0.45),
+  PR('af-p-log', '🌞 Log drum (amapiano)', 'afLog', 'baixo', -1, 0.6),
+  PR('af-p-afrobeat', '🌞 Afrobeat (real)', 'kit', 'ritmo', 0, 0.55, { kit: 'afrobeat' }),
+  PR('af-p-afropop', '🌞 Afrobeats moderno (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'afroPop' }),
+  PR('af-p-amapiano', '🌞 Amapiano (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'amapiano' }),
+  PR('af-p-highlife', '🌞 Highlife (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'highlife' }),
 ];
 LIBRARY.brasileiro = [
   PR('br-r-nylon', '🎙️ Violão de bossa (nylon, real)', 'rViolaoNylon', 'dedilhado', 0, 0.55),
@@ -400,6 +407,12 @@ LIBRARY.reggae = [
   PR('rg-trompete', '🎙️ Metais (trompete real)', 'rTrompeteSurdina', 'riff', 0, 0.45),
   PR('rg-bateria', '🎙️ Bateria one drop (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'onedrop' }),
   PR('rg-maos', '🎙️ Percussão de mão (real)', 'kit', 'ritmo', 0, 0.4, { kit: 'maosReal' }),
+  PR('rg-p-orgao', '🌞 Órgão bubble', 'rgOrgan', 'contratempo', 0, 0.6),
+  PR('rg-p-skank', '🌞 Guitarra skank', 'rgSkank', 'contratempo', 0, 0.5),
+  PR('rg-p-baixo', '🌞 Baixo grave de reggae', 'rgBass', 'baixo', -1, 0.6),
+  PR('rg-p-melodica', '🌞 Melódica dub', 'rgMelodica', 'melodia', 0, 0.4),
+  PR('rg-p-onedrop', '🌞 One drop (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'oneDrop' }),
+  PR('rg-p-steppers', '🌞 Steppers (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'steppers' }),
 ];
 LIBRARY.classica = [
   PR('cl-piano', '🎙️ Piano arpejado (real)', 'rPiano', 'arpejo', 0, 0.5),
@@ -697,6 +710,7 @@ export const DRUM_NAMES = { kick: 'Bumbo', snare: 'Caixa', hat: 'Chimbal', hatf:
   rBKick: 'Bumbo boom bap (real)', rBSnare: 'Caixa boom bap (real)', rBSide: 'Aro boom bap (real)', rBBrush: 'Escovinha na caixa (real)', rBStir: 'Escovinha girando (real)', rBHat: 'Chimbal boom bap (real)', rBHatB: 'Chimbal com escovinha (real)',
   rJKick: 'Bumbo de jazz (real)', rJSnare: 'Caixa de jazz (real)', rJSide: 'Aro de bossa (real)', rJRide: 'Prato ride de jazz (real)', rJRideB: 'Cúpula do ride (real)', rJHatP: 'Chimbal de pé de jazz (real)', rJHat: 'Chimbal de jazz (real)', rBRideB: 'Ride com escovinha (real)',
   rPCabasa: 'Cabaça / afoxé (real)', rPGuiro: 'Reco-reco / guiro (real)', rPAgogoH: 'Agogô agudo (real)', rPAgogoL: 'Agogô grave (real)', rPTriM: 'Triângulo abafado (real)', rSWKick: 'Bumbo anos 80 (real, sala)', rSWSnare: 'Caixa gigante anos 80 (real)', rSWTomH: 'Tom agudo de sala (real)', rSWTomL: 'Tom grave de sala (real)', rSWCrash: 'Prato de ataque (real)', rPTamb: 'Pandeirola (real)', rPCowbell: 'Cowbell (real)', rPClaves: 'Claves (real)',
+  rRRim: 'Caixa rimshot de reggae (real)', rRHatH: 'Chimbal meio aberto (real)', rRHatO: 'Chimbal aberto (real)', rRBongoH: 'Bongô agudo (real)', rRBongoL: 'Bongô grave (real)', rRTumba: 'Tumbadora (real)', rRVibra: 'Vibraslap (real)',
   rCBoom: 'Bumbo gigante de cinema (real)', rCTomG: 'Tambor épico grave (real)', rCTomM: 'Tambor épico médio (real)', rCSnare: 'Caixa de cinema (real)', rCSnareM: 'Caixa marcial com feltro (real)', rCCrash: 'Prato com baqueta (real)', rCSwell: 'Prato invertido / subida (real)', rCMetal: 'Impacto metálico (real)', rPBellTree: 'Árvore de sinos (real)',
   kTrap: 'Bumbo de trap', hatT: 'Chimbal de trap', hatTO: 'Chimbal aberto de trap', clapT: 'Palmas de trap', snareT: 'Caixa de trap', cow: 'Cowbell 808', kick80: 'Bumbo eletrônico anos 80', snare80: 'Caixa eletrônica anos 80', tom80H: 'Tom eletrônico agudo', tom80L: 'Tom eletrônico grave',
   rPGanza: 'Ganzá (real)',

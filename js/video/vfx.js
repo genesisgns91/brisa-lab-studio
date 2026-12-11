@@ -2,6 +2,7 @@
 // retrô, luz), no espírito dos editores de vídeo para celular. Tudo depende só do
 // tempo dentro do loop (ciclos inteiros), então o vídeo continua fechando o loop.
 import { rng } from '../audio/dsp.js';
+import { gradeFast } from './gl-grade.js';
 
 const TAU = Math.PI * 2;
 
@@ -597,11 +598,22 @@ const FX = {
   },
 };
 
+// efeitos que só mudam a cor de cada pixel (sem tempo, som nem vizinhos): podem virar uma tabela de cores
+const COLOR_ONLY = new Set(['filtro', 'ajustes', 'curvas', 'lut', 'duotone']);
+const colorKey = (o) => JSON.stringify(o, (k, v) => (k === 'on' || k === 't0' || k === 't1' || k === 'anIn' || k === 'anOut' || k === 'anDur' ? undefined : v));
+const runColor = (g, w, h, o) => FX[o.type](g, w, h, 0, 1, null, o, 1, 0);
+
 /** Aplica os efeitos de vídeo ativos ao quadro que já está no canvas. */
 export function applyVfx(ctx, W, H, t, L, fd, list, frame = 0) {
   const S = Math.min(W, H) / 1080;
-  for (const o of list || []) {
-    if (!o.on || !FX[o.type] || !(o.amount > 0)) continue;
+  const act = (list || []).filter((o) => o.on && FX[o.type] && o.amount > 0 && !(o.type === 'lut' && !LUTS.get(o.lutId)));
+  for (let i = 0; i < act.length; i++) {
+    const o = act[i];
+    if (COLOR_ONLY.has(o.type)) {
+      // junta os efeitos de cor seguidos e aplica todos de uma vez pela placa de vídeo
+      let j = i; while (j < act.length && COLOR_ONLY.has(act[j].type)) j++;
+      if (gradeFast(ctx, W, H, act.slice(i, j), colorKey, runColor)) { i = j - 1; continue; }
+    }
     ctx.save();
     try { FX[o.type](ctx, W, H, t, L, fd, o, S, frame); } catch (e) { console.warn('efeito', o.type, e); }
     ctx.restore();

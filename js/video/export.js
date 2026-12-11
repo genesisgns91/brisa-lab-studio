@@ -52,6 +52,123 @@ export async function pickAudioCodec() {
   throw new Error('Este navegador não consegue codificar áudio AAC/Opus.');
 }
 
+// Espera sem usar setTimeout: com a janela em segundo plano o navegador atrasa os
+// timers para 1×/s (ou 1×/min), o que deixava a exportação parada. Mensagens e
+// eventos do codificador não sofrem esse freio.
+const chan = new MessageChannel(); const waiters = [];
+chan.port1.onmessage = () => waiters.shift()?.();
+export const yieldTask = () => new Promise((r) => { waiters.push(r); chan.port2.postMessage(0); });
+function waitDequeue(enc) {
+  return new Promise((r) => {
+    let done = false; const fin = () => { if (!done) { done = true; enc.removeEventListener?.('dequeue', fin); r(); } };
+    if ('ondequeue' in enc) enc.addEventListener('dequeue', fin); else yieldTask().then(fin);
+    // segurança: se o evento não vier, tenta de novo logo
+    yieldTask().then(() => { if (enc.encodeQueueSize <= 2) fin(); });
+  });
+}
+
+/**
+ * Áudio em paralelo: a duração total é dividida em trechos e cada trecho vai para um
+ * codificador próprio (vários núcleos ao mesmo tempo), enquanto os quadros do vídeo são
+ * desenhados. Cada trecho começa um pouco antes e termina um pouco depois do seu pedaço
+ * (sobra descartada), então os pacotes se encaixam sem emenda audível. Os pacotes
+ * recebem tempos exatos pela contagem de amostras.
+ */
+function parallelAudio(MBx, blocks, sr, acfg, totalBlocks, fadeIn, fadeOut, onErr) {
+  const K = blocks.length, n = blocks[0].audio[0].length, T = totalBlocks * n;
+  const GRID = 15360; // múltiplo de 1024 (AAC) e 960 (Opus)
+  const PAD = GRID;
+  const MAXBUF = 40e6; // bytes de áudio já codificado guardados por trecho
+  const cores = navigator.hardwareConcurrency || 4;
+  const want = T < sr * 120 ? 1 : Math.max(1, Math.min(4, Math.floor(cores / 2)));
+  const seg = Math.ceil(T / want / GRID) * GRID;
+  const fi = Math.round(fadeIn * sr), fo = Math.round(fadeOut * sr);
+  const fill = (start, len) => {
+    const L = new Float32Array(len * 2);
+    for (let o = 0; o < len;) {
+      const abs = start + o;
+      if (abs >= T || abs < 0) { o++; continue; } // silêncio fora do vídeo
+      const bi = Math.floor(abs / n), off = abs - bi * n;
+      const [l, r] = blocks[bi % K].audio;
+      const k = Math.min(len - o, n - off, T - abs);
+      L.set(l.subarray(off, off + k), o); L.set(r.subarray(off, off + k), len + o);
+      o += k;
+    }
+    if ((fi && start < fi) || (fo && start + len > T - fo)) {
+      for (let i = 0; i < len; i++) {
+        const abs = start + i; let g = 1;
+        if (abs < fi) g *= Math.sin((Math.max(0, abs) / fi) * Math.PI / 2) ** 2;
+        if (abs > T - fo) g *= Math.sin(Math.max(0, (T - abs) / fo) * Math.PI / 2) ** 2;
+        if (g !== 1) { L[i] *= g; L[len + i] *= g; }
+      }
+    }
+    return L;
+  };
+  const codec = acfg.codec === 'aac' ? 'mp4a.40.2' : acfg.codec;
+  const segs = [];
+  for (let A = 0; A < T; A += seg) {
+    const B = Math.min(T, A + seg);
+    segs.push({ A, B, pk: [], done: false, wake: null, meta: null, bytes: 0, drain: null });
+  }
+  let stopped = false;
+  const run = async (sg, j) => {
+    const first = j === 0, last = j === segs.length - 1;
+    const from = first ? 0 : sg.A - PAD, to = last ? T : sg.B + PAD;
+    let k = 0, frame = 0;
+    const enc = new AudioEncoder({
+      output: (chunk, meta) => {
+        if (meta?.decoderConfig && !sg.meta) sg.meta = meta;
+        if (!frame) frame = Math.max(1, Math.round((chunk.duration || 0) * sr / 1e6)) || (acfg.codec === 'opus' ? 960 : 1024);
+        const s = from + k * frame; k++;
+        if (s < sg.A - frame / 2 || (!last && s >= sg.B - frame / 2)) return;
+        const data = new Uint8Array(chunk.byteLength); chunk.copyTo(data);
+        sg.pk.push({ data, type: chunk.type, s, d: frame }); sg.bytes += data.byteLength;
+        sg.wake?.(); sg.wake = null;
+      },
+      error: (e) => { onErr(e); },
+    });
+    enc.configure({ codec, sampleRate: sr, numberOfChannels: 2, bitrate: acfg.bitrate });
+    const CH = sr * 2;
+    for (let p = from; p < to && !stopped; p += CH) {
+      const len = Math.min(CH, to - p);
+      enc.encode(new AudioData({ format: 'f32-planar', sampleRate: sr, numberOfFrames: len, numberOfChannels: 2, timestamp: Math.round(((p - from) / sr) * 1e6), data: fill(p, len) }));
+      while (enc.encodeQueueSize > 3 && !stopped) await waitDequeue(enc);
+      // não deixa os trechos adiantados ocuparem memória demais (vídeos de muitas horas)
+      while (sg.bytes > MAXBUF && !stopped) await new Promise((r) => { sg.drain = r; });
+    }
+    if (!stopped) await enc.flush();
+    try { enc.close(); } catch {}
+    sg.done = true; sg.wake?.(); sg.wake = null;
+  };
+  // começa os codificadores aos poucos (o primeiro logo; os outros em seguida)
+  const all = segs.map((sg, j) => run(sg, j).catch((e) => { sg.done = true; sg.wake?.(); onErr(e); }));
+  let si = 0, pi = 0, sentMeta = false;
+  return {
+    segments: segs.length,
+    progress: () => segs.reduce((a, sg) => a + (sg.done ? sg.B - sg.A : Math.min(sg.B - sg.A, sg.pk.length ? sg.pk[sg.pk.length - 1].s - sg.A : 0)), 0) / T,
+    /** Envia ao arquivo os pacotes de áudio até a amostra X (espera se ainda não chegaram). */
+    async addUntil(asrc, X, check) {
+      while (si < segs.length) {
+        const sg = segs[si];
+        while (pi < sg.pk.length) {
+          const q = sg.pk[pi];
+          if (q.s >= X) return;
+          const pkt = new MBx.EncodedPacket(q.data, q.type, q.s / sr, q.d / sr);
+          const meta = !sentMeta ? (segs[0].meta || sg.meta || undefined) : undefined;
+          sentMeta = true;
+          await asrc.add(pkt, meta);
+          sg.pk[pi++] = null; sg.bytes -= q.data.byteLength;
+          if (sg.drain && sg.bytes < MAXBUF / 2) { sg.drain(); sg.drain = null; }
+        }
+        if (sg.done) { sg.pk = []; si++; pi = 0; continue; }
+        check();
+        await new Promise((r) => { sg.wake = r; });
+      }
+    },
+    stop() { stopped = true; segs.forEach((sg) => { sg.wake?.(); sg.drain?.(); }); return Promise.allSettled(all); },
+  };
+}
+
 /**
  * blocks: [{ audio: [l, r] }] (todos com o mesmo tamanho)
  * opts: { width, height, fps, repeats, scene, background, sr, fadeIn, fadeOut, onProgress, signal, writable }
@@ -64,17 +181,26 @@ export async function exportMp4(blocks, opts) {
   const frameDur = L / F; // duração exata por quadro (o vídeo fecha com o áudio)
   const vcfg = await pickVideoConfig(W, H, fps);
   const acfg = await pickAudioCodec();
-  const check = () => { if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError'); };
+  let audioErrRef = () => null;
+  const check = () => { if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError'); const ae = audioErrRef(); if (ae) throw ae; };
 
   const useStream = !!opts.writable;
   const target = useStream ? new MB.StreamTarget(opts.writable, { chunked: true }) : new MB.BufferTarget();
   const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: useStream ? false : 'in-memory' }), target });
   const vsrc = new MB.EncodedVideoPacketSource(vcfg.mbCodec);
   output.addVideoTrack(vsrc, { frameRate: fps });
-  const asrc = new MB.AudioBufferSource({ codec: acfg.codec, bitrate: acfg.bitrate });
+  // áudio: codificadores em paralelo (rápido) ou, se o navegador não tiver AudioEncoder, o jeito antigo
+  const fastAudio = 'AudioEncoder' in globalThis && opts.parallelAudio !== false;
+  const asrc = fastAudio ? new MB.EncodedAudioPacketSource(acfg.codec) : new MB.AudioBufferSource({ codec: acfg.codec, bitrate: acfg.bitrate });
   output.addAudioTrack(asrc);
   output.setMetadataTags?.({ title: opts.title || 'Brisa Lab Studio', comment: 'Criado com Brisa Lab Studio — áudio e visual gerados por código' });
   await output.start();
+  let audioErr = null;
+  const K0 = blocks.length;
+  const pa = fastAudio ? parallelAudio(MB, blocks, sr, acfg, K0 * repeats, opts.fadeIn || 0, opts.fadeOut || 0, (e) => { audioErr ||= e; }) : null;
+  // mantém a tela do celular acesa durante a exportação (sem isso o aparelho dorme e a exportação para)
+  let wake = null;
+  try { wake = await navigator.wakeLock?.request('screen'); } catch {}
 
   const canvas = document.createElement('canvas');
   canvas.width = W; canvas.height = H;
@@ -100,7 +226,9 @@ export async function exportMp4(blocks, opts) {
   encoder.configure(vcfg.config);
 
   // áudio do bloco em pedaços de 10 s (com fades no início/fim do vídeo inteiro)
+  audioErrRef = () => audioErr;
   const addAudio = async (b, rep) => {
+    if (pa) { await pa.addUntil(asrc, (rep * K + b + 1) * n, check); return; }
     const [l, r] = blocks[b].audio;
     const idx = rep * K + b;
     const fi = Math.round((opts.fadeIn || 0) * sr), fo = Math.round((opts.fadeOut || 0) * sr);
@@ -139,7 +267,8 @@ export async function exportMp4(blocks, opts) {
   const totalWork = K * F + (totalBlocks - K) * (keep ? 0.02 : 1) * F;
   let work = 0;
   const report = (phase) => {
-    const p = Math.min(0.999, work / totalWork);
+    const pv = Math.min(1, work / totalWork);
+    const p = Math.min(0.999, pa ? pv * 0.8 + pa.progress() * 0.2 : pv);
     const el = (performance.now() - t0) / 1000;
     onProgress({ p, phase, eta: p > 0.02 ? el / p - el : null });
   };
@@ -149,7 +278,7 @@ export async function exportMp4(blocks, opts) {
       curBlock = b;
       const label = repeats > 1 ? ` (repetição ${rep + 1}/${repeats})` : '';
       report(`Analisando o áudio do bloco ${b + 1}/${K}…`);
-      await new Promise((r) => setTimeout(r, 0));
+      await yieldTask();
       const an = analyze(blocks[b].audio, sr, F / L);
       const times = Array.from({ length: F }, (_, i) => i * frameDur);
       const reader = await background.exportReader(MB, L, times, { w: W, h: H });
@@ -166,10 +295,10 @@ export async function exportMp4(blocks, opts) {
           const frame = new VideoFrame(canvas, { timestamp: Math.round((base + t) * 1e6), duration: Math.round(frameDur * 1e6) });
           encoder.encode(frame, { keyFrame: i === 0 || i % Math.round(fps * 2) === 0 });
           frame.close();
-          while (encoder.encodeQueueSize > 6) await new Promise((r) => setTimeout(r, 2));
+          while (encoder.encodeQueueSize > 6) await waitDequeue(encoder);
           if (pending.length > 30 && firstMeta) await flushPending(0);
           work++;
-          if (i % 10 === 0) report(`Desenhando quadros (bloco ${b + 1}/${K})${label}…`);
+          if (i % 10 === 0) { report(`Desenhando quadros (bloco ${b + 1}/${K})${label}…`); if (i % 30 === 0) await yieldTask(); }
         }
       } finally { reader.close(); ovr?.close(); }
       await encoder.flush();
@@ -197,13 +326,15 @@ export async function exportMp4(blocks, opts) {
       }
     }
     encoder.close();
+    if (pa) { report('Terminando o áudio…'); await pa.addUntil(asrc, Infinity, check); }
     report('Finalizando o arquivo…');
     await output.finalize();
   } catch (e) {
     try { encoder.state !== 'closed' && encoder.close(); } catch {}
     try { await output.cancel(); } catch {}
+    pa?.stop();
     throw e;
-  }
+  } finally { try { await wake?.release(); } catch {} }
   onProgress({ p: 1, phase: 'Pronto!' });
   return {
     blob: useStream ? null : new Blob([target.buffer], { type: 'video/mp4' }),

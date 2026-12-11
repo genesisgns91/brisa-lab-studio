@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Pacotes de bateria/percussão por estilo a partir de bibliotecas CC0 (sfzinstruments).
 Uso: python3 -I build_kits.py <pacote> <pasta_com_os_repos> <saida_samples>
-Pacotes: jazz (v1.31: jazz de café e bossa nova), retro (v1.32: trap/R&B e synthwave), cine (v1.33: ambiente e cinematográfico), reggae (v1.35: reggae e afrobeat)."""
+Pacotes: jazz (v1.31: jazz de café e bossa nova), retro (v1.32: trap/R&B e synthwave), cine (v1.33: ambiente e cinematográfico), reggae (v1.35: reggae e afrobeat), brasil (v1.36: samba, MPB e forró)."""
 import glob, json, os, re, sys
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from sampler_lib import decode, trim, enc
@@ -65,6 +65,13 @@ PACKS = {
     'rRBongoL': (V, pc + 'bongol/BongoL_Hit1_*', 0.6, 2, 0.45),
     'rRTumba':  (V, pc + 'tumba/Tumba_24_HitN_71_100*', 0.6, 2, 0.7),
     'rRVibra':  (V, pc + 'vibraslap/Vibraslap1_1_Hit_71_127*', 0.6, 1, 1.2),
+  },
+  'brasil': {
+    # samba e forró: surdo (aberto e abafado), repique e zabumba
+    'rSSurdo':  (K, kd + 'tom_22/center/oh/*', 0.8, 2, 1.6),
+    'rSSurdoM': (K, kd + 'tom_22/center/cl/*', 0.7, 2, 0.35, 'gate'),
+    'rSRepique':(K, kd + 'tom_18/rc/oh/*', 0.7, 2, 0.5),
+    'rSZabumba':(K, kd + 'tom_22/mallet/cl/*', 0.75, 2, 0.6),
   },
   'cine': {
     # cinema / épico: tambores grandes com baqueta de feltro, bumbo aberto, prato com baqueta e prato invertido (subida)

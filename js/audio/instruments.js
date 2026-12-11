@@ -32,6 +32,7 @@ export const THEMES = {
   acustico: { name: 'Acústico', icon: '🪕', scale: 'major', bpm: 78, prog: [[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], space: 0.35, bright: 0.65, lofi: 0 },
   trap: { name: 'Trap e R&B', icon: '💎', scale: 'harmMinor', bpm: 140, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [7, 'M']], space: 0.3, bright: 0.6, lofi: 0 },
   cinema: { name: 'Cinema e ambiente', icon: '🎬', scale: 'minor', bpm: 76, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], space: 0.8, bright: 0.6, lofi: 0 },
+  louvor: { name: 'Gospel e louvor', icon: '🙏', scale: 'major', bpm: 72, prog: [[0, 'add9'], [7, 'sus4'], [9, 'm7'], [5, 'maj7']], space: 0.7, bright: 0.6, lofi: 0 },
   synthwave: { name: 'Synthwave (anos 80)', icon: '🌆', scale: 'minor', bpm: 104, prog: [[0, 'm'], [8, 'M'], [3, 'M'], [10, 'M']], space: 0.5, bright: 0.7, lofi: 0 },
 };
 
@@ -391,6 +392,40 @@ LIBRARY.brasileiro = [
   PR('br-r-cavaco', '🎙️ Ukulele (no lugar do cavaquinho, real)', 'rUkulele', 'dedilhado', 0, 0.5),
   PR('br-r-marimba', '🎙️ Marimba (real)', 'rMarimba', 'gotas', 0, 0.4),
   PR('br-r-pandeiro', '🎙️ Pandeiro (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'pandeiroReal' }),
+  PR('br-p-cavaco', '🪇 Cavaquinho de samba', 'brCavaco', 'acordes', 0, 0.45),
+  PR('br-p-7cordas', '🪇 Violão 7 cordas (baixaria)', 'brViolao7', 'baixo', -1, 0.55),
+  PR('br-p-violao', '🪇 Violão de MPB', 'brViolao', 'dedilhado', 0, 0.5),
+  PR('br-p-sanfona', '🪇 Sanfona de forró', 'brSanfona', 'contratempo', 0, 0.4),
+  PR('br-p-flauta', '🪇 Flauta de choro', 'brFlauta', 'melodia', 1, 0.4),
+  PR('br-p-clarinete', '🪇 Clarinete de choro', 'brClarinete', 'melodia', 0, 0.4),
+  PR('br-p-trombone', '🪇 Trombone de gafieira', 'brTrombone', 'riff', -1, 0.4),
+  PR('br-p-rhodes', '🪇 Rhodes de MPB', 'brRhodes', 'acordes', 0, 0.45),
+  PR('br-p-baixo', '🪇 Baixo de samba', 'brBaixo', 'baixo', -1, 0.6),
+  PR('br-p-samba', '🪇 Samba de roda (real)', 'kit', 'ritmo', 0, 0.55, { kit: 'sambaRaiz' }),
+  PR('br-p-pagode', '🪇 Pagode (real)', 'kit', 'ritmo', 0, 0.55, { kit: 'pagode' }),
+  PR('br-p-partido', '🪇 Partido-alto (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'partidoAlto' }),
+  PR('br-p-baiao', '🪇 Baião / forró (real)', 'kit', 'ritmo', 0, 0.55, { kit: 'baiao' }),
+  PR('br-p-xote', '🪇 Xote (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'xote' }),
+  PR('br-p-batucada', '🪇 Batucada com cuíca', 'kit', 'ritmo', 0, 0.5, { kit: 'sambaCuica' }),
+];
+LIBRARY.louvor = [
+  PR('gs-piano', '🙏 Piano de louvor', 'gsPiano', 'acordes', 0, 0.45),
+  PR('gs-pianoamb', '🙏 Piano de adoração (arpejo)', 'gsPianoAmb', 'arpejo', 0, 0.45),
+  PR('gs-pad', '🙏 Pad de adoração', 'gsPad', 'drone', 0, 0.35),
+  PR('gs-shimmer', '🙏 Pad brilhante (shimmer)', 'gsShimmer', 'lenta', 1, 0.3),
+  PR('gs-organ', '🙏 Órgão gospel', 'gsOrgan', 'acordes', 0, 0.4),
+  PR('gs-church', '🙏 Órgão de igreja (tubos)', 'gsChurch', 'lenta', 0, 0.35),
+  PR('gs-choir', '🙏 Coral gospel', 'gsChoir', 'lenta', 0, 0.35),
+  PR('gs-choirpad', '🙏 Coral etéreo', 'gsChoirPad', 'drone', 0, 0.3),
+  PR('gs-guitar', '🙏 Violão de louvor', 'gsGuitar', 'dedilhado', 0, 0.5),
+  PR('gs-eguitar', '🙏 Guitarra ambiente', 'gsEGuitar', 'gotas', 1, 0.35),
+  PR('gs-strings', '🙏 Cordas de louvor', 'gsStrings', 'lenta', 0, 0.35),
+  PR('gs-rhodes', '🙏 Rhodes gospel', 'gsRhodes', 'acordes', 0, 0.45),
+  PR('gs-bass', '🙏 Baixo de louvor', 'gsBass', 'baixo', -1, 0.6),
+  PR('gs-k-worship', '🙏 Bateria de louvor (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'worship' }),
+  PR('gs-k-lento', '🙏 Adoração lenta (real)', 'kit', 'ritmo', 0, 0.45, { kit: 'worshipLento' }),
+  PR('gs-k-shuffle', '🙏 Gospel animado (real)', 'kit', 'ritmo', 0, 0.5, { kit: 'gospelShuffle' }),
+  PR('gs-k-acustico', '🙏 Louvor acústico (real)', 'kit', 'ritmo', 0, 0.45, { kit: 'louvorAcustico' }),
 ];
 LIBRARY.arabe = [
   PR('ar-r-ney', '🎙️ Flauta de bambu (no lugar do ney, real)', 'rFlautaBambu', 'lenta', -1, 0.3),
@@ -699,7 +734,7 @@ export function notesFromAuto(c) {
   return ev.map((e) => (e.drum ? { s: Math.round(e.t / s16) % (c.bars * 16), drum: e.drum, v: +e.vel.toFixed(2), ...(e.roll > 1 ? { r: e.roll } : {}) }
     : { s: Math.round(e.t / s16) % (c.bars * 16), n: e.n, d: Math.max(1, Math.round(e.d / s16)), v: +e.vel.toFixed(2) }));
 }
-export const DRUM_NAMES = { kick: 'Bumbo', snare: 'Caixa', hat: 'Chimbal', hatf: 'Chimbal pé', ride: 'Prato ride', brush: 'Escovinha', clap: 'Palmas', rim: 'Aro', snap: 'Estalo', shaker: 'Chocalho', maraca: 'Maracá', tom: 'Tom', frame: 'Tambor xamânico', taiko: 'Taiko', timp: 'Tímpano', bongo: 'Bongô', na: 'Tabla (na)', ge: 'Tabla (ge)',
+export const DRUM_NAMES = { rSSurdo: 'Surdo de primeira', rSSurdoM: 'Surdo abafado', rSRepique: 'Repique / tantã', rSZabumba: 'Zabumba', tamborim: 'Tamborim', cuicaA: 'Cuíca (sobe)', cuicaG: 'Cuíca (desce)', kick: 'Bumbo', snare: 'Caixa', hat: 'Chimbal', hatf: 'Chimbal pé', ride: 'Prato ride', brush: 'Escovinha', clap: 'Palmas', rim: 'Aro', snap: 'Estalo', shaker: 'Chocalho', maraca: 'Maracá', tom: 'Tom', frame: 'Tambor xamânico', taiko: 'Taiko', timp: 'Tímpano', bongo: 'Bongô', na: 'Tabla (na)', ge: 'Tabla (ge)',
   rKick: 'Bumbo (real)', rSnare: 'Caixa (real)', rRim: 'Aro (real)', rHat: 'Chimbal (real)', rHatO: 'Chimbal aberto (real)', rRide: 'Prato (real)',
   rConga: 'Conga (real)', rCongaG: 'Tumbadora (real)', rBongo: 'Bongô agudo (real)', rBongoG: 'Bongô grave (real)', rDarbDum: 'Darbuka dum (real)', rDarbTek: 'Darbuka tek (real)',
   rFrame: 'Tambor de moldura (real)', rFrameM: 'Moldura abafado (real)', rCajon: 'Cajón grave (real)', rCajonS: 'Cajón agudo (real)', rShaker: 'Chocalho (real)',

@@ -309,6 +309,15 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.36 (pacote de estilo 6: Samba, MPB, forró e Gospel/louvor)
+
+- **Percussão brasileira real (CC0):** surdo de primeira e surdo abafado, repique/tantã e zabumba, além de tamborim e cuíca (sobe e desce) feitos por código. Usa também o pandeiro, triângulo, agogô e ganzá reais que já existiam.
+- **Ritmos novos (Batida e Estúdio):** samba de roda, pagode, partido-alto, MPB leve, baião, xote, batucada com cuíca; e para louvor: bateria de louvor, adoração lenta, gospel animado (palmas) e louvor acústico.
+- **Instrumentos 🪇:** cavaquinho, violão 7 cordas (baixarias), violão de MPB, sanfona de forró, flauta e clarinete de choro, trombone de gafieira, piano, Rhodes, baixo, cordas e vozes.
+- **Instrumentos 🙏:** piano de louvor, piano de adoração, pad de adoração, pad brilhante, órgão gospel, órgão de igreja, coral gospel, coral etéreo, violão, guitarra ambiente, cordas, Rhodes e baixo.
+- **Músicas prontas:** Samba de roda, Pagode, MPB acústica, Forró pé-de-serra, Xote, Louvor, Adoração, Gospel animado e Louvor acústico (cada uma com baixo e acompanhamento próprios: cavaquinho de samba, sanfona nos contratempos, baixo de baião).
+- **Assistente do Estúdio:** estilos Samba/pagode, MPB, Forró/baião e Gospel/louvor. Novo tema "Gospel e louvor".
+
 ## Versão 1.35 (pacote de estilo 5: Reggae e afrobeat)
 
 - **7 gravações reais novas (CC0)**: caixa rimshot seca de reggae, chimbal meio aberto e aberto, bongô agudo e grave, tumbadora e vibraslap. Origem em LICENCAS.md.

@@ -4,9 +4,10 @@ import { JAZZ_INST, JAZZ_KITS } from './jazz.js';
 import { TRAP_INST, TRAP_KITS, SYNTH_INST, SYNTH_KITS } from './urban.js';
 import { CINE_INST, CINE_KITS } from './cine.js';
 import { AFRO_INST, AFRO_KITS } from './afro.js';
+import { BR_INST, BR_KITS, GOSPEL_INST, GOSPEL_KITS } from './brasil.js';
 
-export const PACK_INST = { ...LOFI_INST, ...JAZZ_INST, ...TRAP_INST, ...SYNTH_INST, ...CINE_INST, ...AFRO_INST };
-export const PACK_KITS = { ...LOFI_KITS, ...JAZZ_KITS, ...TRAP_KITS, ...SYNTH_KITS, ...CINE_KITS, ...AFRO_KITS };
+export const PACK_INST = { ...LOFI_INST, ...JAZZ_INST, ...TRAP_INST, ...SYNTH_INST, ...CINE_INST, ...AFRO_INST, ...BR_INST, ...GOSPEL_INST };
+export const PACK_KITS = { ...LOFI_KITS, ...JAZZ_KITS, ...TRAP_KITS, ...SYNTH_KITS, ...CINE_KITS, ...AFRO_KITS, ...BR_KITS, ...GOSPEL_KITS };
 export const packBase = (id) => (PACK_INST[id] ? PACK_INST[id].base || id : id);
 /** Pacotes para as listas da interface. */
 export const PACKS = {
@@ -16,5 +17,7 @@ export const PACKS = {
   synth: { name: 'Synthwave (anos 80)', icon: '🌆', prefix: '🌆' },
   cine: { name: 'Ambiente e cinematográfico', icon: '🎬', prefix: '🎬' },
   reggae: { name: 'Reggae e afrobeat', icon: '🌞', prefix: '🌞' },
+  brasil: { name: 'Samba, MPB e forró', icon: '🪇', prefix: '🪇' },
+  gospel: { name: 'Gospel e louvor', icon: '🙏', prefix: '🙏' },
 };
-export const packOfInst = (id) => (LOFI_INST[id] ? 'lofi' : JAZZ_INST[id] ? 'jazz' : TRAP_INST[id] ? 'trap' : SYNTH_INST[id] ? 'synth' : CINE_INST[id] ? 'cine' : AFRO_INST[id] ? 'reggae' : null);
+export const packOfInst = (id) => (LOFI_INST[id] ? 'lofi' : JAZZ_INST[id] ? 'jazz' : TRAP_INST[id] ? 'trap' : SYNTH_INST[id] ? 'synth' : CINE_INST[id] ? 'cine' : AFRO_INST[id] ? 'reggae' : BR_INST[id] ? 'brasil' : GOSPEL_INST[id] ? 'gospel' : null);

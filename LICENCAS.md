@@ -1326,3 +1326,20 @@ Gravações do projeto radio aporee no archive.org, marcadas com **Public Domain
 | `samples/kit/rRVibra_0.mp3` | `virtuosity_drums/Samples/perc/close/vibraslap/Vibraslap1_1_Hit_71_127_rr1_Close.wav` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
 
 </details>
+
+## v1.36 — Samba, MPB e forró: surdo, repique e zabumba
+
+<details><summary><code>samples/kit/</code> — 8 arquivo(s) — Karoryfer Samples — Big Rusty Drums (CC0 1.0)</summary>
+
+| Arquivo no app | Arquivo original | Licença |
+|---|---|---|
+| `samples/kit/rSSurdo_0.mp3` | `karoryfer.big-rusty-drums/Samples/tom_22/center/oh/t22_vl6_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rSSurdo_1.mp3` | `karoryfer.big-rusty-drums/Samples/tom_22/center/oh/t22_vl6_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rSSurdoM_0.mp3` | `karoryfer.big-rusty-drums/Samples/tom_22/center/cl/t22_vl5_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rSSurdoM_1.mp3` | `karoryfer.big-rusty-drums/Samples/tom_22/center/cl/t22_vl5_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rSRepique_0.mp3` | `karoryfer.big-rusty-drums/Samples/tom_18/rc/oh/t18_rc_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rSRepique_1.mp3` | `karoryfer.big-rusty-drums/Samples/tom_18/rc/oh/t18_rc_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rSZabumba_0.mp3` | `karoryfer.big-rusty-drums/Samples/tom_22/mallet/cl/t22_m_vl5_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rSZabumba_1.mp3` | `karoryfer.big-rusty-drums/Samples/tom_22/mallet/cl/t22_m_vl5_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+
+</details>

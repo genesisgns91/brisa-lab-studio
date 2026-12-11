@@ -90,6 +90,62 @@ export const STYLES = {
     drums: 'latinJazz', bass: 'bossa', comp: 'chop', humanize: 0.008,
     parts: { drums: P(true, 0.55), bass: P(true, 0.7, 'jzBassE'), chords: P(true, 0.6, 'jzRhodes'), melody: P(true, 0.5, 'jzTrombone'), pad: P(false, 0.25, 'jzOrgan'), extra: P(false, 0.3, 'jzVibra') },
   },
+  // v1.36 — pacote Samba, MPB e forró
+  sambaRaiz: {
+    name: 'Samba de roda (raiz)', uso: 'alegria / almoço de domingo', bpm: [92, 104], swing: 0.12, swing8: false, scale: 'major', fx: 'limpo', bars: 16, pack: 'brasil',
+    progs: [[[0, 'M'], [9, '7'], [2, 'm7'], [7, '7']], [[0, '6'], [4, '7'], [9, 'm7'], [2, '7'], ], [[2, 'm7'], [7, '7'], [0, 'maj7'], [9, '7b9']]],
+    drums: 'sambaRaiz', bass: 'samba', comp: 'samba', humanize: 0.007,
+    parts: { drums: P(true, 0.7), bass: P(true, 0.85, 'brViolao7'), chords: P(true, 0.5, 'brCavaco'), melody: P(true, 0.45, 'brFlauta'), pad: P(false, 0.25, 'brCordas'), extra: P(false, 0.3, 'brClarinete') },
+  },
+  pagode: {
+    name: 'Pagode (roda de fundo de quintal)', uso: 'encontro / churrasco', bpm: [88, 100], swing: 0.12, swing8: false, scale: 'major', fx: 'limpo', bars: 16, pack: 'brasil',
+    progs: [[[0, 'maj7'], [9, 'm7'], [2, 'm7'], [7, '7']], [[5, 'maj7'], [4, 'm7'], [9, '7'], [2, 'm7']], [[0, '6'], [10, '7'], [9, 'm7'], [7, '13']]],
+    drums: 'pagode', bass: 'samba', comp: 'samba', humanize: 0.007,
+    parts: { drums: P(true, 0.7), bass: P(true, 0.55, 'brBaixo'), chords: P(true, 0.5, 'brCavaco'), melody: P(true, 0.4, 'brRhodes'), pad: P(false, 0.25, 'brVozes'), extra: P(true, 0.9, 'brViolao7') },
+  },
+  mpb: {
+    name: 'MPB acústica (violão e voz)', uso: 'fim de tarde / estudar leve', bpm: [72, 88], swing: 0.06, swing8: false, scale: 'major', fx: 'sonho', bars: 16, pack: 'brasil',
+    progs: [[[0, 'maj9'], [4, 'm7'], [9, 'm7'], [5, 'maj7']], [[5, 'maj7'], [7, '9sus'], [0, 'maj7'], [9, 'm9']], [[2, 'm9'], [7, '13'], [4, 'm7'], [9, '7b9']]],
+    drums: 'mpbLeve', bass: 'ballad', comp: 'fingerpick', humanize: 0.009,
+    parts: { drums: P(true, 0.75), bass: P(true, 0.6, 'brBaixo'), chords: P(true, 0.7, 'brViolao'), melody: P(true, 0.4, 'brPiano'), pad: P(true, 0.2, 'brCordas'), extra: P(false, 0.25, 'brVozes') },
+  },
+  forro: {
+    name: 'Forró pé-de-serra (baião)', uso: 'festa junina / alegria', bpm: [100, 116], swing: 0.06, swing8: false, scale: 'mixolydian', fx: 'limpo', bars: 16, pack: 'brasil',
+    progs: [[[0, 'M'], [10, 'M'], [0, 'M'], [7, '7']], [[0, '7'], [5, 'M'], [10, 'M'], [0, 'M']], [[9, 'm'], [2, 'm'], [7, '7'], [0, 'M']]],
+    drums: 'baiao', bass: 'baiao', comp: 'baiao', humanize: 0.006,
+    parts: { drums: P(true, 0.7), bass: P(true, 0.7, 'brBaixo'), chords: P(true, 1, 'brSanfona'), melody: P(true, 0.65, 'brSanfona'), pad: P(false, 0.25, 'brCordas'), extra: P(false, 0.3, 'brViolao') },
+  },
+  xote: {
+    name: 'Xote (forró lento e romântico)', uso: 'dançar junto / saudade', bpm: [76, 88], swing: 0.1, swing8: false, scale: 'major', fx: 'sonho', bars: 16, pack: 'brasil',
+    progs: [[[0, 'M'], [9, 'm'], [5, 'M'], [7, '7']], [[0, 'M'], [4, 'm'], [5, 'M'], [7, 'M']]],
+    drums: 'xote', bass: 'baiao', comp: 'baiao', humanize: 0.008,
+    parts: { drums: P(true, 0.65), bass: P(true, 0.65, 'brBaixo'), chords: P(true, 0.9, 'brSanfona'), melody: P(true, 0.4, 'brFlauta'), pad: P(false, 0.25, 'brCordas'), extra: P(true, 0.9, 'brViolao') },
+  },
+  // v1.36 — pacote Gospel e louvor
+  louvor: {
+    name: 'Louvor (banda de igreja)', uso: 'culto / gratidão', bpm: [70, 82], swing: 0, swing8: false, scale: 'major', fx: 'sonho', bars: 16, pack: 'gospel',
+    progs: [[[0, 'M'], [7, 'M'], [9, 'm'], [5, 'M']], [[5, 'M'], [0, 'M'], [7, 'M'], [9, 'm']], [[0, 'add9'], [5, 'add9'], [9, 'm7'], [7, 'sus4']]],
+    drums: 'worship', bass: 'pump8', comp: 'strum', humanize: 0.005,
+    parts: { drums: P(true, 0.6), bass: P(true, 0.6, 'gsBass'), chords: P(true, 0.55, 'gsGuitar'), melody: P(true, 0.4, 'gsPiano'), pad: P(true, 0.33, 'gsPad'), extra: P(false, 0.3, 'gsEGuitar') },
+  },
+  adoracao: {
+    name: 'Adoração (piano e pad)', uso: 'oração / intimidade / devocional', bpm: [60, 70], swing: 0, swing8: false, scale: 'major', fx: 'sonho', bars: 16, chordBars: 2, pack: 'gospel',
+    progs: [[[0, 'add9'], [7, 'sus4'], [9, 'm7'], [5, 'maj7']], [[5, 'maj9'], [0, 'add9'], [7, 'sus4'], [9, 'm9']]],
+    drums: 'worshipLento', bass: 'root', comp: 'arpeggio', humanize: 0.008,
+    parts: { drums: P(false, 0.4), bass: P(true, 0.7, 'gsBass'), chords: P(true, 0.85, 'gsPianoAmb'), melody: P(true, 0.3, 'gsShimmer'), pad: P(true, 0.3, 'gsPad'), extra: P(false, 0.25, 'gsChoirPad') },
+  },
+  gospelAnimado: {
+    name: 'Gospel animado (coral e órgão)', uso: 'celebração / alegria', bpm: [96, 112], swing: 0.45, swing8: false, scale: 'major', fx: 'limpo', bars: 16, pack: 'gospel',
+    progs: [[[0, 'M'], [5, '9'], [0, 'M'], [7, '7']], [[0, 'maj7'], [9, '7'], [2, 'm7'], [7, '13']], [[5, 'M'], [6, 'dim7'], [0, 'M'], [7, '7']]],
+    drums: 'gospelShuffle', bass: 'walk', comp: 'chop', humanize: 0.006,
+    parts: { drums: P(true, 0.6), bass: P(true, 0.6, 'gsBass'), chords: P(true, 0.8, 'gsOrgan'), melody: P(true, 0.55, 'gsRhodes'), pad: P(true, 0.9, 'gsChoir'), extra: P(false, 0.3, 'gsPiano') },
+  },
+  louvorAcustico: {
+    name: 'Louvor acústico (violão e voz)', uso: 'manhã / reflexão', bpm: [72, 84], swing: 0, swing8: false, scale: 'major', fx: 'sonho', bars: 16, pack: 'gospel',
+    progs: [[[0, 'add9'], [9, 'm7'], [5, 'add9'], [7, 'sus4']], [[0, 'M'], [4, 'm'], [5, 'M'], [7, 'M']]],
+    drums: 'louvorAcustico', bass: 'ballad', comp: 'fingerpick', humanize: 0.008,
+    parts: { drums: P(true, 0.65), bass: P(true, 0.8, 'gsBass'), chords: P(true, 0.65, 'gsGuitar'), melody: P(true, 0.35, 'gsPianoAmb'), pad: P(true, 0.2, 'gsStrings'), extra: P(false, 0.25, 'gsChoirPad') },
+  },
   // v1.35 — pacote Reggae e afrobeat
   reggaeRoots: {
     name: 'Reggae roots (one drop)', uso: 'relaxar / tarde de sol', bpm: [68, 80], swing: 0.18, swing8: false, scale: 'major', fx: 'limpo', bars: 16, pack: 'reggae',
@@ -520,6 +576,16 @@ export function compose(m) {
     } else if (bassStyle === 'lofi' || bassStyle === 'smooth') {
       add(0, root, 1.6); add(10, r() < 0.5 ? root : root + 7, 1.2, 0.7);
       if (r() < 0.5) add(14, next.root - 12 + (r() < 0.5 ? -1 : 0), 0.4, 0.6);
+    } else if (bassStyle === 'samba') {
+      // baixo de samba: semínima pontuada no 1 e no 2 imitando o surdo, com baixaria de passagem
+      add(0, root, 0.9, 0.8); add(6, root + 7 - 12, 0.4, 0.6); add(8, root, 0.9, 0.9);
+      if (r() < 0.7) { const tgt = next.root - 12; [12, 13, 14, 15].forEach((s2, k) => { if (k > 0 || r() < 0.6) add(s2, tgt + [-5, -3, -2, -1][k], 0.24, 0.55); }); } else add(14, root + 7 - 12, 0.4, 0.6);
+    } else if (bassStyle === 'baiao') {
+      // baixo de baião: o famoso "tum . tum-tum" (1, a do 2 e o 3)
+      add(0, root, 0.7, 0.9); add(3, root + 7 - 12, 0.35, 0.7); add(8, root + 7 - 12, 0.7, 0.75); if (r() < 0.6) add(11, root, 0.35, 0.65); if (r() < 0.5) add(14, root + c.iv[1], 0.3, 0.6);
+    } else if (bassStyle === 'pump8') {
+      // baixo de louvor: colcheias firmes seguindo a tônica
+      for (let s2 = 0; s2 < 16; s2 += 2) add(s2, s2 === 14 && r() < 0.4 ? next.root - 12 : root, 0.45, s2 % 8 === 0 ? 0.8 : 0.6);
     } else if (bassStyle === 'afro') {
       // baixo de afrobeat: sincopado e repetitivo (o groove é o baixo)
       add(0, root, 0.6, 0.9); add(3, root, 0.3, 0.6); add(6, root + 7, 0.5, 0.75); add(10, root + 12, 0.3, 0.7);
@@ -579,6 +645,15 @@ export function compose(m) {
     else if (comp === 'rap') { chord(0, 2, 0.65, 0.006); chord(8, 2, 0.55, 0.006); }
     else if (comp === 'rnb') { chord(0, 2.5, 0.65, 0.02); chord(11, 1.5, 0.5, 0.02); }
     else if (comp === 'skank') { [4, 12].forEach((s) => chord(s, 0.35, 0.62, 0.006)); if (r() < 0.5) chord(14, 0.25, 0.4, 0.006); }
+    else if (comp === 'samba') {
+      // cavaquinho de samba: palhetada em semicolcheias com acentos do "telecoteco"
+      const acc = r() < 0.5 ? [0, 3, 6, 10, 12, 14] : [0, 2, 5, 8, 11, 14];
+      for (let s2 = 0; s2 < 16; s2++) { const a = acc.includes(s2); if (!a && r() < 0.55) continue; const top = s2 % 2 ? v.slice(-3) : v; top.forEach((n, k) => ev.chords.push({ t: tStep(b, s2) + k * 0.004 + hum(0.003), n: n + (n < 62 ? 12 : 0), d: beat * (a ? 0.28 : 0.15), vel: (a ? 0.6 : 0.3) * (0.9 + r() * 0.1) })); }
+    }
+    else if (comp === 'baiao') {
+      // sanfona do forró: acordes nos contratempos (o "fole" respirando)
+      [2, 6, 10, 14].forEach((s2) => chord(s2, 0.4, 0.55, 0.004)); if (r() < 0.4) chord(0, 0.3, 0.4, 0.004);
+    }
     else if (comp === 'afroGtr') {
       // guitarra afro: notas agudas curtas em semicolcheias, alternando duas notas do acorde
       const top = v.slice(-2);
@@ -866,6 +941,8 @@ export function makeDrums(out, pitch = 0) {
     cow: pool(() => new Tone.PolySynth(Tone.Synth, { oscillator: { type: 'square' }, envelope: { attack: 0.001, decay: 0.28, sustain: 0, release: 0.05 }, volume: -22 }).connect(cowF()), 0.35),
     kick80: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.04, octaves: 5.5, envelope: { attack: 0.001, decay: 0.42, sustain: 0, release: 0.04 }, volume: -1 }).connect(out), 0.5),
     sn80: pool(() => new Tone.NoiseSynth({ noise: { type: 'white' }, envelope: { attack: 0.001, decay: 0.12, sustain: 0.45, release: 0.025 }, volume: -6 }).connect(sn80F()), 0.32),
+    tamb: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.01, octaves: 1.2, envelope: { attack: 0.001, decay: 0.08, sustain: 0, release: 0.02 }, volume: -9 }).connect(out), 0.12),
+    cuica: pool(() => new Tone.Synth({ oscillator: { type: 'sine' }, envelope: { attack: 0.012, decay: 0.2, sustain: 0, release: 0.05 }, volume: -10 }).connect(out), 0.3),
     tom80: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.22, octaves: 1.9, oscillator: { type: 'sine' }, envelope: { attack: 0.002, decay: 0.55, sustain: 0, release: 0.05 }, volume: -5 }).connect(out), 0.6),
   };
   return (drum, t, vel) => {
@@ -910,6 +987,12 @@ export function makeDrums(out, pitch = 0) {
       case 'snare80': P.sn80(t, (s) => s.triggerAttackRelease(0.24, t, vel)); P.snBody(t, (s) => s.triggerAttack(N('A2'), t, vel)); break;
       case 'tom80H': P.tom80(t, (s) => s.triggerAttack(N('A2'), t, vel)); break;
       case 'tom80L': P.tom80(t, (s) => s.triggerAttack(N('D2'), t, vel)); break;
+      case 'tamborim': P.tamb(t, (s) => s.triggerAttack(N('D5'), t, vel)); break;
+      case 'cuicaA': case 'cuicaG': P.cuica(t, (s) => {
+        const f0 = Tone.Frequency(N(drum === 'cuicaA' ? 'G4' : 'D4')).toFrequency();
+        s.triggerAttackRelease(f0, 0.2, t, vel);
+        s.frequency.setValueAtTime(f0, t); s.frequency.exponentialRampToValueAtTime(f0 * (drum === 'cuicaA' ? 1.7 : 0.6), t + 0.14);
+      }); break;
       case 'mTa': P.mTa(t, (s) => s.triggerAttack(N('E4'), t, vel)); break;
     }
   }

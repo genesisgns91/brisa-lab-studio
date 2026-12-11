@@ -3271,6 +3271,7 @@ function renderExport() {
   const repeats = exp.durMin === 0 ? 1 : Math.max(1, Math.round((exp.durMin * 60) / block));
   const total = repeats * block;
   const ch = () => { state.exp = { ...exp }; save(); renderExport(); };
+  if (K > 1 && !exporting) warmVariations(K);
   const fmtSel = FORMATS[state.aspect || '16:9'];
   if (!fmtSel.sizes[exp.res]) exp.res = '1080p';
 
@@ -3308,6 +3309,24 @@ function renderExport() {
     h('li', {}, 'Título, descrição e capa feitos por você, explicando o propósito (dormir, estudar…).'),
     h('li', {}, 'Veja o LEIA-ME para o guia completo de monetização.'))));
   root.append(masterCard(), pubCard(), queueCard(), licensesCard(), syncCard(), backupCard(), offlineCard());
+}
+
+// Variações da música: compõe em segundo plano (com folga) enquanto a pessoa ajusta a
+// exportação; ficam no cache do aparelho e a exportação já começa com elas prontas.
+let warmVarT = null;
+function warmVariations(K) {
+  clearTimeout(warmVarT);
+  warmVarT = setTimeout(() => {
+    const idle = globalThis.requestIdleCallback || ((f) => setTimeout(f, 300));
+    const m0 = { ...state.music };
+    let k = 1;
+    const step = () => {
+      if (k >= K || exporting || JSON.stringify({ ...state.music, vol: 0 }) !== JSON.stringify({ ...m0, vol: 0 })) return;
+      const m = { ...m0, seed: (m0.seed + k * 7919) >>> 0 }; k++;
+      engine.getMusic(m).catch(() => {}).finally(() => idle(step, { timeout: 3000 }));
+    };
+    idle(step, { timeout: 3000 });
+  }, 1500);
 }
 
 async function buildBlocks(K, onPhase, signal) {

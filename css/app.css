@@ -1373,3 +1373,12 @@ body.on-video main { max-width: none; }
 @media (min-width: 1200px) { #tab-video.ved > .vtl { grid-column: 2 / 5 !important; grid-row: 3 !important; } }
 #tab-video.ved.active { align-items: stretch !important; }
 @media (max-width: 360px) { .ved .vtransport .srcchip { display: none; } .ved .vtransport .tltime { font-size: 11px; } }
+
+/* v1.30 — pacote lo-fi: opções da bateria e força das batidas */
+.st-kitopts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin-top: 8px; width: 100%; }
+@media (min-width: 760px) { .st-kitopts { grid-template-columns: repeat(4, minmax(0, 1fr)); padding-left: calc(var(--lbl) + 8px); } }
+.st-kitopts label { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.st-kitopts small { color: var(--muted); font-size: 0.74rem; }
+.st-kitopts select { width: 100%; min-width: 0; font-size: 0.85rem; padding: 6px 8px; }
+.st-cell.on.ghost { opacity: 0.55; transform: scale(0.86); }
+.st-cell.on.acc { box-shadow: 0 0 0 2px #ffd28a inset, 0 0 12px rgba(255, 210, 138, 0.45) !important; }

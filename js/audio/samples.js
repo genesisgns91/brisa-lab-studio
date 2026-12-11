@@ -2,6 +2,7 @@
 // Os arquivos ficam em samples/ dentro do próprio app: nada de conta, nada de download manual.
 // Cada instrumento tem algumas notas gravadas; as outras são obtidas mudando a velocidade
 // da amostra mais próxima (como um sampler clássico).
+import { lofiBase } from './lofi.js';
 import { SAMPLE_INST, SAMPLE_FX, SAMPLE_KIT } from './sample-data.js';
 import { TUNING } from './inst-defs.js';
 import { automateRate, automateGain } from './artic.js';
@@ -52,12 +53,12 @@ export function natSampleData(rec, sr = 48000) {
 }
 
 const loaded = new Map(); // id → { notas → AudioBuffer }
-export const isSampleInst = (id) => !!SAMPLE_INST[id];
+export const isSampleInst = (id) => !!SAMPLE_INST[lofiBase(id)];
 
 /** Garante que os instrumentos (e peças de percussão) estejam na memória antes de renderizar. */
 export async function preloadSamples(ids = [], drums = []) {
   const jobs = [];
-  for (const id of new Set(ids)) {
+  for (const id of new Set(ids.map(lofiBase))) {
     const def = SAMPLE_INST[id];
     if (!def || loaded.has(id)) continue;
     jobs.push(Promise.all(def.notes.map((n) => loadBuffer(`${id}/${n}.mp3`).then((b) => [n, b])))
@@ -121,15 +122,17 @@ export function makeSampler(Tone, id, out) {
 }
 
 /** Percussão real: retorna d(peça, tempo, intensidade). Peças com nome começando por "r". */
-export function makeSampleDrums(Tone, out) {
+export function makeSampleDrums(Tone, out, pitch = 0) {
   const rr = {};
-  const lvl = { rKick: 1, rSnare: 0.7, rRim: 0.55, rHat: 0.35, rHatO: 0.35, rRide: 0.35, rShaker: 0.35, rTamb: 0.4, rTriang: 0.35, rClaves: 0.45, rCowbell: 0.4, rWood: 0.45, rPandG: 0.8, rPandA: 0.6, rPandP: 0.35, rPandT: 0.55 };
+  const lvl = { rKick: 1, rSnare: 0.7, rRim: 0.55, rHat: 0.35, rHatO: 0.35, rRide: 0.35, rShaker: 0.35, rTamb: 0.4, rTriang: 0.35, rClaves: 0.45, rCowbell: 0.4, rWood: 0.45, rPandG: 0.8, rPandA: 0.6, rPandP: 0.35, rPandT: 0.55,
+    rLKick: 1, rLKickP: 1, rLSnare: 0.75, rLSnareM: 0.6, rLRim: 0.5, rLRimS: 0.65, rLHat: 0.32, rLHatH: 0.32, rLHatO: 0.3, rLHatP: 0.3, rLRide: 0.3, rLTom: 0.6, rLTomH: 0.55,
+    rBKick: 1, rBSnare: 0.7, rBSide: 0.5, rBBrush: 0.55, rBStir: 0.5, rBHat: 0.32, rBHatB: 0.35 };
   return (drum, t, vel = 0.8) => {
     const list = loaded.get(drum);
     if (!list) return;
     const k = (rr[drum] = ((rr[drum] ?? -1) + 1) % list.length);
     const gain = Math.pow(vel, 1.4) * (lvl[drum] ?? 0.8);
-    voice(Tone, out, list[k], t, 1, gain, drum === 'rHatO' ? t + 0.9 : null, 0.15);
+    voice(Tone, out, list[k], t, pitch ? Math.pow(2, pitch / 12) : 1, gain, drum === 'rHatO' ? t + 0.9 : null, 0.15);
   };
 }
 

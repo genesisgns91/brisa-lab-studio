@@ -4,6 +4,7 @@
 import { rng, TAU, filt, scale, peak } from './dsp.js';
 import { GEN_INST, BASE_INST_NAMES, makeGenInst, TUNING, midiHz } from './inst-defs.js';
 import { SAMPLE_INST, makeSampler, makeSampleDrums, preloadSamples } from './samples.js';
+import { LOFI_INST, KIT_COLORS, LOFI_KITS, colorChain } from './lofi.js';
 export { TUNING };
 
 const Tone = globalThis.Tone;
@@ -26,7 +27,7 @@ export const SCALES = {
 };
 
 export const INSTRUMENTS = { ...BASE_INST_NAMES, ...Object.fromEntries(Object.entries(GEN_INST).map(([k, d]) => [k, d.name])),
-  ...Object.fromEntries(Object.entries(SAMPLE_INST).map(([k, d]) => [k, '🎙️ ' + d.name])) };
+  ...Object.fromEntries(Object.entries(SAMPLE_INST).map(([k, d]) => [k, '🎙️ ' + d.name])), ...Object.fromEntries(Object.entries(LOFI_INST).map(([k, d]) => [k, '📼 ' + d.name])) };
 /** Instrumentos com amostras reais (para listas separadas na interface). */
 export const REAL_INSTRUMENTS = Object.fromEntries(Object.entries(SAMPLE_INST).map(([k, d]) => [k, d.name]));
 
@@ -45,8 +46,45 @@ export const STYLES = {
     name: 'Lo-fi hip hop', uso: 'estudar / relaxar', bpm: [70, 86], swing: 0.55, swing8: false, scale: 'major', fx: 'lofi', bars: 16,
     progs: [[[2, 'm9'], [7, '13'], [0, 'maj9'], [9, 'm9']], [[5, 'maj9'], [4, 'm7'], [2, 'm9'], [0, 'maj9']],
       [[9, 'm9'], [2, 'm9'], [7, '9sus'], [0, 'maj9']], [[5, 'maj9'], [7, '9sus'], [4, 'm7'], [9, 'm9']]],
-    drums: 'lofi', bass: 'lofi', comp: 'lofi',
-    parts: { drums: P(true, 0.7), bass: P(true, 0.65), chords: P(true, 0.7, 'epiano'), melody: P(true, 0.45, 'piano'), pad: P(false, 0.4, 'pad'), extra: P(false, 0.3, 'sinos') },
+    drums: 'lofiDusty', bass: 'lofi', comp: 'lofi', humanize: 0.012,
+    parts: { drums: P(true, 0.7), bass: P(true, 0.65, 'lfBass'), chords: P(true, 0.7, 'lfRhodes'), melody: P(true, 0.45, 'lfPiano'), pad: P(false, 0.35, 'lfPad'), extra: P(false, 0.3, 'lfKalimba') },
+  },
+  // v1.30 — pacote Lo-fi hip hop
+  boombapLofi: {
+    name: 'Boom bap lo-fi (anos 90)', uso: 'estudar / cabeça balançando', bpm: [84, 94], swing: 0.5, swing8: false, scale: 'minor', fx: 'lofi', bars: 16, pack: 'lofi',
+    progs: [[[0, 'm9'], [5, 'm7'], [8, 'maj7'], [7, '7']], [[0, 'm7'], [10, '7'], [8, 'maj7'], [7, '7b9']], [[5, 'm9'], [0, 'm7'], [5, 'm9'], [7, '9sus']]],
+    drums: 'boombap90', bass: 'lofi', comp: 'chop', humanize: 0.01,
+    parts: { drums: P(true, 0.78), bass: P(true, 0.7, 'lfBassE'), chords: P(true, 0.65, 'lfPiano'), melody: P(true, 0.4, 'lfSax'), pad: P(false, 0.35, 'lfStrings'), extra: P(false, 0.3, 'lfVibra') },
+  },
+  chillhop: {
+    name: 'Chillhop (leve e ensolarado)', uso: 'trabalhar / manhã', bpm: [86, 96], swing: 0.45, swing8: false, scale: 'major', fx: 'lofi', bars: 16, pack: 'lofi',
+    progs: [[[0, 'maj9'], [9, 'm9'], [2, 'm9'], [7, '13']], [[5, 'maj9'], [4, 'm7'], [9, 'm9'], [2, 'm9']], [[0, 'maj7'], [4, 'm7'], [5, 'maj9'], [7, '9sus']]],
+    drums: 'chillhop', bass: 'lofi', comp: 'fingerpick', humanize: 0.01,
+    parts: { drums: P(true, 0.7), bass: P(true, 0.65, 'lfBass'), chords: P(true, 0.6, 'lfGuitar'), melody: P(true, 0.45, 'lfVibra'), pad: P(false, 0.3, 'lfPad'), extra: P(true, 0.25, 'lfKalimba') },
+  },
+  jazzhop: {
+    name: 'Jazzhop (jazz + batida lo-fi)', uso: 'café / leitura', bpm: [78, 90], swing: 0.6, swing8: false, scale: 'dorian', fx: 'lofi', bars: 16, pack: 'lofi',
+    progs: [[[2, 'm9'], [7, '13'], [0, 'maj9'], [9, '7b9']], [[0, 'maj9'], [9, 'm9'], [2, 'm11'], [7, '13sus']], [[4, 'm7'], [9, '7'], [2, 'm9'], [7, '13']]],
+    drums: 'jazzhop', bass: 'walk', comp: 'jazz', humanize: 0.014,
+    parts: { drums: P(true, 0.65), bass: P(true, 0.72, 'lfBass'), chords: P(true, 0.65, 'lfRhodes'), melody: P(true, 0.45, 'lfTrumpet'), pad: P(false, 0.3, 'lfStrings'), extra: P(false, 0.3, 'lfVibra') },
+  },
+  lofiTriste: {
+    name: 'Lo-fi melancólico (chuva na janela)', uso: 'relaxar / pensar na vida', bpm: [66, 76], swing: 0.5, swing8: false, scale: 'minor', fx: 'lofi', bars: 16, pack: 'lofi',
+    progs: [[[0, 'm9'], [8, 'maj7'], [3, 'maj7'], [10, '9sus']], [[9, 'm7'], [5, 'maj7'], [0, 'maj7'], [7, '9sus']], [[0, 'm7'], [5, 'm9'], [10, '7'], [3, 'maj9']]],
+    drums: 'lofiLazy', bass: 'lofi', comp: 'lofi', humanize: 0.014,
+    parts: { drums: P(true, 0.62), bass: P(true, 0.6, 'lfBass'), chords: P(true, 0.7, 'lfPianoFelt'), melody: P(true, 0.42, 'lfGuitar'), pad: P(true, 0.3, 'lfPad'), extra: P(false, 0.25, 'lfMusicBox') },
+  },
+  lofiSono: {
+    name: 'Lo-fi para dormir (batida bem leve)', uso: 'dormir / desacelerar', bpm: [60, 70], swing: 0.45, swing8: false, scale: 'major', fx: 'lofi', bars: 16, pack: 'lofi',
+    progs: [[[0, 'maj9'], [5, 'maj9'], [9, 'm9'], [5, 'maj7']], [[5, 'maj9'], [0, 'maj9'], [7, '9sus'], [0, 'add9']]],
+    drums: 'lofiLeve', bass: 'root', comp: 'sustain', humanize: 0.012,
+    parts: { drums: P(true, 0.45), bass: P(true, 0.5, 'lfSub'), chords: P(true, 0.6, 'lfPianoFelt'), melody: P(true, 0.35, 'lfMusicBox'), pad: P(true, 0.35, 'lfSynthPad'), extra: P(false, 0.2, 'lfHarp') },
+  },
+  lofi808: {
+    name: 'Lo-fi moderno (808 e palmas)', uso: 'treinar / dirigir à noite', bpm: [74, 86], swing: 0.4, swing8: false, scale: 'minor', fx: 'lofi', bars: 16, pack: 'lofi',
+    progs: [[[0, 'm9'], [8, 'maj7'], [5, 'm9'], [7, '7b9']], [[0, 'm7'], [3, 'maj7'], [8, 'maj7'], [10, '9sus']]],
+    drums: 'lofi808', bass: '808', comp: 'rnb', humanize: 0.008,
+    parts: { drums: P(true, 0.72), bass: P(true, 0.7, 'lfSub'), chords: P(true, 0.6, 'lfRhodesSynth'), melody: P(true, 0.42, 'lfLead'), pad: P(false, 0.3, 'lfSynthPad'), extra: P(false, 0.25, 'lfChoir') },
   },
   jazz: {
     name: 'Jazz suave', uso: 'café / concentração', bpm: [84, 112], swing: 0.6, swing8: true, scale: 'dorian', fx: 'limpo', bars: 16,
@@ -211,7 +249,7 @@ export function loopSeconds(m) {
 
 // ------------------------------------------------------------------
 // Composição
-const DRUMS = {
+export const DRUMS = {
   lofi: [{ kick: 'x.....x...x.....', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' }, { kick: 'x......x..x.....', snare: '....x.......x...', hat: 'x.xxx.x.x.xxx.x.' }, { kick: 'x.........x..x..', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.xx' }],
   boombap: [{ kick: 'x.....x.x.....x.', snare: '....x.......x...', hat: 'x.x.x.x.x.x.x.x.' }, { kick: 'x..x......x.....', snare: '....x.......x..x', hat: 'x.x.x.x.x.x.x.x.' }],
   jazz: [{ ride: 'x...x.x.x...x.x.', hatf: '....x.......x...', kick: 'x.......x.......', brush: '..x....x..x...x.' }],
@@ -230,6 +268,7 @@ const DRUMS = {
   onedrop: [{ rKick: '........x.......', rRim: '........x.......', rHat: 'x.x.x.x.x.x.x.x.' }, { rKick: '........x.......', rRim: '........x.......', rHat: 'x.x.x.x.x.x.x.x.', rHatO: '..............x.' }],
   jazzReal: [{ rRide: 'x...x.x.x...x.x.', rHat: '....x.......x...', rKick: 'x.......x.......' }],
   shuffleReal: [{ rHat: 'x.x.x.x.x.x.x.x.', rSnare: '....x.......x...', rKick: 'x.......x.x.....' }],
+  ...Object.fromEntries(Object.entries(LOFI_KITS).map(([k, K]) => [k, K.p])),
 };
 
 function voiceChord(pcs, prev, lo, hi) {
@@ -261,7 +300,7 @@ export function compose(m) {
   const r = rng(m.seed);
   const beat = 60 / m.bpm, bar = beat * 4, s16 = beat / 4;
   const L = loopSeconds(m);
-  const swing = st.swing || 0;
+  const swing = m.swing ?? st.swing ?? 0;
   const tStep = (barIdx, step) => {
     let t = barIdx * bar + step * s16;
     if (st.swing8) { if (step % 4 === 2) t += s16 * swing * 0.66; }
@@ -281,19 +320,21 @@ export function compose(m) {
 
   // --- bateria
   if (st.drums) {
-    const pats = DRUMS[st.drums];
+    const pats = DRUMS[m.drums] || DRUMS[st.drums];
     const pat = pats[Math.floor(r() * pats.length)];
     for (let b = 0; b < m.bars; b++) {
       const fill = (b % 4 === 3) && r() < 0.6;
       for (const [drum, str] of Object.entries(pat)) {
+        const isSn = /snare|Snare/.test(drum), isK = /kick|Kick/.test(drum), isH = /^hat$|Hat$/.test(drum);
         for (let s = 0; s < 16; s++) {
-          let hit = str[s] === 'x';
-          if (drum === 'hat' && !hit && r() < 0.08) hit = true;
-          if (fill && drum === 'snare' && s >= 13 && r() < 0.5) hit = true;
-          if (fill && drum === 'kick' && s === 14 && r() < 0.4) hit = true;
+          const hv = '.xXo'.includes(str[s]) ? { x: 0.8, X: 1, o: 0.38 }[str[s]] || 0 : 0;
+          let hit = hv > 0, vel = hv;
+          if (isH && !hit && r() < 0.08) { hit = true; vel = 0.4; }
+          if (fill && isSn && s >= 13 && !hit && r() < 0.5) { hit = true; vel = 0.5; }
+          if (fill && isK && s === 14 && !hit && r() < 0.4) { hit = true; vel = 0.7; }
           if (!hit) continue;
-          const accent = s % 4 === 0 ? 1 : 0.75;
-          ev.drums.push({ t: tStep(b, s) + hum(0.006), drum, vel: accent * (0.75 + r() * 0.25) });
+          const accent = s % 4 === 0 ? 1 : 0.85;
+          ev.drums.push({ t: tStep(b, s) + hum(st.humanize ?? 0.006), drum, vel: Math.min(1.05, vel * 1.15 * accent * (0.82 + r() * 0.18)) });
         }
       }
     }
@@ -340,7 +381,8 @@ export function compose(m) {
     const v = guitar ? guitarVoicing(c) : voiceChord([...new Set(pcs)], prev, 55, 77);
     prev = v;
     const chord = (step, durBeats, vel = 0.7, strum = 0.012) => v.forEach((n, k) => ev.chords.push({ t: tStep(b, step) + k * strum + hum(0.005), n, d: durBeats * beat, vel: vel * (0.85 + r() * 0.15) }));
-    if (comp === 'lofi') { chord(0, 3.5, 0.7, 0.018); if (r() < 0.4) chord(10, 1.5, 0.5, 0.012); }
+    if (comp === 'chop') { chord(0, 0.55, 0.7, 0.004); chord(3, 0.45, 0.55, 0.004); chord(6, 1.2, 0.62, 0.006); if (r() < 0.6) chord(11, 0.45, 0.5, 0.004); if (r() < 0.4) chord(14, 0.4, 0.45, 0.004); }
+    else if (comp === 'lofi') { chord(0, 3.5, 0.7, 0.018); if (r() < 0.4) chord(10, 1.5, 0.5, 0.012); }
     else if (comp === 'jazz') { chord(0, 1.2, 0.65); chord(6, 1, 0.55); if (r() < 0.3) chord(12, 0.8, 0.45); }
     else if (comp === 'blues') { [2, 6, 10, 14].forEach((s) => chord(s, 0.5, 0.55, 0.008)); }
     else if (comp === 'rap') { chord(0, 2, 0.65, 0.006); chord(8, 2, 0.55, 0.006); }
@@ -525,6 +567,7 @@ export function makeInstrument(kind, L, out) {
       s.chain(trem, out); node = s; break;
     }
     default:
+      if (LOFI_INST[kind]) return makeInstrument(LOFI_INST[kind].base, L, colorChain(Tone, LOFI_INST[kind], L, out));
       if (GEN_INST[kind]) return makeGenInst(Tone, GEN_INST[kind], L, out);
       if (SAMPLE_INST[kind]) return makeSampler(Tone, kind, out);
       throw new Error('instrumento ' + kind);
@@ -550,7 +593,8 @@ export function makeBass(style, out) {
   return (n, t, d, v) => s.triggerAttackRelease(midi(n), d, t, v);
 }
 
-export function makeDrums(out) {
+export function makeDrums(out, pitch = 0) {
+  const N = (n) => (pitch ? Tone.Frequency(n).transpose(pitch).toFrequency() : n);
   // cada peça tem um pequeno "pool" de vozes: uma batida nova nunca corta a anterior
   const pool = (make, hold) => {
     const voices = [];
@@ -568,6 +612,10 @@ export function makeDrums(out) {
   const rimF = new Tone.Filter({ type: 'bandpass', frequency: 1800, Q: 6 }).connect(out);
   const snapF = new Tone.Filter({ type: 'bandpass', frequency: 2300, Q: 2 }).connect(out);
   const rideF = new Tone.Filter({ type: 'bandpass', frequency: 6500, Q: 1.2 }).connect(out);
+  const loF = new Tone.Filter(900, 'lowpass').connect(out);
+  const snapLoF = new Tone.Filter({ type: 'bandpass', frequency: 2900, Q: 3 }).connect(out);
+  const clapLoF = new Tone.Filter({ type: 'bandpass', frequency: 1400, Q: 1.4 }).connect(out);
+  const snLoF = new Tone.Filter({ type: 'lowpass', frequency: 2600, Q: 0.7 }).connect(out);
   const noise = (type, attack, decay, volume, dest) => () => new Tone.NoiseSynth({ noise: { type }, envelope: { attack, decay, sustain: 0, release: 0.01 }, volume }).connect(dest);
   const P = {
     kick: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.045, octaves: 5, envelope: { attack: 0.001, decay: 0.45, sustain: 0, release: 0.05 }, volume: -2 }).connect(out), 0.6),
@@ -592,44 +640,58 @@ export function makeDrums(out) {
     damaru: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.01, octaves: 0.8, envelope: { attack: 0.001, decay: 0.12, sustain: 0, release: 0.03 }, volume: -8 }).connect(out), 0.16),
     mThom: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.06, octaves: 1.4, envelope: { attack: 0.002, decay: 0.55, sustain: 0, release: 0.05 }, volume: -4 }).connect(out), 0.6),
     mTa: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.004, octaves: 0.3, envelope: { attack: 0.001, decay: 0.7, sustain: 0, release: 0.05 }, volume: -12 }).connect(out), 0.75),
+    // lo-fi (sintetizados): bumbo macio, 808, estalo de dedo, palmas e caixa abafadas, clique de vinil
+    kickSoft: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.03, octaves: 3.2, envelope: { attack: 0.002, decay: 0.38, sustain: 0, release: 0.05 }, volume: -1 }).connect(loF), 0.5),
+    kick808: pool(() => new Tone.MembraneSynth({ pitchDecay: 0.06, octaves: 2.5, envelope: { attack: 0.002, decay: 1.4, sustain: 0.2, release: 0.6 }, volume: -3 }).connect(out), 1.6),
+    snapLo: pool(noise('white', 0.0005, 0.04, -6, snapLoF), 0.07),
+    clapLo: pool(noise('pink', 0.001, 0.09, -7, clapLoF), 0.12),
+    snareLo: pool(noise('pink', 0.001, 0.2, -5, snLoF), 0.25),
+    click: pool(noise('white', 0.0003, 0.006, -10, hatF), 0.02),
   };
   return (drum, t, vel) => {
     try { hit(drum, t, vel); } catch (e) { throw new Error(`bateria ${drum} @${t.toFixed(3)}: ${e.message}`); }
   };
   function hit(drum, t, vel) {
     switch (drum) {
-      case 'kick': P.kick(t, (s) => s.triggerAttack('C1', t, vel)); break;
-      case 'snare': P.snare(t, (s) => s.triggerAttack(t, vel)); P.snBody(t, (s) => s.triggerAttack('G2', t, vel)); break;
+      case 'kick': P.kick(t, (s) => s.triggerAttack(N('C1'), t, vel)); break;
+      case 'snare': P.snare(t, (s) => s.triggerAttack(t, vel)); P.snBody(t, (s) => s.triggerAttack(N('G2'), t, vel)); break;
       case 'hat': P.hat(t, (s) => s.triggerAttack(t, vel * 0.8)); break;
       case 'hatf': P.hat(t, (s) => s.triggerAttack(t, vel * 0.4)); break;
       case 'shaker': P.shaker(t, (s) => s.triggerAttack(t, vel)); break;
       case 'brush': P.brush(t, (s) => s.triggerAttack(t, vel)); break;
       case 'ride': P.ride(t, (s) => s.triggerAttack(t, vel * 0.7)); break;
-      case 'tom': P.tom(t, (s) => s.triggerAttack('A1', t, vel)); break;
+      case 'tom': P.tom(t, (s) => s.triggerAttack(N('A1'), t, vel)); break;
       case 'rim': P.rim(t, (s) => s.triggerAttack(t, vel * 0.6)); break;
       case 'snap': P.snap(t, (s) => s.triggerAttack(t, vel)); break;
-      case 'na': P.na(t, (s) => s.triggerAttack('D4', t, vel)); break;
-      case 'ge': P.ge(t, (s) => s.triggerAttack('G1', t, vel)); break;
-      case 'frame': P.frame(t, (s) => s.triggerAttack('D2', t, vel)); break;
+      case 'na': P.na(t, (s) => s.triggerAttack(N('D4'), t, vel)); break;
+      case 'ge': P.ge(t, (s) => s.triggerAttack(N('G1'), t, vel)); break;
+      case 'frame': P.frame(t, (s) => s.triggerAttack(N('D2'), t, vel)); break;
       case 'maraca': P.maraca(t, (s) => s.triggerAttack(t, vel)); break;
-      case 'taiko': P.taiko(t, (s) => s.triggerAttack('F1', t, vel)); break;
-      case 'timp': P.timp(t, (s) => s.triggerAttack('A1', t, vel)); break;
+      case 'taiko': P.taiko(t, (s) => s.triggerAttack(N('F1'), t, vel)); break;
+      case 'timp': P.timp(t, (s) => s.triggerAttack(N('A1'), t, vel)); break;
       case 'clap': P.clap(t, (s) => s.triggerAttack(t, vel)); break;
       case 'bongo': P.bongo(t, (s) => s.triggerAttack(vel > 0.8 ? 'C4' : 'G3', t, vel)); break;
       case 'manjira': P.manjira(t, (s) => s.triggerAttackRelease(2350, 1, t, vel * 0.8)); break;
-      case 'damaru': P.damaru(t, (s) => s.triggerAttack('A3', t, vel)); P.damaru(t + 0.075, (s) => s.triggerAttack('A3', t + 0.075, vel * 0.8)); break;
-      case 'mThom': P.mThom(t, (s) => s.triggerAttack('A1', t, vel)); break;
-      case 'mTa': P.mTa(t, (s) => s.triggerAttack('E4', t, vel)); break;
+      case 'damaru': P.damaru(t, (s) => s.triggerAttack(N('A3'), t, vel)); P.damaru(t + 0.075, (s) => s.triggerAttack(N('A3'), t + 0.075, vel * 0.8)); break;
+      case 'mThom': P.mThom(t, (s) => s.triggerAttack(N('A1'), t, vel)); break;
+      case 'kickSoft': P.kickSoft(t, (s) => s.triggerAttack(N('D1'), t, vel)); P.click(t, (s) => s.triggerAttack(t, vel * 0.25)); break;
+      case 'kick808': P.kick808(t, (s) => s.triggerAttackRelease(N('F1'), 1.1, t, vel)); break;
+      case 'snapLo': P.snapLo(t, (s) => s.triggerAttack(t, vel)); P.snapLo(t + 0.012, (s) => s.triggerAttack(t + 0.012, vel * 0.5)); break;
+      case 'clapLo': for (const k of [0, 0.011, 0.023]) P.clapLo(t + k, (s) => s.triggerAttack(t + k, vel * (k ? 0.7 : 1))); break;
+      case 'snareLo': P.snareLo(t, (s) => s.triggerAttack(t, vel)); P.snBody(t, (s) => s.triggerAttack(N('E2'), t, vel * 0.8)); break;
+      case 'vinyl': P.click(t, (s) => s.triggerAttack(t, vel * 0.6)); break;
+      case 'mTa': P.mTa(t, (s) => s.triggerAttack(N('E4'), t, vel)); break;
     }
   }
 }
 
 /** Bateria que mistura peças sintetizadas e peças reais (nomes com "r", ex.: rKick). */
-export function drumsFor(out) {
+export function drumsFor(out, { color = null, pitch = 0, L = 0 } = {}) {
   let syn = null, real = null;
+  const dest = color && KIT_COLORS[color] ? colorChain(Tone, KIT_COLORS[color], L, out) : out;
   return (drum, t, vel) => {
-    if (/^r[A-Z]/.test(drum)) (real ||= makeSampleDrums(Tone, out))(drum, t, vel);
-    else (syn ||= makeDrums(out))(drum, t, vel);
+    if (/^r[A-Z]/.test(drum)) (real ||= makeSampleDrums(Tone, dest, pitch))(drum, t, vel);
+    else (syn ||= makeDrums(dest, pitch))(drum, t, vel);
   };
 }
 
@@ -665,7 +727,7 @@ export async function renderMusic(m) {
       all.sort((a, b) => a.t - b.t);
       for (const e of all) fn(e);
     };
-    if (parts.drums) { const d = drumsFor(parts.drums); sched(ev.drums, (e) => d(e.drum, e.t, e.vel)); }
+    if (parts.drums) { const d = drumsFor(parts.drums, { color: m.kitColor ?? st.kitColor ?? LOFI_KITS[m.drums || st.drums]?.color, pitch: m.kitPitch ?? st.kitPitch ?? 0, L }); sched(ev.drums, (e) => d(e.drum, e.t, e.vel)); }
     if (parts.bass) { const b = m.parts.bass.inst ? makeInstrument(m.parts.bass.inst, L, parts.bass) : makeBass(st.bass, parts.bass); let lastT = -1; sched(ev.bass, (e) => { if (e.t <= lastT) return; lastT = e.t; b(e.n, e.t, e.d, e.vel); }); }
     for (const name of ['chords', 'melody', 'pad', 'extra']) {
       if (!parts[name]) continue;

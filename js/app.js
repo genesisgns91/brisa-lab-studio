@@ -3,7 +3,8 @@ import { WORLD_GROUPS, searchCommons, downloadCommons } from './commons.js';
 import { AudioEngine, applyGain, crossfadeInto } from './audio/engine.js';
 import { SOUNDS, SOUND_GROUPS, controlsFor, defaultParams, visibleSounds, FREQS, BEATS } from './audio/nature.js';
 const VSOUNDS = visibleSounds();
-import { STYLES, INSTRUMENTS, FX_PRESETS, PART_NAMES, KEYS, SR, SCALES, defaultMusic, loopSeconds } from './audio/music.js';
+import { STYLES, INSTRUMENTS, FX_PRESETS, PART_NAMES, KEYS, SR, SCALES, DRUMS, defaultMusic, loopSeconds } from './audio/music.js';
+import { KIT_COLORS } from './audio/lofi.js';
 import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
 import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene } from './video/visuals.js';
@@ -372,10 +373,25 @@ function renderMusic() {
   root.append(card('🎛️ Estúdio de instrumentos',
     h('p', { class: 'hint' }, 'Crie seus próprios sons: escolha flauta, harpa, piano, baixo, ocarina e outros, toque as notas no piano roll e monte o ritmo em passos, com o BPM que quiser.'),
     h('button', { class: 'btn primary', type: 'button', onclick: openStudioUI }, '🎛️ Abrir o estúdio')));
-  root.append(card('Estilo',
-    h('div', { class: 'styles' }, Object.entries(STYLES).map(([id, st]) => h('button', { type: 'button', class: 'style' + (m.style === id ? ' on' : ''),
+  const styleBtn = ([id, st]) => h('button', { type: 'button', class: 'style' + (m.style === id ? ' on' : ''),
       onclick: () => { const keep = { vol: m.vol, on: true }; state.music = { ...defaultMusic(id), ...keep }; changed(100); renderMusic(); } },
-    h('b', {}, st.name), h('small', {}, st.uso))))));
+    h('b', {}, st.name), h('small', {}, st.uso));
+  const lofiStyles = Object.entries(STYLES).filter(([id, st]) => st.pack === 'lofi' || id === 'lofi');
+  root.append(card('Estilo',
+    h('span', { class: 'wgroup' }, '🎧 Pacote Lo-fi hip hop'),
+    h('div', { class: 'styles' }, lofiStyles.map(styleBtn)),
+    h('span', { class: 'wgroup' }, 'Outros estilos'),
+    h('div', { class: 'styles' }, Object.entries(STYLES).filter(([id]) => !lofiStyles.some(([x]) => x === id)).map(styleBtn))));
+  if (STYLES[m.style].drums && m.parts.drums) {
+    const kitName = (k) => KITS[k]?.name || { lofi: 'Lo-fi sintetizado', boombap: 'Boom bap sintetizado', rnb: 'R&B', foco: 'Foco (bem leve)', transe: 'Transe', rock: 'Rock', trap: 'Trap', latino: 'Latino' }[k] || k;
+    const lofiK = Object.keys(DRUMS).filter((k) => KITS[k]?.style === 'lofi');
+    root.append(card('🥁 Batida',
+      h('p', { class: 'hint' }, 'Troque o ritmo, a cor do som da bateria (vinil, fita, rádio…), a afinação e o balanço. O instrumento de cada parte você escolhe logo abaixo.'),
+      select('Ritmo', [{ v: '', t: 'Do estilo: ' + kitName(STYLES[m.style].drums) }, ...lofiK.map((k) => ({ v: k, t: '🎧 ' + kitName(k) })), ...Object.keys(DRUMS).filter((k) => !lofiK.includes(k)).map((k) => ({ v: k, t: kitName(k) }))], m.drums || '', (v) => { if (v) m.drums = v; else delete m.drums; changed(); }),
+      select('Cor do som da bateria', [{ v: '', t: 'Do ritmo' }, ...Object.entries(KIT_COLORS).map(([v, c]) => ({ v, t: c.name }))], m.kitColor ?? '', (v) => { if (v === '') delete m.kitColor; else m.kitColor = v; changed(); }),
+      select('Afinação da bateria', [[-7, 'Bem grave'], [-5, 'Grave'], [-3, 'Um pouco grave'], [-1, 'Levemente grave'], [0, 'Original'], [2, 'Agudo'], [4, 'Bem agudo']].map(([v, t]) => ({ v, t })), m.kitPitch ?? 0, (v) => { m.kitPitch = +v; changed(); }),
+      slider('Balanço (swing)', m.swing ?? STYLES[m.style].swing ?? 0, 0, 0.8, 0.01, (v) => { m.swing = v; changed(900); }, (v) => (v < 0.05 ? 'reto' : v < 0.35 ? 'leve' : v < 0.6 ? 'médio' : 'forte'))));
+  }
   root.append(card('Composição',
     h('div', { class: 'row' },
       h('button', { class: 'btn', type: 'button', onclick: () => { m.seed = Math.floor(Math.random() * 1e9); changed(50); toast('Nova variação: outros acordes, melodia e ritmo'); } }, '🎲 Nova variação'),

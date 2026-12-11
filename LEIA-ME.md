@@ -309,6 +309,16 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.30 (pacote de estilo 1: Lo-fi hip hop)
+
+Primeira etapa da atualização por estilos.
+- **Bateria real CC0 para lo-fi:** 20 peças novas gravadas (Virtuosity Drums com microfone "lofi" e Big Rusty Drums da Karoryfer): bumbos, caixas, caixa abafada, aros, chimbais (fechado, meio aberto, aberto, de pé), ride, tons, escovinhas. Mais 6 peças sintetizadas (bumbo macio, 808 longo, estalo de dedo, palmas abafadas, caixa abafada, clique de vinil).
+- **12 ritmos prontos** (Lo-fi clássico, Preguiçoso, Boom bap anos 90, Boom bap pesado, Chillhop, Jazzhop de escovinha, Meio-tempo, Só aro e chimbal, Sintetizado, Estalo de dedo, 808 moderno, Batida com tons), com batidas fortes, normais e "fantasma".
+- **Cor do som da bateria:** Poeira de vinil, Fita cassete, Abafado, Rádio antigo, Sampler anos 90 ou Limpo. Também **afinação** da bateria e **jeito humano** (variação de tempo e força).
+- **21 instrumentos lo-fi** (📼), feitos das gravações reais com filtro, saturação e oscilação de fita: Rhodes, piano abafado, piano de feltro, guitarra jazz, violão nylon, vibrafone, kalimba, caixinha de música velha, harpa, sax, trompete com surdina, flauta, cordas, coro, pads, lead, contrabaixo, baixo elétrico e sub 808.
+- **Aba Música:** 6 estilos novos (Boom bap lo-fi, Chillhop, Jazzhop, Lo-fi melancólico, Lo-fi para dormir, Lo-fi moderno com 808) e o Lo-fi hip hop renovado; cartão "Batida" para trocar ritmo, cor, afinação e swing.
+- **Estúdio:** estilo "Lo-fi hip hop" no assistente, categoria 🎧 nos instrumentos e nos ritmos, opções da bateria em cada canal e escolha da força do toque (normal, forte, fantasma).
+
 ## Versão 1.29 (rampa de velocidade, estabilizar, LUT, som do vídeo)
 
 - **Rampa de velocidade** (Editar mídia e vídeos por cima): câmera lenta no meio, rápido no meio, acelerando, desacelerando ou lento e rápido (2×), com força ajustável. O loop continua fechando certinho.

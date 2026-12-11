@@ -2,7 +2,8 @@
 // Canais de instrumento (amostras CC0 e síntese) e de percussão; passos de 1/16; piano roll;
 // toca ao vivo no Tone.js e envia cada canal como um bloco de instrumento para a linha do tempo.
 import { INSTRUMENTS, SCALES, makeInstrument, drumsFor } from './audio/music.js';
-import { KITS, DRUM_NAMES, PATTERNS, THEMES, notesFromAuto } from './audio/instruments.js';
+import { KIT_COLORS } from './audio/lofi.js';
+import { KITS, DRUM_NAMES, PATTERNS, THEMES, notesFromAuto, hitVel } from './audio/instruments.js';
 import { availableTypes } from './audio/inst-types.js';
 import { preloadSamples, isSampleInst } from './audio/samples.js';
 import { TUNING } from './audio/inst-defs.js';
@@ -23,6 +24,11 @@ const clean = (s) => String(s || '').replace(/^🎙️\s*/, '');
 let uid = 0;
 const nid = () => Date.now().toString(36) + (uid++).toString(36);
 
+function kitOptions(h) {
+  const grp = (label, list) => h('optgroup', { label }, list.map(([k, K]) => h('option', { value: k }, K.name)));
+  const all = Object.entries(KITS);
+  return [grp('🎧 Lo-fi hip hop', all.filter(([, K]) => K.style === 'lofi')), grp('Outros ritmos', all.filter(([, K]) => K.style !== 'lofi'))];
+}
 function typeOf(inst) { return availableTypes().find((t) => t.insts.includes(inst)); }
 function defaultBase(inst, key = 0) { const t = typeOf(inst); return (t?.bass ? 36 : t?.drone ? 48 : 60) + key; }
 function newInstChannel(inst, key) {
@@ -33,8 +39,8 @@ function newKitChannel(kit, bars, fill = true) {
   const K = KITS[kit] || KITS.lofi;
   const p = K.p[0];
   const notes = [];
-  if (fill) for (let b = 0; b < bars; b++) { const pp = K.p[b % K.p.length]; for (const [d, str] of Object.entries(pp)) [...str].forEach((x, i) => { if (x === 'x') notes.push({ s: b * 16 + i, drum: d, v: 0.8 }); }); }
-  return { id: nid(), kind: 'kit', kit, name: K.name, icon: '🥁', vol: 0.8, mute: false, solo: false, pieces: [...new Set(K.p.flatMap((x) => Object.keys(x)))], notes, len: 1, base: 60 };
+  if (fill) for (let b = 0; b < bars; b++) { const pp = K.p[b % K.p.length]; for (const [d, str] of Object.entries(pp)) [...str].forEach((x, i) => { const v = hitVel(x); if (v) notes.push({ s: b * 16 + i, drum: d, v }); }); }
+  return { id: nid(), kind: 'kit', kit, name: K.name, icon: '🥁', vol: 0.8, mute: false, solo: false, pieces: [...new Set(K.p.flatMap((x) => Object.keys(x)))], notes, len: 1, base: 60, color: K.color || null, pitch: 0 };
 }
 function newPattern(n, tl) {
   const piano = INSTRUMENTS.rPiano ? 'rPiano' : 'piano';
@@ -86,7 +92,7 @@ export function openStudio(api) {
   function player(ch) {
     if (!live.g) return null;
     const p = P();
-    const key = ch.kind === 'kit' ? 'kit' : ch.inst;
+    const key = ch.kind === 'kit' ? `kit|${ch.color || ''}|${ch.pitch || 0}` : ch.inst;
     const cur = live.players.get(ch.id);
     if (cur && cur.key === key) { cur.g.gain.value = ch.vol; return cur; }
     if (cur) { try { cur.g.disconnect(); } catch {} live.players.delete(ch.id); }
@@ -104,7 +110,7 @@ export function openStudio(api) {
     const made = withLive(() => {
       const g = new Tone.Gain(ch.vol);
       g.connect(live.g.out); g.connect(live.g.rev);
-      if (ch.kind === 'kit') return { key, g, play: drumsFor(g) };
+      if (ch.kind === 'kit') return { key, g, play: drumsFor(g, { color: ch.color, pitch: ch.pitch || 0, L }) };
       const np = makeNotePlayer(Tone, ch.inst, L, g, () => ch.notes, () => P().key, () => SCALES[P().scale] || null, true);
       return { key, g, np, play: (n, t, d, v, nt) => np.play(nt || { n }, t, d, v) };
     });
@@ -135,7 +141,7 @@ export function openStudio(api) {
           const pl = player(ch); if (!pl) continue;
           for (const nt of ch.notes) {
             if (nt.s !== st) continue;
-            try { if (ch.kind === 'kit') pl.play(nt.drum, t, nt.v ?? 0.8); else pl.play(nt.n, t, Math.max(1, nt.d || 1) * s16, nt.v ?? 0.7, nt); } catch (e) { console.warn(e); }
+            try { if (ch.kind === 'kit') { const hr = ch.human ? Math.random() - 0.5 : 0; pl.play(nt.drum, t + Math.max(0, hr * 0.014 * ch.human), Math.max(0.05, (nt.v ?? 0.8) * (1 + hr * 0.3 * (ch.human || 0)))); } else pl.play(nt.n, t, Math.max(1, nt.d || 1) * s16, nt.v ?? 0.7, nt); } catch (e) { console.warn(e); }
           }
         }
         live.marks.push([live.nextT, st]);
@@ -316,9 +322,10 @@ export function openStudio(api) {
   }
 
   // ---------- canais
-  function stepsRow(label, onLabel, isOn, onTap, labelTitle) {
-    const cells = Array.from({ length: 16 }, (_, i) => h('button', { type: 'button', class: 'st-cell' + (isOn(i) ? ' on' : ''), 'data-i': i, 'aria-label': `Casa ${i + 1}`, 'aria-pressed': isOn(i) ? 'true' : 'false',
-      onclick: (e) => { onTap(i); const on = isOn(i); e.currentTarget.classList.toggle('on', on); e.currentTarget.setAttribute('aria-pressed', on ? 'true' : 'false'); changed(); } }));
+  function stepsRow(label, onLabel, isOn, onTap, labelTitle, velOf) {
+    const vcls = (i) => { const v = velOf?.(i); return v == null ? '' : v < 0.5 ? ' ghost' : v > 0.9 ? ' acc' : ''; };
+    const cells = Array.from({ length: 16 }, (_, i) => h('button', { type: 'button', class: 'st-cell' + (isOn(i) ? ' on' : '') + vcls(i), 'data-i': i, 'aria-label': `Casa ${i + 1}`, 'aria-pressed': isOn(i) ? 'true' : 'false',
+      onclick: (e) => { onTap(i); const on = isOn(i); const el = e.currentTarget; el.classList.toggle('on', on); el.classList.remove('ghost', 'acc'); const c = vcls(i).trim(); if (c) el.classList.add(c); el.setAttribute('aria-pressed', on ? 'true' : 'false'); changed(); } }));
     return h('div', { class: 'st-row' }, h('button', { type: 'button', class: 'st-lbl', onclick: onLabel, title: labelTitle || label }, label),
       h('div', { class: 'st-steps' }, [0, 1, 2, 3].map((g) => h('div', { class: 'st-beat' }, cells.slice(g * 4, g * 4 + 4)))));
   }
@@ -344,12 +351,22 @@ export function openStudio(api) {
     if (ch.kind === 'kit') {
       for (const d of ch.pieces) rows.push(stepsRow(clean(DRUM_NAMES[d] || d).replace(/ \(real\)$/, ''), () => preview(ch, d, 0, 0.85),
         (i) => ch.notes.some((nt) => nt.drum === d && nt.s === off + i),
-        (i) => { const k = ch.notes.findIndex((nt) => nt.drum === d && nt.s === off + i); if (k >= 0) ch.notes.splice(k, 1); else { ch.notes.push({ s: off + i, drum: d, v: 0.8 }); preview(ch, d, 0, 0.8); } }, 'Ouvir ' + (DRUM_NAMES[d] || d)));
+        (i) => { const k = ch.notes.findIndex((nt) => nt.drum === d && nt.s === off + i); if (k >= 0) ch.notes.splice(k, 1); else { ch.notes.push({ s: off + i, drum: d, v: ui.kitVel ?? 0.8 }); preview(ch, d, 0, ui.kitVel ?? 0.8); } }, 'Ouvir ' + (DRUM_NAMES[d] || d),
+        (i) => ch.notes.find((nt) => nt.drum === d && nt.s === off + i)?.v));
       rows.push(h('div', { class: 'st-chfoot' },
-        h('select', { 'aria-label': 'Ritmo pronto', onchange: (e) => { const k = e.target.value; if (!k) return; const nc = newKitChannel(k, p.bars); ch.pieces = nc.pieces; ch.notes = nc.notes; ch.kit = k; ch.name = nc.name; resetPlayers(); changed(); render(); } },
-          h('option', { value: '' }, '🥁 Trocar por um ritmo pronto…'), ...Object.entries(KITS).map(([k, K]) => h('option', { value: k }, K.name))),
+        h('select', { 'aria-label': 'Ritmo pronto', onchange: (e) => { const k = e.target.value; if (!k) return; const nc = newKitChannel(k, p.bars); Object.assign(ch, { pieces: nc.pieces, notes: nc.notes, kit: k, name: nc.name, color: nc.color }); resetPlayers(); changed(); render(); } },
+          h('option', { value: '' }, '🥁 Trocar por um ritmo pronto…'), ...kitOptions(h)),
         h('select', { 'aria-label': 'Adicionar peça', onchange: (e) => { const v = e.target.value; if (v && !ch.pieces.includes(v)) { ch.pieces.push(v); resetPlayers(); changed(); render(); } } },
-          h('option', { value: '' }, '＋ Adicionar peça…'), ...DRUM_ALL.filter((d) => !ch.pieces.includes(d)).map((d) => h('option', { value: d }, DRUM_NAMES[d])))));
+          h('option', { value: '' }, '＋ Adicionar peça…'), ...DRUM_ALL.filter((d) => !ch.pieces.includes(d)).map((d) => h('option', { value: d }, DRUM_NAMES[d])))),
+        h('div', { class: 'st-kitopts' },
+          h('label', {}, h('small', {}, 'Cor do som'), h('select', { onchange: (e) => { ch.color = e.target.value || null; resetPlayers(); changed(); } },
+            ...Object.entries(KIT_COLORS).map(([k, c]) => h('option', { value: k === 'limpo' ? '' : k, selected: (ch.color || '') === (k === 'limpo' ? '' : k) }, c.name)))),
+          h('label', {}, h('small', {}, 'Afinação'), h('select', { onchange: (e) => { ch.pitch = +e.target.value; resetPlayers(); changed(); } },
+            ...[[-7, 'Bem grave (−7)'], [-5, 'Grave (−5)'], [-3, 'Um pouco grave (−3)'], [-1, 'Levemente grave (−1)'], [0, 'Original'], [2, 'Agudo (+2)'], [4, 'Bem agudo (+4)']].map(([v, t]) => h('option', { value: v, selected: (ch.pitch || 0) === v }, t)))),
+          h('label', {}, h('small', {}, 'Jeito humano'), h('select', { onchange: (e) => { ch.human = +e.target.value; changed(); } },
+            ...[[0, 'Robô (exato)'], [0.5, 'Leve'], [1, 'Humano'], [1.6, 'Bem solto']].map(([v, t]) => h('option', { value: v, selected: (ch.human || 0) === v }, t)))),
+          h('label', {}, h('small', {}, 'Toque novo entra'), h('select', { onchange: (e) => { ui.kitVel = +e.target.value; } },
+            ...[[0.8, 'Normal'], [1, 'Forte (acento)'], [0.38, 'Fantasma (baixinho)']].map(([v, t]) => h('option', { value: v, selected: (ui.kitVel ?? 0.8) === v }, t))))));
     } else {
       rows.push(stepsRow(noteName(ch.base), () => preview(ch, ch.base),
         (i) => ch.notes.some((nt) => nt.s === off + i),
@@ -577,7 +594,7 @@ export function openStudio(api) {
       ui.picker = null; resetPlayers(); changed(); render();
     };
     const pickKit = (k) => {
-      if (target && target.kind === 'kit') { const nc = newKitChannel(k, p.bars); Object.assign(target, { kit: k, name: nc.name, pieces: nc.pieces, notes: nc.notes }); }
+      if (target && target.kind === 'kit') { const nc = newKitChannel(k, p.bars); Object.assign(target, { kit: k, name: nc.name, pieces: nc.pieces, notes: nc.notes, color: nc.color }); }
       else p.ch.push(newKitChannel(k, p.bars, true));
       ui.picker = null; resetPlayers(); changed(); render();
     };
@@ -590,7 +607,7 @@ export function openStudio(api) {
       h('button', { type: 'button', class: 'st-pickname', onclick: onUse }, h('b', {}, clean(name)), sub ? h('small', {}, sub) : null),
       h('button', { type: 'button', class: 'st-btn', onclick: onUse }, 'Usar'));
     const list = showKits
-      ? Object.entries(KITS).map(([k, K]) => item(K.name, /real/.test(K.name) ? 'gravação real' : 'sintetizado', () => tryKit(k), () => pickKit(k)))
+      ? [...Object.entries(KITS)].sort((a, b) => (b[1].style === 'lofi') - (a[1].style === 'lofi')).map(([k, K]) => item((K.style === 'lofi' ? '🎧 ' : '') + K.name, K.style === 'lofi' ? 'pacote lo-fi hip hop' : /real/.test(K.name) ? 'gravação real' : 'sintetizado', () => tryKit(k), () => pickKit(k)))
       : (types.find((x) => x.id === curType) || types[0]).insts.map((id) => item(INSTRUMENTS[id] || id, /^🎙️/.test(INSTRUMENTS[id] || '') ? 'gravação real' : 'sintetizado', () => tryInst(id), () => pickInst(id)));
     return h('section', { class: 'st-card st-picker' },
       h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, '🎼'), h('span', { class: 'st-chtxt' }, h('b', {}, target ? 'Trocar ' + target.name : 'Escolher instrumento'), h('small', {}, 'toque ▶ para ouvir antes de usar')),
@@ -617,7 +634,7 @@ export function openStudio(api) {
         tl.tracks.push(tr);
         const cfg = { name: `${ch.name} · ${p.name}`, studio: true, icon: ch.icon, theme: p.theme || 'meditacao', inst: ch.kind === 'kit' ? 'kit' : ch.inst, kit: ch.kind === 'kit' ? ch.kit : null, pat: 'melodia',
           key: p.key, bpm: p.bpm, bars: p.bars, scale: p.scale, oct: 0, dens: 0.5, space: p.space, bright: 0.6, lofi: 0, swing: p.swing || 0, tune: p.tune || 440, seed: 1,
-          notes: JSON.parse(JSON.stringify(ch.notes)) };
+          notes: JSON.parse(JSON.stringify(ch.notes)), color: ch.kind === 'kit' ? ch.color || null : null, pitch: ch.pitch || 0, human: ch.human || 0 };
         const c = api.newInstClip(cfg, tr.id, start);
         c.reps = reps; c.vol = Math.min(1, ch.vol * 0.85); c.fadeIn = 0.05; c.fadeOut = Math.min(2, L / 2);
         tl.clips.push(c);

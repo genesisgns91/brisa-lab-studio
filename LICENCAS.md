@@ -1159,3 +1159,50 @@ Gravações do projeto radio aporee no archive.org, marcadas com **Public Domain
 | `samples/nat/bibliotecaSilenciosa.mp3` | BrookesLibrarySilentSpace040219.mp3 (a partir de 3:20) | Oxford Brookes University Library | Public Domain Mark 1.0 | https://archive.org/details/aporee_43021_49044 |
 | `samples/nat/bibliotecaLeitura.mp3` | prostoriTisineNUK17april201316051.wav (a partir de 1:40) | Biblioteca Nacional e Universitária, Liubliana | Public Domain Mark 1.0 | https://archive.org/details/aporee_17582_20460 |
 | `samples/nat/salaMeditacao.mp3` | RBPRetreatCabin300118.mp3 (a partir de 2:00) | Reading Buddhist Priory, UK | Public Domain Mark 1.0 | https://archive.org/details/aporee_39144_44710 |
+
+## v1.30 — Kits lo-fi, boom bap e jazzhop (gravações reais CC0)
+
+<details><summary><code>samples/kit/</code> — 19 arquivo(s) — Virtuosity Drums (sfzinstruments, CC0 1.0)</summary>
+
+| Arquivo no app | Arquivo original | Licença |
+|---|---|---|
+| `samples/kit/rLKick_0.mp3` | `virtuosity_drums/Samples/lofi/kick/lofi_kick_snoff_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLKick_1.mp3` | `virtuosity_drums/Samples/lofi/kick/lofi_kick_snoff_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLKickP_0.mp3` | `virtuosity_drums/Samples/kickmic/kick/kickmic_kick_snoff_vl4_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLKickP_1.mp3` | `virtuosity_drums/Samples/kickmic/kick/kickmic_kick_snoff_vl4_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLSnare_0.mp3` | `virtuosity_drums/Samples/lofi/snare/lofi_snare_center_vl25.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLSnare_1.mp3` | `virtuosity_drums/Samples/lofi/snare/lofi_snare_center_vl26.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLSnareM_0.mp3` | `virtuosity_drums/Samples/lofi/snare/lofi_snare_muted_vl11.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLSnareM_1.mp3` | `virtuosity_drums/Samples/lofi/snare/lofi_snare_muted_vl12.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLRim_0.mp3` | `virtuosity_drums/Samples/lofi/snare/lofi_snare_crossstick_vl11.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLRim_1.mp3` | `virtuosity_drums/Samples/lofi/snare/lofi_snare_crossstick_vl12.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLRimS_0.mp3` | `virtuosity_drums/Samples/lofi/snare/lofi_snare_rimshot_vl8.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLHat_0.mp3` | `virtuosity_drums/Samples/lofi/hh/lofi_hh_closed_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLHat_1.mp3` | `virtuosity_drums/Samples/lofi/hh/lofi_hh_closed_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLHatH_0.mp3` | `virtuosity_drums/Samples/lofi/hh/lofi_hh_half_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLHatO_0.mp3` | `virtuosity_drums/Samples/lofi/hh/lofi_hh_open_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLHatP_0.mp3` | `virtuosity_drums/Samples/lofi/hh/lofi_hh_pedal_vl2_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLRide_0.mp3` | `virtuosity_drums/Samples/lofi/ride/lofi_ride_ride_vl2_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLTom_0.mp3` | `virtuosity_drums/Samples/lofi/ltom/lofi_ltom_center_vl11.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+| `samples/kit/rLTomH_0.mp3` | `virtuosity_drums/Samples/lofi/htom/lofi_htom_center_vl11.flac` | CC0 1.0 (https://github.com/sfzinstruments/virtuosity_drums) |
+
+</details>
+
+<details><summary><code>samples/kit/</code> — 12 arquivo(s) — Karoryfer Samples — Big Rusty Drums (CC0 1.0)</summary>
+
+| Arquivo no app | Arquivo original | Licença |
+|---|---|---|
+| `samples/kit/rBKick_0.mp3` | `karoryfer.big-rusty-drums/Samples/kick_24/kick/kick/k_vl11_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBKick_1.mp3` | `karoryfer.big-rusty-drums/Samples/kick_24/kick/kick/k_vl11_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBSnare_0.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/center/top/sn_center_vl8_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBSnare_1.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/center/top/sn_center_vl8_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBSide_0.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/sidestick/top/sn_ss_vl3_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBSide_1.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/sidestick/top/sn_ss_vl3_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBBrush_0.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/brush/top/sn_b_vl6_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBBrush_1.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/brush/top/sn_b_vl6_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBStir_0.mp3` | `karoryfer.big-rusty-drums/Samples/snare_14/bstir/top/sn_stir_dl3_rr1.wav` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBHat_0.mp3` | `karoryfer.big-rusty-drums/Samples/hihat_14/cl/cl/ht_cl_vl5_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBHat_1.mp3` | `karoryfer.big-rusty-drums/Samples/hihat_14/cl/cl/ht_cl_vl5_rr2.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+| `samples/kit/rBHatB_0.mp3` | `karoryfer.big-rusty-drums/Samples/hihat_14/cl_brush/cl/ht_cl_b_vl4_rr1.flac` | CC0 1.0 (https://github.com/sfzinstruments/karoryfer.big-rusty-drums) |
+
+</details>

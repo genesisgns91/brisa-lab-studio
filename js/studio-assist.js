@@ -20,6 +20,8 @@ export const GOALS = {
 // estilos com nomes simples (usa as culturas do questionário)
 export const STYLES = {
   moderno: { name: 'Moderno / neutro', icon: '✨' },
+  lofi: { name: 'Lo-fi hip hop', icon: '🎧', pack: { lofi: true, theme: 'hiphop', leads: ['lfPiano', 'lfGuitar', 'lfVibra', 'lfSax', 'lfTrumpet', 'lfKalimba', 'lfFlute', 'lfNylon'], pads: ['lfRhodes', 'lfPianoFelt', 'lfRhodesSynth', 'lfGuitar'],
+    soft: ['lfKalimba', 'lfMusicBox', 'lfVibra', 'lfHarp'], basses: ['lfBass', 'lfBassE', 'lfSub'], kits: ['lofiDusty', 'lofiLazy', 'boombap90', 'chillhop', 'jazzhop', 'lofiEstalo', 'lofiHalf'], calmKits: ['lofiLeve', 'lofiHalf', 'lofiSintetico'], subs: 'Pacote lo-fi: instrumentos com som de fita e vinil, bateria real com balanço humano.' } },
   oriental: { name: 'Oriental (japonês)', icon: '🎋', c: 'japones' },
   chines: { name: 'Chinês', icon: '🏮', c: 'chines' },
   hindu: { name: 'Hindu / indiano', icon: '🪔', c: 'indiano' },
@@ -64,7 +66,8 @@ function roleOf(id, first) {
 export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, makeKit, name, insts = [], count = null, drums = 'auto', speed = 'auto' } = {}) {
   const G = GOALS[goalId] || GOALS.relaxar;
   const St = STYLES[styleId] || STYLES.moderno;
-  const C = St.c ? CULTURES[St.c] : null;
+  const C = St.pack || (St.c ? CULTURES[St.c] : null);
+  const LF = !!St.pack?.lofi;
   const r = rng(seed >>> 0);
   const pick = (arr) => (arr && arr.length ? arr[Math.floor(r() * arr.length)] : null);
   const forbid = new Set(G.calm ? PURPOSES.sono.forbid : []);
@@ -109,7 +112,7 @@ export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, ma
     const padId = pick(ok(C?.pads)) || pick(ok(M.pads));
     if (padId) {
       const isDrone = G.pad === 'drone' || DRONES.has(padId);
-      ch.push(fill(makeInst(padId, key), isDrone ? 'drone' : G.pad, -1, G.padVol, isDrone ? 'Nota de fundo' : 'Acordes de fundo', Math.min(G.dens, 0.4)));
+      ch.push(LF ? fill(makeInst(padId, key), 'acordes', -1, Math.max(0.5, G.padVol), 'Acordes de fundo', 0.5) : fill(makeInst(padId, key), isDrone ? 'drone' : G.pad, -1, G.padVol, isDrone ? 'Nota de fundo' : 'Acordes de fundo', Math.min(G.dens, 0.4)));
     }
     // enfeites (sinos, kalimba…)
     if (G.bells || (count && count > ch.length)) {
@@ -117,8 +120,8 @@ export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, ma
       if (soft) ch.push(fill(makeInst(soft, key), 'gotas', 1, 0.4, 'Enfeites', 0.18));
     }
     // grave
-    if (G.bass || (count && count > ch.length && !G.calm)) {
-      const b = pick(ok(M.basses)) || 'rBaixo';
+    if (G.bass || LF || (count && count > ch.length && !G.calm)) {
+      const b = pick(ok(C?.basses)) || pick(ok(M.basses)) || 'rBaixo';
       if (has(b)) ch.push(fill(makeInst(b, key), G.bass || 'baixo', -1, 0.55, 'Grave'));
     }
   }
@@ -139,9 +142,9 @@ export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, ma
     if (ch.length > count) ch.splice(Math.max(count, chosen.length));
   }
   // ritmo
-  const wantDrums = drums === 'sim' ? true : drums === 'nao' ? false : !!G.drums;
+  const wantDrums = drums === 'sim' ? true : drums === 'nao' ? false : !!G.drums || LF;
   if (wantDrums) {
-    const kits = (C?.kits || []).filter((k) => KITS[k]);
+    const kits = ((LF && G.calm ? C.calmKits : C?.kits) || []).filter((k) => KITS[k]);
     let kit = pick(kits) || pick(M.kits || ['maosReal', 'frameReal']) || 'frameReal';
     if (G.drums === 'suave' && !kits.length && M.kits) kit = pick(M.kits);
     const k = makeKit(kit, bars, true);
@@ -151,17 +154,20 @@ export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, ma
       k.notes = [];
       for (let s = 0; s < bars * 16; s += 2) k.notes.push({ s, drum: main, v: s % 4 === 0 ? 0.85 : 0.55 });
       k.pieces = [main, ...k.pieces.slice(1)];
+    } else if (LF) {
+      for (const nt of k.notes) nt.v = Math.min(1, nt.v * (G.calm ? 0.65 : 0.85));
+      k.human = 1;
     } else if (G.drums === 'mao' || G.drums === 'suave' || !G.drums) {
       for (const nt of k.notes) nt.v = Math.min(nt.v, 0.6);
     }
-    k.vol = G.drums === 'transe' ? 0.7 : G.drums === 'mao' || !G.drums ? 0.35 : 0.5;
+    k.vol = LF ? (G.calm ? 0.45 : 0.65) : G.drums === 'transe' ? 0.7 : G.drums === 'mao' || !G.drums ? 0.35 : 0.5;
     k.role = 'Ritmo';
     ch.push(k);
   }
   const nomeStyle = St.name.split(' (')[0].split(' /')[0];
   return {
     name: name || `${G.name.split(' /')[0]} · ${nomeStyle}`,
-    bpm, bars, key, scale, theme, swing: G.swing || 0, space: G.space, tune: 440, ch,
+    bpm: LF && speed === 'auto' && !G.calm ? Math.max(70, Math.min(92, bpm + 8)) : bpm, bars, key, scale, theme, swing: LF ? 0.5 : G.swing || 0, space: G.space, tune: 440, ch,
     resumo: `${ch.map((c) => `${c.role}: ${clean(c.name)}`).join(' · ')}. Velocidade ${bpm} BPM.` + (C?.subs ? ' ' + C.subs : ''),
   };
 }

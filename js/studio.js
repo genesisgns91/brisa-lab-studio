@@ -556,6 +556,7 @@ export function openStudio(api) {
       h('div', { class: 'st-rollmode' },
         seg([['draw', '✏️ Criar notas'], ['select', '👆 Selecionar várias']], ui.tool || 'draw', (v) => { ui.tool = v; render(); }, 'Ferramenta'),
         h('button', { type: 'button', class: 'st-btn ghost', onclick: () => { ch.notes.forEach((x) => sel.add(x)); drawRoll(); } }, 'Selecionar todas')),
+      noteAssistBox(ch),
       wrap,
       selBar(ch),
       h('details', { class: 'st-adv', open: !!ui.rollAdv, ontoggle: (e) => { ui.rollAdv = e.target.open; } },
@@ -571,6 +572,112 @@ export function openStudio(api) {
           h('button', { type: 'button', class: 'st-btn ghost', title: 'Subir todas as notas meio tom', onclick: () => shift(1) }, '♯ Subir tudo'),
           h('button', { type: 'button', class: 'st-btn ghost', title: 'Descer todas as notas meio tom', onclick: () => shift(-1) }, '♭ Descer tudo'),
           h('button', { type: 'button', class: 'st-btn ghost danger', onclick: () => { ch.notes = []; sel.clear(); changed(); render(); } }, 'Limpar notas'))));
+  }
+
+  // ---------- assistente de notas do instrumento (v1.40): criar no tema escolhido / revisar o que já existe
+  function noteAssistBox(ch) {
+    const p = P();
+    const A = (S.na ||= { style: S.assist?.style || 'moderno', role: 'auto', amount: 'medio', where: 'tudo', online: true, mode: 'ritmo', force: 'leve', tab: 'criar' });
+    const open = ui.naOpen ?? !ch.notes.length;
+    const head = h('button', { type: 'button', class: 'st-cardhead st-nahead', 'aria-expanded': open ? 'true' : 'false', onclick: () => { ui.naOpen = !open; render(); } },
+      h('span', { class: 'st-cardico' }, '🤖'), h('span', { class: 'st-cardt' }, h('b', {}, 'Assistente de notas'),
+        h('small', {}, open ? 'cria notas para este instrumento ou revisa as suas' : 'criar notas no tema que você escolher · revisar o ritmo do que já fez')),
+      h('span', { class: 'st-chev' }, open ? '▴' : '▾'));
+    if (!open) return h('div', { class: 'st-na' }, head);
+    if (!NA) return h('div', { class: 'st-na' }, head, h('small', { class: 'st-fhint' }, 'Carregando o assistente…'));
+    const H = NA.harmony(p, ch.id, { useSelf: A.tab === 'revisar' });
+    const auto = NA.autoRole(ch);
+    const role = A.role === 'auto' ? auto : A.role;
+    const styles = NA.styleList();
+    const styleSel = h('select', { 'aria-label': 'Tema e ritmo', onchange: (e) => { A.style = e.target.value; changed(); } },
+      h('optgroup', { label: 'Pacotes de estilo' }, styles.filter((x) => x[2]).map(([v, t]) => h('option', { value: v, selected: v === A.style }, t))),
+      h('optgroup', { label: 'Outros temas' }, styles.filter((x) => !x[2]).map(([v, t]) => h('option', { value: v, selected: v === A.style }, t))));
+    const ctx = h('p', { class: 'st-nactx' }, `🎼 Combina com: tom ${NOTAS[p.key]} ${(SCALE_PT[p.scale] || p.scale).toLowerCase()} · acordes ${H.texto}` + (H.fromTracks ? ' (tirados dos outros instrumentos)' : ' (sequência do tema)'));
+    const undoBtn2 = ui.naUndo && ui.naUndo.chId === ch.id ? h('button', { type: 'button', class: 'st-btn ghost', onclick: () => {
+      ch.notes = JSON.parse(ui.naUndo.json); ui.naUndo = null; ui.naOpen = true; ui.naMsg = null; sel.clear(); changed(); render(); toast('Voltei as notas como estavam.'); } }, '↶ Desfazer') : null;
+    const msg = ui.naMsg && ui.naMsg.chId === ch.id ? h('p', { class: 'st-resumo' }, ui.naMsg.text) : null;
+    const tabs = seg([['criar', '✨ Criar notas'], ['revisar', '🎯 Revisar as minhas']], A.tab, (v) => { A.tab = v; ui.naMsg = null; render(); }, 'O que o assistente faz');
+    const keepUndo = () => { ui.naUndo = { chId: ch.id, json: JSON.stringify(ch.notes) }; };
+    let body;
+    if (A.tab === 'criar') {
+      const apply = (notes, how) => {
+        keepUndo(); ui.naOpen = true;
+        if (A.where === 'vazios' && ch.notes.length) {
+          const full = new Set(ch.notes.map((nt) => Math.floor(nt.s / 16)));
+          const add = notes.filter((nt) => !full.has(Math.floor(nt.s / 16)));
+          if (!add.length) { toast('Todas as partes já têm notas. Escolha "Substituir tudo" para trocar.'); ui.naUndo = null; return; }
+          ch.notes.push(...add);
+        } else ch.notes = notes;
+        sel.clear(); changed();
+        ui.naMsg = { chId: ch.id, text: `${how} ${notes.length} notas de ${NA.ROLES[role].name.toLowerCase()} no ritmo ${NA.grooveOf(A.style).name}, no tom do padrão. Toque ▶ Tocar para ouvir; toque de novo para outra versão.` };
+        render();
+        hear(ch, ch.notes.slice().sort((x, y) => x.s - y.s));
+      };
+      const create = async () => {
+        if (ui.naBusy) { ui.naBusy.abort(); return; }
+        stop();
+        const opts = { styleId: A.style, role: A.role === 'auto' ? null : A.role, amount: A.amount, seed: Math.floor(Math.random() * 2 ** 31) };
+        const local = NA.generate(p, ch, opts);
+        if (!A.online || !navigator.onLine) { apply(local.notes, A.online ? 'Sem internet: criei no aparelho' : 'Criei'); return; }
+        const ctl = new AbortController(); ui.naBusy = ctl; render();
+        try {
+          const AI = await import('./ai.js');
+          const txt = await AI.ask(NA.buildPrompt(p, ch, opts, local.H, local.G, local.role), { signal: ctl.signal, timeout: 25000 });
+          const notes = NA.parseAiNotes(txt, p, ch, local.role);
+          // garante que combina: passa pela revisão (tom + encaixe no ritmo) antes de mostrar
+          const tmp = { ...ch, notes };
+          NA.review(p, tmp, { styleId: A.style, role: local.role, mode: 'tudo', force: 'leve' });
+          ui.naBusy = null;
+          apply(tmp.notes, 'A IA online criou');
+        } catch (e) {
+          ui.naBusy = null;
+          if (e?.name === 'AbortError') { render(); return; }
+          console.warn(e);
+          apply(local.notes, 'A IA online não respondeu, então criei no aparelho');
+        }
+      };
+      body = h('div', { class: 'st-nabody' },
+        field('Tema / ritmo', styleSel, 'o jeito de tocar: balanço, onde caem as notas'),
+        h('div', { class: 'st-field' }, h('span', { class: 'st-flbl' }, 'O que este instrumento faz'),
+          h('div', { class: 'st-pills' }, [['auto', `🪄 Automático (${NA.ROLES[auto].name})`], ...Object.entries(NA.ROLES).map(([k, r]) => [k, r.icon + ' ' + r.name])].map(([k, t]) =>
+            h('button', { type: 'button', class: 'st-pill' + (A.role === k ? ' on' : ''), title: NA.ROLES[k]?.dica || 'eu escolho pelo tipo de instrumento', onclick: () => { A.role = k; changed(); render(); } }, t)))),
+        h('div', { class: 'st-setgrid' },
+          field('Quantidade de notas', seg(Object.entries(NA.AMOUNTS).map(([k, [t]]) => [k, t]), A.amount, (v) => { A.amount = v; changed(); render(); }, 'Quantidade de notas')),
+          ch.notes.length ? field('Suas notas atuais', seg([['tudo', 'Substituir tudo'], ['vazios', 'Só nas partes vazias']], A.where, (v) => { A.where = v; changed(); render(); }, 'Onde criar')) : null),
+        h('label', { class: 'st-check' }, h('input', { type: 'checkbox', checked: !!A.online, onchange: (e) => { A.online = e.target.checked; changed(); } }),
+          h('span', {}, 'Usar a IA online (mais criativa). Sem internet, eu crio no aparelho com teoria musical.')),
+        h('div', { class: 'st-assist-go' }, h('div', { class: 'st-inline' },
+          h('button', { type: 'button', class: 'st-cta', onclick: create }, ui.naBusy ? '⏳ A IA está compondo… (toque para cancelar)' : ch.notes.length && ui.naMsg ? '🔁 Outra versão' : '✨ Criar notas para ' + ch.name),
+          undoBtn2)));
+    } else {
+      const revise = () => {
+        if (!ch.notes.length) { toast('Ainda não há notas para revisar. Crie algumas primeiro.'); return; }
+        stop(); keepUndo(); ui.naOpen = true;
+        const only = A.onlySel && sel.size ? new Set(sel) : null;
+        const r = NA.review(p, ch, { styleId: A.style, role: A.role === 'auto' ? null : A.role, mode: A.mode, force: A.force, only });
+        sel.clear(); changed();
+        const parts = [];
+        if (r.tempo) parts.push(`${r.tempo} ${r.tempo > 1 ? 'notas encaixadas' : 'nota encaixada'} no tempo`);
+        if (r.dur) parts.push(`${r.dur} ${r.dur > 1 ? 'durações ajustadas' : 'duração ajustada'}`);
+        if (r.tom) parts.push(`${r.tom} ${r.tom > 1 ? 'notas levadas' : 'nota levada'} para o tom`);
+        if (r.juntas) parts.push(`${r.juntas} ${r.juntas > 1 ? 'notas repetidas juntadas' : 'nota repetida juntada'}`);
+        ui.naMsg = { chId: ch.id, text: parts.length ? `Revisei no ritmo ${NA.grooveOf(A.style).name}: ${parts.join(', ')}. A força das notas também acompanha os tempos fortes. Sua ideia foi mantida; nada foi apagado.` : 'Suas notas já estão no tempo e no tom deste tema. Só deixei a força das notas acompanhando os tempos fortes.' };
+        render();
+        hear(ch, ch.notes.slice().sort((x, y) => x.s - y.s));
+      };
+      body = h('div', { class: 'st-nabody' },
+        field('Tema / ritmo', styleSel, 'as notas vão se encaixar no balanço deste tema'),
+        h('div', { class: 'st-setgrid' },
+          field('O que ajustar', seg([['ritmo', 'Só o ritmo'], ['tudo', 'Ritmo + notas fora do tom']], A.mode, (v) => { A.mode = v; changed(); render(); }, 'O que ajustar'),
+            A.mode === 'ritmo' ? 'mexe só em quando cada nota toca e quanto dura' : 'também troca notas que destoam pela vizinha que combina'),
+          field('Intensidade', seg([['leve', 'Leve'], ['firme', 'Firme']], A.force, (v) => { A.force = v; changed(); render(); }, 'Intensidade'),
+            A.force === 'leve' ? 'só corrige o que está fora do lugar' : 'puxa tudo para o groove do tema'),
+          sel.size ? field('Revisar', seg([[false, 'Todas as notas'], [true, `Só as ${sel.size} marcadas`]], !!A.onlySel, (v) => { A.onlySel = v; render(); }, 'Quais notas')) : null),
+        h('div', { class: 'st-assist-go' }, h('div', { class: 'st-inline' },
+          h('button', { type: 'button', class: 'st-cta', onclick: revise }, '🎯 Revisar minhas notas'), undoBtn2),
+          h('small', { class: 'st-fhint' }, 'Funciona sem internet. Nada é apagado e dá para desfazer.')));
+    }
+    return h('div', { class: 'st-na open' }, head, tabs, ctx, body, msg);
   }
 
   function refreshRack() { const rack = box.querySelector('.st-rack'); if (rack) rack.replaceChildren(...P().ch.map(channelBlock)); }
@@ -678,7 +785,8 @@ export function openStudio(api) {
     if (live.playing) showHead(live.shown);
   }
 
-  let ASSIST = null;
+  let ASSIST = null, NA = null;
+  import('./note-assist.js').then((m) => { NA = m; if (ui.sel && !ui.picker) render(); }).catch((e) => console.warn(e));
   import('./studio-assist.js').then((m) => { ASSIST = m; if (!ui.picker) render(); }).catch((e) => console.warn(e));
   document.body.append(modal);
   render();

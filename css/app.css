@@ -1393,3 +1393,16 @@ body.on-video main { max-width: none; }
 .toeditor-row .btn { flex: 0 0 auto; }
 .card.toeditor > .btn.small { margin-top: 8px; }
 @media (max-width: 480px) { .toeditor-row .btn { width: 100%; } }
+
+/* v1.40 — assistente de notas no piano roll */
+.st-na { display: grid; gap: 10px; padding: 12px; margin: 2px 0 10px; border-radius: 16px; border: 1px solid rgba(110, 231, 210, 0.3); background: linear-gradient(160deg, rgba(110, 231, 210, 0.09), rgba(157, 140, 255, 0.07)); min-width: 0; }
+.st-na .st-cardico { width: 34px; height: 34px; font-size: 18px; }
+.st-na .st-cardt b { font-size: 15px; }
+.st-nabody { display: grid; gap: 12px; min-width: 0; }
+.st-nabody select { width: 100%; min-width: 0; }
+.st-nactx { margin: 0; font-size: 12.5px; line-height: 1.4; color: var(--mut); }
+.st-check { display: flex; align-items: flex-start; gap: 10px; font-size: 13px; line-height: 1.4; color: var(--mut); cursor: pointer; }
+.st-check input { width: 20px; height: 20px; margin: 1px 0 0; flex: none; accent-color: var(--acc); }
+.st-na .st-inline { flex-wrap: wrap; }
+.st-na .st-cta { flex: 1 1 220px; }
+.st-na .st-pill { min-height: 36px; font-size: 13.5px !important; padding: 0 12px; }

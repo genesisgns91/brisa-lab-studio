@@ -165,6 +165,14 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.40 (assistente de notas no Estúdio)
+
+- No **Estúdio**, ao abrir as notas de um instrumento (🎹 Editar notas), aparece o cartão **🤖 Assistente de notas**.
+- **✨ Criar notas**: escolha o **tema/ritmo** (os mesmos estilos do Assistente de criação: lo-fi, jazz, bossa, trap, reggae, samba, forró, louvor, rock, clássico, house…), o que o instrumento faz (melodia, acordes, grave, dedilhado, enfeites ou nota de fundo; "Automático" decide pelo instrumento) e a quantidade de notas. As notas seguem o tom do padrão, os **acordes tirados dos outros instrumentos** e, no grave, o **bumbo da bateria**. Dá para substituir tudo ou preencher só as partes vazias.
+- **IA online (opcional)**: com internet, usa os assistentes Groq da Gênesis; o resultado passa por uma revisão automática para ficar no tom. Sem internet (ou se a IA não responder), as notas são criadas no aparelho com teoria musical.
+- **🎯 Revisar as minhas**: ajusta o que você já criou sem apagar nada. "Só o ritmo" encaixa o início e a duração das notas no balanço do tema e nos toques da bateria; "Ritmo + notas fora do tom" também troca notas que destoam pela vizinha que combina. Intensidade **Leve** (só o que está fora do lugar) ou **Firme** (puxa tudo para o groove). Pode revisar só as notas marcadas.
+- Tudo tem **↶ Desfazer** (e o desfazer geral do Estúdio também funciona).
+
 ## Versão 1.39.1 (levar Sons e Música para o Editor)
 
 - Novo cartão **"✏️ Continuar no Editor"** no topo da aba Sons e logo abaixo de "Música ligada" na aba Música. Ele leva o que está tocando para a linha do tempo: cada som ligado vira uma faixa própria (com volume e ajustes) e a música vira outra faixa (com o estilo, instrumentos e ajustes), com cerca de 2 minutos para esticar, cortar e misturar.

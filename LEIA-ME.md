@@ -309,6 +309,14 @@ tools/build_samples.py                     script que preparou as gravações
 - **Tom isocrônico, frequência pura e OM**: agora aceitam qualquer frequência digitada, além dos atalhos.
 - Para ter várias batidas ao mesmo tempo, use o Editor (cada bloco de som tem os próprios ajustes).
 
+## Versão 1.38 (exportação mais rápida)
+
+- **Áudio do MP4 em paralelo:** antes, cada repetição do loop tinha o áudio codificado de novo, uma depois da outra (num vídeo de 1 hora isso era a maior parte da espera). Agora o áudio inteiro é dividido em trechos e codificado por vários codificadores ao mesmo tempo, **enquanto** os quadros do vídeo são desenhados. Cada trecho começa e termina com uma sobra que é descartada, então as emendas não aparecem (conferido comparando o som decodificado nas emendas com o resto do vídeo).
+- **Efeitos de cor pela placa de vídeo:** Filtro de cor, Ajustes, Curvas, LUT (.cube) e Duas cores viram uma única tabela de cores (LUT 3D 64³) montada uma vez rodando o próprio efeito, e cada quadro só consulta essa tabela no WebGL2. Diferença média menor que 1 tom em 255. Curvas e LUT, que liam o quadro inteiro pelo processador, ficaram cerca de 8× mais rápidos (114 → 13 ms por quadro no PC de teste). Sem WebGL2 (ou com placa de vídeo por software) o app usa o jeito antigo. Código: `js/video/gl-grade.js`.
+- **Sem freio em segundo plano:** as esperas da exportação não usam mais `setTimeout` (que o navegador atrasa para 1×/s quando a janela fica atrás de outra); usam o aviso do próprio codificador.
+- **Tela acesa no celular:** durante a exportação o app pede para a tela não apagar (Wake Lock). Mesmo assim, deixe o app aberto na frente: celulares pausam abas escondidas.
+- **Variações da música adiantadas:** ao escolher 2 ou mais variações na aba Exportar, elas começam a ser compostas em segundo plano e ficam guardadas no aparelho.
+
 ## Versão 1.37 (pacote de estilo 7: Rock/indie e Piano solo/clássico)
 
 - **Bateria acústica real (CC0, Big Rusty Drums):** bumbo, caixa, aro, rimshot, chimbal fechado/meio aberto/aberto, três tons, prato de ataque, ride, cúpula e china.

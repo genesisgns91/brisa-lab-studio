@@ -165,6 +165,14 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.42 (Editor no celular como aplicativo + editar notas de um bloco)
+
+- **Rolar não arrasta mais**: no celular, deslizar o dedo por cima dos blocos rola a linha do tempo (para os lados e para cima/baixo). Para **mover** um bloco, **toque e segure** um instante: ele "levanta" (vibra de leve) e aí é só arrastar para outro lugar ou outra faixa. Toque curto só seleciona.
+- No bloco selecionado aparecem **alças maiores**: puxe as bordas para aparar/repetir e as bolinhas para o fade. Bloco não selecionado não tem alças, então não dá para aparar sem querer.
+- **Zoom**: pinça com dois dedos na linha do tempo, ou os botões grandes **− Afastar / ＋ Aproximar / ⤢ Tudo** na barra do Editor. No PC continua a barra deslizante e Ctrl + roda.
+- **Barra do bloco embaixo**: ao selecionar um bloco no celular, as ações ficam numa barra fixa acima das abas, com botões grandes: 🎹 Notas, 🎛 Efeitos, 🎧 Ouvir, ⧉ Duplicar, 🔇 Silenciar, 🗑 Apagar e ✕ Fechar.
+- **🎹 Editar notas de um bloco**: em qualquer bloco de instrumento (pela barra do bloco, pela aba "Som" do bloco ou pelo cartão da faixa selecionada), o botão abre o **Estúdio** só com aquele bloco, já com o piano roll e o 🤖 Assistente de notas (criar ou revisar notas, IA online opcional). Os outros instrumentos que tocam no mesmo trecho (mesmo andamento) aparecem junto, para a IA combinar as notas e para você ouvir tudo. Toque **✓ Concluir** e as notas voltam para os blocos; **↶ Desfazer** no Editor volta como estava. Os padrões do Estúdio não são alterados. Para blocos de bateria, o botão é **🥁 Batidas**.
+
 ## Versão 1.41 (começar um projeto novo ao levar para o Editor)
 
 - Ao mandar algo para o Editor (**➜ Enviar para a linha do tempo** no Estúdio, ou **✏️ Continuar no Editor** nas abas Sons e Música) quando o projeto aberto **já tem blocos**, o app pergunta:

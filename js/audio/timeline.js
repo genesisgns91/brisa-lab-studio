@@ -79,6 +79,12 @@ export async function decodeStored(id) {
   return p;
 }
 
+/** Outro projeto salvo usado como um bloco (o som inteiro dele: linha do tempo ou, se vazia, os Sons + Música).
+ * O áudio é gerado por quem abriu o projeto (Timeline.projAudio), a partir do projeto salvo. */
+export function newProjClip(meta, len, track, start) {
+  return { id: newId(), kind: 'proj', ref: meta.id, name: meta.name, upd: meta.updated || 0, len: Math.max(1, len || 60), track, start, reps: 1, vol: 1, fadeIn: 1, fadeOut: 2 };
+}
+
 export function newFxClip(fxId, track, start) {
   const params = defaultFxParams();
   return { id: newId(), kind: 'efeito', ref: fxId, params, every: Math.ceil(effectLen(fxId, params)), track, start, reps: 1, vol: 0.8, fadeIn: 0, fadeOut: 0, seed: Math.floor(Math.random() * 1e6) };
@@ -90,6 +96,7 @@ export function clipName(c) {
   if (c.kind === 'efeito') return (effectById(c.ref)?.icon || '✨') + ' ' + (effectById(c.ref)?.name || c.ref);
   if (c.kind === 'som') return (soundById(c.ref)?.icon || '') + ' ' + (soundById(c.ref)?.name || c.ref);
   if (c.kind === 'musica') return '🎹 ' + (STYLES[c.music.style]?.name || 'Música');
+  if (c.kind === 'proj') return '📁 ' + (c.name || 'Projeto');
   return '🎚️ ' + (c.name || 'Mixer');
 }
 
@@ -100,6 +107,7 @@ export function unitLen(c) {
   if (c.kind === 'inst') return instLoopSeconds(c.inst);
   if (c.kind === 'audio') return Math.round((c.every && c.every > c.len ? c.every : c.len) * SR) / SR;
   if (c.kind === 'efeito') return Math.round(Math.max(c.every || 0, Math.ceil(effectLen(c.ref, c.params))) * SR) / SR;
+  if (c.kind === 'proj') return Math.round(Math.max(1, c.len || 60) * SR) / SR;
   return Math.round(c.loopSec * SR) / SR;
 }
 /** Duração total do bloco na linha do tempo (repetições ou corte livre). */
@@ -159,6 +167,7 @@ export class Timeline {
     if (c.kind === 'inst') return `inst|${JSON.stringify(c.inst)}`;
     if (c.kind === 'audio') return `aud|${c.ref}|${unitLen(c)}`;
     if (c.kind === 'efeito') return `fx|${c.ref}|${c.seed}|${unitLen(c)}|${JSON.stringify(c.params)}`;
+    if (c.kind === 'proj') return `proj|${c.ref}|${c.upd || 0}|${unitLen(c)}`;
     return `mix|${c.loopSec}|${c.seed}|${JSON.stringify(c.stems)}|${JSON.stringify(c.music && { ...c.music, vol: 0 })}`;
   }
 
@@ -188,7 +197,7 @@ export class Timeline {
 
   async raw(c) {
     const k = this.key(c);
-    if (c.kind === 'audio') { // já está salvo no aparelho; só decodifica
+    if (c.kind === 'audio' || c.kind === 'proj') { // já está salvo no aparelho (ou é outro projeto, grande demais para o cache em disco)
       if (!this.cache.has(k)) { const p = this.render(c); this.cache.set(k, p); p.catch(() => this.cache.delete(k)); }
       return this.cache.get(k);
     }
@@ -208,6 +217,13 @@ export class Timeline {
       if (n === a.length) return [a, b];
       const l = new Float32Array(n), r = new Float32Array(n);
       l.set(a.subarray(0, n)); r.set(b.subarray(0, n));
+      return [l, r];
+    }
+    if (c.kind === 'proj') {
+      const n = Math.round(unitLen(c) * SR);
+      const l = new Float32Array(n), r = new Float32Array(n);
+      const d = this.projAudio ? await this.projAudio(c) : null; // sem o gerador: silêncio do tamanho certo
+      if (d) { l.set(d[0].subarray(0, n)); r.set(d[1].subarray(0, n)); }
       return [l, r];
     }
     if (c.kind === 'efeito') {
@@ -407,7 +423,7 @@ export class Timeline {
     if (this.audTok !== token) return;
     const buf = ctx.createBuffer(2, a.length, SR);
     buf.copyToChannel(a, 0); buf.copyToChannel(b, 1);
-    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = c.kind !== 'efeito';
+    const src = ctx.createBufferSource(); src.buffer = buf; src.loop = c.kind !== 'efeito' && c.kind !== 'proj';
     const g = ctx.createGain(); g.gain.value = 0.8;
     src.connect(g).connect(this.engine.limiter);
     const now = ctx.currentTime + 0.03, dur = Math.min(maxSec, c.kind === 'efeito' ? a.length / SR : Math.max(a.length / SR, 8));

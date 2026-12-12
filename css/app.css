@@ -1477,3 +1477,59 @@ body.on-video main { max-width: none; }
   #tab-editor .browser { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
   #tab-editor .blist { flex: none; max-height: none; overflow: visible; }
 }
+
+/* ------------------------------------------------------------------ v1.43 projeto único */
+.clip.k-proj { --cb: #7fb8ff; }
+.insphead.k-proj { --cb: #7fb8ff; }
+.pstrip { display: grid; gap: 8px; margin: 0 0 12px; padding: 10px; border-radius: var(--r); background: var(--grad-soft); border: 1px solid var(--line2); }
+.pstrip .prow { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.pstrip .pname { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 4px 6px; border: 0; background: none; color: var(--txt); font: inherit; text-align: left; cursor: pointer; border-radius: 10px; }
+.pstrip .pname:hover { background: var(--card2); }
+.pstrip .pfold { font-size: 20px; }
+.pstrip .ptxt { display: grid; min-width: 0; line-height: 1.2; }
+.pstrip .ptxt small { color: var(--mut); font-size: 11.5px; }
+.pstrip .ptxt b { font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pstrip .pname > i { font-style: normal; color: var(--mut); font-size: 12px; }
+.pstrip .btn.pnew { width: auto; margin: 0; flex: none; }
+.pstrip .plinks { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+.pstrip .plink { display: flex; align-items: center; gap: 6px; min-width: 0; min-height: 44px; padding: 6px 8px; border-radius: 12px; border: 1px solid var(--line); background: rgba(10, 15, 30, 0.35); color: var(--txt); font: inherit; text-align: left; cursor: pointer; }
+.pstrip .plink:hover { border-color: var(--line2); }
+.pstrip .plink.on { border-color: var(--acc); background: rgba(110, 231, 210, 0.12); }
+.pstrip .plink .pic { font-size: 16px; flex: none; }
+.pstrip .plink .pl { display: grid; min-width: 0; line-height: 1.15; }
+.pstrip .plink .pl b { font-size: 12.5px; font-weight: 600; }
+.pstrip .plink .pl small { font-size: 11px; color: var(--mut); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pstrip .punlink { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 10px; border-radius: 12px; background: rgba(255, 201, 138, 0.1); border: 1px solid rgba(255, 201, 138, 0.3); }
+.pstrip .punlink small { flex: 1 1 220px; color: var(--warn); }
+.pstrip .punlink .btn { width: auto; margin: 0; }
+@media (max-width: 560px) {
+  .pstrip { padding: 8px; gap: 6px; }
+  .pstrip .plink { flex-direction: column; align-items: flex-start; gap: 2px; padding: 6px; min-height: 48px; }
+  .pstrip .plink .pic { font-size: 14px; }
+  .pstrip .plink .pl b { font-size: 11.5px; }
+  .pstrip .plink .pl small { font-size: 10.5px; max-width: 100%; }
+}
+@media (max-width: 360px) { .pstrip .plink .pl small { display: none; } }
+#tab-editor > .pstrip { margin-bottom: 10px; }
+.toeditor.linked { border-color: rgba(110, 231, 210, 0.35); }
+.linkhint { margin: 0 0 8px; padding: 8px 10px; border-radius: 10px; font-size: 13px; color: var(--acc); background: rgba(110, 231, 210, 0.08); border: 1px solid rgba(110, 231, 210, 0.25); }
+.tname.tlinked { color: var(--acc); }
+/* vídeo: faixas de som */
+.vtsep { display: flex; align-items: center; gap: 8px; margin: 6px 0 2px; font-size: 11.5px; color: var(--mut); }
+.vtsep i { flex: 1; height: 1px; background: var(--line2); }
+.vtbar.abar { display: flex; align-items: center; color: var(--txt); font: inherit; padding: 0; overflow: hidden; touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; --cb: #6ee7d2;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--cb) 42%, transparent), color-mix(in srgb, var(--cb) 24%, transparent)); border-color: color-mix(in srgb, var(--cb) 60%, transparent); }
+.vtbar.abar.k-musica { --cb: #9d8cff; } .vtbar.abar.k-mix { --cb: #ffcf8a; } .vtbar.abar.k-inst { --cb: #f5b6d0; } .vtbar.abar.k-efeito { --cb: #ffe08a; } .vtbar.abar.k-audio { --cb: #ff9fb2; } .vtbar.abar.k-proj { --cb: #7fb8ff; }
+.vtbar.abar.on { box-shadow: 0 0 0 2px #fff; z-index: 2; }
+.vtbar.abar.cmuted { opacity: 0.4; }
+.vtbar.lifted { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 0 2px var(--acc); z-index: 4; }
+.vtaudio .vtname { gap: 4px; }
+.vtaudio .vrname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (pointer: coarse) { .vtbar { touch-action: pan-x pan-y; } .vtrow.sel .vtbar .vth { touch-action: none; } .vtscroll { touch-action: pan-x pan-y; } }
+.chip.projchip { max-width: 200px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.projchip b { font-weight: 600; }
+@media (max-width: 520px) { .chip.projchip { max-width: 120px; } }
+.pickproj .pickrow { width: 100%; display: grid; gap: 2px; text-align: left; padding: 10px 12px; margin: 0 0 6px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: var(--txt); font: inherit; cursor: pointer; }
+.pickproj .pickrow:hover { border-color: var(--acc); }
+.pickproj .pickrow small { color: var(--mut); }
+.aclip h3 { margin: 0; font-size: 15px; }

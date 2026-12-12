@@ -165,6 +165,17 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.43 (um projeto só: Sons, Música, Editor e Vídeo ligados)
+
+- **Tudo é do mesmo projeto.** No topo de Sons, Música, Editor e Exportar aparece a faixa do **projeto aberto** (📁 nome, "tudo ligado") com um resumo de cada parte: quantos sons, qual música, quantos blocos no Editor e de onde vem o som do vídeo. Toque no nome para trocar de projeto; **＋ Novo** começa outro (o atual fica salvo). Projeto novo começa vazio em todas as telas.
+- **Sons e Música ⇄ Editor**: cada som ligado na aba Sons e a música da aba Música já são **faixas 🔗 no Editor**. Ligou um som, ele aparece no Editor; mudou o volume ou os ajustes, muda lá também. O caminho contrário também vale: mudar o volume, os ajustes ou o estilo de um bloco 🔗 no Editor muda em Sons/Música, e **apagar** o bloco desliga o som (↶ desfaz). Posição, duração, cortes e efeitos do bloco continuam sendo só do Editor.
+- O cartão "Continuar no Editor" virou **🔗 Ligado ao Editor e ao Vídeo · Ver no Editor**, porque não precisa mais levar nada.
+- **Som do vídeo automático**: enquanto o Editor só tem os sons e a música ligados, o vídeo usa o **loop perfeito** (com variações da música na exportação). Quando você coloca algo a mais no Editor (instrumentos, efeitos, seus áudios ou outros projetos), o vídeo passa a usar a **linha do tempo do projeto**. Dá para escolher na mão em Vídeo › Áudio ou em Exportar.
+- **Vídeo com várias faixas e vários projetos**: a linha do tempo do vídeo mostra, abaixo dos textos e efeitos, as **faixas de som do projeto** (as mesmas do Editor). O botão **📁 ＋ Projeto** junta **outro projeto seu**: o som inteiro dele (a linha do tempo, ou os Sons + Música em loop) entra como um bloco na faixa **📁 Projetos**, depois do último ou no cursor. Junte quantos quiser para montar um vídeo com várias faixas; se você mudar um desses projetos depois, o bloco acompanha. Os projetos também estão no Editor, na nova aba **📁 Projetos** do painel de sons.
+- Toque num bloco de som no vídeo para ajustar volume, entrada/saída suave, início, duração, faixa, ou abrir no Editor. No celular: **toque e segure** para mover os blocos (deslizar rola a linha do tempo) e **pinça** para zoom, como no Editor.
+- **Projetos antigos não mudam sozinhos.** Os que já tinham algo no Editor abrem como estavam, com o aviso **🔗 Ligar tudo**: os blocos que você já tinha levado para o Editor são reaproveitados (nada é duplicado nem apagado). Projetos com o Editor vazio já abrem ligados.
+- Corrigido: no celular, tocar num bloco do Editor não faz mais a página pular para o topo.
+
 ## Versão 1.42.1 (painel de sons do Editor sem cortes)
 
 - O painel **Sons** do Editor não corta mais as opções. No PC, o painel inteiro (busca, categorias, tipos de instrumento e lista de sons) rola junto, então dá para chegar até o último som de qualquer categoria. No celular, a lista cresce com a página, sem um quadro de altura fixa dentro da tela.

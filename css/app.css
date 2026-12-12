@@ -1465,3 +1465,15 @@ body.on-video main { max-width: none; }
   .dock .dzoom { display: flex; flex-basis: 100%; }
 }
 .st-editinfo .st-chtxt small { white-space: normal; overflow: visible; text-overflow: clip; }
+
+/* ---------- v1.42.1: painel de sons do Editor mostra todas as opções ---------- */
+/* celular: a lista cresce junto com a página (sem quadro de altura fixa dentro da tela) */
+@media (max-width: 999px) {
+  #tab-editor .blist { max-height: none; overflow: visible; }
+  .typetile small { -webkit-line-clamp: 3; }
+}
+/* PC: o painel inteiro (busca, categorias, tipos e lista) rola junto, sem cortar nada */
+@media (min-width: 1000px) {
+  #tab-editor .browser { overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+  #tab-editor .blist { flex: none; max-height: none; overflow: visible; }
+}

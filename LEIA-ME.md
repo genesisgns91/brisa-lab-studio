@@ -165,6 +165,11 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.42.1 (painel de sons do Editor sem cortes)
+
+- O painel **Sons** do Editor não corta mais as opções. No PC, o painel inteiro (busca, categorias, tipos de instrumento e lista de sons) rola junto, então dá para chegar até o último som de qualquer categoria. No celular, a lista cresce com a página, sem um quadro de altura fixa dentro da tela.
+- Nomes de tipos de instrumento mais longos (ex.: "Trap e R&B: graves (808)") aparecem inteiros no celular.
+
 ## Versão 1.42 (Editor no celular como aplicativo + editar notas de um bloco)
 
 - **Rolar não arrasta mais**: no celular, deslizar o dedo por cima dos blocos rola a linha do tempo (para os lados e para cima/baixo). Para **mover** um bloco, **toque e segure** um instante: ele "levanta" (vibra de leve) e aí é só arrastar para outro lugar ou outra faixa. Toque curto só seleciona.

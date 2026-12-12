@@ -1749,7 +1749,7 @@ function renderEditor() {
   const root = $('#tab-editor'); if (!root) return;
   const tl = tlState();
   const scrollX = $('.tlscroll', root)?.scrollLeft || 0;
-  const listY = $('.blist', root)?.scrollTop || 0;
+  const listY = $('.blist', root)?.scrollTop || 0, panelY = $('.browser', root)?.scrollTop || 0;
   root.innerHTML = '';
   if (!selTrackId || !tl.tracks.find((t) => t.id === selTrackId)) selTrackId = tl.tracks[0]?.id;
   if (selClipId && !tl.clips.find((x) => x.id === selClipId)) selClipId = null;
@@ -1763,7 +1763,7 @@ function renderEditor() {
     if (selTrackId) insp.append(trackCard(tl));
   }
   root.append(h('div', { class: 'studio' }, top, browserPanel(tl), insp));
-  requestAnimationFrame(() => { const l = $('.blist', root); if (l) l.scrollTop = listY; });
+  requestAnimationFrame(() => { const l = $('.blist', root); if (l) l.scrollTop = listY; const bp = $('.browser', root); if (bp) bp.scrollTop = panelY; });
   updateTlButtons();
   queueWaves(tl);
   initTimelineGestures();

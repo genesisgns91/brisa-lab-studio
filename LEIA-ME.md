@@ -165,6 +165,15 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.41 (começar um projeto novo ao levar para o Editor)
+
+- Ao mandar algo para o Editor (**➜ Enviar para a linha do tempo** no Estúdio, ou **✏️ Continuar no Editor** nas abas Sons e Música) quando o projeto aberto **já tem blocos**, o app pergunta:
+  - **➕ Adicionar a este projeto**: como antes, entra junto com o que já existe.
+  - **✨ Começar um projeto novo**: o projeto atual é salvo do jeito que está (em 📁 Meus projetos, e sincronizado se o Google estiver ligado) e abre um projeto novo só com o que você mandou. Sons, música e Estúdio continuam como estavam; a linha do tempo e o vídeo começam vazios.
+- Se o Editor estiver vazio, não pergunta nada.
+- O aviso que aparece embaixo tem **Desfazer**: volta ao projeto anterior e apaga o novo.
+- No Editor, ao lado de "Compor com IA", há o botão **＋ Novo projeto** para começar do zero (o atual fica salvo). Renomeie quando quiser em 📁 Meus projetos.
+
 ## Versão 1.40 (assistente de notas no Estúdio)
 
 - No **Estúdio**, ao abrir as notas de um instrumento (🎹 Editar notas), aparece o cartão **🤖 Assistente de notas**.

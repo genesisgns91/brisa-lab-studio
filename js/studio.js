@@ -730,12 +730,16 @@ export function openStudio(api) {
   function sendCard() {
     const p = P();
     const L = p.bars * 4 * 60 / p.bpm;
-    const send = () => {
-      const tl = api.tlState();
+    const send = async () => {
       const chs = p.ch.filter((c) => c.notes.length && audible(p, c));
       if (!chs.length) { toast('Crie algumas notas ou batidas antes de enviar (ou use o assistente).'); return; }
+      const dest = api.askEditorDest ? await api.askEditorDest() : 'add';
+      if (!dest) return;
+      let fresh = null;
+      if (dest === 'new') { stop(); fresh = await api.startFreshProject(p.name || 'Novo projeto'); }
+      const tl = api.tlState();
       const reps = ui.reps.startsWith('x') ? +ui.reps.slice(1) : Math.max(1, Math.ceil((+ui.reps.slice(3) * 60) / L));
-      const start = ui.where === 'fim' ? api.totalLen(tl) : 0;
+      const start = ui.where === 'fim' && !fresh ? api.totalLen(tl) : 0;
       if (!tl.clips.some((c) => c.kind === 'inst' || c.kind === 'musica')) { tl.bpm = p.bpm; tl.key = p.key; }
       for (const ch of chs) {
         const tr = { id: api.newId(), name: `${ch.icon} ${ch.name}`, vol: 1, mute: false };
@@ -748,7 +752,8 @@ export function openStudio(api) {
         tl.clips.push(c);
       }
       stop(); save();
-      toast(`${chs.length} ${chs.length > 1 ? 'canais enviados' : 'canal enviado'} para a linha do tempo (${api.fmtTime(reps * L)} cada).`);
+      const msg = `${chs.length} ${chs.length > 1 ? 'canais enviados' : 'canal enviado'} para a linha do tempo (${api.fmtTime(reps * L)} cada).`;
+      if (fresh) api.freshToast(fresh, msg); else toast(msg);
       close(); api.showTab?.('editor');
     };
     return h('section', { class: 'st-card st-send' },

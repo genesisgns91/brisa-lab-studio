@@ -1425,3 +1425,43 @@ body.on-video main { max-width: none; }
   .destmodal { place-items: end stretch; padding: 0; }
   .destmodal .modalbox { width: 100%; border-radius: 20px 20px 0 0; padding: 16px 14px calc(16px + var(--safe-b, 0px)); }
 }
+
+/* ---------- v1.42: Editor no celular como aplicativo (rolar ≠ arrastar, zoom flutuante, barra do bloco embaixo) ---------- */
+.tlgrid { position: relative; }
+.dzoom { display: none; }
+.dzoom .tool .ti { font-size: 22px; font-weight: 600; }
+.clip { -webkit-touch-callout: none; }
+.clip.lifted { scale: 1.03; box-shadow: 0 0 0 2px var(--acc), 0 12px 28px rgba(0, 0, 0, 0.6); z-index: 7; }
+.notesbtn { margin: 0; }
+.tnotes { gap: 6px; flex-wrap: wrap; }
+.clipbar.empty .tnotes { width: 100%; }
+@media (pointer: coarse) {
+  /* o dedo rola a linha do tempo por cima dos blocos; mover = tocar e segurar */
+  .clip, .clip .grip, .clip .trimL, .clip .fh { touch-action: pan-x pan-y; }
+  .clip.sel .grip, .clip.sel .trimL, .clip.sel .fh { touch-action: none; }
+  .clip:not(.sel) .grip, .clip:not(.sel) .trimL { background: transparent; color: transparent; }
+  .clip.sel .trimL { width: 24px; background: rgba(255, 255, 255, 0.28); }
+  .clip.sel .grip { width: 26px; background: rgba(255, 255, 255, 0.32); }
+  .clip.sel .fh { width: 22px; height: 22px; margin-left: -11px; }
+  .clip .cname { padding-left: 10px; }
+  .cfxbtn { display: none; } /* no celular, Efeitos fica na barra do bloco */
+  .ruler { min-height: 30px; }
+}
+@media (max-width: 700px) {
+  .dock .zoombar { display: none; }
+  .tlcard .tlscroll { min-height: 240px; }
+  .trackhead .ms { min-width: 34px; min-height: 32px; }
+  .trackhead .tname { font-size: 12.5px; min-height: 30px; }
+  /* bloco selecionado: barra de ações fixa embaixo, no lugar do player (como num app) */
+  body.on-editor.clipsel .player { display: none !important; }
+  body.on-editor.clipsel { padding-bottom: calc(210px + var(--safe-b)); }
+  body.on-editor .clipbar:not(.empty) { position: fixed; left: 8px; right: 8px; bottom: calc(68px + var(--safe-b)); z-index: 11;
+    border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 20px; background: rgba(16, 22, 38, 0.97); box-shadow: 0 -8px 28px rgba(0, 0, 0, 0.5);
+    padding: 8px 8px 10px; gap: 6px; backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+  body.on-editor .clipbar:not(.empty) .cbtools { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
+  body.on-editor .clipbar:not(.empty) .cbtools .tool { height: 54px; border-radius: 14px; }
+  body.on-editor .clipbar:not(.empty) .cbtools .tool small { font-size: 11px; }
+  body.on-editor .clipbar:not(.empty) .cbname { padding: 0 4px; }
+  .dock .dzoom { display: flex; flex-basis: 100%; }
+}
+.st-editinfo .st-chtxt small { white-space: normal; overflow: visible; text-overflow: clip; }

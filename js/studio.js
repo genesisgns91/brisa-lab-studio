@@ -49,11 +49,68 @@ function newPattern(n, tl) {
     ch: [newInstChannel(piano, tl?.key || 0), newKitChannel('boombapReal', 2, false)] };
 }
 
+/** Monta um padrão temporário a partir de um bloco de instrumento da linha do tempo (e de quem toca junto). */
+function clipEditSession(api) {
+  const c = api.editClip, tl = api.tlState(), k = c.inst;
+  const clone = (x) => JSON.parse(JSON.stringify(x));
+  const key = (((k.key || 0) % 12) + 12) % 12;
+  const p = { id: nid(), name: k.name || 'Bloco', bpm: k.bpm || tl.bpm || 72, bars: k.bars || 2, key, scale: SCALES[k.scale] ? k.scale : 'major',
+    swing: k.swing || 0, space: k.space ?? 0.35, tune: k.tune || 440, theme: k.theme, ch: [] };
+  const chOf = (cl) => {
+    const q = cl.inst;
+    const notes = clone(Array.isArray(q.notes) ? q.notes : notesFromAuto(q));
+    let ch;
+    if (q.inst === 'kit') {
+      const nc = newKitChannel(q.kit || 'lofi', p.bars, false);
+      ch = { ...nc, notes, color: q.color ?? nc.color, pitch: q.pitch || 0, human: q.human || 0 };
+      ch.pieces = [...new Set([...ch.pieces, ...notes.map((nt) => nt.drum).filter(Boolean)])];
+    } else ch = { ...newInstChannel(q.inst, key), notes };
+    ch.vol = Math.min(1, Math.max(0.2, cl.vol ?? 0.8));
+    ch.name = clean(q.name || ch.name) + (cl === c ? ' · este bloco' : '');
+    ch.clipId = cl.id; ch.orig = JSON.stringify(notes); ch.v0 = ch.vol;
+    return ch;
+  };
+  const main = chOf(c);
+  p.ch.push(main);
+  // quem toca junto (mesmo andamento e tamanho) entra como referência para a harmonia
+  const end = api.clipEnd(c);
+  for (const o of tl.clips) {
+    if (p.ch.length >= 6) break;
+    if (o === c || o.kind !== 'inst' || o.mute || o.start >= end || api.clipEnd(o) <= c.start) continue;
+    if ((o.inst.bpm || 0) !== p.bpm || (o.inst.bars || 0) !== p.bars) continue;
+    try { p.ch.push(chOf(o)); } catch (e) { console.warn(e); }
+  }
+  const S = { patterns: [p], cur: 0, na: state0(api).na, assist: state0(api).assist };
+  const apply = () => {
+    const done = new Set(); let n = 0;
+    for (const ch of p.ch) {
+      if (!ch.clipId || done.has(ch.clipId)) continue;
+      done.add(ch.clipId);
+      const cl = tl.clips.find((x) => x.id === ch.clipId); if (!cl) continue;
+      const q = cl.inst;
+      const same = JSON.stringify(ch.notes) === ch.orig && q.bpm === p.bpm && q.bars === p.bars && (((q.key % 12) + 12) % 12) === p.key && q.scale === p.scale
+        && (ch.kind === 'kit' ? q.kit === ch.kit : q.inst === ch.inst) && ch.vol === ch.v0;
+      if (same) continue;
+      if (!n) api.beforeApply?.();
+      q.notes = clone(ch.notes); q.bpm = p.bpm; q.bars = p.bars; q.key = p.key; q.scale = p.scale; q.swing = p.swing; q.space = p.space; q.tune = p.tune;
+      if (ch.kind === 'kit') { q.inst = 'kit'; q.kit = ch.kit; q.color = ch.color || null; q.pitch = ch.pitch || 0; q.human = ch.human || 0; }
+      else { if (q.inst !== ch.inst) q.name = clean(INSTRUMENTS[ch.inst] || ch.inst); q.inst = ch.inst; }
+      if (ch.vol !== ch.v0) cl.vol = ch.vol;
+      n++;
+    }
+    api.afterApply?.(n);
+  };
+  return { S, selId: main.kind === 'inst' ? main.id : null, title: api.clipName ? api.clipName(c) : p.name, others: p.ch.length - 1, apply };
+}
+const state0 = (api) => api.state.studio || {};
+
 export function openStudio(api) {
   const { h, state, engine, save, toast, stopPreviews } = api;
   if (!state.studio || !state.studio.patterns?.length) state.studio = { patterns: [newPattern(1, api.tlState())], cur: 0 };
-  const S = state.studio;
-  const ui = { sel: null, page: 0, len: 2, vel: 0.7, scaleOnly: true, idea: 'melodia', reps: 'min3', where: 'inicio', picker: null, assistOpen: null, advOpen: false };
+  // modo "editar notas de um bloco da linha do tempo" (v1.42): um padrão temporário feito do bloco
+  const EDIT = api.editClip ? clipEditSession(api) : null;
+  const S = EDIT ? EDIT.S : state.studio;
+  const ui = { sel: EDIT ? EDIT.selId : null, page: 0, len: 2, vel: 0.7, scaleOnly: true, idea: 'melodia', reps: 'min3', where: 'inicio', picker: null, assistOpen: null, advOpen: false };
   const P = () => S.patterns[Math.min(S.cur, S.patterns.length - 1)];
   // desfazer / refazer só do Estúdio (cada mudança vira um passo; mudanças seguidas em 300 ms viram um só)
   const hist = { past: [], future: [], last: JSON.stringify(S), t: 0 };
@@ -193,7 +250,11 @@ export function openStudio(api) {
     if (Math.floor(st / 16) === ui.page) box.querySelectorAll(`.st-cell[data-i="${st % 16}"]`).forEach((e) => e.classList.add('now'));
     if (head) { head.style.display = 'block'; head.style.transform = `translateX(${st * CW}px)`; }
   }
-  const close = () => { stop(); modal.remove(); document.removeEventListener('keydown', onKey, true); api.onClose?.(); };
+  const close = () => {
+    stop(); modal.remove(); document.removeEventListener('keydown', onKey, true);
+    if (EDIT) { if (S.na) state.studio.na = S.na; EDIT.apply(); }
+    api.onClose?.();
+  };
   const onKey = (e) => {
     if (e.target.matches?.('input, textarea, select')) return;
     const mod = e.ctrlKey || e.metaKey;
@@ -236,8 +297,8 @@ export function openStudio(api) {
     playBtn = h('button', { class: 'st-playbtn', type: 'button', onclick: play, title: 'Tocar / parar (barra de espaço)' });
     updPlay(); queueMicrotask(updUndo);
     return h('header', { class: 'st-header' },
-      h('div', { class: 'st-title' }, h('img', { class: 'st-logo', src: 'icons/logo.svg', width: 38, height: 38, alt: '' }), h('div', {}, h('b', {}, 'Estúdio'), h('small', {}, 'crie seus próprios sons'))),
-      h('label', { class: 'st-patsel' }, h('span', { class: 'sr' }, 'Padrão'),
+      h('div', { class: 'st-title' }, h('img', { class: 'st-logo', src: 'icons/logo.svg', width: 38, height: 38, alt: '' }), h('div', {}, h('b', {}, EDIT ? '🎹 Editar notas' : 'Estúdio'), h('small', {}, EDIT ? EDIT.title : 'crie seus próprios sons'))),
+      EDIT ? null : h('label', { class: 'st-patsel' }, h('span', { class: 'sr' }, 'Padrão'),
         h('select', { 'aria-label': 'Padrão', onchange: (e) => { const v = e.target.value; stop(); if (v === '+') { S.patterns.push(newPattern(S.patterns.length + 1, { bpm: p.bpm, key: p.key })); S.cur = S.patterns.length - 1; }
           else if (v === 'dup') { const c = JSON.parse(JSON.stringify(p)); c.id = nid(); c.name = p.name + ' (cópia)'; c.ch.forEach((x) => { x.id = nid(); }); S.patterns.push(c); S.cur = S.patterns.length - 1; }
           else if (v === 'del') { if (S.patterns.length > 1 && confirmDel('o padrão "' + p.name + '"')) { S.patterns.splice(S.cur, 1); S.cur = Math.max(0, S.cur - 1); } }
@@ -726,6 +787,18 @@ export function openStudio(api) {
       h('div', { class: 'st-picklist' }, list));
   }
 
+  // ---------- modo editar bloco: aviso no topo e botão de concluir
+  function editInfoCard() {
+    return h('section', { class: 'st-card st-editinfo' },
+      h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, '✏️'), h('span', { class: 'st-chtxt' }, h('b', {}, 'Editando o bloco da linha do tempo'),
+        h('small', {}, EDIT.others ? `${EDIT.others > 1 ? `Os outros ${EDIT.others} instrumentos que tocam junto também aparecem` : 'O outro instrumento que toca junto também aparece'} aqui: assim a IA combina as notas. Ao concluir, tudo volta para os blocos.` : 'Mude as notas, peça ajuda ao assistente e toque ✓ Concluir. O bloco na linha do tempo é atualizado.'))));
+  }
+  function editDoneCard() {
+    return h('section', { class: 'st-card st-send' },
+      h('button', { type: 'button', class: 'st-cta', onclick: close }, '✓ Concluir e voltar ao Editor'),
+      h('small', { class: 'st-fhint' }, 'As mudanças entram no bloco. Se não gostar, use ↶ Desfazer no Editor.'));
+  }
+
   // ---------- enviar para a linha do tempo
   function sendCard() {
     const p = P();
@@ -771,7 +844,7 @@ export function openStudio(api) {
     if (ui.picker) { box.replaceChildren(header(), h('div', { class: 'st-body' }, pickerPanel())); box.scrollTop = 0; return; }
     const selCh = p.ch.find((c) => c.id === ui.sel && c.kind === 'inst');
     box.replaceChildren(header(), h('div', { class: 'st-body' },
-      assistCard(),
+      EDIT ? editInfoCard() : assistCard(),
       settingsCard(),
       h('section', { class: 'st-card st-chans' },
         h('div', { class: 'st-sechead' }, h('b', {}, 'Instrumentos'), h('small', {}, 'cada casa é um toque; as mais claras marcam o início de cada tempo')),
@@ -781,11 +854,11 @@ export function openStudio(api) {
             for (const ch of p.ch) { const src = ch.notes.filter((nt) => Math.floor(nt.s / 16) === ui.page); ch.notes = []; for (let b = 0; b < p.bars; b++) for (const nt of src) ch.notes.push({ ...nt, s: b * 16 + (nt.s % 16) }); }
             changed(); render(); toast('Parte copiada para todas.'); } }, '⧉ Repetir esta parte em todas')) : null,
         h('div', { class: 'st-rack' }, p.ch.map(channelBlock)),
-        h('div', { class: 'st-addrow' },
+        EDIT ? null : h('div', { class: 'st-addrow' },
           h('button', { type: 'button', class: 'st-btn', onclick: () => { ui.picker = { chId: null, type: availableTypes()[0].id }; render(); } }, '＋ Instrumento'),
           h('button', { type: 'button', class: 'st-btn', onclick: () => { ui.picker = { chId: null, type: 'kits' }; render(); } }, '＋ Bateria / percussão'))),
       selCh ? rollPanel(selCh) : null,
-      sendCard()));
+      EDIT ? editDoneCard() : sendCard()));
     box.scrollTop = keepY;
     if (live.playing) showHead(live.shown);
   }
@@ -795,5 +868,7 @@ export function openStudio(api) {
   import('./studio-assist.js').then((m) => { ASSIST = m; if (!ui.picker) render(); }).catch((e) => console.warn(e));
   document.body.append(modal);
   render();
+  // editar bloco: já mostra o piano roll das notas dele
+  if (EDIT && ui.sel) requestAnimationFrame(() => box.querySelector('.st-roll')?.scrollIntoView({ block: 'start' }));
   return { close };
 }

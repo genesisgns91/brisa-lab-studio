@@ -1756,6 +1756,7 @@ function renderEditor() {
   const top = h('div', { class: 'sttop' }, timelineCard(tl, scrollX), projectBar(tl));
   const insp = h('div', { class: 'stinsp' });
   const c = tl.clips.find((x) => x.id === selClipId);
+  document.body.classList.toggle('clipsel', !!c);
   if (c) insp.append(inspector(c));
   else {
     if (!tl.clips.length) insp.append(startCard(tl));
@@ -1829,19 +1830,25 @@ function editDock(tl) {
       tool('✂', 'Dividir', splitAtPlayhead, { title: 'Dividir o bloco no cursor (S)' }),
       tool('🧲', 'Ímã', () => { tl.snap = !snap; tlChanged(); toast(tl.snap ? 'Ímã ligado: blocos grudam nas bordas, no cursor e nas batidas' : 'Ímã desligado: movimento livre'); }, { on: snap, toggle: true, title: 'Ímã (grudar nas bordas e batidas)' }),
       tool('〰', 'Curvas', () => { ed.auto = ed.auto ? null : 'vol'; renderEditor(); }, { on: !!ed.auto, toggle: true, title: 'Automação: curvas de volume, filtro e reverb da faixa' })),
+    // celular: zoom em botões grandes (no PC fica a barra deslizante)
+    h('div', { class: 'dgrp dzoom', role: 'group', 'aria-label': 'Zoom da linha do tempo' },
+      tool('−', 'Afastar', () => zoomBy(1 / 1.6), { title: 'Diminuir o zoom (ou pinça com dois dedos)' }),
+      tool('＋', 'Aproximar', () => zoomBy(1.6), { title: 'Aumentar o zoom (ou pinça com dois dedos)' }),
+      tool('⤢', 'Tudo', () => { fitZoom(tl); save(); renderTimelineOnly(); const sc = $('#tab-editor .tlscroll'); if (sc) sc.scrollLeft = 0; }, { title: 'Ver a linha do tempo inteira' })),
     zoomBar(tl));
   // barra do bloco selecionado: tudo o que se faz com ele, logo acima das faixas
   const bar = c
     ? h('div', { class: 'clipbar k-' + c.kind, style: `--tc:${trackColor(tl, tl.tracks.find((t) => t.id === c.track) || tl.tracks[0])}` },
       h('div', { class: 'cbname' }, h('i', { class: 'dot' }), h('b', {}, clipName(c)), h('small', {}, `${fmtTime(c.start)}–${fmtTime(clipEnd(c))}`)),
       h('div', { class: 'cbtools' },
-        tool('🎛', 'Efeitos', () => openFxSheet(c), { on: fxOn(c.fx), cls: 'accent', title: 'Editar os efeitos deste som' }),
+        c.kind === 'inst' ? tool('🎹', c.inst.inst === 'kit' ? 'Batidas' : 'Notas', () => openClipNotes(c), { cls: 'accent', title: c.inst.inst === 'kit' ? 'Editar as batidas deste bloco' : 'Editar as notas deste bloco (com assistente de IA)' }) : null,
+        tool('🎛', 'Efeitos', () => openFxSheet(c), { on: fxOn(c.fx), cls: c.kind === 'inst' ? '' : 'accent', title: 'Editar os efeitos deste som' }),
         tool('🎧', 'Ouvir', () => auditionToggle(c), { title: 'Ouvir só este bloco (toque de novo ou Esc para parar)' }),
         tool('⧉', 'Duplicar', () => duplicateClip(c), { title: 'Duplicar (Ctrl+D)' }),
         tool(c.mute ? '🔈' : '🔇', c.mute ? 'Ativar' : 'Silenciar', () => { c.mute = !c.mute; tlChanged(); replaySoon(100); }, { on: c.mute, title: 'Silenciar este bloco (M)' }),
         tool('🗑', 'Apagar', () => deleteClip(c), { cls: 'danger', title: 'Apagar (Delete)' }),
         tool('✕', 'Fechar', () => { selClipId = null; renderEditor(); }, { title: 'Tirar a seleção (Esc)' })))
-    : h('div', { class: 'clipbar empty' }, h('span', { class: 'hint' }, tl.clips.length ? '👆 Toque num som da linha do tempo para editar, duplicar, apagar ou pôr efeitos.' : 'Adicione sons pelo painel "Sons" (toque ＋ ou arraste para uma faixa), ou deixe a IA montar tudo:'),
+    : h('div', { class: 'clipbar empty' }, ...trackNoteBtns(tl, tl.tracks.find((t) => t.id === selTrackId), 'btn small'), h('span', { class: 'hint' }, tl.clips.length ? '👆 Toque num som da linha do tempo para editar, duplicar, apagar ou pôr efeitos.' : 'Adicione sons pelo painel "Sons" (toque ＋ ou arraste para uma faixa), ou deixe a IA montar tudo:'),
       h('button', { class: 'btn small composebtn', type: 'button', onclick: openComposer }, '✨ Compor com IA'));
   const extra = [];
   const instClips = tl.clips.filter((x) => x.kind === 'inst');
@@ -2034,6 +2041,21 @@ async function openStudioUI() {
   } catch (e) { console.error(e); toast('Não consegui abrir o estúdio: ' + e.message); }
 }
 
+// editar as notas de um bloco de instrumento da linha do tempo no Estúdio (piano roll + assistente de notas)
+async function openClipNotes(c) {
+  if (!c || c.kind !== 'inst') return;
+  if (timeline.playing) tlStop();
+  stopPreviews();
+  try {
+    const m = await import('./studio.js');
+    studioOpen?.close();
+    studioOpen = m.openStudio({ h, state, engine, save, toast, stopPreviews, tlState, tlStop, totalLen, newId, newInstClip, fmtTime, clipEnd, clipName,
+      editClip: c,
+      afterApply: (n) => { if (n) { tlChanged(); toast(n > 1 ? `Notas atualizadas em ${n} blocos. ↶ Desfazer volta como estava.` : 'Notas do bloco atualizadas. ↶ Desfazer volta como estava.'); } },
+      onClose: () => { studioOpen = null; if (currentTab === 'editor') renderEditor(); } });
+  } catch (e) { console.error(e); toast('Abrindo o editor simples de notas.'); openRoll(c); }
+}
+
 function openComposer() {
   document.querySelector('.modal.composer')?.remove();
   const tl = tlState();
@@ -2201,7 +2223,7 @@ function timelineCard(tl, scrollX) {
   tl.tracks.forEach((tr, ti) => {
     const lane = h('div', { class: 'lane' + (tr.id === selTrackId ? ' sel' : '') + (!trackAudible(tl, tr) ? ' muted' : ''), style: `height:${RH}px;--tc:${trackColor(tl, tr)}`, 'data-track': tr.id,
       onclick: (e) => {
-        if (e.target !== lane) return;
+        if (e.target !== lane || Date.now() - clipTapAt < 450) return;
         // toque no vazio: seleciona a faixa e leva o cursor até ali
         selTrackId = tr.id; selClipId = null;
         playhead = Math.max(0, (e.clientX - lane.getBoundingClientRect().left) / Z);
@@ -2229,7 +2251,9 @@ function timelineCard(tl, scrollX) {
   }, { passive: false });
   requestAnimationFrame(() => { scroll.scrollLeft = scrollX; });
   return h('section', { class: 'card tlcard' }, editDock(tl), h('div', { class: 'tlgrid' }, heads, scroll),
-    h('p', { class: 'hint tlhint' }, tl.clips.length ? 'Toque num bloco para editar volume e efeitos. Arraste o meio para mover, as bordas para aparar, e as bolinhas no topo para o fade.' : 'Arraste sons do painel para uma faixa, ou toque ＋ num som.'));
+    h('p', { class: 'hint tlhint' }, tl.clips.length ? (matchMedia('(pointer: coarse)').matches
+      ? 'Deslize para rolar. Toque num bloco para selecionar; toque e segure para mover. No bloco selecionado, puxe as bordas para aparar. Dois dedos (pinça) ou − ＋ dão zoom.'
+      : 'Clique num bloco para editar volume e efeitos. Arraste o meio para mover, as bordas para aparar, e as bolinhas no topo para o fade. Ctrl + roda dá zoom.') : 'Arraste sons do painel para uma faixa, ou toque ＋ num som.'));
 }
 
 function autoLane(tl, tr, width) {
@@ -2305,6 +2329,14 @@ function startCard(tl) {
     } }, '✨ Carregar exemplo'));
 }
 
+// botões "Editar notas" para os blocos de instrumento de uma faixa
+function trackNoteBtns(tl, tr, cls) {
+  const list = tr ? tl.clips.filter((x) => x.track === tr.id && x.kind === 'inst').sort((a, b) => a.start - b.start) : [];
+  if (!list.length) return [];
+  const one = list.length === 1;
+  return [h('div', { class: 'row tnotes' }, list.slice(0, 4).map((x) => h('button', { class: cls + ' notesbtn', type: 'button', onclick: () => { selClipId = x.id; openClipNotes(x); } },
+    (x.inst.inst === 'kit' ? '🥁 Editar batidas' : '🎹 Editar notas') + (one ? '' : ' · ' + fmtTime(x.start)))))];
+}
 function trackCard(tl) {
   const tr = tl.tracks.find((t) => t.id === selTrackId);
   const n = tl.clips.filter((x) => x.track === tr.id).length;
@@ -2319,6 +2351,7 @@ function trackCard(tl) {
       toggle('Silenciar (M)', !!tr.mute, (v) => { tr.mute = v; tlChanged(); replay(); }),
       toggle('Solo (S)', !!tr.solo, (v) => { tr.solo = v; tlChanged(); replay(); })),
     h('div', { class: 'row swatches' }, h('span', { class: 'lbl' }, 'Cor'), TRACK_COLORS.map((col) => h('button', { type: 'button', class: 'swatch' + (trackColor(tl, tr) === col ? ' on' : ''), style: `background:${col}`, 'aria-label': 'Cor ' + col, onclick: () => { tr.color = col; tlChanged(); } }))),
+    ...trackNoteBtns(tl, tr, 'btn'),
     h('p', { class: 'hint' }, 'Toque 〰 Automação na barra para desenhar curvas de volume, filtro e reverb desta faixa ao longo do tempo.'),
     h('div', { class: 'row' },
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { const i = tl.tracks.indexOf(tr); if (i > 0) { [tl.tracks[i - 1], tl.tracks[i]] = [tl.tracks[i], tl.tracks[i - 1]]; tlChanged(); } } }, '↑ Subir'),
@@ -3068,6 +3101,7 @@ function replaySoon(delay = 600) {
   replayT = setTimeout(() => { if (timeline.playing) tlPlay(timeline.position() ?? playhead); }, delay);
 }
 
+let clipTapAt = 0; // o toque que seleciona um bloco redesenha a tela; o "click" que vem depois não pode cair na faixa
 function clipEl(c, trackIdx) {
   const tl = tlState(), Z = tl.zoom;
   const tip = h('span', { class: 'dragtip' });
@@ -3084,18 +3118,41 @@ function clipEl(c, trackIdx) {
       onpointerdown: (e) => e.stopPropagation(), onclick: (e) => { e.stopPropagation(); openFxSheet(c); } }, '🎛') : null,
     tip);
   layoutClip(el, c);
-  let drag = null;
+  let drag = null, lp = null;
+  const begin = (pid, x, y, mode, touch) => {
+    try { el.setPointerCapture(pid); } catch {}
+    drag = { x, y, start: c.start, dur: clipDur(c), off: c.off || 0, fi: c.fadeIn, fo: c.fadeOut, ti: trackIdx, mode, moved: false, touch, snap: { ...c } };
+  };
+  const cancelLp = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
   el.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return;
-    e.preventDefault(); el.setPointerCapture(e.pointerId);
     const cl = e.target.classList;
     const mode = cl.contains('grip') ? 'trimR' : cl.contains('trimL') ? 'trimL' : cl.contains('fin') ? 'fadeIn' : cl.contains('fout') ? 'fadeOut' : 'move';
-    drag = { x: e.clientX, y: e.clientY, start: c.start, dur: clipDur(c), off: c.off || 0, fi: c.fadeIn, fo: c.fadeOut, ti: trackIdx, mode, moved: false, snap: { ...c } };
+    if (e.pointerType === 'touch') {
+      // celular: rolar a linha do tempo é livre. As alças do bloco selecionado puxam na hora;
+      // para mover o bloco, toque e segure um instante (ele "levanta") e arraste.
+      if (mode !== 'move' && c.id === selClipId) { e.preventDefault(); begin(e.pointerId, e.clientX, e.clientY, mode, true); return; }
+      cancelLp();
+      lp = { x: e.clientX, y: e.clientY, t: setTimeout(() => {
+        const l = lp; lp = null;
+        if (!l || window.__brisaPinch) return;
+        begin(e.pointerId, l.x, l.y, 'move', true);
+        drag.lifted = true;
+        el.classList.add('lifted', 'dragging'); tip.textContent = 'Arraste para mover';
+        try { navigator.vibrate?.(12); } catch {}
+      }, 380) };
+      return;
+    }
+    e.preventDefault(); begin(e.pointerId, e.clientX, e.clientY, mode, false);
   });
+  // enquanto o bloco está levantado (ou uma alça é puxada), o dedo não rola a tela
+  el.addEventListener('touchmove', (e) => { if (drag && drag.touch && e.cancelable) e.preventDefault(); }, { passive: false });
+  el.addEventListener('contextmenu', (e) => { if (lp || drag || e.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches) e.preventDefault(); });
   el.addEventListener('pointermove', (e) => {
+    if (lp) { if (Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) > 8) cancelLp(); return; }
     if (!drag) return;
     // segundo dedo na tela = pinça de zoom: desfaz o arrasto
-    if (window.__brisaPinch) { for (const k of Object.keys(c)) if (!(k in drag.snap)) delete c[k]; Object.assign(c, drag.snap); drag = null; el.classList.remove('dragging'); el.style.transform = ''; return; }
+    if (window.__brisaPinch) { for (const k of Object.keys(c)) if (!(k in drag.snap)) delete c[k]; Object.assign(c, drag.snap); drag = null; el.classList.remove('dragging', 'lifted'); el.style.transform = ''; layoutClip(el, c); return; }
     const dx = (e.clientX - drag.x) / Z, dy = e.clientY - drag.y;
     if (!drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(dy) < 5) return;
     if (!drag.moved) { drag.moved = true; el.classList.add('dragging'); }
@@ -3136,13 +3193,19 @@ function clipEl(c, trackIdx) {
     tip.textContent = label;
     layoutClip(el, c);
   });
-  const end = () => {
+  const end = (e) => {
+    if (lp) {
+      // toque curto (sem segurar): só seleciona
+      cancelLp();
+      if (e?.type === 'pointerup' && selClipId !== c.id) { clipTapAt = Date.now(); selClipId = c.id; selTrackId = c.track; renderEditor(); }
+      return;
+    }
     if (!drag) return;
     const d = drag; drag = null;
-    el.classList.remove('dragging');
+    el.classList.remove('dragging', 'lifted');
     if (d.moved && d.mode === 'move' && d.newTi !== undefined) c.track = tl.tracks[d.newTi].id;
     if (d.moved) { selClipId = c.id; selTrackId = c.track; tlChanged(); replaySoon(200); return; }
-    if (selClipId !== c.id) { selClipId = c.id; selTrackId = c.track; renderEditor(); }
+    if (selClipId !== c.id) { clipTapAt = Date.now(); selClipId = c.id; selTrackId = c.track; renderEditor(); }
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
@@ -3224,7 +3287,7 @@ function soundTab(c, ch) {
     els.push(
       h('div', { class: 'row' },
         h('button', { class: 'btn', type: 'button', onclick: () => { k.seed = Math.floor(Math.random() * 1e9); ch(true); toast('Nova variação deste instrumento'); } }, '🎲 Nova variação'),
-        h('button', { class: 'btn', type: 'button', onclick: () => openRoll(c) }, isKit ? '🥁 Editar batidas' : '🎹 Editar notas')),
+        h('button', { class: 'btn', type: 'button', onclick: () => openClipNotes(c) }, isKit ? '🥁 Editar batidas' : '🎹 Editar notas')),
       Array.isArray(k.notes) ? h('p', { class: 'hint' }, `Notas editadas à mão (${k.notes.length}). "Nova variação" não muda as notas; use "Voltar ao automático" no editor de notas.`) : null,
       h('div', { class: 'grid2' },
         select('Instrumento', [{ v: 'kit', t: '🥁 Percussão' }, ...Object.entries(INSTRUMENTS).map(([v, t]) => ({ v, t }))], k.inst, (v) => {
@@ -4217,6 +4280,7 @@ let currentTab = 'mixer';
 function showTab(id) {
   currentTab = id;
   document.body.classList.toggle('on-video', id === 'video');
+  document.body.classList.toggle('on-editor', id === 'editor');
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + id));
   document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === id));
   if (id === 'video') { renderVideo(); schedulePreviewAnalysis(50); }

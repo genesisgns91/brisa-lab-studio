@@ -101,8 +101,14 @@ function card(title, ...kids) { return h('section', { class: 'card' }, title ? h
 
 let toastT;
 function toast(msg, ms = 3500) {
-  const el = $('#toast'); el.textContent = msg; el.classList.add('show');
+  const el = $('#toast'); el.textContent = msg; el.classList.remove('act'); el.classList.add('show');
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show'), ms);
+}
+function toastAct(msg, label, fn, ms = 8000) {
+  const el = $('#toast');
+  el.replaceChildren(h('span', {}, msg), h('button', { type: 'button', class: 'toastbtn', onclick: () => { el.classList.remove('show', 'act'); fn(); } }, label));
+  el.classList.add('show', 'act');
+  clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show', 'act'), ms);
 }
 function fmtTime(s) {
   s = Math.max(0, Math.round(s));
@@ -246,11 +252,14 @@ function renderMixer() {
 
 // ---------- Levar o que está tocando (Sons / Música) para o Editor (v1.39.1)
 /** what: 'sons' | 'musica' | 'tudo'. Cada som ligado vira uma faixa própria; a música vira outra. Nada é apagado. */
-function sendToEditor(what = 'tudo') {
-  const tl = tlState();
+async function sendToEditor(what = 'tudo') {
   const sons = what === 'musica' ? [] : SOUNDS.filter((s) => state.stems[s.id]?.on && state.stems[s.id].vol > 0);
   const withMusic = what !== 'sons' && state.music.on;
   if (!sons.length && !withMusic) { toast(what === 'musica' ? 'Ligue a música primeiro.' : 'Ligue pelo menos um som primeiro.'); return; }
+  const dest = await askEditorDest();
+  if (!dest) return;
+  const fresh = dest === 'new' ? await startFreshProject(withMusic ? 'Nova música' : 'Nova mistura') : null;
+  const tl = tlState();
   const start = tl.clips.length ? Math.ceil(totalLen(tl)) : 0; // se já houver algo, entra depois do que existe
   const free = tl.tracks.filter((t) => !tl.clips.some((c) => c.track === t.id));
   const nextTrack = (name) => {
@@ -280,7 +289,56 @@ function sendToEditor(what = 'tudo') {
   if (engine.playing) engine.stop();
   fitZoom(tl); save();
   showTab('editor');
-  toast(`${made.length} ${made.length === 1 ? 'bloco levado' : 'blocos levados'} para o Editor${start ? ' (depois do que já existia)' : ''}. Toque ▶ Tocar.`);
+  const msg = `${made.length} ${made.length === 1 ? 'bloco levado' : 'blocos levados'} para o Editor${start ? ' (depois do que já existia)' : ''}. Toque ▶ Tocar.`;
+  if (fresh) freshToast(fresh, msg); else toast(msg);
+}
+
+// ---------- Levar para o Editor: juntar ao projeto aberto ou começar outro (v1.41.0)
+/** Só pergunta quando o Editor já tem blocos. Resolve 'add' | 'new' | null (desistiu). */
+function askEditorDest() {
+  const tl = tlState();
+  if (!tl.clips.length) return Promise.resolve('add');
+  const name = curMeta()?.name || 'este projeto';
+  const n = tl.clips.length;
+  return new Promise((res) => {
+    let done = false;
+    const fin = (v) => { if (done) return; done = true; m.remove(); window.removeEventListener('keydown', esc, true); res(v); };
+    const opt = (icon, title, sub, v) => h('button', { type: 'button', class: 'destopt', onclick: () => fin(v) },
+      h('span', { class: 'destico', 'aria-hidden': 'true' }, icon), h('span', { class: 'desttxt' }, h('b', {}, title), h('small', {}, sub)));
+    const m = h('div', { class: 'modal destmodal', role: 'dialog', 'aria-label': 'Levar para o Editor', onclick: (e) => { if (e.target === m) fin(null); } },
+      h('div', { class: 'modalbox' },
+        h('div', { class: 'row' }, h('h3', {}, 'Levar para o Editor'), h('span', { class: 'grow' }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', onclick: () => fin(null) }, '✕')),
+        h('p', { class: 'hint' }, `O projeto "${name}" já tem ${n} ${n === 1 ? 'bloco' : 'blocos'} (${fmtTime(totalLen(tl))}). O que você prefere?`),
+        h('div', { class: 'destopts' },
+          opt('➕', 'Adicionar a este projeto', 'entra junto com o que já existe', 'add'),
+          opt('✨', 'Começar um projeto novo', `"${name}" fica guardado do jeito que está em 📁 Meus projetos`, 'new'))));
+    // captura na janela: assim o Esc fecha só esta pergunta, e não o Estúdio que está por trás
+    const esc = (e) => { if (e.key === 'Escape') { e.preventDefault(); e.stopImmediatePropagation(); fin(null); } };
+    window.addEventListener('keydown', esc, true);
+    document.body.append(m);
+    setTimeout(() => m.querySelector('.destopt')?.focus(), 30);
+  });
+}
+/** Abre um projeto novo com a linha do tempo e o vídeo vazios. Sons, música e Estúdio continuam como estão
+ * (são a origem do que está sendo levado). O projeto anterior é salvo antes (flushProject em newProject). */
+async function startFreshProject(base = 'Novo projeto') {
+  const prev = { id: curProj, name: curMeta()?.name || 'projeto anterior' };
+  const s = JSON.parse(JSON.stringify(state));
+  const d = defaultState();
+  s.timeline = emptyTimeline();
+  s.scene = d.scene; s.pub = {}; delete s.exp;
+  const p = await newProject(base, s);
+  return { prev, id: p.id, name: p.name };
+}
+/** Aviso com "Desfazer": volta ao projeto anterior e apaga o novo. */
+function freshToast(fresh, extra = '') {
+  toastAct(`Projeto novo "${fresh.name}" criado. ${extra} O anterior, "${fresh.prev.name}", ficou salvo em 📁.`, 'Desfazer', async () => {
+    if (!projIndex.some((p) => p.id === fresh.prev.id)) { toast('O projeto anterior não está mais aqui.'); return; }
+    await switchTo(fresh.prev.id);
+    await deleteProject(fresh.id);
+    if (currentTab === 'editor') renderEditor();
+    toast(`De volta ao projeto "${fresh.prev.name}".`);
+  }, 9000);
 }
 function editorCard(what) {
   const isMus = what === 'musica';
@@ -1972,7 +2030,7 @@ async function openStudioUI() {
     const m = await import('./studio.js');
     studioOpen?.close();
     studioOpen = m.openStudio({ h, state, engine, save, toast, stopPreviews, tlState, tlStop, totalLen, newId, newInstClip, fmtTime,
-      showTab: (t) => showTab(t), onClose: () => { studioOpen = null; if (currentTab === 'editor') renderEditor(); } });
+      showTab: (t) => showTab(t), askEditorDest, startFreshProject, freshToast, onClose: () => { studioOpen = null; if (currentTab === 'editor') renderEditor(); } });
   } catch (e) { console.error(e); toast('Não consegui abrir o estúdio: ' + e.message); }
 }
 
@@ -2053,7 +2111,17 @@ function projectBar(tl) {
     h('span', { class: 'grow' }),
     h('button', { class: 'btn small composebtn', type: 'button', onclick: openComposer, title: 'Descreva o que você quer e a IA monta a linha do tempo' }, '✨ Compor com IA'),
     h('button', { class: 'btn small studiobtn', type: 'button', onclick: openStudioUI, title: 'Criar seus próprios sons: instrumentos, notas, ritmo e BPM' }, '🎛️ Estúdio'),
+    h('button', { class: 'btn ghost small newprojbtn', type: 'button', onclick: newProjectFromEditor, title: 'Começar um projeto vazio (este fica salvo em Meus projetos)' }, '＋ Novo projeto'),
     h('button', { class: 'btn primary small', type: 'button', onclick: sendToVideo, title: 'Usar este som no vídeo (aba Vídeo)' }, '🎬 Usar no vídeo'));
+}
+
+function newProjectFromEditor() {
+  const prev = { id: curProj, name: curMeta()?.name || 'projeto anterior' };
+  askName('Começar um projeto novo', uniqueName('Novo projeto'), async (v) => {
+    const p = await newProject(v);
+    showTab('editor');
+    freshToast({ prev, id: p.id, name: p.name }, 'Está tudo vazio para começar.');
+  });
 }
 
 // ---------- janela de efeitos do som: só este bloco ou todas as cópias dele

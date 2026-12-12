@@ -1406,3 +1406,22 @@ body.on-video main { max-width: none; }
 .st-na .st-inline { flex-wrap: wrap; }
 .st-na .st-cta { flex: 1 1 220px; }
 .st-na .st-pill { min-height: 36px; font-size: 13.5px !important; padding: 0 12px; }
+
+/* ---------- v1.41: levar para o Editor — juntar ou começar projeto novo ---------- */
+.destmodal .modalbox { width: min(460px, 100%); }
+.destopts { display: grid; gap: 10px; margin-top: 6px; }
+.destopt { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; padding: 14px; min-height: 64px; border-radius: 14px; border: 1px solid var(--line2, rgba(255,255,255,.14)); background: var(--card2, rgba(255,255,255,.05)); color: inherit; font: inherit; cursor: pointer; transition: border-color .2s, background .2s; }
+.destopt:hover, .destopt:focus-visible { border-color: var(--acc); background: rgba(157, 140, 255, 0.12); outline: none; }
+.destico { font-size: 22px; flex: none; width: 32px; text-align: center; }
+.desttxt { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.desttxt b { font-weight: 600; font-size: 15px; }
+.desttxt small { color: var(--mut); font-size: 12.5px; line-height: 1.35; }
+.toast.act { pointer-events: auto; display: flex; align-items: center; gap: 12px; width: min(460px, calc(100% - 30px)); line-height: 1.35; }
+.toast.act > span { flex: 1; min-width: 0; }
+.toastbtn { flex: none; border: 0; border-radius: 10px; padding: 8px 12px; min-height: 36px; background: #1b2340; color: #fff; font: inherit; font-weight: 600; cursor: pointer; }
+.projbar .btn.newprojbtn { margin: 0; width: auto; }
+@media (max-width: 700px) {
+  .projbar .btn.newprojbtn, .projbar .btn.studiobtn { flex: 1 1 40%; margin: 0; }
+  .destmodal { place-items: end stretch; padding: 0; }
+  .destmodal .modalbox { width: 100%; border-radius: 20px 20px 0 0; padding: 16px 14px calc(16px + var(--safe-b, 0px)); }
+}

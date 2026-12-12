@@ -141,7 +141,7 @@ export function nicheState(n, base) {
   const s = presetState(n.preset, base);
   if (n.tune) s.music.tune = n.tune;
   if (n.fx) s.scene.fx = n.fx.map((x) => ({ ...x }));
-  s.exp = { ...(base?.exp || {}), source: 'mixer', variations: 1, ...n.exp };
+  s.exp = { ...(base?.exp || {}), source: undefined, variations: 1, ...n.exp }; // sem escolha: o projeto decide (loop ou linha do tempo)
   s.pub = { niche: n.id, ...n.pub };
   return s;
 }

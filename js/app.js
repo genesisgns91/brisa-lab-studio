@@ -18,7 +18,8 @@ import { masterBlocks, MASTER_DEFAULTS, TARGETS } from './audio/master.js';
 import { db, persist } from './db.js';
 import { setupUpdates, setupGlossary, setupCompactPlayer, backupReminder, helpBtn, offlineStatus, downloadAllSamples, fmtMB } from './ux.js';
 import { sync, initSync, signIn, signOutSync, syncNow, schedulePush, markDeleted, setSyncMedia, MEDIA_MAX } from './sync.js';
-import { AUTO_PARAMS, autoAt, lpFreq, Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, newInstClip, newFxClip, newAudioClip, clipName, unitLen, clipEnd, clipDur, setClipDur, setClipReps, splitClip, trackAudible, totalLen, newId } from './audio/timeline.js';
+import { mixState, tlLinks, pushLinks, pullLinks, adoptLinks, linkName } from './project-link.js';
+import { AUTO_PARAMS, autoAt, lpFreq, Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, newProjClip, newInstClip, newFxClip, newAudioClip, clipName, unitLen, clipEnd, clipDur, setClipDur, setClipReps, splitClip, trackAudible, totalLen, newId } from './audio/timeline.js';
 import { CLIP_FX_DEF, CLIP_FX_CONTROLS, CLIP_FX_PRESETS, cleanFx, fxOn, lpHz, hpHz } from './audio/clipfx.js';
 import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, presetById, instFromPreset, instName, localOptions, notesFromAuto } from './audio/instruments.js';
 import { EFFECTS, FX_CONTROLS, effectLen } from './audio/effects.js';
@@ -118,7 +119,42 @@ function fmtTime(s) {
 
 // ------------------------------------------------------------------ estado
 let saveT;
-function save() { const pm = curMeta(); if (pm) pm.touched = 1; clearTimeout(saveT); saveT = setTimeout(() => { db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
+function save() { const pm = curMeta(); if (pm) pm.touched = 1; linkSync(); clearTimeout(saveT); saveT = setTimeout(() => { db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
+
+// ---------- projeto único: Sons + Música ⇄ Editor (v1.43, js/project-link.js)
+let linkSig = null;
+const loopLen = (s = state) => engine.loopSamples(s) / SR;
+function linkSigNow() { return { m: mixState(state, loopLen()), t: tlLinks(tlState()) }; }
+/** Chamado a cada save(): descobre de que lado foi a mudança e leva para o outro. */
+function linkSync() {
+  if (!state?.link) { linkSig = null; return; }
+  const tl = tlState(), m = mixState(state, loopLen()), prev = linkSig;
+  if (!prev) pushLinks(state, tl, loopLen(), null);
+  else if (JSON.stringify(m) !== JSON.stringify(prev.m)) pushLinks(state, tl, loopLen(), prev.m);
+  else {
+    const t = tlLinks(tl);
+    if (JSON.stringify(t) !== JSON.stringify(prev.t) && pullLinks(state, tl, prev.t)) {
+      pushLinks(state, tl, loopLen(), m); // a duração do loop pode ter mudado (estilo/BPM da música)
+      if (engine.playing) engine.apply(state).catch(console.warn);
+    }
+  }
+  linkSig = linkSigNow();
+}
+/** Depois de abrir/trocar/desfazer: garante que tudo que está ligado existe no Editor, sem mudar o resto. */
+function linkLoad() {
+  linkSig = null;
+  if (!state?.link) return;
+  pushLinks(state, tlState(), loopLen(), null);
+  linkSig = linkSigNow();
+}
+/** Liga Sons + Música ao Editor num projeto antigo (sem duplicar o que já foi levado para o Editor). */
+function enableLink() {
+  const tl = tlState();
+  const r = adoptLinks(state, tl, loopLen());
+  linkSig = linkSigNow();
+  save(); renderAll();
+  toast(r.adopted || r.added ? `Projeto ligado: ${r.adopted ? r.adopted + ' bloco(s) do Editor agora seguem Sons/Música' : ''}${r.adopted && r.added ? ' e ' : ''}${r.added ? r.added + ' faixa(s) nova(s) no Editor' : ''}.` : 'Projeto ligado. O que você ligar em Sons e Música aparece no Editor.', 6000);
+}
 
 let audioT;
 function audioChanged(delay = 350) {
@@ -225,6 +261,7 @@ let mixGroup = 'Chuva';
 function renderMixer() {
   const root = $('#tab-mixer'); root.innerHTML = '';
   const tags = [...new Set(PRESETS.map((p) => p.tag))];
+  root.append(projStrip('mixer'));
   root.append(editorCard('sons'));
   root.append(nichesCard());
   root.append(card('Presets prontos',
@@ -327,6 +364,7 @@ async function startFreshProject(base = 'Novo projeto') {
   const d = defaultState();
   s.timeline = emptyTimeline();
   s.scene = d.scene; s.pub = {}; delete s.exp;
+  if (s.link) { for (const st of Object.values(s.stems)) st.on = false; s.music = { ...s.music, on: false }; s.presetName = null; }
   const p = await newProject(base, s);
   return { prev, id: p.id, name: p.name };
 }
@@ -340,8 +378,44 @@ function freshToast(fresh, extra = '') {
     toast(`De volta ao projeto "${fresh.prev.name}".`);
   }, 9000);
 }
+/** Faixa do projeto aberto, no topo de cada tela: nome (troca de projeto) e o que há em cada parte. */
+function projStrip(tab) {
+  const tl = tlState(), m = curMeta();
+  const sons = SOUNDS.filter((x) => state.stems[x.id]?.on && state.stems[x.id].vol > 0).length;
+  const projs = tl.clips.filter((c) => c.kind === 'proj').length;
+  const parts = [
+    ['mixer', '🌿', sons ? `${sons} ${sons === 1 ? 'som' : 'sons'}` : 'sem sons', 'Sons'],
+    ['musica', '🎹', state.music.on ? (STYLES[state.music.style]?.name || 'música') : 'sem música', 'Música'],
+    ['editor', '🎚️', tl.clips.length ? `${tl.clips.length} ${tl.clips.length === 1 ? 'bloco' : 'blocos'} · ${fmtTime(totalLen(tl))}` : 'vazio', 'Editor'],
+    ['video', '🎬', projs ? `${projs + 1} projetos` : videoSource() === 'timeline' ? 'som do Editor' : 'loop dos sons', 'Vídeo'],
+  ];
+  return h('section', { class: 'pstrip' + (state.link ? '' : ' unlinked') },
+    h('div', { class: 'prow' },
+      h('button', { type: 'button', class: 'pname', title: 'Projeto aberto: toque para trocar, criar ou renomear', 'aria-label': 'Projeto aberto: ' + (m?.name || 'Projeto') + '. Abrir Meus projetos', onclick: openProjects },
+        h('span', { class: 'pfold', 'aria-hidden': 'true' }, '📁'), h('span', { class: 'ptxt' }, h('small', {}, state.link ? 'Projeto aberto · tudo ligado' : 'Projeto aberto'), h('b', {}, m?.name || 'Projeto')), h('i', { 'aria-hidden': 'true' }, '▾')),
+      h('button', { type: 'button', class: 'btn ghost small pnew', title: 'Começar outro projeto (este fica salvo)', onclick: () => newProjectFromEditor(currentTab) }, '＋ Novo')),
+    h('div', { class: 'plinks' }, parts.map(([t, ic, txt, nm]) => h('button', { type: 'button', class: 'plink' + (t === tab ? ' on' : ''), title: nm + ': ' + txt, 'aria-label': nm + ': ' + txt, onclick: () => { if (t !== currentTab) showTab(t); } },
+      h('span', { class: 'pic', 'aria-hidden': 'true' }, ic), h('span', { class: 'pl' }, h('b', {}, nm), h('small', {}, txt))))),
+    state.link ? null : h('div', { class: 'punlink' },
+      h('small', {}, 'Este projeto é de uma versão anterior: Sons e Música ainda estão separados do Editor.'),
+      h('button', { class: 'btn small', type: 'button', onclick: confirmEnableLink }, '🔗 Ligar tudo')));
+}
+function confirmEnableLink() {
+  modal('Ligar Sons, Música e Editor?', h('div', {},
+    h('p', {}, 'Os sons ligados e a música deste projeto passam a ser faixas do Editor, e o que você mudar num lado aparece no outro.'),
+    h('p', { class: 'hint' }, 'Os blocos que você já tinha levado para o Editor são reaproveitados: nada é duplicado nem apagado. Dá para desfazer com ↶.')),
+  [{ t: 'Agora não' }, { t: '🔗 Ligar', primary: true, fn: () => { enableLink(); } }]);
+}
 function editorCard(what) {
   const isMus = what === 'musica';
+  if (state.link) {
+    return h('section', { class: 'card toeditor linked' },
+      h('div', { class: 'toeditor-row' },
+        h('div', { class: 'grow' }, h('b', {}, '🔗 Ligado ao Editor e ao Vídeo'),
+          h('small', {}, isMus ? 'A música já é uma faixa no Editor deste projeto. Mude aqui ou lá: os dois acompanham.'
+            : 'Cada som ligado aqui já é uma faixa no Editor deste projeto. Volume e ajustes mudam nos dois lados.')),
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { if (engine.playing) engine.stop(); showTab('editor'); } }, '🎚️ Ver no Editor')));
+  }
   return h('section', { class: 'card toeditor' },
     h('div', { class: 'toeditor-row' },
       h('div', { class: 'grow' }, h('b', {}, isMus ? 'Gostou desta música?' : 'Gostou desta mistura?'),
@@ -476,6 +550,7 @@ function renderMusic() {
   const root = $('#tab-musica'); root.innerHTML = '';
   const m = state.music;
   const changed = (d = 700) => { state.presetName = null; audioChanged(d); };
+  root.append(projStrip('musica'));
   root.append(card(null,
     toggle('Música ligada', m.on, (v) => { m.on = v; changed(100); renderMusic(); renderMixer(); }, 'big'),
     h('p', { class: 'hint' }, 'A música é composta por código a cada variação e renderizada em loop perfeito. Os instrumentos 🎙️ usam gravações reais em domínio público (CC0).')));
@@ -552,7 +627,14 @@ const TEXT_STYLES = [
 const SHAPE_STYLES = { cheia: { t: 'Cheia', o: { fill: true, stroke: 0 } }, contorno: { t: 'Só contorno', o: { fill: false, stroke: 0.25 } }, degrade: { t: 'Degradê', o: { fill: true, grad: true } }, vidro: { t: 'Vidro', o: { fill: true, color: '#ffffff', opacity: 0.18, stroke: 0.12, strokeColor: '#ffffff', shadow: 0 } } };
 
 
-function videoSource() { return exp.source === 'timeline' && tlState().clips.length ? 'timeline' : 'mixer'; }
+/** De onde vem o som do vídeo e da exportação. Escolha explícita (exp.source) vale; sem escolha, num projeto
+ * ligado, usa a linha do tempo assim que ela tiver algo além dos Sons/Música ligados (instrumentos, outros projetos…). */
+function videoSource() {
+  const tl = tlState();
+  if (!tl.clips.length || exp.source === 'mixer') return 'mixer';
+  if (exp.source === 'timeline') return 'timeline';
+  return state.link && tl.clips.some((c) => !c.link) ? 'timeline' : 'mixer';
+}
 function previewLen() { return videoSource() === 'timeline' ? totalLen(tlState()) : engine.loopSamples(state) / SR; }
 function previewPlaying() { return videoSource() === 'timeline' ? timeline.playing : engine.playing; }
 function previewPos() { return videoSource() === 'timeline' ? timeline.position() : engine.position(); }
@@ -584,6 +666,9 @@ function renderVideo() {
   for (const x of [...sc.fx, ...sc.layers]) if (!x.id) x.id = Math.random().toString(36).slice(2, 9);
   if (vid.sel && !selItem()) vid.sel = null;
   if (vid.sel?.k === 'bg') vid.sel = null;
+  if (vid.sel) vid.asel = null;
+  const ac = vid.asel ? tlState().clips.find((c) => c.id === vid.asel) || null : null;
+  if (!ac) vid.asel = null;
   if ((vid.sel?.id || null) !== (vid.lastSel || null)) { vid.lastSel = vid.sel?.id || null; if (vid.sel) vid.sec = null; }
   loadOverlays();
   const wide = innerWidth >= 1200; vid.wide = wide;
@@ -595,7 +680,7 @@ function renderVideo() {
   const top = h('div', { class: 'ved-top' },
     h('select', { class: 'fmtsel', 'aria-label': 'Formato do vídeo', title: 'Formato do vídeo', onchange: (e) => { state.aspect = e.target.value; save(); setPreviewAspect(); renderVideo(); } },
       Object.keys(FORMATS).map((v) => h('option', { value: v, selected: v === (state.aspect || '16:9') }, { '16:9': '▭ 16:9 YouTube', '9:16': '▯ 9:16 Shorts', '1:1': '◻ 1:1' }[v] || v))),
-    h('button', { type: 'button', class: 'chip small srcchip', title: 'Trocar o som do vídeo', onclick: () => { vid.sel = null; vid.cat = 'audio'; renderVideo(); } }, src === 'timeline' ? '🎚️ Som do Editor' : '🌿 Som do Mixer'),
+    h('button', { type: 'button', class: 'chip small srcchip', title: 'Trocar o som do vídeo', onclick: () => { vid.sel = null; vid.asel = null; vid.cat = 'audio'; renderVideo(); } }, src === 'timeline' ? '🎚️ Som do Editor' : '🌿 Loop dos sons'),
     h('span', { class: 'grow' }),
     h('button', { type: 'button', class: 'chip small' + (vid.guides ? ' on' : ''), title: 'Mostrar guias (terços e área segura)', 'aria-pressed': String(!!vid.guides), onclick: () => { vid.guides = !vid.guides; renderVideo(); } }, '⊞', h('span', { class: 'bbtxt' }, ' Guias')),
     h('button', { type: 'button', class: 'chip small bigbtn', title: vid.big ? 'Voltar (Esc)' : 'Ver a prévia em tela grande', 'aria-label': vid.big ? 'Sair da tela grande' : 'Tela grande', onclick: () => setBig(!vid.big) }, vid.big ? '✕' : '⛶', h('span', { class: 'bbtxt' }, vid.big ? ' Fechar' : ' Tela grande')));
@@ -610,10 +695,10 @@ function renderVideo() {
       ...(vid.big ? [h('button', { type: 'button', class: 'chip small', onclick: () => setBig(false) }, '✕ Fechar')] : [])));
   const it = selItem();
   const lib = h('div', { class: 'ved-lib' }, catPanel());
-  const insp = h('div', { class: 'ved-insp' }, it ? vInspector(it) : projectCard());
-  const rail = h('nav', { class: 'ved-rail', 'aria-label': 'Ferramentas do vídeo' }, ...railButtons(it, wide));
-  root.append(...[wide ? top : null, stage, vtimelineCard(), wide ? lib : null, wide ? insp : (it ? insp : lib), rail].filter(Boolean));
-  root.classList.toggle('has-sel', !!it); root.classList.toggle('wide', wide);
+  const insp = h('div', { class: 'ved-insp' }, it ? vInspector(it) : ac ? audioClipCard(ac) : projectCard());
+  const rail = h('nav', { class: 'ved-rail', 'aria-label': 'Ferramentas do vídeo' }, ...(ac && !it && !wide ? audioRail(ac) : railButtons(it, wide)));
+  root.append(...[wide ? top : null, stage, vtimelineCard(), wide ? lib : null, wide ? insp : (it || ac ? insp : lib), rail].filter(Boolean));
+  root.classList.toggle('has-sel', !!(it || ac)); root.classList.toggle('wide', wide);
   updateVidPlay(); fitVideo();
 }
 /** Deixa o editor do tamanho da tela (sem rolar a página): cada área rola por dentro. */
@@ -673,6 +758,41 @@ function splitSel(it) {
   it.o.t1 = t; it.o.anOut = 'nenhuma'; c.t0 = t; c.anIn = 'nenhuma';
   arr.splice(arr.indexOf(it.o) + 1, 0, c); vid.sel = { k: it.k, id: c.id }; vchanged(); renderVideo(); toast('Dividido em ' + fmtTime(t) + '. Agora são duas partes que você pode editar separadas.');
 }
+/** Bloco de som escolhido na linha do tempo do vídeo (é o mesmo bloco do Editor). */
+function audioClipCard(c) {
+  const tl = tlState();
+  const ch = (re = false) => { previewAn = null; save(); if (re) renderVideo(); schedulePreviewAnalysis(400); };
+  const tracks = tl.tracks;
+  return h('section', { class: 'card aclip' },
+    h('div', { class: 'row' }, h('h3', {}, clipName(c)), h('span', { class: 'grow' }),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: () => { vid.asel = null; renderVideo(); } }, '✕')),
+    h('p', { class: 'hint' }, `${KIND_NAMES[c.kind] || 'Som'} · ${tl.tracks.find((t) => t.id === c.track)?.name || ''} · ${fmtTime(c.start)}–${fmtTime(clipEnd(c))}. É o mesmo bloco do Editor: mudar aqui muda lá.`),
+    c.link ? h('p', { class: 'linkhint' }, `🔗 Ligado à aba ${c.link === 'music' ? 'Música' : 'Sons'}.`) : null,
+    ...clipTab(c, ch),
+    select('Faixa', tracks.map((t) => ({ v: t.id, t: t.name })), c.track, (v) => { c.track = v; ch(true); }),
+    c.kind === 'proj' ? soundTab(c, ch)[0] : null,
+    h('div', { class: 'row' },
+      c.kind === 'proj' && projIndex.some((p) => p.id === c.ref) ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { const id = c.ref; switchTo(id).then(() => toast('Projeto aberto: ' + curMeta()?.name)); } }, '📁 Abrir este projeto') : null,
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { selClipId = c.id; selTrackId = c.track; vid.asel = null; showTab('editor'); } }, '🎚️ Abrir no Editor'),
+      h('button', { class: 'btn ghost danger', type: 'button', onclick: () => delAudioClip(c) }, '🗑 Excluir')));
+}
+function delAudioClip(c) {
+  const tl = tlState();
+  tl.clips = tl.clips.filter((x) => x !== c); vid.asel = null; previewAn = null;
+  save(); if (timeline.playing) tlStop(); renderVideo(); schedulePreviewAnalysis(300);
+  toast(c.link ? `Excluído. ${linkName(c.link)} foi desligado neste projeto (↶ desfaz).` : 'Excluído (↶ desfaz).');
+}
+function dupAudioClip(c) {
+  const d = JSON.parse(JSON.stringify(c)); d.id = newId(); d.start = clipEnd(c); delete d.link;
+  tlState().clips.push(d); vid.asel = d.id; previewAn = null; save(); renderVideo(); toast('Duplicado: entra logo depois.');
+}
+function audioRail(c) {
+  return [h('button', { type: 'button', class: 'vrb back', onclick: () => { vid.asel = null; renderVideo(); } }, h('span', {}, '←'), h('small', {}, 'Voltar')),
+    h('button', { type: 'button', class: 'vrb', onclick: () => { selClipId = c.id; selTrackId = c.track; vid.asel = null; showTab('editor'); } }, h('span', {}, '🎚️'), h('small', {}, 'No Editor')),
+    h('i', { class: 'vrsep' }),
+    h('button', { type: 'button', class: 'vrb', onclick: () => dupAudioClip(c) }, h('span', {}, '⧉'), h('small', {}, 'Duplicar')),
+    h('button', { type: 'button', class: 'vrb danger', onclick: () => delAudioClip(c) }, h('span', {}, '🗑'), h('small', {}, 'Excluir'))];
+}
 /** Quando nada está escolhido: a lista de tudo que há no vídeo (como as camadas de um editor). */
 function projectCard() {
   const sc = state.scene, items = [...[...sc.layers].reverse().map((o) => ['layer', o]), ...sc.fx.map((o) => ['fx', o])];
@@ -680,6 +800,7 @@ function projectCard() {
     items.length ? h('div', { class: 'ellist' }, items.map(([k, o]) => h('button', { type: 'button', class: 'elrow' + (o.on ? '' : ' off'), onclick: () => { vid.sel = { k, id: o.id }; vid.sec = null; renderVideo(); } },
       h('span', {}, elIcon(k, o)), h('b', {}, elName(k, o)), h('small', {}, (o.fx?.length ? '✨' + o.fx.length + ' · ' : '') + (o.lock ? '🔒 · ' : '') + 'editar')))) : h('p', { class: 'hint' }, 'Ainda não há textos, formas, imagens ou efeitos.'),
     h('p', { class: 'hint' }, 'Toque num item da prévia, da linha do tempo ou desta lista para editar. Atalhos no PC: Delete exclui, Ctrl+D duplica, setas movem, Esc tira a seleção.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => pickProjects('Juntar um projeto ao vídeo', (p, where) => { const c = addProjectClip(p, where); vid.asel = c.id; renderVideo(); schedulePreviewAnalysis(300); }) }, '📁 Juntar outro projeto')),
     h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { vid.cat = 'usados'; renderVideo(); } }, `🧾 Efeitos usados (${countEffects()})`),
       h('button', { class: 'btn ghost danger', type: 'button', onclick: resetVideo }, '↺ Recomeçar')));
 }
@@ -720,6 +841,68 @@ function resetVideo() {
       vchanged(); await loadBg(); renderVideo(); toast('Vídeo recomeçado. Escolha uma imagem ou vídeo de fundo.');
     } }]);
 }
+/** Arrastar na linha do tempo do vídeo. Mouse: na hora. Dedo: rolar é livre; toque e segure para mover
+ * (como no Editor); as pontas do item escolhido puxam na hora (now). Toque curto = tap. */
+function vtGrab(el, { start, tap, now }) {
+  let lp = null, act = null;
+  const cancelLp = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
+  el.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    e.stopPropagation();
+    if (e.pointerType === 'touch') {
+      if (now?.(e)) { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} act = start(e); return; }
+      cancelLp();
+      const t0 = { clientX: e.clientX, clientY: e.clientY, target: e.target, pointerId: e.pointerId };
+      lp = { x: e.clientX, y: e.clientY, t: setTimeout(() => {
+        lp = null; if (window.__vtPinch) return;
+        try { el.setPointerCapture(t0.pointerId); } catch {}
+        act = start(t0); el.classList.add('lifted');
+        try { navigator.vibrate?.(12); } catch {}
+      }, 380) };
+      return;
+    }
+    e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} act = start(e);
+  });
+  el.addEventListener('touchmove', (e) => { if (act && e.cancelable) e.preventDefault(); }, { passive: false });
+  el.addEventListener('contextmenu', (e) => { if (lp || act || matchMedia('(pointer: coarse)').matches) e.preventDefault(); });
+  el.addEventListener('pointermove', (e) => {
+    if (lp) { if (Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) > 8) cancelLp(); return; }
+    if (act && window.__vtPinch) { const a = act; act = null; el.classList.remove('lifted'); a.end(); return; }
+    act?.move(e);
+  });
+  const fin = (e) => {
+    if (lp) { cancelLp(); if (e.type === 'pointerup') tap?.(); return; }
+    if (!act) return;
+    const a = act; act = null; el.classList.remove('lifted'); a.end();
+  };
+  el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin);
+}
+/** Pinça (dois dedos) para zoom na linha do tempo do vídeo. */
+function vtPinch(scroll, grid) {
+  let p = null;
+  const dist = (t) => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+  scroll.addEventListener('touchstart', (e) => {
+    if (e.touches.length !== 2) return;
+    const r = scroll.getBoundingClientRect();
+    const x = (e.touches[0].clientX + e.touches[1].clientX) / 2 - r.left;
+    p = { d: dist(e.touches), z: vid.tz || 1, nz: vid.tz || 1, x, frac: (scroll.scrollLeft + x) / Math.max(1, scroll.scrollWidth) };
+    window.__vtPinch = true;
+  }, { passive: true });
+  scroll.addEventListener('touchmove', (e) => {
+    if (!p || e.touches.length !== 2) return;
+    e.preventDefault();
+    p.nz = Math.max(1, Math.min(12, p.z * dist(e.touches) / Math.max(10, p.d)));
+    grid.style.setProperty('--z', p.nz);
+    scroll.scrollLeft = p.frac * scroll.scrollWidth - p.x;
+  }, { passive: false });
+  const end = (e) => {
+    if (!p || e.touches.length >= 2) return;
+    const q = p; p = null;
+    setTimeout(() => { window.__vtPinch = false; }, 150);
+    if (Math.abs(q.nz - q.z) > 0.02) { vid.tz = Math.round(q.nz * 100) / 100; vid.tlScroll = scroll.scrollLeft; renderVideo(); }
+  };
+  scroll.addEventListener('touchend', end); scroll.addEventListener('touchcancel', end);
+}
 function vtimelineCard() {
   const sc = state.scene;
   const L = previewLen() || 30;
@@ -728,35 +911,87 @@ function vtimelineCard() {
   const snapEdges = (self) => { const e = [0, L, previewTime()]; for (const o of [...sc.layers, ...sc.fx]) { if (o === self) continue; const [a, b] = elSpan(o, L); e.push(a, b); } return e; };
   const bar = (k, o) => {
     const [a, b] = elSpan(o, L);
-    const el = h('div', { class: 'vtbar' + (k === 'fx' ? ' fx' : ''), style: `left:${(a / L) * 100}%;width:${Math.max(0.5, ((b - a) / L) * 100)}%`, title: 'Arraste para mudar quando aparece; puxe as pontas para mudar a duração' },
+    const el = h('div', { class: 'vtbar' + (k === 'fx' ? ' fx' : ''), style: `left:${(a / L) * 100}%;width:${Math.max(0.5, ((b - a) / L) * 100)}%`, title: 'Arraste para mudar quando aparece; puxe as pontas para mudar a duração (no celular: toque e segure para mover)' },
       h('i', { class: 'vth l', 'data-h': 'l' }), h('span', { class: 'vtlbl' }, elName(k, o)), h('i', { class: 'vth r', 'data-h': 'r' }));
-    let d = null;
-    el.addEventListener('pointerdown', (e) => {
-      e.stopPropagation(); e.preventDefault();
-      const tr = el.parentElement.getBoundingClientRect();
-      d = { mode: e.target.dataset.h || 'm', x0: e.clientX, a, b, w: tr.width, moved: false, edges: snapEdges(o), was: vid.sel?.id === o.id };
-      vid.sel = { k, id: o.id };
-      el.setPointerCapture(e.pointerId); el.classList.add('drag');
-      el.closest('.vtgrid').querySelectorAll('.vtrow.sel').forEach((r) => r.classList.remove('sel')); el.closest('.vtrow').classList.add('sel');
+    const isSel = vid.sel?.k === k && vid.sel.id === o.id;
+    vtGrab(el, {
+      // no celular as pontas do item escolhido puxam na hora; o resto pede toque e segure
+      now: (e) => isSel && e.target.dataset.h,
+      tap: () => { vid.sel = { k, id: o.id }; vid.asel = null; renderVideo(); },
+      start: (e) => {
+        const tr = el.parentElement.getBoundingClientRect();
+        const d = { mode: e.target.dataset?.h || 'm', x0: e.clientX, a, b, w: tr.width, moved: false, edges: snapEdges(o) };
+        vid.sel = { k, id: o.id }; vid.asel = null;
+        el.classList.add('drag');
+        el.closest('.vtgrid').querySelectorAll('.vtrow.sel').forEach((r) => r.classList.remove('sel')); el.closest('.vtrow').classList.add('sel');
+        return {
+          move: (ev) => {
+            if (Math.abs(ev.clientX - d.x0) > 3) d.moved = true; if (!d.moved) return;
+            const dt = ((ev.clientX - d.x0) / d.w) * L, tol = (8 / d.w) * L;
+            const snap = (v) => { let best = Math.round(v * 10) / 10, bd = tol; for (const x of d.edges) if (Math.abs(x - v) < bd) { bd = Math.abs(x - v); best = x; } return best; };
+            const MIN = Math.min(0.5, L / 4);
+            let na = d.a, nb = d.b;
+            if (d.mode === 'l') na = Math.max(0, Math.min(d.b - MIN, snap(d.a + dt)));
+            else if (d.mode === 'r') nb = Math.min(L, Math.max(d.a + MIN, snap(d.b + dt)));
+            else { const len = d.b - d.a; na = snap(d.a + dt); const nb2 = snap(d.b + dt); if (Math.abs(nb2 - (d.b + dt)) < Math.abs(na - (d.a + dt))) na = nb2 - len; na = Math.max(0, Math.min(L - len, na)); nb = na + len; }
+            o.t0 = Math.round(na * 100) / 100; o.t1 = nb >= L - 0.05 ? null : Math.round(nb * 100) / 100;
+            el.style.left = (na / L) * 100 + '%'; el.style.width = ((nb - na) / L) * 100 + '%';
+            vid.scrub = d.mode === 'r' ? Math.max(0, nb - 0.05) : na;
+            const tt = $('#vtTime'); if (tt) tt.textContent = `${fmtTime(na)} – ${fmtTime(nb)}`;
+          },
+          end: () => { el.classList.remove('drag'); if (d.moved) vchanged(); renderVideo(); },
+        };
+      },
     });
-    el.addEventListener('pointermove', (e) => {
-      if (!d) return;
-      if (Math.abs(e.clientX - d.x0) > 3) d.moved = true; if (!d.moved) return;
-      const dt = ((e.clientX - d.x0) / d.w) * L, tol = (8 / d.w) * L;
-      const snap = (v) => { let best = Math.round(v * 10) / 10, bd = tol; for (const x of d.edges) if (Math.abs(x - v) < bd) { bd = Math.abs(x - v); best = x; } return best; };
-      const MIN = Math.min(0.5, L / 4);
-      let na = d.a, nb = d.b;
-      if (d.mode === 'l') na = Math.max(0, Math.min(d.b - MIN, snap(d.a + dt)));
-      else if (d.mode === 'r') nb = Math.min(L, Math.max(d.a + MIN, snap(d.b + dt)));
-      else { const len = d.b - d.a; na = snap(d.a + dt); const nb2 = snap(d.b + dt); if (Math.abs(nb2 - (d.b + dt)) < Math.abs(na - (d.a + dt))) na = nb2 - len; na = Math.max(0, Math.min(L - len, na)); nb = na + len; }
-      o.t0 = Math.round(na * 100) / 100; o.t1 = nb >= L - 0.05 ? null : Math.round(nb * 100) / 100;
-      el.style.left = (na / L) * 100 + '%'; el.style.width = ((nb - na) / L) * 100 + '%';
-      vid.scrub = d.mode === 'r' ? Math.max(0, nb - 0.05) : na;
-      const tt = $('#vtTime'); if (tt) tt.textContent = `${fmtTime(na)} – ${fmtTime(nb)}`;
-    });
-    const end = () => { if (!d) return; const was = d; d = null; el.classList.remove('drag'); if (was.moved) vchanged(); renderVideo(); };
-    el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
     return el;
+  };
+  // ---- faixas de áudio do projeto (a linha do tempo do Editor), com outros projetos como blocos
+  const audioRows = () => {
+    const out = [];
+    if (videoSource() !== 'timeline') {
+      out.push(h('div', { class: 'vtrow vtaudio' },
+        h('div', { class: 'vtname', onclick: () => { vid.sel = null; vid.asel = null; vid.cat = 'audio'; renderVideo(); } }, h('span', { class: 'vricon' }, '🌿'), h('span', { class: 'vrname' }, 'Som · loop')),
+        h('div', { class: 'vttrack' }, h('button', { type: 'button', class: 'vtbar abar k-mix', style: 'left:0;width:100%', onclick: () => { vid.sel = null; vid.asel = null; vid.cat = 'audio'; renderVideo(); } },
+          h('span', { class: 'vtlbl' }, `🌿 Loop dos Sons + Música (${fmtTime(L)}) · toque para trocar`)))));
+      return out;
+    }
+    const tl = tlState();
+    const edgesA = (self) => { const e = [0, previewTime()]; for (const c of tl.clips) if (c !== self) e.push(c.start, clipEnd(c)); for (const o of [...sc.layers, ...sc.fx]) { const [a, b] = elSpan(o, L); e.push(a, b); } return e; };
+    for (const tr of tl.tracks) {
+      const clips = tl.clips.filter((c) => c.track === tr.id);
+      if (!clips.length) continue;
+      const track = h('div', { class: 'vttrack' });
+      for (const c of clips) {
+        const el = h('div', { class: 'vtbar abar k-' + c.kind + (vid.asel === c.id ? ' on' : '') + (c.mute ? ' cmuted' : ''), style: `left:${(c.start / L) * 100}%;width:${Math.max(0.4, (clipDur(c) / L) * 100)}%`,
+          title: clipName(c) + ' · ' + fmtTime(c.start) + '–' + fmtTime(clipEnd(c)) + ' · arraste para mudar quando entra (no celular: toque e segure)' },
+        h('span', { class: 'vtlbl' }, (c.link ? '🔗 ' : '') + clipName(c)));
+        vtGrab(el, {
+          tap: () => { vid.asel = c.id; vid.sel = null; renderVideo(); },
+          start: (e) => {
+            const w = track.getBoundingClientRect().width, d = { x0: e.clientX, s: c.start, moved: false, edges: edgesA(c) };
+            vid.asel = c.id; vid.sel = null; el.classList.add('drag');
+            return {
+              move: (ev) => {
+                if (Math.abs(ev.clientX - d.x0) > 3) d.moved = true; if (!d.moved) return;
+                const dur = clipDur(c), tol = (8 / w) * L;
+                let ns = Math.max(0, Math.round((d.s + ((ev.clientX - d.x0) / w) * L) * 10) / 10);
+                for (const x of d.edges) { if (Math.abs(x - ns) < tol) { ns = x; break; } if (Math.abs(x - (ns + dur)) < tol) { ns = Math.max(0, x - dur); break; } }
+                c.start = ns; el.style.left = (ns / L) * 100 + '%';
+                const tt = $('#vtTime'); if (tt) tt.textContent = `${fmtTime(ns)} – ${fmtTime(ns + dur)}`;
+              },
+              end: () => { el.classList.remove('drag'); if (d.moved) { previewAn = null; save(); if (timeline.playing) tlStop(); schedulePreviewAnalysis(300); } renderVideo(); },
+            };
+          },
+        });
+        track.append(el);
+      }
+      out.push(h('div', { class: 'vtrow vtaudio' + (tr.mute ? ' off' : '') + (clips.some((c) => c.id === vid.asel) ? ' sel' : '') },
+        h('div', { class: 'vtname' },
+          h('button', { type: 'button', class: 'eye', 'aria-label': tr.mute ? 'Ativar o som da faixa' : 'Silenciar a faixa', title: tr.mute ? 'Ativar o som da faixa' : 'Silenciar a faixa', onclick: () => { tr.mute = !tr.mute; previewAn = null; save(); if (timeline.playing) tlStop(); renderVideo(); } }, tr.mute ? '🔇' : '🔊'),
+          h('span', { class: 'vrname', title: tr.name }, tr.name)),
+        track));
+    }
+    return out;
   };
   const row = (k, o) => {
     const selected = vid.sel?.k === k && vid.sel.id === o.id;
@@ -798,6 +1033,7 @@ function vtimelineCard() {
   } else rows.push(h('div', { class: 'vtrow bg' },
     h('div', { class: 'vtname', onclick: () => { vid.sel = null; vid.cat = 'fundo'; renderVideo(); } }, h('span', { class: 'vricon' }, '🖼️'), h('span', { class: 'vrname' }, 'Fundo · ' + (background.kind !== 'none' ? background.name : 'degradê'))),
     h('div', { class: 'vttrack' }, h('button', { type: 'button', class: 'vtbar bgbar', style: 'left:0;width:100%', onclick: () => { vid.sel = null; vid.cat = background.kind !== 'none' ? 'editar' : 'fundo'; renderVideo(); } }, h('span', { class: 'vtlbl' }, background.kind !== 'none' ? 'repete em loop até o fim · toque para editar' : 'degradê · toque para escolher uma imagem ou vídeo')))));
+  rows.push(h('div', { class: 'vtsep' }, h('span', {}, '🔊 Som do projeto'), h('i')), ...audioRows());
   const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => L / x <= 8 * z) || 600;
   const ticks = []; for (let x = 0; x <= L + 0.001; x += step) ticks.push(h('span', { class: 'vttick', style: `left:${(x / L) * 100}%` }, fmtTime(x)));
   const ruler = h('div', { class: 'vtruler', title: 'Toque ou arraste para ver este momento na prévia' }, ...ticks);
@@ -810,6 +1046,7 @@ function vtimelineCard() {
     h('div', { class: 'vtrow vtrulerrow' }, h('div', { class: 'vtname' }, h('small', { class: 'hint' }, 'Tempo')), h('div', { class: 'vttrack' }, ruler)),
     ...rows, h('div', { class: 'vtplayhead', id: 'vtPlay' }));
   const scroll = h('div', { class: 'vtscroll' }, grid);
+  vtPinch(scroll, grid);
   if (z > 1) requestAnimationFrame(() => { if (vid.tlScroll != null) scroll.scrollLeft = vid.tlScroll; });
   scroll.addEventListener('scroll', () => { vid.tlScroll = scroll.scrollLeft; }, { passive: true });
   return h('section', { class: 'card vtl' },
@@ -819,6 +1056,7 @@ function vtimelineCard() {
       h('span', { class: 'grow' }),
       it ? h('button', { class: 'chip small', type: 'button', title: 'Dividir o item escolhido no cursor', onclick: () => splitSel(it) }, '✂️', h('span', { class: 'bbtxt' }, ' Dividir')) : null,
       it && it.k === 'layer' && pvCanEdit(it.o) ? h('button', { class: 'chip small', type: 'button', title: 'Marcar um quadro-chave (◆) neste ponto', onclick: () => { const t = previewTime(); keyAt(it.o, t, L); vid.scrub = t; vid.sec = 'anim'; vchanged(); renderVideo(); toast('◆ Quadro-chave em ' + fmtTime(t) + '. Mude posição/tamanho/giro em outro ponto e marque de novo.'); } }, '◆', h('span', { class: 'bbtxt' }, ' Marcar')) : null,
+      h('button', { class: 'chip small addproj', type: 'button', title: 'Juntar outro projeto seu ao vídeo (o som dele entra como um bloco)', onclick: () => pickProjects('Juntar um projeto ao vídeo', (p, where) => { const c = addProjectClip(p, where); vid.asel = c.id; vid.sel = null; renderVideo(); schedulePreviewAnalysis(300); }) }, '📁', h('span', { class: 'bbtxt' }, ' ＋ Projeto')),
       h('button', { class: 'chip small', type: 'button', title: 'Afastar', 'aria-label': 'Diminuir zoom da linha do tempo', disabled: z <= 1, onclick: () => zoomBy(1 / 1.6) }, '－'),
       h('button', { class: 'chip small', type: 'button', title: 'Aproximar', 'aria-label': 'Aumentar zoom da linha do tempo', onclick: () => zoomBy(1.6) }, '＋')),
     scroll);
@@ -1271,13 +1509,18 @@ function catPanel() {
   // áudio
   const tl = tlState(), src = videoSource();
   const re = sc.react || (sc.react = { gain: 1, band: 'graves' });
+  const projs = tl.clips.filter((c) => c.kind === 'proj');
   return card('Som do vídeo',
-    h('p', { class: 'hint' }, 'Escolha qual som o vídeo usa. Os efeitos reagem a ele na prévia e no MP4 exportado.'),
+    h('p', { class: 'hint' }, 'O som vem do projeto aberto. Escolha entre o loop dos Sons + Música ou a linha do tempo do Editor (com tudo que está nela). Os efeitos reagem a ele na prévia e no MP4.'),
     h('div', { class: 'srcgrid' },
       h('button', { type: 'button', class: 'srcopt' + (src === 'mixer' ? ' on' : ''), onclick: () => { exp.source = 'mixer'; state.exp = { ...(state.exp || {}), source: 'mixer' }; if (timeline.playing) tlStop(); previewAn = null; save(); renderVideo(); updatePlayer(); schedulePreviewAnalysis(50); } },
-        h('b', {}, '🌿 Mixer em loop'), h('small', {}, 'Abas Sons + Música · loop de ' + fmtTime(engine.loopSamples(state) / SR))),
+        h('b', {}, '🌿 Loop dos Sons + Música'), h('small', {}, 'Loop perfeito de ' + fmtTime(engine.loopSamples(state) / SR) + ', repetido na exportação')),
       h('button', { type: 'button', class: 'srcopt' + (src === 'timeline' ? ' on' : ''), disabled: !tl.clips.length, onclick: () => { exp.source = 'timeline'; state.exp = { ...(state.exp || {}), source: 'timeline' }; if (engine.playing) { engine.stop(); updatePlayer(); } previewAn = null; save(); renderVideo(); updatePlayer(); schedulePreviewAnalysis(50); } },
-        h('b', {}, '🎚️ Linha do tempo do Editor'), h('small', {}, tl.clips.length ? `${tl.clips.length} blocos · ${fmtTime(totalLen(tl))}` : 'Vazia: monte o som na aba Editor'))),
+        h('b', {}, '🎚️ Linha do tempo do projeto'), h('small', {}, tl.clips.length ? `${tl.clips.length} blocos · ${fmtTime(totalLen(tl))}` : 'Vazia: monte o som na aba Editor'))),
+    h('span', { class: 'wgroup' }, '📁 Vários projetos num vídeo'),
+    h('p', { class: 'hint' }, 'Junte outros projetos seus: o som inteiro de cada um entra como um bloco na linha do tempo (faixa 📁 Projetos). Arraste os blocos para montar a sequência ou sobrepor.'),
+    projs.length ? h('div', { class: 'ellist' }, projs.map((c) => h('button', { type: 'button', class: 'elrow', onclick: () => { vid.asel = c.id; vid.sel = null; renderVideo(); } }, h('span', {}, '📁'), h('b', {}, c.name), h('small', {}, fmtTime(c.start) + '–' + fmtTime(clipEnd(c)))))) : null,
+    h('button', { class: 'btn', type: 'button', onclick: () => pickProjects('Juntar um projeto ao vídeo', (p, where) => { const c = addProjectClip(p, where); vid.asel = c.id; renderVideo(); schedulePreviewAnalysis(300); }) }, '📁 ＋ Juntar outro projeto'),
     slider('Sensibilidade ao som', re.gain, 0.2, 2.5, 0.05, (v) => { re.gain = v; vchanged(); }, (v) => Math.round(v * 100) + '%'),
     select('Os efeitos reagem a', [{ v: 'graves', t: 'Graves (batidas, pulsos)' }, { v: 'tudo', t: 'Volume geral (mais suave)' }], re.band, (v) => { re.band = v; vchanged(); }),
     h('div', { class: 'row' },
@@ -1750,6 +1993,9 @@ function renderEditor() {
   const tl = tlState();
   const scrollX = $('.tlscroll', root)?.scrollLeft || 0;
   const listY = $('.blist', root)?.scrollTop || 0, panelY = $('.browser', root)?.scrollTop || 0;
+  // redesenhar esvazia a tela por um instante e o navegador volta a página ao topo: guarda a rolagem
+  const pageY = currentTab === 'editor' ? scrollY : 0;
+  root.style.minHeight = root.offsetHeight + 'px';
   root.innerHTML = '';
   if (!selTrackId || !tl.tracks.find((t) => t.id === selTrackId)) selTrackId = tl.tracks[0]?.id;
   if (selClipId && !tl.clips.find((x) => x.id === selClipId)) selClipId = null;
@@ -1762,7 +2008,9 @@ function renderEditor() {
     if (!tl.clips.length) insp.append(startCard(tl));
     if (selTrackId) insp.append(trackCard(tl));
   }
-  root.append(h('div', { class: 'studio' }, top, browserPanel(tl), insp));
+  root.append(projStrip('editor'), h('div', { class: 'studio' }, top, browserPanel(tl), insp));
+  root.style.minHeight = '';
+  if (pageY && Math.abs(scrollY - pageY) > 2) window.scrollTo(0, pageY);
   requestAnimationFrame(() => { const l = $('.blist', root); if (l) l.scrollTop = listY; const bp = $('.browser', root); if (bp) bp.scrollTop = panelY; });
   updateTlButtons();
   queueWaves(tl);
@@ -2137,11 +2385,11 @@ function projectBar(tl) {
     h('button', { class: 'btn primary small', type: 'button', onclick: sendToVideo, title: 'Usar este som no vídeo (aba Vídeo)' }, '🎬 Usar no vídeo'));
 }
 
-function newProjectFromEditor() {
+function newProjectFromEditor(tab = 'editor') {
   const prev = { id: curProj, name: curMeta()?.name || 'projeto anterior' };
   askName('Começar um projeto novo', uniqueName('Novo projeto'), async (v) => {
     const p = await newProject(v);
-    showTab('editor');
+    showTab(typeof tab === 'string' ? tab : 'editor');
     freshToast({ prev, id: p.id, name: p.name }, 'Está tudo vazio para começar.');
   });
 }
@@ -2196,7 +2444,7 @@ function trackHead(tl, tr, RH) {
   return h('div', { class: 'trackhead' + (tr.id === selTrackId ? ' sel' : '') + (tr.mute || (anySolo && !tr.solo) ? ' quiet' : ''), style: `height:${RH}px;--tc:${trackColor(tl, tr)}`,
     onclick: (e) => { if (e.target.closest('button,input')) return; selTrackId = tr.id; selClipId = null; renderEditor(); } },
   h('div', { class: 'threw' },
-    h('button', { type: 'button', class: 'tname', title: 'Selecionar faixa', onclick: () => { selTrackId = tr.id; selClipId = null; renderEditor(); } }, tr.name),
+    h('button', { type: 'button', class: 'tname' + (tr.link ? ' tlinked' : ''), title: tr.link ? `Ligada à aba ${tr.link === 'music' ? 'Música' : 'Sons'} (${linkName(tr.link)})` : 'Selecionar faixa', onclick: () => { selTrackId = tr.id; selClipId = null; renderEditor(); } }, tr.link ? '🔗 ' : '', tr.name),
     h('button', { type: 'button', class: 'ms' + (tr.mute ? ' on m' : ''), title: tr.mute ? 'Ativar faixa' : 'Silenciar faixa (mute)', 'aria-label': 'Silenciar ' + tr.name, 'aria-pressed': String(!!tr.mute), onclick: () => { tr.mute = !tr.mute; tlChanged(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } }, 'M'),
     h('button', { type: 'button', class: 'ms' + (tr.solo ? ' on s' : ''), title: tr.solo ? 'Tirar do solo' : 'Ouvir só esta faixa (solo)', 'aria-label': 'Ouvir só ' + tr.name, 'aria-pressed': String(!!tr.solo), onclick: () => { tr.solo = !tr.solo; tlChanged(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } }, 'S')),
   vol);
@@ -2370,7 +2618,7 @@ const rowH = () => (innerWidth >= 1000 ? 84 : 66);
 function libSeed(key) { if (!libSeeds.has(key)) libSeeds.set(key, Math.floor(Math.random() * 1e9)); return libSeeds.get(key); }
 
 function browserPanel(tl) {
-  const cats = [['amb', '🌿', 'Ambientes'], ['fx', '✨', 'Efeitos'], ['inst', '🎻', 'Instrumentos'], ['mus', '🎹', 'Músicas'], ['mundo', '🌍', 'Sons do mundo'], ['meus', '🎙️', 'Meus áudios'], ['ai', '🤖', 'Assistente']];
+  const cats = [['amb', '🌿', 'Ambientes'], ['fx', '✨', 'Efeitos'], ['inst', '🎻', 'Instrumentos'], ['mus', '🎹', 'Músicas'], ['mundo', '🌍', 'Sons do mundo'], ['meus', '🎙️', 'Meus áudios'], ['proj', '📁', 'Projetos'], ['ai', '🤖', 'Assistente']];
   const list = h('div', { class: 'blist' });
   const search = h('input', { type: 'search', class: 'bsearch', placeholder: 'Buscar som, instrumento ou efeito…', value: ed.q, 'aria-label': 'Buscar',
     oninput: (e) => { ed.q = e.target.value; fillList(); } });
@@ -2412,6 +2660,11 @@ function browserPanel(tl) {
       list.append(worldPanel());
     } else if (ed.cat === 'meus') {
       list.append(myAudioPanel());
+    } else if (ed.cat === 'proj') {
+      list.append(h('p', { class: 'hint' }, 'Seus outros projetos: o som inteiro de cada um entra como um bloco. Ótimo para juntar várias faixas num vídeo só. Se você mudar o projeto depois, o bloco acompanha.'));
+      const items = projItems();
+      if (!items.length) list.append(h('p', { class: 'hint' }, 'Você ainda não tem outros projetos salvos. Crie em 📁 Meus projetos.'));
+      for (const it of items) list.append(libItem(it));
     } else {
       list.append(optionsPanel(tl), aiCard());
     }
@@ -2452,6 +2705,11 @@ function musItems() {
   out.unshift({ key: 'mus:aba', icon: '🎼', name: 'Música da aba Música', sub: STYLES[state.music.style].name, make: (t, s) => newMusicClip(state.music, t, s) },
     { key: 'mus:mix', icon: '🎚️', name: 'Mistura atual da aba Sons', sub: state.presetName || 'Minha mistura', make: (t, s) => newMixClip(state, t, s) });
   return out;
+}
+function projItems() {
+  return [...projIndex].filter((p) => p.id !== curProj).sort((a, b) => b.updated - a.updated).map((p) => ({ key: 'proj:' + p.id, icon: '📁', name: p.name,
+    sub: `${fmtTime(projLen(p))} · ${p.clips ? p.clips + ' blocos' : 'Sons + Música'}`, tags: 'projeto meus projetos',
+    make: (t, st) => newProjClip(p, projLen(p), t, st) }));
 }
 function allLibItems(tl) {
   const types = availableTypes();
@@ -3108,7 +3366,7 @@ function clipEl(c, trackIdx) {
   const el = h('div', { class: 'clip k-' + c.kind + (c.id === selClipId ? ' sel' : '') + (c.mute ? ' cmuted' : ''), 'data-id': c.id, title: clipName(c) },
     h('canvas', { class: 'wave', height: 64 }),
     h('i', { class: 'fadeov fin' }), h('i', { class: 'fadeov fout' }),
-    h('span', { class: 'cname' }, clipName(c)),
+    h('span', { class: 'cname' }, c.link ? '🔗 ' : '', clipName(c)),
     h('span', { class: 'cbadges' }, fxOn(c.fx) ? h('b', { title: 'Tem efeitos' }, 'FX') : null, c.mute ? h('b', { title: 'Silenciado' }, '🔇') : null, h('span', { class: 'creps' })),
     h('div', { class: 'trimL', title: 'Puxe para aparar o começo' }),
     h('div', { class: 'grip', title: 'Puxe para aparar ou repetir mais vezes' }, '⟩'),
@@ -3215,7 +3473,7 @@ function clipEl(c, trackIdx) {
 const fmtPrecise = (s) => { const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); };
 
 // ---------- painel do bloco selecionado (abas: Bloco · Efeitos · Som)
-const KIND_NAMES = { som: 'Ambiente', inst: 'Instrumento', efeito: 'Efeito pontual', musica: 'Música', mix: 'Mistura', audio: 'Meu áudio' };
+const KIND_NAMES = { som: 'Ambiente', inst: 'Instrumento', efeito: 'Efeito pontual', musica: 'Música', mix: 'Mistura', audio: 'Meu áudio', proj: 'Outro projeto' };
 function inspector(c) {
   const tl = tlState();
   const ch = (re = false) => { save(); if (re) renderEditor(); else updateClipView(c); replaySoon(); };
@@ -3277,6 +3535,13 @@ function fxTab(c, ch) {
 
 function soundTab(c, ch) {
   const els = [];
+  if (c.link) els.push(h('p', { class: 'linkhint' }, `🔗 Ligado à aba ${c.link === 'music' ? 'Música' : 'Sons'}: ${c.link === 'music' ? 'estilo, ajustes' : 'ajustes'} e volume mudam lá também. Apagar este bloco ${c.link === 'music' ? 'desliga a música' : 'desliga o som'} deste projeto.`));
+  if (c.kind === 'proj') {
+    const m = projIndex.find((p) => p.id === c.ref);
+    els.push(h('p', { class: 'hint' }, m ? `O som inteiro do projeto "${m.name}" (${fmtTime(projLen(m))}), salvo ${fmtDate(m.updated)}. Mudou o projeto? Este bloco acompanha.` : 'Esse projeto foi apagado; o bloco fica em silêncio.'),
+      m ? h('button', { class: 'btn', type: 'button', onclick: () => switchTo(m.id).then(() => toast('Projeto aberto: ' + m.name)) }, '📁 Abrir este projeto') : null);
+    return els;
+  }
   if (c.kind === 'som') {
     els.push(select('Duração de cada repetição', [10, 15, 20, 30, 45, 60, 90, 120].map((v) => ({ v, t: fmtTime(v) })), c.loopSec, (v) => { c.loopSec = +v; ch(true); }));
     els.push(h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => { c.seed = Math.floor(Math.random() * 1e6); ch(true); timeline.audition(c); } }, '🎲 Nova variação')));
@@ -3445,7 +3710,8 @@ let exporting = null;
 function renderExport() {
   const root = $('#tab-exportar'); root.innerHTML = '';
   Object.assign(exp, state.exp || {});
-  const fromTl = exp.source === 'timeline';
+  root.append(projStrip('exportar'));
+  const fromTl = videoSource() === 'timeline';
   const tlT = totalLen(tlState());
   const L = fromTl ? tlT : engine.loopSamples(state) / SR;
   const K = !fromTl && state.music.on ? exp.variations : 1;
@@ -3458,7 +3724,8 @@ function renderExport() {
   if (!fmtSel.sizes[exp.res]) exp.res = '1080p';
 
   root.append(card('O que exportar',
-    chips([{ v: 'mixer', t: 'Mixer em loop (abas Sons + Música)' }, { v: 'timeline', t: 'Linha do tempo (aba Editor)' }], fromTl ? 'timeline' : 'mixer', (v) => { exp.source = v; ch(); }),
+    chips([{ v: 'mixer', t: '🌿 Loop dos Sons + Música' }, { v: 'timeline', t: '🎚️ Linha do tempo do projeto (Editor)' }], fromTl ? 'timeline' : 'mixer', (v) => { exp.source = v; ch(); }),
+    h('p', { class: 'hint' }, fromTl ? 'Tudo o que está no Editor (e os projetos que você colocou no Vídeo) entra no arquivo.' : 'Um loop perfeito dos sons e da música, repetido até a duração escolhida (dá para variar a música).'),
     fromTl && !tlT ? h('p', { class: 'warn' }, 'A linha do tempo está vazia. Monte seu som na aba Editor.') : null,
     fromTl && tlT > 1200 ? h('p', { class: 'warn' }, 'Linhas do tempo acima de 20 min usam muita memória; prefira repetir um trecho menor.') : null));
   root.append(card('Duração',
@@ -3513,7 +3780,7 @@ function warmVariations(K) {
 
 async function buildBlocks(K, onPhase, signal) {
   let blocks;
-  if (exp.source === 'timeline') {
+  if (videoSource() === 'timeline') {
     const tl = tlState();
     if (!tl.clips.length) throw new Error('A linha do tempo está vazia.');
     blocks = [await timeline.mixdown(tl, (k, n, c) => onPhase(`Gerando ${k}/${n}: ${clipName(c)}…`))];
@@ -3620,7 +3887,7 @@ async function doMp4(repeats, K, prog, fname) {
 
 // ------------------------------------------------------------------ plano de exportação
 function exportPlan() {
-  const fromTl = exp.source === 'timeline';
+  const fromTl = videoSource() === 'timeline';
   const L = fromTl ? totalLen(tlState()) : engine.loopSamples(state) / SR;
   const K = !fromTl && state.music.on ? exp.variations : 1;
   const block = L * K;
@@ -3836,7 +4103,7 @@ function renderExportList() { const q = $('#tab-exportar .qlist'); if (!q) retur
 let projIndex = [], curProj = null, projT = null, lastJson = { id: null, j: '' };
 const projKey = (id) => 'proj:' + id;
 const curMeta = () => projIndex.find((p) => p.id === curProj) || null;
-function projStats(s) { const tl = s?.timeline; return { dur: tl ? totalLen(tl) : 0, clips: tl?.clips?.length || 0 }; }
+function projStats(s) { const tl = s?.timeline; return { dur: tl ? totalLen(tl) : 0, clips: tl?.clips?.length || 0, loop: s ? Math.round(engine.loopSamples(s) / SR * 100) / 100 : 0, sons: s ? Object.values(s.stems || {}).filter((x) => x.on && x.vol > 0).length : 0, mus: !!s?.music?.on }; }
 async function saveIndex() { await db.set('kv', 'projIndex', projIndex); await db.set('kv', 'curProj', curProj); schedulePush(); }
 async function flushProject() {
   clearTimeout(projT); projT = null;
@@ -3878,7 +4145,9 @@ async function switchTo(id, newState) {
   curProj = id;
   lastJson = { id, j: newState ? '' : JSON.stringify(state) };
   selClipId = null; selTrackId = null; playhead = 0; composeLast = null; previewAn = null;
+  vid.asel = null;
   Object.assign(exp, { source: undefined }, state.exp || {});
+  linkLoad(); refreshProjClips();
   hist.past = []; hist.future = []; hist.last = JSON.stringify(state); updUndo();
   await db.set('kv', 'state', state);
   await flushProject();
@@ -3886,10 +4155,18 @@ async function switchTo(id, newState) {
   renderAll(); updatePlayer(); updProjBtn();
   if (currentTab === 'video') { renderVideo(); schedulePreviewAnalysis(50); }
 }
+/** Projeto novo de verdade: sons, música, Editor e vídeo vazios, tudo ligado. */
+function emptyProject() {
+  const s = migrate(null);
+  for (const st of Object.values(s.stems)) st.on = false;
+  s.music = { ...s.music, on: false };
+  s.presetName = null; s.link = true; s.timeline = emptyTimeline();
+  return s;
+}
 async function newProject(name, fromState = null) {
   await flushProject();
   const p = { id: newId(), name: uniqueName(name || 'Novo projeto'), created: Date.now(), updated: Date.now() };
-  const s = fromState ? JSON.parse(JSON.stringify(fromState)) : migrate(null);
+  const s = fromState ? JSON.parse(JSON.stringify(fromState)) : emptyProject();
   Object.assign(p, projStats(s));
   projIndex.push(p);
   await db.set('kv', projKey(p.id), s);
@@ -3907,6 +4184,100 @@ async function deleteProject(id, fromSync = false) {
   }
   await saveIndex(); updProjBtn();
 }
+// ------------------------------------------------------------------ outros projetos como blocos (v1.43)
+// Um bloco 'proj' toca o som inteiro de outro projeto salvo: a linha do tempo dele, ou (se estiver vazia)
+// os Sons + Música em loop. É gerado na hora a partir do projeto salvo, então mudanças nele aparecem aqui.
+const projAudioMem = new Map(); // `${id}|${updated}` -> Promise<[l, r]> (só os últimos)
+/** Tamanho do som de um projeto salvo (segundos). */
+const projLen = (m) => (m?.clips ? m.dur : m?.loop) || 60;
+async function renderProjectAudio(id, stack) {
+  const meta = projIndex.find((p) => p.id === id);
+  if (!meta) throw new Error('o projeto foi apagado');
+  const key = id + '|' + meta.updated;
+  if (projAudioMem.has(key)) return projAudioMem.get(key);
+  const job = (async () => {
+    const raw = id === curProj ? state : await db.get('kv', projKey(id));
+    if (!raw) throw new Error('não encontrei o projeto salvo');
+    const s = migrate(JSON.parse(JSON.stringify(raw)));
+    const sub = new Timeline(engine); // instância própria: não mexe no cache da linha do tempo aberta
+    const inner = new Set(stack); inner.add(id);
+    sub.projAudio = (c) => projAudioFor(c, inner);
+    let tl = s.timeline;
+    if (!tl?.clips?.length) { // projeto só com Sons/Música: um loop deles
+      const any = Object.values(s.stems || {}).some((x) => x.on && x.vol > 0) || s.music?.on;
+      if (!any) throw new Error('o projeto está vazio');
+      const c = newMixClip(s, 't', 0); Object.assign(c, { reps: 1, fadeIn: 0, fadeOut: 0, vol: 1 });
+      tl = { tracks: [{ id: 't', name: 'Mix', vol: 1, mute: false }], clips: [c] };
+    }
+    return sub.mixdown(tl);
+  })();
+  projAudioMem.set(key, job); job.catch(() => projAudioMem.delete(key));
+  while (projAudioMem.size > 3) projAudioMem.delete(projAudioMem.keys().next().value);
+  return job;
+}
+const projWarned = new Set();
+async function projAudioFor(c, stack = new Set([curProj])) {
+  const warn = (msg) => { if (projWarned.has(c.ref + msg)) return; projWarned.add(c.ref + msg); toast(msg, 6000); };
+  if (stack.has(c.ref)) { warn(`"${c.name}" não pode tocar dentro dele mesmo; o bloco fica em silêncio.`); return null; }
+  try {
+    const d = await renderProjectAudio(c.ref, stack);
+    const len = Math.round((d[0].length / SR) * 100) / 100;
+    if (stack.size === 1 && Math.abs(len - (c.len || 0)) > 0.05) { // o projeto mudou de tamanho: o bloco acompanha
+      setTimeout(() => {
+        let n = 0; for (const x of tlState().clips) if (x.kind === 'proj' && x.ref === c.ref && Math.abs((x.len || 0) - len) > 0.05) { x.len = len; n++; }
+        if (n) { save(); if (currentTab === 'editor') renderEditor(); if (currentTab === 'video') renderVideo(); }
+      }, 0);
+    }
+    return d;
+  } catch (e) { warn(`Não consegui tocar o projeto "${c.name}": ${e.message}. O bloco fica em silêncio.`); return null; }
+}
+timeline.projAudio = (c) => projAudioFor(c);
+/** Blocos de outros projetos acompanham o nome e as mudanças salvas deles. */
+function refreshProjClips() {
+  for (const c of tlState().clips) {
+    if (c.kind !== 'proj') continue;
+    const m = projIndex.find((p) => p.id === c.ref); if (!m) continue;
+    if (c.name !== m.name) c.name = m.name;
+    if (c.upd !== m.updated) { c.upd = m.updated; c.len = projLen(m); }
+  }
+}
+/** Escolher um dos meus projetos salvos (menos o aberto). */
+function pickProjects(title, onPick) {
+  const others = [...projIndex].filter((p) => p.id !== curProj).sort((a, b) => b.updated - a.updated);
+  const where = { v: vid.scrub > 0.05 ? 'cursor' : 'fim' };
+  const body = h('div', {},
+    h('p', { class: 'hint' }, 'O som inteiro do projeto entra como um bloco numa faixa própria. Se você mudar o projeto depois, o bloco acompanha.'),
+    others.length ? h('div', { class: 'projlist pickproj' }, others.map((p) => h('button', { type: 'button', class: 'projopen pickrow', onclick: () => { m.remove(); onPick(p, where.v); } },
+      h('b', {}, '📁 ' + p.name),
+      h('small', {}, `${fmtTime(projLen(p))} · ${p.clips ? p.clips + ' blocos no Editor' : [p.sons ? p.sons + ' sons' : '', p.mus ? 'música' : ''].filter(Boolean).join(' + ') || 'Sons + Música'} · salvo ${fmtDate(p.updated)}`))))
+      : h('p', { class: 'warn' }, 'Você ainda não tem outros projetos salvos. Crie um em 📁 Meus projetos.'),
+    others.length ? h('div', {}, h('span', { class: 'lbl' }, 'Onde colocar'), chips([{ v: 'fim', t: '⏭ Depois do último bloco' }, { v: 'cursor', t: '📍 No cursor (linha rosa)' }], where.v, (v) => { where.v = v; m.querySelectorAll('.wherechips .chip').forEach((b, i) => b.classList.toggle('on', ['fim', 'cursor'][i] === v)); }, 'small wherechips')) : null);
+  const m = modal(title, body, [{ t: 'Fechar' }]);
+  m.classList.add('projects');
+}
+/** Coloca outro projeto como bloco numa faixa "📁 Projetos" da linha do tempo deste. */
+function addProjectClip(meta, where = 'fim', at = null) {
+  const tl = tlState();
+  let tr = tl.tracks.find((t) => t.projs);
+  if (!tr) { tr = { id: newId(), name: '📁 Projetos', vol: 1, mute: false, projs: true }; tl.tracks.push(tr); }
+  const lastEnd = tl.clips.filter((c) => c.track === tr.id).reduce((m, c) => Math.max(m, clipEnd(c)), 0);
+  let start = at ?? (where === 'cursor' ? (currentTab === 'video' ? previewTime() : playhead) : lastEnd);
+  // sem sobrepor outro projeto na mesma faixa: se cair em cima, vai para uma faixa nova
+  const len = projLen(meta);
+  const c = newProjClip(meta, len, tr.id, Math.max(0, Math.round(start * 10) / 10));
+  if (tl.clips.some((x) => x.track === tr.id && x.start < clipEnd(c) - 0.01 && clipEnd(x) > c.start + 0.01)) {
+    const t2 = { id: newId(), name: '📁 Projetos ' + (tl.tracks.filter((t) => t.projs).length + 1), vol: 1, mute: false, projs: true };
+    tl.tracks.push(t2); c.track = t2.id;
+  }
+  tl.clips.push(c);
+  // o vídeo passa a usar a linha do tempo (é onde o projeto entrou)
+  if (exp.source === 'mixer') { exp.source = 'timeline'; state.exp = { ...(state.exp || {}), source: 'timeline' }; }
+  previewAn = null;
+  save();
+  toast(`📁 "${meta.name}" entrou em ${fmtTime(c.start)} (${fmtTime(len)}). O som é gerado na primeira vez que tocar.`, 5000);
+  return c;
+}
+
 // ------------------------------------------------------------------ sincronização entre aparelhos (Firebase)
 // Recebe uma versão mais nova de um projeto vinda de outro aparelho.
 async function syncWrite(m, st) {
@@ -3923,6 +4294,7 @@ async function syncWrite(m, st) {
     lastJson = { id: m.id, j: JSON.stringify(state) };
     selClipId = null; selTrackId = null; composeLast = null; previewAn = null;
     Object.assign(exp, { source: undefined }, state.exp || {});
+    linkLoad();
     hist.past = []; hist.future = []; hist.last = JSON.stringify(state); updUndo();
     await db.set('kv', 'state', state);
     await loadBg();
@@ -4192,7 +4564,7 @@ function pushHistory() {
 function restoreSnap(snap) {
   const sig = (st) => JSON.stringify([st?.scene?.bg?.mediaId, (st?.scene?.bg?.clips || []).map((c) => c.id + c.mediaId)]);
   const before = sig(state);
-  state = migrate(JSON.parse(snap)); hist.last = snap;
+  state = migrate(JSON.parse(snap)); hist.last = snap; linkLoad();
   if (sig(state) !== before || isSeq()) loadBg().then(() => { if (currentTab === 'video') renderVideo(); });
   db.set('kv', 'state', state).catch(console.warn);
   renderAll(); if (engine.playing) audioChanged(100);
@@ -4221,6 +4593,11 @@ function onKey(e) {
   if (!mod && /^[1-5]$/.test(e.key)) { showTab(['mixer', 'musica', 'editor', 'video', 'exportar'][+e.key - 1]); return; }
   if (e.key === '?') { showHelp(); return; }
   if (currentTab === 'video') {
+    if (vid.asel && !selItem()) {
+      const c = tlState().clips.find((x) => x.id === vid.asel);
+      if (e.key === 'Escape') { vid.asel = null; renderVideo(); } else if (c && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); delAudioClip(c); }
+      return;
+    }
     const it = selItem(); if (!it || it.k === 'bg') return;
     const arr = it.k === 'fx' ? state.scene.fx : state.scene.layers;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); arr.splice(arr.indexOf(it.o), 1); vid.sel = null; vchanged(); renderVideo(); toast('Excluído (↶ desfaz)'); }
@@ -4283,6 +4660,9 @@ function showTab(id) {
   document.body.classList.toggle('on-editor', id === 'editor');
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + id));
   document.querySelectorAll('nav.tabs button').forEach((b) => b.classList.toggle('on', b.dataset.tab === id));
+  if (id === 'video' || id === 'editor') refreshProjClips();
+  if (id === 'mixer') renderMixer(); // o Editor pode ter mudado sons/música (projeto ligado)
+  if (id === 'musica') renderMusic();
   if (id === 'video') { renderVideo(); schedulePreviewAnalysis(50); }
   if (id === 'exportar') renderExport();
   if (id === 'editor') renderEditor();
@@ -4300,7 +4680,7 @@ function renderAll() {
 
 function migrate(s) {
   const d = defaultState();
-  if (!s || typeof s !== 'object') return d;
+  if (!s || typeof s !== 'object') { d.link = true; return d; }
   const out = { ...d, ...s };
   out.stems = { ...d.stems };
   for (const [k, v] of Object.entries(s.stems || {})) if (out.stems[k]) out.stems[k] = { ...out.stems[k], ...v, params: { ...out.stems[k].params, ...(v.params || {}) } };
@@ -4308,6 +4688,8 @@ function migrate(s) {
   out.mastering = { ...MASTER_DEFAULTS, ...(s.mastering || {}) };
   out.pub = s.pub || {};
   out.timeline = s.timeline && Array.isArray(s.timeline.tracks) && s.timeline.tracks.length ? s.timeline : emptyTimeline();
+  // projeto único (v1.43): projetos antigos com algo no Editor ficam como estavam até a pessoa ligar
+  out.link = typeof s.link === 'boolean' ? s.link : !out.timeline.clips?.length;
   out.scene = { bg: { ...BG_DEFAULTS, ...(s.scene?.bg || {}) }, layers: (s.scene?.layers || d.scene.layers).filter((l) => LAYER_TYPES[l.type]).map((l) => ({ ...LAYER_TYPES[l.type].def, ...(l.type === 'texto' && l.italic === undefined ? { italic: l.font === 'serif' } : {}), ...l, fx: Array.isArray(l.fx) ? l.fx : [] })),
     fx: (s.scene?.fx || d.scene.fx || []).filter((x) => VFX_TYPES[x.type]).map((x) => ({ ...VFX_TYPES[x.type].def, ...x })),
     react: { gain: 1, band: 'graves', ...(s.scene?.react || {}) } };
@@ -4324,6 +4706,7 @@ async function init() {
   document.addEventListener('keydown', onKey);
   $('#projBtn').addEventListener('click', openProjects);
   await loadProjects();
+  linkLoad();
   startSync();
   $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo); $('#help').addEventListener('click', showHelp);
   hist.last = JSON.stringify(state); updUndo();
@@ -4362,4 +4745,6 @@ globalThis.__brisaTest = {
   syncNow: () => syncNow(),
   meta: () => ({ cur: curProj, idx: projIndex.map((p) => [p.id, p.name, p.updated]) }),
   sync: () => ({ status: sync.status, error: sync.error, user: !!sync.user }),
+  src: () => videoSource(),
+  importOld: (name, st) => newProject(name, st),
 };

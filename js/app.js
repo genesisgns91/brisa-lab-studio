@@ -3771,7 +3771,11 @@ function applyPlan(p, target) {
 }
 
 // ------------------------------------------------------------------ EXPORTAR
-const exp = { durMin: 60, variations: 1, loud: -16, fadeIn: 0, fadeOut: 0, bits: 24, res: '1080p', fps: 30, direct: true };
+const exp = { durMin: 60, variations: 1, loud: -16, fadeIn: 0, fadeOut: 0, bits: 24, afmt: 'm4a', quality: 'equilibrada', res: '1080p', fps: 30, direct: true };
+// tamanho do arquivo (mesma tabela de export.js, copiada para não carregar o módulo só para estimar)
+const VQ = { equilibrada: [0.5, 'Equilibrada'], leve: [0.28, 'Leve'], maxima: [1, 'Máxima'] };
+function estMB(W, H, fps, sec, q) { const px = W * H; const base = px <= 921600 ? 6.5e6 : px <= 2073600 ? 10e6 : px <= 3686400 ? 18e6 : 42e6; return ((base * (fps > 30 ? 1.5 : 1) * (VQ[q] || VQ.equilibrada)[0] + 192000) * sec) / 8 / 1048576; }
+const fmtSize = (mb) => mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(mb)) + ' MB';
 let exporting = null;
 
 function renderExport() {
@@ -3803,20 +3807,28 @@ function renderExport() {
     select('Entrada e saída suave (fade)', [{ v: '0/0', t: 'Sem fade (loop perfeito)' }, { v: '3/8', t: 'Entrada 3 s / saída 8 s' }, { v: '5/30', t: 'Entrada 5 s / saída 30 s' }], `${exp.fadeIn}/${exp.fadeOut}`, (v) => { const [a, b] = v.split('/').map(Number); exp.fadeIn = a; exp.fadeOut = b; ch(); })));
 
   const prog = h('div', { class: 'progress hidden' }, h('div', { class: 'pbar' }, h('i')), h('div', { class: 'ptext' }), h('button', { class: 'btn ghost', type: 'button', onclick: () => exporting?.abort() }, 'Cancelar'));
-  root.append(card('Áudio WAV',
-    select('Qualidade', [{ v: 24, t: '48 kHz · 24 bits (estúdio)' }, { v: 16, t: '48 kHz · 16 bits (menor)' }], exp.bits, (v) => { exp.bits = +v; ch(); }),
-    h('p', { class: 'hint' }, `Tamanho aproximado: ${(total * SR * 2 * exp.bits / 8 / 1048576).toFixed(0)} MB`),
-    h('button', { class: 'btn primary', type: 'button', onclick: () => doWav(repeats, K, prog) }, '⬇ Exportar WAV')));
+  const afmt = exp.afmt === 'wav' ? 'wav' + exp.bits : 'm4a';
+  const audMB = { m4a: total * 256000 / 8 / 1048576, wav24: total * SR * 6 / 1048576, wav16: total * SR * 4 / 1048576 };
+  root.append(card('Música (só o som)',
+    select('Formato', [
+      { v: 'm4a', t: `M4A · ~${fmtSize(audMB.m4a)}` },
+      { v: 'wav24', t: `WAV 24 bits · ~${fmtSize(audMB.wav24)}` },
+      { v: 'wav16', t: `WAV 16 bits · ~${fmtSize(audMB.wav16)}` }], afmt, (v) => { if (v === 'm4a') exp.afmt = 'm4a'; else { exp.afmt = 'wav'; exp.bits = +v.slice(3); } ch(); }),
+    h('p', { class: 'hint' }, afmt === 'm4a' ? 'M4A (AAC 256 kbps) tem qualidade de streaming e fica cerca de 10× menor que o WAV. Use WAV só se for editar o som em outro programa ou enviar a uma distribuidora que exija.' : 'WAV é sem perda e fica bem grande; no celular demora mais para salvar.'),
+    h('button', { class: 'btn primary', type: 'button', onclick: () => doWav(repeats, K, prog) }, afmt === 'm4a' ? '⬇ Salvar música (M4A)' : '⬇ Salvar música (WAV)')));
 
   const sizes = Object.keys(fmtSel.sizes).map((v) => ({ v, t: `${v} (${fmtSel.sizes[v].join('×')})` }));
+  const [vW, vH] = fmtSel.sizes[exp.res];
   root.append(card('Vídeo MP4',
     h('p', { class: 'hint' }, `Formato ${state.aspect} — mude na aba Vídeo.`),
     select('Resolução', sizes, exp.res, (v) => { exp.res = v; ch(); }),
-    select('Quadros por segundo', [{ v: 30, t: '30 fps (recomendado)' }, { v: 60, t: '60 fps (mais suave, mais lento)' }, { v: 24, t: '24 fps (cinema)' }], exp.fps, (v) => { exp.fps = +v; ch(); }),
+    select('Quadros por segundo', [{ v: 30, t: '30 fps (recomendado)' }, { v: 60, t: '60 fps (mais suave, mais lento)' }, { v: 24, t: '24 fps (cinema, mais rápido)' }], exp.fps, (v) => { exp.fps = +v; ch(); }),
+    select('Tamanho do arquivo', Object.entries(VQ).map(([v, [, t]]) => ({ v, t: `${t} · até ${fmtSize(estMB(vW, vH, exp.fps, total, v))}` })), VQ[exp.quality] ? exp.quality : 'equilibrada', (v) => { exp.quality = v; ch(); }),
+    h('p', { class: 'hint' }, 'Equilibrada é a recomendada. O YouTube recomprime todo vídeo enviado; em cenas calmas de loop, Equilibrada e Leve ficam iguais a olho e sobem bem mais rápido. Máxima segue a taxa recomendada pelo YouTube (arquivo grande).'),
     'showSaveFilePicker' in window ? toggle('Salvar direto no disco (ideal para vídeos longos)', exp.direct, (v) => { exp.direct = v; ch(); }) : h('p', { class: 'hint' }, 'Neste navegador o vídeo fica na memória até baixar; para vídeos de horas use o Chrome/Edge no computador.'),
     h('input', { type: 'text', class: 'title', placeholder: 'Nome do arquivo', value: state.presetName || 'brisa-lab', id: 'vidName' }),
     h('button', { class: 'btn primary', type: 'button', onclick: () => doMp4(repeats, K, prog) }, '🎬 Exportar MP4'),
-    h('p', { class: 'hint' }, `Desenha ${Math.round(block * exp.fps)} quadros uma vez e repete o bloco já codificado. Áudio AAC 48 kHz.`)));
+    h('p', { class: 'hint' }, fromTl ? `Desenha ${Math.round(block * exp.fps)} quadros (a linha do tempo inteira${repeats > 1 ? `, depois repete ${repeats}×` : ''}).` : `Desenha ${Math.round(block * exp.fps)} quadros uma vez e repete o bloco já codificado.`)));
   root.append(prog);
   root.append(card('Antes de publicar no YouTube', h('ul', { class: 'tips' },
     h('li', {}, 'Faça cada vídeo diferente: nova variação de música e de sons, outro fundo e outros efeitos.'),
@@ -3906,17 +3918,32 @@ async function doWav(repeats, K, prog, fname) {
   exporting = new AbortController();
   await autoSnapshot('exportação do WAV');
   try {
-    const blocks = await buildBlocks(K, (phase) => ui({ phase, p: 0.3 }), exporting.signal);
+    const t0 = performance.now();
+    const blocks = await buildBlocks(K, (phase) => ui({ phase, p: 0.1 }), exporting.signal);
+    const base = safeName(fname || state.presetName);
+    if (exp.afmt !== 'wav') {
+      const { exportAudio, tempWritable } = await import('./video/export.js');
+      const tmp = await tempWritable(base + '.m4a');
+      let res;
+      try {
+        res = await exportAudio(blocks, { sr: SR, repeats, fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, writable: tmp?.writable, signal: exporting.signal, title: state.presetName, onProgress: (x) => ui({ ...x, p: 0.1 + x.p * 0.9 }) });
+      } catch (e) { await tmp?.discard(); throw e; }
+      const file = res.blob || await tmp.file();
+      download(file, base + '.' + res.ext);
+      ui({ phase: `Música pronta ✓ em ${fmtTime((performance.now() - t0) / 1000)} (${res.ext.toUpperCase()} ${Math.round(res.bitrate / 1000)} kbps, ${fmtSize(file.size / 1048576)})`, p: 1 });
+      exporting = null; return true;
+    }
     ui({ phase: 'Gerando WAV…', p: 0.8 });
     await new Promise((r) => setTimeout(r, 0));
     const blob = makeWav(blocks, SR, { repeats, bits: exp.bits, fadeIn: exp.fadeIn, fadeOut: exp.fadeOut });
-    download(blob, safeName(fname || state.presetName) + '.wav');
-    ui({ phase: 'WAV pronto ✓', p: 1 });
+    download(blob, base + '.wav');
+    ui({ phase: `WAV pronto ✓ em ${fmtTime((performance.now() - t0) / 1000)} (${fmtSize(blob.size / 1048576)})`, p: 1 });
     exporting = null; return true;
   } catch (e) { if (e.name !== 'AbortError') { console.error(e); toast('Erro: ' + e.message, 6000); } ui({ phase: e.name === 'AbortError' ? 'Cancelado' : 'Erro: ' + e.message }); }
   exporting = null; return false;
 }
 
+let lastExportStats = null;
 async function doMp4(repeats, K, prog, fname) {
   if (exporting) return;
   const ui = progUI(prog);
@@ -3924,29 +3951,37 @@ async function doMp4(repeats, K, prog, fname) {
   await autoSnapshot('exportação do vídeo');
   const signal = exporting.signal;
   const name = safeName(fname || $('#vidName')?.value || state.presetName) + '.mp4';
-  let writable = null;
+  let writable = null, tmp = null;
+  const t0 = performance.now();
   try {
     if (exp.direct && 'showSaveFilePicker' in window) {
       const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Vídeo MP4', accept: { 'video/mp4': ['.mp4'] } }] });
       writable = await handle.createWritable();
     }
-    const { exportMp4 } = await import('./video/export.js');
+    const { exportMp4, tempWritable } = await import('./video/export.js');
+    // sem "salvar direto": grava num arquivo temporário do app (não enche a memória do celular)
+    if (!writable) { tmp = await tempWritable(name); writable = tmp?.writable || null; }
     const blocks = await buildBlocks(K, (phase) => ui({ phase, p: 0 }), signal);
     const [W, H] = FORMATS[state.aspect || '16:9'].sizes[exp.res];
     const wasPlaying = engine.playing;
     await loadOverlays(); await loadLuts(); await ensureRmbg();
     const res = await exportMp4(blocks.map((audio) => ({ audio })), {
       width: W, height: H, fps: exp.fps, repeats, scene: state.scene, background: bgSource(), sr: SR, overlays: overlayReaders,
-      fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, onProgress: ui, signal, writable, title: state.presetName,
+      fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, onProgress: ui, signal, writable, title: state.presetName, quality: exp.quality,
     });
-    if (res.blob) download(res.blob, name);
-    ui({ phase: `Vídeo pronto ✓ (${res.codec.split('.')[0].toUpperCase()} + ${res.audio.toUpperCase()}, ${fmtTime(res.duration)})`, p: 1 });
+    const file = res.blob || (tmp ? await tmp.file() : null);
+    if (file) download(file, name);
+    const st = res.stats;
+    lastExportStats = { ...st, total: (performance.now() - t0) / 1000, res: `${W}x${H}@${exp.fps}`, quality: exp.quality, size: file?.size || 0, dur: res.duration, when: new Date().toISOString() };
+    try { localStorage.setItem('brisa-ultima-exportacao', JSON.stringify(lastExportStats)); } catch {}
+    console.info('[exportação]', lastExportStats);
+    ui({ phase: `Vídeo pronto ✓ em ${fmtTime(lastExportStats.total)} (${res.codec.split('.')[0].toUpperCase()} + ${res.audio.toUpperCase()}, ${fmtTime(res.duration)}${file ? ', ' + fmtSize(file.size / 1048576) : ''})`, p: 1 });
     if (wasPlaying && !engine.playing) updatePlayer();
     exporting = null; return true;
   } catch (e) {
     if (e.name !== 'AbortError') { console.error(e); toast('Erro: ' + e.message, 8000); }
     ui({ phase: e.name === 'AbortError' ? 'Cancelado' : 'Erro: ' + e.message });
-    try { await writable?.abort?.(); } catch {}
+    try { if (tmp) await tmp.discard(); else await writable?.abort?.(); } catch {}
   }
   exporting = null; return false;
 }
@@ -4137,7 +4172,7 @@ function queueCard() {
     h('p', { class: 'hint' }, 'Guarde vários projetos como estão agora e exporte todos em sequência (deixe o computador ligado). Cada item baixa sozinho ao terminar.'),
     h('div', { class: 'row' },
       h('button', { class: 'btn', type: 'button', onclick: () => add('mp4') }, '＋ MP4 na fila'),
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => add('wav') }, '＋ WAV na fila')),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => add('wav') }, '＋ Música na fila')),
     queue.length ? list : h('p', { class: 'hint' }, 'A fila está vazia.'),
     queue.length ? h('button', { class: 'btn primary', type: 'button', disabled: queueRunning, onclick: runQueue }, queueRunning ? 'Exportando a fila…' : `▶ Exportar ${queue.length} ${queue.length > 1 ? 'itens' : 'item'}`) : null);
 }
@@ -4151,6 +4186,7 @@ async function runQueue() {
     for (const it of queue.filter((x) => x.status !== 'pronto ✓')) {
       it.status = 'exportando…'; saveQueue(); renderExportList();
       state = migrate(it.state); Object.assign(exp, it.exp, { direct: false });
+      if (!it.exp.afmt) exp.afmt = 'wav'; // itens antigos da fila eram WAV
       await loadBg();
       const p = exportPlan();
       const ok = it.kind === 'mp4' ? await doMp4(p.repeats, p.K, prog, it.name) : await doWav(p.repeats, p.K, prog, it.name);
@@ -4802,7 +4838,7 @@ async function init() {
 init().catch((e) => { console.error(e); document.body.prepend(h('p', { class: 'warn' }, 'Erro ao iniciar: ' + e.message)); });
 
 // para testes automatizados
-globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, renderVideo: () => renderVideo() };
+globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, get lastExportStats() { return lastExportStats; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, renderVideo: () => renderVideo() };
 globalThis.__brisaTest = {
   names: () => projIndex.map((p) => p.name),
   rename: async (n) => { const p = curMeta(); p.name = n; p.updated = Date.now(); p.touched = 1; await flushProject(); await saveIndex(); updProjBtn(); },

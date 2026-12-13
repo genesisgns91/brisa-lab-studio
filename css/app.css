@@ -1533,3 +1533,110 @@ body.on-video main { max-width: none; }
 .pickproj .pickrow:hover { border-color: var(--acc); }
 .pickproj .pickrow small { color: var(--mut); }
 .aclip h3 { margin: 0; font-size: 15px; }
+
+/* ---------- v1.44: Vídeo no celular/tablet como app de edição ----------
+   prévia em cima · linha do tempo grande no meio · painel que sobe de baixo · barra de ferramentas fixa */
+@media (max-width: 1199px) {
+  #tab-video.ved.active { gap: 8px; }
+  .ved:not(.wide) .ved-canvas { height: calc(var(--vedh, 700px) * 0.34); border-radius: 14px; background: radial-gradient(120% 120% at 50% 0%, #0c1222, #04060c); }
+  .ved.pan .ved-canvas { height: calc(var(--vedh, 700px) * 0.24); }
+  .ved.panbig .ved-canvas { height: calc(var(--vedh, 700px) * 0.2); }
+  .ved:not(.wide) .vtransport { margin-top: 6px; gap: 6px; flex-wrap: nowrap; }
+  .ved:not(.wide) .vtransport .vplay { width: 44px; height: 44px; font-size: 17px; }
+  .ved:not(.wide) .vtransport .icon-btn { width: 38px; height: 38px; flex: none; }
+  .ved:not(.wide) .vtransport .tltime { font-size: 13px; font-variant-numeric: tabular-nums; }
+  .ved:not(.wide) .vtransport .ved-top { gap: 4px; }
+
+  /* linha do tempo: ocupa o espaço livre; com painel aberto fica compacta (mas visível) */
+  .ved:not(.wide) .vtl { flex: 1 1 auto; height: auto; min-height: 150px; padding: 6px 6px 4px; border-radius: 16px; }
+  .ved.pan .vtl { flex: 0 1 auto; height: clamp(100px, calc(var(--vedh, 700px) * 0.2), 200px); min-height: 0; overflow: hidden; }
+  .ved-sheet input[type=file] { max-width: 100%; min-width: 0; }
+  .ved-sheet .field { min-width: 0; max-width: 100%; }
+  .ved.panbig .vtl { display: none; }
+  .ved:not(.wide) .vthead { gap: 6px; padding: 0 2px; margin: 0; }
+  .ved:not(.wide) .vthead .addproj .bbtxt { display: inline; }
+  .ved:not(.wide) .vthtitle { display: none; }
+  .ved:not(.wide) .vttime { font-size: 13px; }
+  .ved:not(.wide) .vthead .chip { min-height: 36px; min-width: 40px; justify-content: center; }
+  .vzoom { display: inline-flex; gap: 2px; padding: 2px; border-radius: 999px; background: rgba(0, 0, 0, 0.25); border: 1px solid var(--line); }
+  .vzoom .chip.small.vz { border: 0; background: none; min-width: 40px; min-height: 34px; font-size: 18px; font-weight: 600; padding: 0 8px; border-radius: 999px; }
+  .vzoom .chip.small.vzfit { font-size: 13px; font-variant-numeric: tabular-nums; min-width: 46px; }
+  .vzoom .chip.small.vz:disabled { opacity: 0.35; }
+  .vzoom .chip.small.vz:not(:disabled):active { background: rgba(255, 255, 255, 0.12); }
+
+  /* faixas: cabeçalho só com o ícone (o nome vai dentro do bloco), faixas mais altas para o dedo */
+  .ved:not(.wide) .vtgrid { --lw: 44px; gap: 4px; }
+  .ved:not(.wide) .vtrow { min-height: 38px; gap: 4px; }
+  .ved:not(.wide) .vtname { height: 38px; justify-content: center; padding: 0; border-radius: 10px; }
+  .ved:not(.wide) .vtname .vrname, .ved:not(.wide) .vtname .eye.lk { display: none; }
+  .ved:not(.wide) .vtrow:not(.vtaudio) .vtname .eye { display: none; }
+  .ved:not(.wide) .vtrow.vtaudio .vtname .vricon + .vrname { display: none; }
+  .ved:not(.wide) .vtname .vricon { font-size: 17px; }
+  .ved:not(.wide) .vtname .eye { width: 40px; height: 36px; font-size: 15px; }
+  .ved:not(.wide) .vttrack { height: 38px; border-radius: 9px; }
+  .ved:not(.wide) .vtbar { top: 3px; bottom: 3px; border-radius: 8px; }
+  .ved:not(.wide) .vtbar .vtlbl { font-size: 12px; font-weight: 500; padding: 0 10px; }
+  .ved:not(.wide) .vtrulerrow .vtname { visibility: hidden; }
+  .ved:not(.wide) .vtrulerrow, .ved:not(.wide) .vtrulerrow .vttrack { min-height: 24px; height: 24px; }
+  .ved:not(.wide) .vttick { font-size: 11px; }
+  .ved:not(.wide) .vtsep { margin: 4px 0 0; }
+  .ved:not(.wide) .vtsep span { white-space: nowrap; }
+  .ved:not(.wide) .vtkf { width: 14px; height: 14px; margin: -7px 0 0 -7px; }
+  .ved:not(.wide) .vtscroll { scrollbar-width: none; }
+  .ved:not(.wide) .vtscroll::-webkit-scrollbar { display: none; }
+
+  /* painel de baixo (ferramentas ou ajustes do item) */
+  .ved-sheet { flex: 1 1 0; min-height: min(210px, 45%); display: flex; flex-direction: column; border-radius: 18px 18px 14px 14px; background: #141a2b; border: 1px solid var(--line2, rgba(255, 255, 255, 0.1)); box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.35); overflow: hidden; animation: vsheetIn 0.18s ease-out; }
+  @keyframes vsheetIn { from { transform: translateY(14px); opacity: 0.4; } to { transform: none; opacity: 1; } }
+  .vshead { flex: none; position: relative; display: flex; align-items: center; gap: 6px; padding: 10px 8px 4px 14px; border-bottom: 1px solid var(--line); }
+  .vsgrab { position: absolute; top: 0; left: 50%; width: 80px; height: 14px; margin-left: -40px; border: 0; background: none; cursor: pointer; padding: 0; }
+  .vsgrab::after { content: ''; position: absolute; left: 22px; right: 22px; top: 5px; height: 4px; border-radius: 4px; background: rgba(255, 255, 255, 0.25); }
+  .vstitle { flex: 1; min-width: 0; font-size: 14.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .vshead .tgl { margin: 0; flex: none; }
+  .vsbtn { flex: none; width: 36px; height: 36px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--txt); font: inherit; font-size: 16px; cursor: pointer; display: grid; place-items: center; }
+  .ved-sheet > .ved-lib, .ved-sheet > .ved-insp { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 0; }
+  .ved-sheet .card { background: none; border: 0; box-shadow: none; border-radius: 0; padding: 10px 12px 16px; margin: 0; }
+  .ved-sheet .ved-lib > .card > h3:first-child { display: none; }
+  .ved-sheet .vinsp .insphead, .ved-sheet .aclip .achead { display: none; }
+  .ved-sheet .vinsp { padding: 8px 12px 16px; }
+  /* seções do item: abas fixas lado a lado (ícone em cima, nome embaixo) */
+  .ved:not(.wide) .ved-sheet .vsecs { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; margin: 0 -4px 12px; padding: 3px; border-radius: 14px; background: rgba(0, 0, 0, 0.25); position: sticky; top: -8px; z-index: 3; }
+  .ved-sheet .vsec { margin: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; min-height: 46px; min-width: 0; padding: 4px 2px; border: 0; background: none; text-transform: none; letter-spacing: 0; font-size: 10.5px; line-height: 1.15; border-radius: 11px; }
+  .ved-sheet .vsec .vsi { font-size: 17px; }
+  .ved-sheet .vsec .vsl { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .ved-sheet .vsec.on { background: rgba(157, 140, 255, 0.25); box-shadow: inset 0 0 0 1px var(--acc2); }
+  .vmoregrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); gap: 8px; }
+  .vmoregrid .vfxtile { min-height: 66px; }
+
+  /* barra fixa de ferramentas: todas visíveis, sem rolar de lado */
+  .ved-rail.mrail { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 2px; overflow: visible; padding: 4px; border-radius: 18px; background: rgba(8, 12, 22, 0.7); }
+  .mrail .vrb { min-width: 0; width: 100%; min-height: 54px; padding: 4px 2px; border-radius: 14px; }
+  .mrail .vrb span { font-size: 20px; }
+  .mrail .vrb small { font-size: 11px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+  .mrail .vrb.on { background: rgba(110, 231, 210, 0.16); color: var(--txt); box-shadow: inset 0 0 0 1px rgba(110, 231, 210, 0.45); }
+  .mrail .vrb:active { background: rgba(255, 255, 255, 0.08); }
+}
+.vzoom { display: inline-flex; align-items: center; }
+@media (max-width: 360px) {
+  .mrail .vrb small { font-size: 10px; }
+  .ved:not(.wide) .vtransport .icon-btn { display: none; }
+  .vzoom .chip.small.vz { min-width: 36px; }
+}
+@media (max-width: 999px) {
+  /* no Vídeo, a barra de abas do app fica mais baixa para sobrar espaço para editar */
+  body.on-video nav.tabs { padding-top: 3px; padding-bottom: calc(3px + var(--safe-b)); }
+  body.on-video nav.tabs button { min-height: 44px; padding: 3px; gap: 1px; }
+  body.on-video nav.tabs button .ti { height: 24px; }
+}
+/* com zoom, o nome do bloco acompanha a rolagem (fica sempre à vista) */
+.ved .vtbar { overflow: clip; }
+.ved .vtbar { justify-content: flex-start; }
+.ved .vtbar .vtlbl { position: sticky; left: calc(var(--lw) + 6px); max-width: 100%; }
+@media (pointer: coarse) { .ved .vtbar .vtlbl { padding-left: 22px; } }
+@media (max-width: 1199px) { .vmoregrid { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } .vmoregrid .vfxtile { min-height: 66px; } }
+/* telas baixas: com o painel aberto, a linha do tempo mostra só as faixas (zoom continua na pinça) */
+@media (max-width: 1199px) and (max-height: 760px) { .ved.pan .vthead { display: none; } .ved.pan .vtl { padding-top: 4px; } .ved.pan .ved-canvas { height: calc(var(--vedh, 700px) * 0.2); } }
+@media (max-width: 1199px) and (max-height: 620px) { .ved.pan .vtl { display: none; } }
+.ved .vtsep span { position: sticky; left: 4px; }
+.ved .vstage.vbig .bigbtn { display: none; }
+.ved .vstage.vbig .vtransport { padding: 0 8px calc(8px + var(--safe-b, 0px)); box-sizing: border-box; }

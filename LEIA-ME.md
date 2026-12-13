@@ -165,6 +165,15 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.44 (Vídeo no celular como app de edição)
+- **Tela de Vídeo redesenhada para o celular (e tablet)**: a prévia fica em cima, a **linha do tempo grande** no meio e as ferramentas numa **barra fixa embaixo**, sem nada para rolar de lado.
+- **Barra de ferramentas**: Mídia, Texto, Efeitos, Filtros, Áudio e **Mais** (todas as 13 ferramentas em grade). Tocar numa ferramenta abre um **painel que sobe de baixo**; tocar de novo (ou ✕) fecha. O botão ⌃ aumenta o painel e ⌄ volta a mostrar a linha do tempo.
+- **Item escolhido**: tocar num bloco da linha do tempo (ou na prévia) abre os ajustes dele no painel, com **abas lado a lado** (Texto, Estilo, Efeitos, Animação, Posição…). A barra de baixo vira as ações do item: Voltar, Ajustar/Ocultar, Duplicar, Dividir, ◆ Marcar e Excluir. "Ocultar" fecha o painel e mantém o item escolhido, para mexer com a linha do tempo inteira à vista.
+- **Linha do tempo mais legível**: faixas mais altas para o dedo, ícone de cada faixa à esquerda e o nome dentro do bloco (com zoom, o nome acompanha a rolagem). A faixa do item escolhido aparece sozinha na tela.
+- **Zoom**: pinça com dois dedos ou os botões − / ＋, com o nível (ex.: 2.6×); tocar no nível volta a ver o vídeo inteiro. O zoom pelos botões mantém o cursor no meio, e tocando com zoom a linha do tempo acompanha o vídeo.
+- Mesmos gestos do Editor: **toque e segure** para mover um bloco; deslizar rola. Tocar numa parte vazia de uma faixa leva o cursor para lá.
+- No PC (tela larga) o editor continua com a barra lateral, biblioteca, prévia e painel lado a lado.
+
 ## Versão 1.43 (um projeto só: Sons, Música, Editor e Vídeo ligados)
 
 - **Tudo é do mesmo projeto.** No topo de Sons, Música, Editor e Exportar aparece a faixa do **projeto aberto** (📁 nome, "tudo ligado") com um resumo de cada parte: quantos sons, qual música, quantos blocos no Editor e de onde vem o som do vídeo. Toque no nome para trocar de projeto; **＋ Novo** começa outro (o atual fica salvo). Projeto novo começa vazio em todas as telas.

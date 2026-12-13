@@ -1,6 +1,6 @@
 # Brisa Lab Studio — Etapa 1
 
-PWA para criar **música lo-fi, sons de meditação e ambientes da natureza** e transformá-los em **WAV e vídeos MP4 com loop imperceptível**, prontos para o YouTube. Funciona **offline**, no celular e no computador, sem login e sem servidor. Tudo é 100% gratuito.
+PWA para criar **música lo-fi, sons de meditação e ambientes da natureza** e transformá-los em **música (M4A ou WAV) e vídeos MP4 com loop imperceptível**, prontos para o YouTube. Funciona **offline**, no celular e no computador, sem login e sem servidor. Tudo é 100% gratuito.
 
 ## Como abrir
 
@@ -164,6 +164,14 @@ tools/build_samples.py                     script que preparou as gravações
 - Lista de **camadas** com mostrar/esconder, ordem e remover. Toque numa camada para ajustar cor, força, reação ao som, posição e tamanho; **arraste na prévia** para posicionar.
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
+
+## Versão 1.45 (exportação menor e mais rápida)
+- **Vídeo MP4 com "Tamanho do arquivo"**: **Equilibrada** (padrão, metade da taxa de antes), **Leve** (cerca de 1/4) ou **Máxima** (a taxa recomendada pelo YouTube, igual às versões anteriores). Cada opção mostra quanto o arquivo vai ter, no máximo. Exemplo em 1080p 30 fps: 1 hora saía com ~4,4 GB; agora ~2,2 GB na Equilibrada e ~1,3 GB na Leve. Em cenas calmas o codificador gasta ainda menos. O YouTube recomprime todo vídeo enviado, então nas cenas de loop a diferença não aparece; arquivo menor também sobe muito mais rápido.
+- O que mais aumentava o arquivo era o **granulado** (um ruído novo a cada quadro). Se quiser o menor arquivo possível, baixe o granulado em Vídeo › Ajustes.
+- **Vídeo não enche mais a memória do celular**: sem "Salvar direto no disco", o vídeo vai sendo gravado num arquivo temporário do próprio app e só no fim vira o download. Antes, um vídeo de 1 hora ficava inteiro na memória do celular, o que deixava tudo lento ou travava. Os temporários antigos são apagados sozinhos.
+- Fundo em vídeo: o próximo quadro já é preparado enquanto o atual é desenhado.
+- **Música em M4A** (AAC 256 kbps): cerca de **10× menor que o WAV** (1 hora: ~110 MB em vez de ~1 GB) e com qualidade de streaming. Fica sendo o formato padrão; **WAV 24 e 16 bits** continuam em "Formato" para quem for editar em outro programa. No navegador sem AAC (ex.: Linux), sai em Opus (.ogg).
+- Ao terminar, a mensagem mostra **quanto tempo levou e o tamanho do arquivo**.
 
 ## Versão 1.44 (Vídeo no celular como app de edição)
 - **Tela de Vídeo redesenhada para o celular (e tablet)**: a prévia fica em cima, a **linha do tempo grande** no meio e as ferramentas numa **barra fixa embaixo**, sem nada para rolar de lado.

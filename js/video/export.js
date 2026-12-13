@@ -10,11 +10,25 @@ import { drawScene } from './visuals.js';
 import { FORMATS } from './formats.js';
 export { FORMATS };
 
-// Bitrates próximos das recomendações do YouTube para upload (SDR).
-function bitrateFor(w, h, fps) {
+// Tamanho do arquivo. "Máxima" segue as recomendações do YouTube para upload (SDR).
+// Nos testes (v1.45), cenas de loop calmas ficaram iguais a olho com 1/2 e 1/4 disso:
+// o que mais gasta é o granulado (ruído novo a cada quadro), que o próprio YouTube
+// alisa ao recodificar. O codificador usa taxa variável: cenas simples gastam menos.
+export const QUALITY = {
+  equilibrada: { k: 0.5, a: 192000, t: 'Equilibrada (recomendado)' },
+  leve: { k: 0.28, a: 160000, t: 'Leve (arquivo pequeno)' },
+  maxima: { k: 1, a: 320000, t: 'Máxima (arquivo grande)' },
+};
+const qOf = (q) => QUALITY[q] || QUALITY.equilibrada;
+export function bitrateFor(w, h, fps, q) {
   const px = w * h;
   const base = px <= 921600 ? 6.5e6 : px <= 2073600 ? 10e6 : px <= 3686400 ? 18e6 : 42e6;
-  return Math.round(base * (fps > 30 ? 1.5 : 1));
+  return Math.round(base * (fps > 30 ? 1.5 : 1) * qOf(q).k);
+}
+/** Tamanho máximo esperado em MB (vídeo + áudio). */
+export function estimateMB(w, h, fps, sec, q) {
+  const a = Math.min(qOf(q).a, 192000); // a maioria dos aparelhos usa até 192k no AAC
+  return ((bitrateFor(w, h, fps, q) + a) * sec) / 8 / 1048576;
 }
 
 function avcCodecs(w, h, fps) {
@@ -24,8 +38,8 @@ function avcCodecs(w, h, fps) {
   return fps > 30 ? ['avc1.640034', 'avc1.640033'] : ['avc1.640033', 'avc1.640034'];
 }
 
-export async function pickVideoConfig(w, h, fps) {
-  const bitrate = bitrateFor(w, h, fps);
+export async function pickVideoConfig(w, h, fps, q, bitrateOverride) {
+  const bitrate = bitrateOverride || bitrateFor(w, h, fps, q);
   const tries = [
     ...avcCodecs(w, h, fps).map((codec) => ({ mb: 'avc', codec, avc: { format: 'avc' } })),
     { mb: 'vp9', codec: w * h > 2228224 ? 'vp09.00.51.08' : 'vp09.00.41.08' },
@@ -45,8 +59,11 @@ export async function pickVideoConfig(w, h, fps) {
   throw new Error(`Este aparelho não consegue codificar vídeo ${w}×${h}. Tente uma resolução menor.`);
 }
 
-export async function pickAudioCodec() {
-  for (const [codec, bitrate] of [['aac', 320000], ['aac', 256000], ['aac', 192000], ['opus', 256000]]) {
+export async function pickAudioCodec(target = 320000) {
+  // o AAC do Windows só aceita 96/128/160/192 kbps: tenta do alvo para baixo
+  const aac = [320000, 256000, 192000, 160000, 128000].filter((b) => b <= target);
+  const list = [...aac.map((b) => ['aac', b]), ['aac', 192000], ['opus', Math.min(target, 256000)], ['opus', 128000]];
+  for (const [codec, bitrate] of list) {
     try { if (await MB.canEncodeAudio(codec, { numberOfChannels: 2, sampleRate: 48000, bitrate })) return { codec, bitrate }; } catch {}
   }
   throw new Error('Este navegador não consegue codificar áudio AAC/Opus.');
@@ -179,8 +196,8 @@ export async function exportMp4(blocks, opts) {
   const L = n / sr;
   const F = Math.max(1, Math.round(L * fps));
   const frameDur = L / F; // duração exata por quadro (o vídeo fecha com o áudio)
-  const vcfg = await pickVideoConfig(W, H, fps);
-  const acfg = await pickAudioCodec();
+  const vcfg = await pickVideoConfig(W, H, fps, opts.quality, opts.bitrate);
+  const acfg = await pickAudioCodec(qOf(opts.quality).a);
   let audioErrRef = () => null;
   const check = () => { if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError'); const ae = audioErrRef(); if (ae) throw ae; };
 
@@ -264,6 +281,7 @@ export async function exportMp4(blocks, opts) {
   };
 
   const t0 = performance.now();
+  let drawn = 0, tFrames = 0;
   const totalWork = K * F + (totalBlocks - K) * (keep ? 0.02 : 1) * F;
   let work = 0;
   const report = (phase) => {
@@ -284,12 +302,16 @@ export async function exportMp4(blocks, opts) {
       const reader = await background.exportReader(MB, L, times, { w: W, h: H });
       const ovr = opts.overlays ? await opts.overlays(MB, L, times, { w: W, h: H }) : null;
       const base = (rep * K + b) * L;
+      // o próximo quadro do fundo (vídeo) já é decodificado enquanto este é desenhado
+      let nextBg = reader.next(0);
       try {
         for (let i = 0; i < F; i++) {
           check();
           if (encErr) throw encErr;
           const t = times[i];
-          const bgLayers = await reader.next(i);
+          const bgLayers = await nextBg;
+          nextBg = i + 1 < F ? reader.next(i + 1) : null;
+          nextBg?.catch(() => {});
           if (ovr) await ovr.next(i);
           drawScene(ctx, W, H, t, L, frameAt(an, t), scene, bgLayers);
           const frame = new VideoFrame(canvas, { timestamp: Math.round((base + t) * 1e6), duration: Math.round(frameDur * 1e6) });
@@ -300,7 +322,8 @@ export async function exportMp4(blocks, opts) {
           work++;
           if (i % 10 === 0) { report(`Desenhando quadros (bloco ${b + 1}/${K})${label}…`); if (i % 30 === 0) await yieldTask(); }
         }
-      } finally { reader.close(); ovr?.close(); }
+      } finally { await nextBg?.catch(() => {}); reader.close(); ovr?.close(); }
+      drawn += F;
       await encoder.flush();
       if (encErr) throw encErr;
       await flushPending(0);
@@ -309,6 +332,7 @@ export async function exportMp4(blocks, opts) {
 
     // 1) Desenha e codifica cada bloco uma vez
     for (let b = 0; b < K; b++) { check(); await encodeBlock(b, 0); }
+    tFrames = performance.now() - t0;
 
     // 2) Repete os blocos (copiando pacotes já codificados, ou redesenhando se não couber na memória)
     for (let rep = 1; rep < repeats; rep++) {
@@ -339,5 +363,67 @@ export async function exportMp4(blocks, opts) {
   return {
     blob: useStream ? null : new Blob([target.buffer], { type: 'video/mp4' }),
     codec: vcfg.config.codec, audio: acfg.codec, duration: totalBlocks * L,
+    stats: { secs: (performance.now() - t0) / 1000, frames: drawn, msPerFrame: tFrames / (K * F), vbitrate: vcfg.config.bitrate, abitrate: acfg.bitrate, hw: vcfg.config.hardwareAcceleration },
   };
+}
+
+/**
+ * Arquivo temporário no armazenamento privado do app (OPFS): o vídeo vai sendo gravado
+ * no disco em vez de ficar inteiro na memória (no celular, vídeos de horas travavam).
+ * Apaga sobras de exportações antigas (mais de 10 min) antes de começar.
+ */
+export async function tempWritable(name) {
+  try {
+    if (!navigator.storage?.getDirectory || !globalThis.FileSystemFileHandle || !('createWritable' in FileSystemFileHandle.prototype)) return null;
+    const dir = await navigator.storage.getDirectory();
+    for await (const [k, hd] of dir.entries()) {
+      if (!k.startsWith('brisa-export-') || hd.kind !== 'file') continue;
+      try { const f = await hd.getFile(); if (Date.now() - f.lastModified > 600e3) await dir.removeEntry(k); } catch {}
+    }
+    const fname = 'brisa-export-' + Date.now() + '-' + name.replace(/[^a-z0-9.-]/gi, '_');
+    const fh = await dir.getFileHandle(fname, { create: true });
+    const writable = await fh.createWritable();
+    return { writable, file: () => fh.getFile(), discard: async () => { try { await writable.abort?.(); } catch {} try { await dir.removeEntry(fname); } catch {} } };
+  } catch { return null; }
+}
+
+/**
+ * Música em formato comprimido: AAC num .m4a (ou Opus num .ogg se o navegador não tiver AAC).
+ * Usa os mesmos codificadores em paralelo do vídeo. ~10× menor que o WAV.
+ * blocks: [[l, r], ...] tocados em sequência e repetidos `repeats` vezes.
+ */
+export async function exportAudio(blocks, opts) {
+  const { sr, repeats = 1, onProgress = () => {}, signal } = opts;
+  if (!('AudioEncoder' in globalThis)) throw new Error('Este navegador não consegue gerar M4A. Use o WAV.');
+  const acfg = await pickAudioCodec(opts.bitrate || 256000);
+  const ext = acfg.codec === 'aac' ? 'm4a' : 'ogg';
+  const target = opts.writable ? new MB.StreamTarget(opts.writable, { chunked: true }) : new MB.BufferTarget();
+  const format = ext === 'm4a' ? new MB.Mp4OutputFormat({ fastStart: opts.writable ? false : 'in-memory' }) : new MB.OggOutputFormat();
+  const output = new MB.Output({ format, target });
+  const asrc = new MB.EncodedAudioPacketSource(acfg.codec);
+  output.addAudioTrack(asrc);
+  output.setMetadataTags?.({ title: opts.title || 'Brisa Lab Studio', comment: 'Criado com Brisa Lab Studio' });
+  await output.start();
+  let err = null;
+  const check = () => { if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError'); if (err) throw err; };
+  const n = blocks[0][0].length, T = blocks.length * repeats * n;
+  const pa = parallelAudio(MB, blocks.map((audio) => ({ audio })), sr, acfg, blocks.length * repeats, opts.fadeIn || 0, opts.fadeOut || 0, (e) => { err ||= e; });
+  const t0 = performance.now();
+  try {
+    const step = sr * 30;
+    for (let X = step; X < T + step; X += step) {
+      check();
+      await pa.addUntil(asrc, Math.min(X, T + 1), check);
+      const p = Math.min(0.99, X / T), el = (performance.now() - t0) / 1000;
+      onProgress({ p, phase: `Comprimindo a música (${acfg.codec.toUpperCase()})…`, eta: p > 0.05 ? el / p - el : null });
+    }
+    await pa.addUntil(asrc, Infinity, check);
+    onProgress({ p: 0.995, phase: 'Finalizando o arquivo…' });
+    await output.finalize();
+  } catch (e) {
+    try { await output.cancel(); } catch {}
+    pa.stop();
+    throw e;
+  }
+  return { blob: opts.writable ? null : new Blob([target.buffer], { type: ext === 'm4a' ? 'audio/mp4' : 'audio/ogg' }), ext, codec: acfg.codec, bitrate: acfg.bitrate, secs: (performance.now() - t0) / 1000 };
 }

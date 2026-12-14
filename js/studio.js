@@ -24,6 +24,18 @@ const DRUM_ALL = Object.keys(DRUM_NAMES);
 const clean = (s) => String(s || '').replace(/^🎙️\s*/, '');
 let uid = 0;
 const nid = () => Date.now().toString(36) + (uid++).toString(36);
+// partes da música (v1.47): cada parte é um padrão; variações nascem de uma cópia da parte atual
+const PART_NAMES = ['Intro', 'Parte A', 'Parte B', 'Parte C', 'Refrão', 'Ponte', 'Final'];
+function nextPartName(list, prefer = []) {
+  const used = new Set(list.map((q) => q.name));
+  for (const n of prefer) if (!used.has(n)) return n;
+  for (const L of 'ABCDEFGHIJKLMNOPQRSTUVWXYZ') if (!used.has('Parte ' + L)) return 'Parte ' + L;
+  return 'Parte ' + (list.length + 1);
+}
+const partSecs = (q) => q.bars * 4 * 60 / q.bpm;
+// som de cada instrumento: brilho e vintage (lo-fi) iguais ao postFx da renderização; eco próprio ou o da música
+const cutOf = (ch) => 2200 * Math.pow(9, ch.bright ?? 0.6) * (1 - (ch.lofi || 0) * 0.55);
+const SOUND_KEYS = ['kind', 'inst', 'kit', 'name', 'icon', 'bright', 'lofi', 'space', 'color', 'pitch', 'human', 'vol', 'pieces'];
 
 function kitOptions(h) {
   const grp = (label, list) => h('optgroup', { label }, list.map(([k, K]) => h('option', { value: k }, K.name)));
@@ -43,9 +55,9 @@ function newKitChannel(kit, bars, fill = true) {
   if (fill) for (let b = 0; b < bars; b++) { const pp = K.p[b % K.p.length]; for (const [d, str] of Object.entries(pp)) [...str].forEach((x, i) => { const v = hitVel(x); const rl = hitRoll(x); if (v) notes.push({ s: b * 16 + i, drum: d, v, ...(rl ? { r: rl } : {}) }); }); }
   return { id: nid(), kind: 'kit', kit, name: K.name, icon: '🥁', vol: 0.8, mute: false, solo: false, pieces: [...new Set(K.p.flatMap((x) => Object.keys(x)))], notes, len: 1, base: 60, color: K.color || null, pitch: 0 };
 }
-function newPattern(n, tl) {
+function newPattern(name, tl) {
   const piano = INSTRUMENTS.rPiano ? 'rPiano' : 'piano';
-  return { id: nid(), name: 'Padrão ' + n, bpm: tl?.bpm || 72, bars: 2, key: tl?.key || 0, scale: 'major', swing: 0, space: 0.35, tune: 440,
+  return { id: nid(), name: typeof name === 'string' ? name : 'Parte A', bpm: tl?.bpm || 72, bars: 2, key: tl?.key || 0, scale: 'major', swing: 0, space: 0.35, tune: 440,
     ch: [newInstChannel(piano, tl?.key || 0), newKitChannel('boombapReal', 2, false)] };
 }
 
@@ -67,7 +79,8 @@ function clipEditSession(api) {
     } else ch = { ...newInstChannel(q.inst, key), notes };
     ch.vol = Math.min(1, Math.max(0.2, cl.vol ?? 0.8));
     ch.name = clean(q.name || ch.name) + (cl === c ? ' · este bloco' : '');
-    ch.clipId = cl.id; ch.orig = JSON.stringify(notes); ch.v0 = ch.vol;
+    ch.bright = q.bright ?? 0.6; ch.lofi = q.lofi || 0; ch.space = q.space == null || q.space === p.space ? null : q.space;
+    ch.clipId = cl.id; ch.orig = JSON.stringify(notes); ch.v0 = ch.vol; ch.snd0 = JSON.stringify([ch.bright, ch.lofi, ch.space]);
     return ch;
   };
   const main = chOf(c);
@@ -89,10 +102,11 @@ function clipEditSession(api) {
       const cl = tl.clips.find((x) => x.id === ch.clipId); if (!cl) continue;
       const q = cl.inst;
       const same = JSON.stringify(ch.notes) === ch.orig && q.bpm === p.bpm && q.bars === p.bars && (((q.key % 12) + 12) % 12) === p.key && q.scale === p.scale
-        && (ch.kind === 'kit' ? q.kit === ch.kit : q.inst === ch.inst) && ch.vol === ch.v0;
+        && (ch.kind === 'kit' ? q.kit === ch.kit : q.inst === ch.inst) && ch.vol === ch.v0 && JSON.stringify([ch.bright, ch.lofi, ch.space]) === ch.snd0;
       if (same) continue;
       if (!n) api.beforeApply?.();
-      q.notes = clone(ch.notes); q.bpm = p.bpm; q.bars = p.bars; q.key = p.key; q.scale = p.scale; q.swing = p.swing; q.space = p.space; q.tune = p.tune;
+      q.notes = clone(ch.notes); q.bpm = p.bpm; q.bars = p.bars; q.key = p.key; q.scale = p.scale; q.swing = p.swing; q.space = ch.space ?? p.space; q.tune = p.tune;
+      q.bright = ch.bright ?? 0.6; q.lofi = ch.lofi || 0;
       if (ch.kind === 'kit') { q.inst = 'kit'; q.kit = ch.kit; q.color = ch.color || null; q.pitch = ch.pitch || 0; q.human = ch.human || 0; }
       else { if (q.inst !== ch.inst) q.name = clean(INSTRUMENTS[ch.inst] || ch.inst); q.inst = ch.inst; }
       if (ch.vol !== ch.v0) cl.vol = ch.vol;
@@ -106,7 +120,7 @@ const state0 = (api) => api.state.studio || {};
 
 export function openStudio(api) {
   const { h, state, engine, save, toast, stopPreviews } = api;
-  if (!state.studio || !state.studio.patterns?.length) state.studio = { patterns: [newPattern(1, api.tlState())], cur: 0 };
+  if (!state.studio || !state.studio.patterns?.length) state.studio = { patterns: [newPattern('Parte A', api.tlState())], cur: 0 };
   // modo "editar notas de um bloco da linha do tempo" (v1.42): um padrão temporário feito do bloco
   const EDIT = api.editClip ? clipEditSession(api) : null;
   const S = EDIT ? EDIT.S : state.studio;
@@ -152,8 +166,8 @@ export function openStudio(api) {
     const p = P();
     const key = ch.kind === 'kit' ? `kit|${ch.color || ''}|${ch.pitch || 0}` : ch.inst;
     const cur = live.players.get(ch.id);
-    if (cur && cur.key === key) { cur.g.gain.value = ch.vol; return cur; }
-    if (cur) { try { cur.g.disconnect(); } catch {} live.players.delete(ch.id); }
+    if (cur && cur.key === key) { cur.g.gain.value = ch.vol; tuneSound(ch, cur); return cur; }
+    if (cur) { try { cur.g.disconnect(); cur.f?.disconnect(); } catch {} live.players.delete(ch.id); }
     const drums = ch.kind === 'kit' ? ch.pieces.filter((d) => /^r[A-Z]/.test(d)) : [];
     const need = ch.kind === 'kit' ? drums : isSampleInst(ch.inst) ? [ch.inst] : [];
     const lk = key + '|' + need.join(',');
@@ -167,13 +181,21 @@ export function openStudio(api) {
     const L = p.bars * 4 * 60 / p.bpm;
     const made = withLive(() => {
       const g = new Tone.Gain(ch.vol);
-      g.connect(live.g.out); g.connect(live.g.rev);
-      if (ch.kind === 'kit') return { key, g, play: drumsFor(g, { color: ch.color, pitch: ch.pitch || 0, L, step: () => 15 / P().bpm }) };
+      const f = new Tone.Filter(cutOf(ch), 'lowpass');
+      const send = new Tone.Gain(sendOf(ch));
+      g.connect(f); f.connect(live.g.out); f.connect(send); send.connect(live.g.rev);
+      if (ch.kind === 'kit') return { key, g, f, send, play: drumsFor(g, { color: ch.color, pitch: ch.pitch || 0, L, step: () => 15 / P().bpm }) };
       const np = makeNotePlayer(Tone, ch.inst, L, g, () => ch.notes, () => P().key, () => SCALES[P().scale] || null, true);
-      return { key, g, np, play: (n, t, d, v, nt) => np.play(nt || { n }, t, d, v) };
+      return { key, g, f, send, np, play: (n, t, d, v, nt) => np.play(nt || { n }, t, d, v) };
     });
     live.players.set(ch.id, made);
     return made;
+  }
+  // eco próprio do instrumento: muda quanto do som vai para o eco da música
+  function sendOf(ch) { const sp = P().space ?? 0.35; return ch.space == null ? 1 : Math.min(3, (0.1 + ch.space * 0.8) / (0.1 + sp * 0.8)); }
+  function tuneSound(ch, pl = live.players.get(ch.id)) {
+    if (!pl?.f) return;
+    try { pl.f.frequency.value = Math.min(20000, cutOf(ch)); pl.send.gain.value = sendOf(ch); } catch (e) { console.warn(e); }
   }
   async function preview(ch, n, d = 0.6, v = 0.75, nt = null, roll = 0) {
     try {
@@ -235,7 +257,7 @@ export function openStudio(api) {
     }
     showHead(-1); updPlay();
   }
-  function resetPlayers() { for (const pl of live.players.values()) { try { pl.g.disconnect(); } catch {} } live.players.clear(); }
+  function resetPlayers() { for (const pl of live.players.values()) { try { pl.g.disconnect(); pl.f?.disconnect(); } catch {} } live.players.clear(); }
 
   // ------------------------------------------------------------ interface
   const modal = h('div', { class: 'modal studio', role: 'dialog', 'aria-label': 'Estúdio de instrumentos' });
@@ -291,6 +313,130 @@ export function openStudio(api) {
     resetPlayers(); changed(); render();
   }
 
+  // ---------- partes da música (v1.47): Intro, Parte A, Refrão... cada uma com notas e som próprios
+  const lineOf = (ch) => ch.line || ch.id;
+  function goPart(i) {
+    stop(); S.cur = i; ui.sel = null; ui.page = 0; ui.partPanel = null; ui.soundOpen = null; sel.clear();
+    resetPlayers(); changed(); render(); box.scrollTop = 0;
+  }
+  function partsStrip() {
+    return h('div', { class: 'st-patsel st-parts-strip', role: 'group', 'aria-label': 'Partes da música' },
+      S.patterns.map((q, i) => h('button', { type: 'button', class: 'st-part' + (i === S.cur ? ' on' : ''), 'aria-pressed': i === S.cur ? 'true' : 'false',
+        title: i === S.cur ? 'Opções desta parte (nome, ordem, apagar)' : 'Abrir ' + q.name,
+        onclick: () => { if (i === S.cur) { ui.partPanel = ui.partPanel === 'edit' ? null : 'edit'; render(); box.scrollTop = 0; } else goPart(i); } },
+        h('b', {}, q.name), h('small', {}, api.fmtTime ? api.fmtTime(partSecs(q)) : partSecs(q).toFixed(1) + ' s'),
+        i === S.cur ? h('span', { class: 'st-partdots', 'aria-hidden': 'true' }, '⋯') : null)),
+      h('button', { type: 'button', class: 'st-part add' + (ui.partPanel === 'new' ? ' on' : ''), title: 'Criar outra parte da mesma música a partir desta',
+        onclick: () => { ui.partPanel = ui.partPanel === 'new' ? null : 'new'; render(); box.scrollTop = 0; } }, h('b', {}, '＋ Variação')));
+  }
+  const VARS = [
+    ['igual', '⧉', 'Cópia igual', 'os mesmos instrumentos e notas; mude o que quiser'],
+    ['melodia', '🎵', 'Outra melodia', 'mantém acordes, grave e batida; cria uma melodia nova'],
+    ['calma', '🌙', 'Mais calma', 'sem batida e mais suave; boa para o início ou o final'],
+    ['base', '🎹', 'Só a base', 'tira a melodia; boa para uma ponte'],
+    ['cheia', '🔥', 'Mais cheia', 'mais forte e com a batida tocando; boa para o refrão'],
+    ['vazia', '▫️', 'Vazia', 'os mesmos instrumentos e o mesmo som, sem notas'],
+  ];
+  const isMelody = (ch) => ch.kind === 'inst' && (NA ? NA.autoRole(ch) === 'melodia' : ch.role === 'Melodia');
+  function makeVariation(kind) {
+    if ((kind === 'melodia' || kind === 'base') && !NA) { toast('Carregando o assistente de notas… tente de novo em um instante.'); return; }
+    stop();
+    const src = P();
+    src.ch.forEach((x) => { x.line ||= x.id; });
+    const c = JSON.parse(JSON.stringify(src));
+    c.id = nid();
+    c.ch.forEach((x) => { x.id = nid(); x.solo = false; });
+    let note = '';
+    if (kind === 'melodia') {
+      const m = c.ch.find((x) => x.notes.length && isMelody(x)) || c.ch.find((x) => x.kind === 'inst' && x.notes.length);
+      if (m) {
+        const A = S.na || {};
+        m.notes = NA.generate(c, m, { styleId: A.style || S.assist?.style || 'moderno', role: 'melodia', amount: A.amount || 'medio', seed: Math.floor(Math.random() * 2 ** 31) }).notes;
+        note = `Nova melodia em ${m.name}.`;
+      } else note = 'Não achei uma melodia para trocar: ficou uma cópia igual.';
+    } else if (kind === 'calma') {
+      for (const x of c.ch) { if (x.kind === 'kit') x.mute = true; else x.notes.forEach((nt) => { nt.v = +Math.max(0.2, (nt.v ?? 0.7) * 0.75).toFixed(2); }); }
+      c.space = Math.min(0.85, (c.space ?? 0.35) + 0.2);
+      note = 'A batida ficou desligada (🔇) e o resto mais suave.';
+    } else if (kind === 'base') {
+      const ms = c.ch.filter((x) => isMelody(x) && x.notes.length);
+      const keep = c.ch.filter((x) => x.kind === 'inst' && x.notes.length && !ms.includes(x));
+      (keep.length ? ms : ms.slice(0, 1)).forEach((x) => { x.mute = true; });
+      note = ms.length ? 'A melodia ficou desligada (🔇); toque 🔊 para trazer de volta.' : 'Não achei melodia para tirar: ficou uma cópia igual.';
+    } else if (kind === 'cheia') {
+      for (const x of c.ch) {
+        x.mute = false;
+        x.notes.forEach((nt) => { nt.v = +Math.min(1, (nt.v ?? 0.7) * 1.15).toFixed(2); });
+        if (x.kind === 'kit' && !x.notes.length) x.notes = newKitChannel(x.kit, c.bars).notes;
+      }
+      note = 'Tudo ligado e mais forte.';
+    } else if (kind === 'vazia') {
+      c.ch.forEach((x) => { x.notes = []; x.mute = false; });
+      note = 'Mesmos instrumentos, sem notas: toque nas casas ou use 🎹 Editar notas.';
+    }
+    c.name = nextPartName(S.patterns, kind === 'calma' ? ['Intro', 'Final'] : kind === 'base' ? ['Ponte'] : kind === 'cheia' ? ['Refrão'] : []);
+    S.patterns.splice(S.cur + 1, 0, c);
+    S.cur += 1; ui.partPanel = null; ui.sel = null; ui.page = 0; sel.clear();
+    resetPlayers(); changed(); render(); box.scrollTop = 0;
+    toast(`“${c.name}” criada a partir de “${src.name}”. ${note}`);
+  }
+  function partsPanel() {
+    const p = P();
+    if (ui.partPanel === 'new') {
+      return h('section', { class: 'st-card st-partpanel' },
+        h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, '🎼'),
+          h('span', { class: 'st-chtxt' }, h('b', {}, `Nova parte a partir de “${p.name}”`), h('small', {}, 'Começa com os mesmos instrumentos e o mesmo som. Depois mude notas e sons só nela.')),
+          h('button', { type: 'button', class: 'st-close', 'aria-label': 'Fechar', onclick: () => { ui.partPanel = null; render(); } }, '✕')),
+        h('div', { class: 'st-cards st-varcards' }, VARS.map(([k, ic, n, d]) => h('button', { type: 'button', class: 'st-opt', 'data-var': k, onclick: () => makeVariation(k) },
+          h('span', { class: 'st-opti' }, ic), h('span', {}, h('b', {}, n), h('small', {}, d))))),
+        h('small', { class: 'st-fhint' }, 'No envio para o Editor, escolha “A música toda” e as partes entram uma depois da outra, cada instrumento na sua faixa.'));
+    }
+    const i = S.cur, n = S.patterns.length;
+    const setName = (v) => { v = String(v || '').trim().slice(0, 40); if (!v || v === p.name) return; p.name = v; changed(); render(); };
+    const move = (d) => { const j = i + d; if (j < 0 || j >= n) return; S.patterns.splice(i, 1); S.patterns.splice(j, 0, p); S.cur = j; changed(); render(); };
+    return h('section', { class: 'st-card st-partpanel' },
+      h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, '🏷️'),
+        h('span', { class: 'st-chtxt' }, h('b', {}, `Parte ${i + 1} de ${n}`), h('small', {}, 'o nome aparece nos blocos do Editor; a ordem é a ordem da música')),
+        h('button', { type: 'button', class: 'st-close', 'aria-label': 'Fechar', onclick: () => { ui.partPanel = null; render(); } }, '✕')),
+      h('label', { class: 'st-field' }, h('span', { class: 'st-flbl' }, 'Nome'),
+        h('input', { type: 'text', class: 'st-partname', value: p.name, maxlength: 40, 'aria-label': 'Nome da parte', onchange: (e) => setName(e.target.value), onkeydown: (e) => { if (e.key === 'Enter') e.target.blur(); } })),
+      h('div', { class: 'st-pills' }, PART_NAMES.map((nm) => h('button', { type: 'button', class: 'st-pill' + (p.name === nm ? ' on' : ''), onclick: () => setName(nm) }, nm))),
+      h('div', { class: 'st-addrow' },
+        h('button', { type: 'button', class: 'st-btn', disabled: i === 0, onclick: () => move(-1) }, '◀ Mover para antes'),
+        h('button', { type: 'button', class: 'st-btn', disabled: i === n - 1, onclick: () => move(1) }, 'Mover para depois ▶'),
+        h('button', { type: 'button', class: 'st-btn', onclick: () => { ui.partPanel = 'new'; render(); } }, '＋ Variação desta'),
+        n > 1 ? h('button', { type: 'button', class: 'st-btn danger', onclick: () => { if (!confirmDel('a parte "' + p.name + '"')) return; stop(); S.patterns.splice(i, 1); S.cur = Math.max(0, i - 1); ui.partPanel = null; ui.sel = null; resetPlayers(); changed(); render(); } }, '🗑 Apagar parte') : null));
+  }
+  // mudanças de andamento/tom/escala valem para a música toda (todas as partes)
+  const allParts = () => (EDIT ? [P()] : S.patterns);
+
+  // ---------- som de um instrumento (brilho, vintage, eco, altura)
+  function soundPanel(ch) {
+    const p = P();
+    const upd = () => { tuneSound(ch); changed(); render(); };
+    const others = EDIT ? [] : S.patterns.filter((q) => q !== p).flatMap((q) => q.ch.filter((x) => lineOf(x) === lineOf(ch)));
+    const shift = (d) => {
+      const ns = ch.notes.map((nt) => nt.n);
+      if (ch.base + d < 24 || ch.base + d > 96 || ns.some((x) => x + d < 21 || x + d > 108)) { toast('Não dá para ir mais ' + (d > 0 ? 'agudo.' : 'grave.')); return; }
+      ch.base += d; ch.notes.forEach((nt) => { nt.n += d; }); changed(); render(); preview(ch, ch.base);
+    };
+    return h('div', { class: 'st-sound' },
+      h('div', { class: 'st-setgrid' },
+        field('Brilho', seg([[0.25, 'Escuro'], [0.45, 'Macio'], [0.6, 'Normal'], [0.8, 'Claro'], [1, 'Vivo']], ch.bright ?? 0.6, (v) => { ch.bright = v; upd(); }, 'Brilho'), 'escuro abafa os agudos; claro deixa mais nítido'),
+        field('Vintage', seg([[0, 'Limpo'], [0.25, 'Leve'], [0.5, 'Médio'], [0.75, 'Forte']], ch.lofi || 0, (v) => { ch.lofi = v; upd(); }, 'Vintage'), 'som de fita antiga (lo-fi)'),
+        field('Eco deste instrumento', seg([['m', 'Igual'], [0.1, 'Seco'], [0.35, 'Sala'], [0.6, 'Salão'], [0.85, 'Templo']], ch.space == null ? 'm' : ch.space, (v) => { ch.space = v === 'm' ? null : v; upd(); }, 'Eco'), '“Igual” segue o ambiente da música'),
+        ch.kind === 'inst' ? field('Altura', h('div', { class: 'st-addrow' },
+          h('button', { type: 'button', class: 'st-btn', onclick: () => shift(-12) }, '↓ Mais grave'),
+          h('button', { type: 'button', class: 'st-btn', onclick: () => shift(12) }, '↑ Mais agudo')), 'sobe ou desce tudo uma oitava') : null),
+      others.length ? h('button', { type: 'button', class: 'st-btn', onclick: () => {
+        const src = JSON.parse(JSON.stringify(Object.fromEntries(SOUND_KEYS.filter((k) => k in ch).map((k) => [k, ch[k]]))));
+        for (const x of others) {
+          if (ch.kind === 'inst' && x.kind === 'inst') { const d = ch.base - x.base; if (d && d % 12 === 0) { x.notes.forEach((nt) => { nt.n += d; }); x.base = ch.base; } }
+          for (const k of SOUND_KEYS) { if (k === 'pieces') continue; if (k in src) x[k] = JSON.parse(JSON.stringify(src[k])); else delete x[k]; } if (ch.kind === 'kit') x.pieces = [...new Set([...(x.pieces || []), ...ch.pieces])]; }
+        changed(); toast(`Som copiado para ${others.length} ${others.length > 1 ? 'outras partes' : 'outra parte'} (as notas de cada parte continuam as mesmas).`);
+      } }, `⧉ Usar este som nas outras partes (${others.length})`) : null);
+  }
+
   // ---------- cabeçalho fixo
   function header() {
     const p = P();
@@ -298,15 +444,7 @@ export function openStudio(api) {
     updPlay(); queueMicrotask(updUndo);
     return h('header', { class: 'st-header' },
       h('div', { class: 'st-title' }, h('img', { class: 'st-logo', src: 'icons/logo.svg', width: 38, height: 38, alt: '' }), h('div', {}, h('b', {}, EDIT ? '🎹 Editar notas' : 'Estúdio'), h('small', {}, EDIT ? EDIT.title : 'crie seus próprios sons'))),
-      EDIT ? null : h('label', { class: 'st-patsel' }, h('span', { class: 'sr' }, 'Padrão'),
-        h('select', { 'aria-label': 'Padrão', onchange: (e) => { const v = e.target.value; stop(); if (v === '+') { S.patterns.push(newPattern(S.patterns.length + 1, { bpm: p.bpm, key: p.key })); S.cur = S.patterns.length - 1; }
-          else if (v === 'dup') { const c = JSON.parse(JSON.stringify(p)); c.id = nid(); c.name = p.name + ' (cópia)'; c.ch.forEach((x) => { x.id = nid(); }); S.patterns.push(c); S.cur = S.patterns.length - 1; }
-          else if (v === 'del') { if (S.patterns.length > 1 && confirmDel('o padrão "' + p.name + '"')) { S.patterns.splice(S.cur, 1); S.cur = Math.max(0, S.cur - 1); } }
-          else S.cur = +v;
-          ui.sel = null; ui.page = 0; changed(); render(); } },
-          ...S.patterns.map((q, i) => h('option', { value: i, selected: i === S.cur }, q.name)),
-          h('option', { value: '+' }, '＋ Novo padrão vazio'), h('option', { value: 'dup' }, '⧉ Duplicar este padrão'),
-          S.patterns.length > 1 ? h('option', { value: 'del' }, '🗑 Apagar este padrão') : null)),
+      EDIT ? null : partsStrip(),
       h('div', { class: 'st-undo' },
         (undoBtn = h('button', { type: 'button', class: 'st-ubtn', 'aria-label': 'Desfazer', title: 'Desfazer (Ctrl+Z)', onclick: undo }, h('span', { 'aria-hidden': 'true' }, '↶'), h('small', {}, 'Desfazer'))),
         (redoBtn = h('button', { type: 'button', class: 'st-ubtn', 'aria-label': 'Refazer', title: 'Refazer (Ctrl+Shift+Z)', onclick: redo }, h('span', { 'aria-hidden': 'true' }, '↷'), h('small', {}, 'Refazer')))),
@@ -326,7 +464,7 @@ export function openStudio(api) {
         insts: A.insts || [], count: A.count || null, drums: A.drums || 'auto', speed: A.speed || 'auto' });
       const pat = { id: nid(), ...np };
       delete pat.resumo;
-      if (empty) { pat.id = p.id; S.patterns[S.cur] = pat; } else { S.patterns.push(pat); S.cur = S.patterns.length - 1; }
+      if (empty) { pat.id = p.id; pat.name = p.name; S.patterns[S.cur] = pat; } else { pat.name = nextPartName(S.patterns); S.patterns.push(pat); S.cur = S.patterns.length - 1; }
       ui.sel = null; ui.page = 0; ui.resumo = np.resumo; ui.assistOpen = false;
       changed(); render();
       toast('Pronto! Toque ▶ Tocar para ouvir.');
@@ -365,22 +503,23 @@ export function openStudio(api) {
   // ---------- ajustes da música
   function settingsCard() {
     const p = P();
-    const bpmIn = h('input', { type: 'number', min: 40, max: 180, step: 1, value: p.bpm, 'aria-label': 'Velocidade em BPM', onchange: (e) => { p.bpm = Math.max(40, Math.min(180, Math.round(+e.target.value || 72))); resetPlayers(); changed(); render(); } });
-    const bump = (d) => { p.bpm = Math.max(40, Math.min(180, p.bpm + d)); resetPlayers(); changed(); render(); };
+    const bpmIn = h('input', { type: 'number', min: 40, max: 180, step: 1, value: p.bpm, 'aria-label': 'Velocidade em BPM', onchange: (e) => { const v = Math.max(40, Math.min(180, Math.round(+e.target.value || 72))); allParts().forEach((q) => { q.bpm = v; }); resetPlayers(); changed(); render(); } });
+    const bump = (d) => { const v = Math.max(40, Math.min(180, p.bpm + d)); allParts().forEach((q) => { q.bpm = v; }); resetPlayers(); changed(); render(); };
+    const many = allParts().length > 1;
     return h('section', { class: 'st-card st-settings' },
       h('div', { class: 'st-setgrid' },
         field('Velocidade', h('div', { class: 'st-stepper' },
           h('button', { type: 'button', 'aria-label': 'Mais lento', onclick: () => bump(-2) }, '−'), bpmIn, h('span', { class: 'st-unit' }, 'BPM'),
-          h('button', { type: 'button', 'aria-label': 'Mais rápido', onclick: () => bump(2) }, '＋')), speedWord(p.bpm)),
-        field('Tamanho do trecho', seg([[1, '1'], [2, '2'], [4, '4'], [8, '8']], p.bars, (v) => setBars(v), 'Compassos'), `${p.bars} ${p.bars > 1 ? 'partes' : 'parte'} · ${(p.bars * 4 * 60 / p.bpm).toFixed(1)} s, repete em loop`),
+          h('button', { type: 'button', 'aria-label': 'Mais rápido', onclick: () => bump(2) }, '＋')), speedWord(p.bpm) + (many ? ' · vale para todas as partes' : '')),
+        field(many ? 'Tamanho desta parte' : 'Tamanho do trecho', seg([[1, '1'], [2, '2'], [4, '4'], [8, '8']], p.bars, (v) => setBars(v), 'Compassos'), `${p.bars} ${p.bars > 1 ? 'compassos' : 'compasso'} · ${(p.bars * 4 * 60 / p.bpm).toFixed(1)} s, repete em loop`),
         field('Ambiente', seg([[0.1, 'Seco'], [0.35, 'Sala'], [0.6, 'Salão'], [0.85, 'Templo']], p.space, (v) => { p.space = v; changed(); render(); }, 'Ambiência'), 'quanto eco a música tem')),
       h('details', { class: 'st-adv', open: !!ui.advOpen, ontoggle: (e) => { ui.advOpen = e.target.open; } },
         h('summary', {}, 'Ajustes musicais (opcional)'),
         h('div', { class: 'st-setgrid' },
-          field('Tom', selEl('Tom', NOTAS.map((n, i) => [i, n]), p.key, (v) => { const d = +v - p.key; p.key = +v; for (const ch of p.ch) if (ch.kind === 'inst') { ch.base += d; ch.notes.forEach((nt) => { nt.n += d; }); } changed(); render(); }), 'muda a altura de tudo'),
-          field('Escala', selEl('Escala', Object.keys(SCALE_PT).filter((k) => SCALES[k]).map((k) => [k, SCALE_PT[k]]), p.scale, (v) => { p.scale = v; changed(); render(); }), 'as notas que combinam'),
-          field('Balanço', selEl('Swing', [[0, 'Reto'], [0.25, 'Leve'], [0.5, 'Médio'], [0.75, 'Forte']], p.swing, (v) => { p.swing = +v; changed(); }), 'swing'),
-          field('Afinação', selEl('Afinação', [[440, 'Lá 440 Hz (padrão)'], [432, 'Lá 432 Hz']], p.tune || 440, (v) => { p.tune = +v; changed(); }), null))));
+          field('Tom', selEl('Tom', NOTAS.map((n, i) => [i, n]), p.key, (v) => { for (const q of allParts()) { const d = +v - q.key; q.key = +v; for (const ch of q.ch) if (ch.kind === 'inst') { ch.base += d; ch.notes.forEach((nt) => { nt.n += d; }); } } changed(); render(); }), many ? 'muda a altura de todas as partes' : 'muda a altura de tudo'),
+          field('Escala', selEl('Escala', Object.keys(SCALE_PT).filter((k) => SCALES[k]).map((k) => [k, SCALE_PT[k]]), p.scale, (v) => { allParts().forEach((q) => { q.scale = v; }); changed(); render(); }), 'as notas que combinam'),
+          field('Balanço', selEl('Swing', [[0, 'Reto'], [0.25, 'Leve'], [0.5, 'Médio'], [0.75, 'Forte']], p.swing, (v) => { allParts().forEach((q) => { q.swing = +v; }); changed(); }), 'swing'),
+          field('Afinação', selEl('Afinação', [[440, 'Lá 440 Hz (padrão)'], [432, 'Lá 432 Hz']], p.tune || 440, (v) => { allParts().forEach((q) => { q.tune = +v; }); changed(); }), null))));
   }
 
   // ---------- canais
@@ -403,13 +542,15 @@ export function openStudio(api) {
       h('div', { class: 'st-chctl' },
         h('button', { type: 'button', class: 'st-tg' + (ch.mute ? ' on warn' : ''), title: ch.mute ? 'Ligar o som deste canal' : 'Silenciar este canal', 'aria-pressed': ch.mute ? 'true' : 'false', onclick: () => { ch.mute = !ch.mute; changed(); render(); } }, ch.mute ? '🔇' : '🔊'),
         h('button', { type: 'button', class: 'st-tg' + (ch.solo ? ' on' : ''), title: 'Ouvir só este canal', 'aria-pressed': ch.solo ? 'true' : 'false', onclick: () => { ch.solo = !ch.solo; changed(); render(); } }, 'Solo'),
+        h('button', { type: 'button', class: 'st-tg st-sndbtn' + (ui.soundOpen === ch.id ? ' on' : ''), title: 'Editar o som deste instrumento (brilho, vintage, eco, altura)', 'aria-pressed': ui.soundOpen === ch.id ? 'true' : 'false', onclick: () => { ui.soundOpen = ui.soundOpen === ch.id ? null : ch.id; render(); } }, '🎚 Som'),
         h('input', { type: 'range', min: 0, max: 1.2, step: 0.01, value: ch.vol, class: 'st-vol', 'aria-label': 'Volume de ' + ch.name, title: 'Volume', oninput: (e) => { ch.vol = +e.target.value; if (pl()) pl().g.gain.value = ch.vol; changed(); } }),
         h('details', { class: 'st-more' }, h('summary', { 'aria-label': 'Mais opções', title: 'Mais opções' }, '⋯'),
           h('div', { class: 'st-menu' },
             h('button', { type: 'button', onclick: () => { const c = JSON.parse(JSON.stringify(ch)); c.id = nid(); c.name += ' 2'; p.ch.splice(p.ch.indexOf(ch) + 1, 0, c); changed(); render(); } }, '⧉ Duplicar canal'),
-            h('button', { type: 'button', onclick: () => { ch.notes = ch.notes.filter((nt) => Math.floor(nt.s / 16) !== ui.page); changed(); render(); } }, '⌫ Limpar esta parte'),
-            h('button', { type: 'button', class: 'danger', onclick: () => { p.ch.splice(p.ch.indexOf(ch), 1); if (pl()) { try { pl().g.disconnect(); } catch {} live.players.delete(ch.id); } if (ui.sel === ch.id) ui.sel = null; changed(); render(); } }, '🗑 Apagar canal')))));
+            h('button', { type: 'button', onclick: () => { ch.notes = ch.notes.filter((nt) => Math.floor(nt.s / 16) !== ui.page); changed(); render(); } }, '⌫ Limpar este compasso'),
+            h('button', { type: 'button', class: 'danger', onclick: () => { p.ch.splice(p.ch.indexOf(ch), 1); if (pl()) { try { pl().g.disconnect(); pl().f?.disconnect(); } catch {} live.players.delete(ch.id); } if (ui.sel === ch.id) ui.sel = null; changed(); render(); } }, '🗑 Apagar canal')))));
     const rows = [];
+    if (ui.soundOpen === ch.id) rows.push(soundPanel(ch));
     if (ch.kind === 'kit') {
       for (const d of ch.pieces) rows.push(stepsRow(clean(DRUM_NAMES[d] || d).replace(/ \(real\)$/, ''), () => preview(ch, d, 0, 0.85),
         (i) => ch.notes.some((nt) => nt.drum === d && nt.s === off + i),
@@ -800,41 +941,72 @@ export function openStudio(api) {
   }
 
   // ---------- enviar para a linha do tempo
+  const REPS_ONE = [['x4', '4 repetições'], ['x8', '8 repetições'], ['min1', '1 minuto'], ['min3', '3 minutos'], ['min10', '10 minutos'], ['min30', '30 minutos'], ['min60', '1 hora']];
+  const REPS_PART = [['x1', '1 vez'], ['x2', '2 vezes'], ['x4', '4 vezes'], ['x8', '8 vezes'], ['s30', '~30 segundos'], ['min1', '~1 minuto'], ['min2', '~2 minutos']];
+  const repsFor = (code, L) => (code.startsWith('x') ? +code.slice(1) : Math.max(1, Math.ceil((code.startsWith('s') ? +code.slice(1) : +code.slice(3) * 60) / L)));
   function sendCard() {
     const p = P();
-    const L = p.bars * 4 * 60 / p.bpm;
+    const multi = S.patterns.length > 1;
+    const whole = multi && (ui.sendAll ?? true);
     const send = async () => {
-      const chs = p.ch.filter((c) => c.notes.length && audible(p, c));
-      if (!chs.length) { toast('Crie algumas notas ou batidas antes de enviar (ou use o assistente).'); return; }
+      const parts = (whole ? S.patterns : [p]).map((q) => ({ q, chs: q.ch.filter((c) => c.notes.length && audible(q, c)) })).filter((x) => x.chs.length);
+      if (!parts.length) { toast('Crie algumas notas ou batidas antes de enviar (ou use o assistente).'); return; }
       const dest = api.askEditorDest ? await api.askEditorDest() : 'add';
       if (!dest) return;
       let fresh = null;
-      if (dest === 'new') { stop(); fresh = await api.startFreshProject(p.name || 'Novo projeto'); }
+      if (dest === 'new') { stop(); fresh = await api.startFreshProject(whole ? 'Minha música' : p.name || 'Novo projeto'); }
       const tl = api.tlState();
-      const reps = ui.reps.startsWith('x') ? +ui.reps.slice(1) : Math.max(1, Math.ceil((+ui.reps.slice(3) * 60) / L));
-      const start = ui.where === 'fim' && !fresh ? api.totalLen(tl) : 0;
-      if (!tl.clips.some((c) => c.kind === 'inst' || c.kind === 'musica')) { tl.bpm = p.bpm; tl.key = p.key; }
-      for (const ch of chs) {
-        const tr = { id: api.newId(), name: `${ch.icon} ${ch.name}`, vol: 1, mute: false };
-        tl.tracks.push(tr);
-        const cfg = { name: `${ch.name} · ${p.name}`, studio: true, icon: ch.icon, theme: p.theme || 'meditacao', inst: ch.kind === 'kit' ? 'kit' : ch.inst, kit: ch.kind === 'kit' ? ch.kit : null, pat: 'melodia',
-          key: p.key, bpm: p.bpm, bars: p.bars, scale: p.scale, oct: 0, dens: 0.5, space: p.space, bright: 0.6, lofi: 0, swing: p.swing || 0, tune: p.tune || 440, seed: 1,
-          notes: JSON.parse(JSON.stringify(ch.notes)), color: ch.kind === 'kit' ? ch.color || null : null, pitch: ch.pitch || 0, human: ch.human || 0 };
-        const c = api.newInstClip(cfg, tr.id, start);
-        c.reps = reps; c.vol = Math.min(1, ch.vol * 0.85); c.fadeIn = 0.05; c.fadeOut = Math.min(2, L / 2);
-        tl.clips.push(c);
+      let t = ui.where === 'fim' && !fresh ? api.totalLen(tl) : 0;
+      if (!tl.clips.some((c) => c.kind === 'inst' || c.kind === 'musica')) { tl.bpm = parts[0].q.bpm; tl.key = parts[0].q.key; }
+      // uma faixa por instrumento: as partes do mesmo instrumento ficam na mesma faixa, uma depois da outra
+      const lanes = new Map();
+      const laneFor = (ch, usedNow) => {
+        const k = lineOf(ch);
+        const list = lanes.get(k) || []; lanes.set(k, list);
+        let tr = list.find((x) => !usedNow.has(x));
+        if (!tr) { tr = { id: api.newId(), name: `${ch.icon} ${ch.name}`, vol: 1, mute: false }; tl.tracks.push(tr); list.push(tr); }
+        usedNow.add(tr);
+        return tr;
+      };
+      const cycles = whole ? ui.cycles || 1 : 1;
+      let nClips = 0, oneLen = 0;
+      for (let cy = 0; cy < cycles; cy++) {
+        for (const { q, chs } of parts) {
+          const L = partSecs(q);
+          const reps = whole ? repsFor(ui.partReps || 'x4', L) : repsFor(ui.reps, L);
+          const used = new Set();
+          for (const ch of chs) {
+            const tr = laneFor(ch, used);
+            const cfg = { name: `${ch.name} · ${q.name}`, studio: true, icon: ch.icon, theme: q.theme || 'meditacao', inst: ch.kind === 'kit' ? 'kit' : ch.inst, kit: ch.kind === 'kit' ? ch.kit : null, pat: 'melodia',
+              key: q.key, bpm: q.bpm, bars: q.bars, scale: q.scale, oct: 0, dens: 0.5, space: ch.space ?? q.space, bright: ch.bright ?? 0.6, lofi: ch.lofi || 0, swing: q.swing || 0, tune: q.tune || 440, seed: 1,
+              notes: JSON.parse(JSON.stringify(ch.notes)), color: ch.kind === 'kit' ? ch.color || null : null, pitch: ch.pitch || 0, human: ch.human || 0 };
+            const c = api.newInstClip(cfg, tr.id, t);
+            c.reps = reps; c.vol = Math.min(1, ch.vol * 0.85); c.fadeIn = 0.05; c.fadeOut = Math.min(2, L / 2);
+            tl.clips.push(c); nClips++;
+          }
+          t += reps * L; oneLen += cy ? 0 : reps * L;
+        }
       }
       stop(); save();
-      const msg = `${chs.length} ${chs.length > 1 ? 'canais enviados' : 'canal enviado'} para a linha do tempo (${api.fmtTime(reps * L)} cada).`;
+      const msg = whole
+        ? `A música toda foi para o Editor: ${parts.length} partes em sequência${cycles > 1 ? `, ${cycles} vezes` : ''} (${api.fmtTime(oneLen * cycles)}), ${lanes.size} ${lanes.size > 1 ? 'faixas' : 'faixa'}.`
+        : `${nClips} ${nClips > 1 ? 'canais enviados' : 'canal enviado'} para a linha do tempo (${api.fmtTime(oneLen)} cada).`;
       if (fresh) api.freshToast(fresh, msg); else toast(msg);
       close(); api.showTab?.('editor');
     };
+    const order = S.patterns.map((q) => q.name).join(' → ');
     return h('section', { class: 'st-card st-send' },
       h('div', { class: 'st-rolltop' }, h('span', { class: 'st-chico' }, '🎬'), h('span', { class: 'st-chtxt' }, h('b', {}, 'Usar na linha do tempo'), h('small', {}, 'cada instrumento vira uma faixa, pronta para misturar com a natureza e exportar'))),
+      multi ? field('O que enviar', seg([['all', '🎼 A música toda'], ['one', '“' + p.name + '”']], whole ? 'all' : 'one', (v) => { ui.sendAll = v === 'all'; render(); }, 'O que enviar'),
+        whole ? 'na ordem: ' + order : 'só a parte aberta agora') : null,
       h('div', { class: 'st-setgrid' },
-        field('Duração', selEl('Repetir', [['x4', '4 repetições'], ['x8', '8 repetições'], ['min1', '1 minuto'], ['min3', '3 minutos'], ['min10', '10 minutos'], ['min30', '30 minutos'], ['min60', '1 hora']], ui.reps, (v) => { ui.reps = v; })),
+        whole
+          ? field('Cada parte toca', selEl('Cada parte toca', REPS_PART, ui.partReps || 'x4', (v) => { ui.partReps = v; render(); }))
+          : field('Duração', selEl('Repetir', REPS_ONE, ui.reps, (v) => { ui.reps = v; })),
+        whole ? field('Repetir a música', selEl('Repetir a música', [[1, '1 vez'], [2, '2 vezes'], [3, '3 vezes'], [4, '4 vezes']], ui.cycles || 1, (v) => { ui.cycles = +v; render(); }),
+          '≈ ' + api.fmtTime(S.patterns.reduce((a, q) => a + repsFor(ui.partReps || 'x4', partSecs(q)) * partSecs(q), 0) * (ui.cycles || 1))) : null,
         field('Onde', selEl('Onde', [['inicio', 'No começo'], ['fim', 'Depois do último som']], ui.where, (v) => { ui.where = v; }))),
-      h('button', { type: 'button', class: 'st-cta', onclick: send }, '➜ Enviar para a linha do tempo'));
+      h('button', { type: 'button', class: 'st-cta', onclick: send }, whole ? '➜ Enviar a música toda' : '➜ Enviar para a linha do tempo'));
   }
 
   function render() {
@@ -844,15 +1016,16 @@ export function openStudio(api) {
     if (ui.picker) { box.replaceChildren(header(), h('div', { class: 'st-body' }, pickerPanel())); box.scrollTop = 0; return; }
     const selCh = p.ch.find((c) => c.id === ui.sel && c.kind === 'inst');
     box.replaceChildren(header(), h('div', { class: 'st-body' },
+      !EDIT && ui.partPanel ? partsPanel() : null,
       EDIT ? editInfoCard() : assistCard(),
       settingsCard(),
       h('section', { class: 'st-card st-chans' },
         h('div', { class: 'st-sechead' }, h('b', {}, 'Instrumentos'), h('small', {}, 'cada casa é um toque; as mais claras marcam o início de cada tempo')),
-        p.bars > 1 ? h('div', { class: 'st-parts' }, h('span', { class: 'st-flbl' }, 'Parte'),
-          seg(Array.from({ length: p.bars }, (_, i) => [i, String(i + 1)]), ui.page, (v) => { ui.page = v; render(); }, 'Parte'),
-          h('button', { type: 'button', class: 'st-btn ghost', title: 'Copia esta parte para todas as outras', onclick: () => {
+        p.bars > 1 ? h('div', { class: 'st-parts' }, h('span', { class: 'st-flbl' }, 'Compasso'),
+          seg(Array.from({ length: p.bars }, (_, i) => [i, String(i + 1)]), ui.page, (v) => { ui.page = v; render(); }, 'Compasso'),
+          h('button', { type: 'button', class: 'st-btn ghost', title: 'Copia este compasso para todos os outros desta parte', onclick: () => {
             for (const ch of p.ch) { const src = ch.notes.filter((nt) => Math.floor(nt.s / 16) === ui.page); ch.notes = []; for (let b = 0; b < p.bars; b++) for (const nt of src) ch.notes.push({ ...nt, s: b * 16 + (nt.s % 16) }); }
-            changed(); render(); toast('Parte copiada para todas.'); } }, '⧉ Repetir esta parte em todas')) : null,
+            changed(); render(); toast('Compasso copiado para todos.'); } }, '⧉ Repetir este compasso em todos')) : null,
         h('div', { class: 'st-rack' }, p.ch.map(channelBlock)),
         EDIT ? null : h('div', { class: 'st-addrow' },
           h('button', { type: 'button', class: 'st-btn', onclick: () => { ui.picker = { chId: null, type: availableTypes()[0].id }; render(); } }, '＋ Instrumento'),

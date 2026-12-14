@@ -2102,11 +2102,13 @@ function renderEditor() {
   root.innerHTML = '';
   if (!selTrackId || !tl.tracks.find((t) => t.id === selTrackId)) selTrackId = tl.tracks[0]?.id;
   if (selClipId && !tl.clips.find((x) => x.id === selClipId)) selClipId = null;
+  syncMulti();
   const top = h('div', { class: 'sttop' }, timelineCard(tl, scrollX), projectBar(tl));
   const insp = h('div', { class: 'stinsp' });
   const c = tl.clips.find((x) => x.id === selClipId);
-  document.body.classList.toggle('clipsel', !!c);
-  if (c) insp.append(inspector(c));
+  document.body.classList.toggle('clipsel', !!c || multiOn());
+  if (multiOn()) insp.append(multiCard());
+  else if (c) insp.append(inspector(c));
   else {
     if (!tl.clips.length) insp.append(startCard(tl));
     if (selTrackId) insp.append(trackCard(tl));
@@ -2121,7 +2123,7 @@ function renderEditor() {
 }
 
 // ---------- barra de ferramentas (agrupada por função, como num estúdio)
-const TOOL_ICONS = {'⏮': '<path d="M6 5v14"/><path d="M19 6 9 12l10 6z"/>', '▶': '<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>', '⏸': '<rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>', '🔁': '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', '↶': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', '↷': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>', '✂': '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>', '🧲': '<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/>', '〰': '<path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/>', '🎛': '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>', '🎧': '<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>', '⧉': '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>', '🗑': '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', '✕': '<path d="M6 6l12 12M18 6 6 18"/>', '🔇': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>', '🔈': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>'};
+const TOOL_ICONS = {'⏮': '<path d="M6 5v14"/><path d="M19 6 9 12l10 6z"/>', '▶': '<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>', '⏸': '<rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>', '🔁': '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', '↶': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', '↷': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>', '✂': '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>', '🧲': '<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/>', '〰': '<path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/>', '🎛': '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>', '🎧': '<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>', '⧉': '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>', '🗑': '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', '✕': '<path d="M6 6l12 12M18 6 6 18"/>', '🔇': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>', '🔈': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>', '☑': '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12.5 3 3 5.5-6.5"/>', '⇅': '<path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>', '◐': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 1 12 3.5z" fill="currentColor" stroke="none"/>', '✥': '<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>', '✓': '<path d="m5 12.5 4.5 4.5L19 7.5"/>'};
 function toolIcon(icon) { const d = TOOL_ICONS[icon]; if (!d) return icon; const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.9'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.innerHTML = d; return s; }
 function tool(icon, label, onclick, opt = {}) {
   return h('button', { type: 'button', class: 'tool' + (opt.on ? ' on' : '') + (opt.cls ? ' ' + opt.cls : ''), id: opt.id, disabled: !!opt.disabled,
@@ -2154,6 +2156,222 @@ function deleteClip(c) {
   const tl = tlState();
   tl.clips = tl.clips.filter((x) => x !== c); selClipId = null; tlChanged(); toast('Bloco apagado (Ctrl+Z desfaz)');
 }
+// ---------- v1.47: vários blocos de uma vez (marcar, apagar, mudar de faixa, lado, volume, mover)
+// msel guarda os blocos marcados. Com 2 ou mais (ou no modo "Selecionar vários" do celular)
+// a barra de baixo vira a barra de ações em lote e o painel da direita mostra os ajustes em grupo.
+const msel = new Set();
+let selMode = false;
+const multiOn = () => selMode || msel.size > 1;
+function selClips() { return tlState().clips.filter((x) => msel.has(x.id)); }
+function clearMulti() { msel.clear(); selMode = false; }
+function syncMulti() {
+  const tl = tlState();
+  for (const id of [...msel]) if (!tl.clips.some((x) => x.id === id)) msel.delete(id);
+  // alguém escolheu um bloco por fora (ex.: "Abrir no Editor" no Vídeo): volta à seleção simples
+  if (selClipId && msel.size && !msel.has(selClipId)) clearMulti();
+  if (!selMode && msel.size === 1) { selClipId = [...msel][0]; msel.clear(); }
+  if (multiOn()) selClipId = null;
+}
+// marca/desmarca um bloco (Ctrl/Shift + clique no PC, toque no modo "vários" no celular)
+function toggleMsel(c) {
+  if (!msel.size && selClipId && selClipId !== c.id) msel.add(selClipId);
+  if (msel.has(c.id)) msel.delete(c.id); else msel.add(c.id);
+  selTrackId = c.track; clipTapAt = Date.now();
+  if (!selMode && msel.size === 1) { selClipId = [...msel][0]; msel.clear(); } else selClipId = null;
+  renderEditor();
+}
+function startSelMode(c = null) {
+  selMode = true; msel.clear();
+  if (c || selClip()) msel.add((c || selClip()).id);
+  selClipId = null; renderEditor();
+  toast('Toque nos blocos para marcar ou desmarcar. Segure um marcado para mover todos juntos.');
+}
+function selectAllClips(only = null) {
+  const tl = tlState(), list = only ? tl.clips.filter((x) => x.track === only) : tl.clips;
+  if (!list.length) return;
+  msel.clear(); for (const x of list) msel.add(x.id);
+  if (msel.size === 1 && !selMode) { selClipId = list[0].id; msel.clear(); } else selClipId = null;
+  renderEditor();
+}
+// na faixa: Ctrl/Shift + clique no nome (ou toque no modo "vários") marca/desmarca todos os blocos dela
+function toggleTrackSel(tr) {
+  const tl = tlState(), list = tl.clips.filter((x) => x.track === tr.id);
+  if (!list.length) { toast('Essa faixa ainda não tem blocos.'); return; }
+  if (!msel.size && selClipId) msel.add(selClipId);
+  const all = list.every((x) => msel.has(x.id));
+  for (const x of list) all ? msel.delete(x.id) : msel.add(x.id);
+  selTrackId = tr.id;
+  if (!selMode && msel.size === 1) { selClipId = [...msel][0]; msel.clear(); } else selClipId = null;
+  renderEditor();
+}
+const nBlocos = (n) => n + (n === 1 ? ' bloco' : ' blocos');
+function batchDone(msg, re = true) {
+  save(); if (re) renderEditor(); else for (const x of selClips()) updateClipView(x);
+  replaySoon(re ? 200 : 600); if (msg) toast(msg);
+}
+function batchDelete() {
+  const list = selClips(); if (!list.length) return;
+  const tl = tlState(); tl.clips = tl.clips.filter((x) => !msel.has(x.id));
+  clearMulti(); selClipId = null; tlChanged(); replaySoon(200);
+  toast(nBlocos(list.length) + ' apagado' + (list.length === 1 ? '' : 's') + ' (↶ desfaz)');
+}
+function batchDuplicate() {
+  const list = selClips(); if (!list.length) return;
+  const tl = tlState();
+  const a = Math.min(...list.map((x) => x.start)), b = Math.max(...list.map(clipEnd));
+  msel.clear();
+  for (const c of list) {
+    const d = JSON.parse(JSON.stringify(c)); d.id = newId(); d.start = c.start + (b - a);
+    if (d.kind === 'som') d.seed = Math.floor(Math.random() * 1e6);
+    tl.clips.push(d); msel.add(d.id);
+  }
+  selClipId = null; tlChanged(); replaySoon(200);
+  toast('Cópias coladas logo depois (' + nBlocos(list.length) + '). Elas já estão marcadas.');
+}
+function batchMute() {
+  const list = selClips(); if (!list.length) return;
+  const all = list.every((x) => x.mute);
+  for (const x of list) x.mute = !all;
+  batchDone(all ? 'Som ativado em ' + nBlocos(list.length) : nBlocos(list.length) + ' em silêncio');
+}
+function batchShift(dt, dTrack = 0) {
+  const list = selClips(); if (!list.length) return;
+  const tl = tlState();
+  const minS = Math.min(...list.map((x) => x.start));
+  dt = Math.max(-minS, dt);
+  const idx = list.map((x) => tl.tracks.findIndex((t) => t.id === x.track));
+  dTrack = Math.max(-Math.min(...idx), Math.min(tl.tracks.length - 1 - Math.max(...idx), dTrack));
+  list.forEach((x, i) => { x.start = Math.round((x.start + dt) * 1000) / 1000; x.track = tl.tracks[idx[i] + dTrack].id; });
+  batchDone(null);
+}
+function batchToTrack(id) {
+  const list = selClips(); if (!list.length) return;
+  const tl = tlState();
+  if (id === 'new') { const tr = { id: newId(), name: 'Faixa ' + (tl.tracks.length + 1), vol: 1, mute: false }; tl.tracks.push(tr); id = tr.id; }
+  for (const x of list) x.track = id;
+  selTrackId = id;
+  batchDone(nBlocos(list.length) + ' agora na faixa ' + (tl.tracks.find((t) => t.id === id)?.name || ''));
+}
+const setPan = (x, v) => { x.fx = cleanFx({ ...(x.fx || {}), pan: Math.abs(v) < 0.02 ? 0 : v }) || null; };
+const avg = (a) => a.reduce((s, v) => s + v, 0) / (a.length || 1);
+
+// partes dos ajustes em grupo (usadas no painel da direita e nas janelinhas do celular)
+function batchParts(redraw) {
+  const tl = tlState(), list = selClips(), bar = 240 / tl.bpm;
+  const live = () => batchDone(null, false);
+  const panNow = avg(list.map((x) => x.fx?.pan || 0));
+  return {
+    track: () => h('div', { class: 'bsec' }, h('span', { class: 'lbl' }, 'Mudar de faixa (canal)'),
+      h('div', { class: 'btracks' }, tl.tracks.map((t) => h('button', { type: 'button', class: 'chip btrack' + (list.length && list.every((x) => x.track === t.id) ? ' on' : ''), style: `--tc:${trackColor(tl, t)}`,
+        onclick: () => { batchToTrack(t.id); redraw?.(); } }, h('i', { class: 'dot' }), t.name)),
+      h('button', { type: 'button', class: 'chip', onclick: () => { batchToTrack('new'); redraw?.(); } }, '＋ Faixa nova'))),
+    pan: () => h('div', { class: 'bsec' }, h('span', { class: 'lbl' }, 'Lado do som (esquerda ↔ direita)'),
+      chips([{ v: -1, t: '◀ Esquerda' }, { v: -0.5, t: 'Mais à esquerda' }, { v: 0, t: 'Centro' }, { v: 0.5, t: 'Mais à direita' }, { v: 1, t: 'Direita ▶' }],
+        list.every((x) => Math.abs((x.fx?.pan || 0) - panNow) < 0.01) ? Math.round(panNow * 2) / 2 : null,
+        (v) => { for (const x of list) setPan(x, v); batchDone('Lado ajustado em ' + nBlocos(list.length), false); redraw?.(); }, 'small'),
+      slider('Todos no mesmo lado', panNow, -1, 1, 0.01, (v) => { for (const x of list) setPan(x, v); live(); }, panFmt),
+      list.length > 1 ? h('button', { type: 'button', class: 'chip', title: 'Espalha os blocos da esquerda para a direita, na ordem da linha do tempo',
+        onclick: () => { const s = [...list].sort((a, b) => a.start - b.start || tl.tracks.findIndex((t) => t.id === a.track) - tl.tracks.findIndex((t) => t.id === b.track)); s.forEach((x, i) => setPan(x, -0.7 + (1.4 * i) / (s.length - 1))); batchDone('Blocos espalhados de um lado ao outro', false); redraw?.(); } }, '↔ Espalhar pelos lados') : null),
+    vol: () => h('div', { class: 'bsec' }, h('span', { class: 'lbl' }, 'Volume'),
+      h('div', { class: 'chips small' },
+        h('button', { type: 'button', class: 'chip', onclick: () => { for (const x of list) x.vol = Math.max(0, x.vol * 0.708); batchDone('Mais baixo (−3 dB) em ' + nBlocos(list.length), false); redraw?.(); } }, '🔉 Mais baixo'),
+        h('button', { type: 'button', class: 'chip', onclick: () => { for (const x of list) x.vol = Math.min(1.5, x.vol * 1.413); batchDone('Mais alto (+3 dB) em ' + nBlocos(list.length), false); redraw?.(); } }, '🔊 Mais alto')),
+      slider('Todos com o mesmo volume', avg(list.map((x) => x.vol)), 0, 1.5, 0.01, (v) => { for (const x of list) x.vol = v; live(); }, volFmt),
+      slider('Entrada suave (fade in)', avg(list.map((x) => x.fadeIn || 0)), 0, 30, 0.1, (v) => { for (const x of list) x.fadeIn = Math.max(0, Math.min(v, clipDur(x) - (x.fadeOut || 0))); live(); }, secFmt),
+      slider('Saída suave (fade out)', avg(list.map((x) => x.fadeOut || 0)), 0, 30, 0.1, (v) => { for (const x of list) x.fadeOut = Math.max(0, Math.min(v, clipDur(x) - (x.fadeIn || 0))); live(); }, secFmt)),
+    move: () => h('div', { class: 'bsec' }, h('span', { class: 'lbl' }, 'Mover juntos'),
+      h('div', { class: 'bmove' },
+        h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(-bar); redraw?.(); } }, '⟨ 1 compasso'),
+        h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(bar); redraw?.(); } }, '1 compasso ⟩'),
+        h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(-1); redraw?.(); } }, '⟨ 1 s'),
+        h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(1); redraw?.(); } }, '1 s ⟩'),
+        h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(0, -1); redraw?.(); } }, '▲ Faixa de cima'),
+        h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(0, 1); redraw?.(); } }, '▼ Faixa de baixo'),
+        h('button', { type: 'button', class: 'chip', title: 'O primeiro bloco começa onde está o cursor (linha rosa)', onclick: () => { batchShift(playhead - Math.min(...selClips().map((x) => x.start))); redraw?.(); } }, '⇥ Começar no cursor'),
+        h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(-Math.min(...selClips().map((x) => x.start))); redraw?.(); } }, '⏮ Para o início')),
+      h('p', { class: 'hint' }, matchMedia('(pointer: coarse)').matches ? 'Ou toque e segure um bloco marcado e arraste: todos vão juntos.' : 'Ou arraste um bloco marcado: todos vão juntos. Setas ← → movem 1 compasso (Shift: 0,1 s); ↑ ↓ trocam de faixa.')),
+    fx: () => h('div', { class: 'bsec' }, h('span', { class: 'lbl' }, 'Efeitos em todos'),
+      chips(Object.entries(CLIP_FX_PRESETS).map(([v, p]) => ({ v, t: p.name })), null,
+        (v) => { for (const x of list) x.fx = cleanFx({ ...CLIP_FX_PRESETS[v].fx, pan: x.fx?.pan || 0 }) || null; batchDone('Efeito "' + CLIP_FX_PRESETS[v].name + '" em ' + nBlocos(list.length)); redraw?.(); }, 'small fxpresets'),
+      list.some((x) => fxOn(x.fx)) ? h('button', { type: 'button', class: 'chip', onclick: () => { for (const x of list) x.fx = x.fx?.pan ? { pan: x.fx.pan } : null; batchDone('Efeitos tirados de ' + nBlocos(list.length)); redraw?.(); } }, '↺ Tirar os efeitos') : null),
+  };
+}
+const BATCH_TITLES = { track: '⇅ Mudar de faixa', pan: '◐ Lado do som', vol: '🔈 Volume', move: '✥ Mover juntos', fx: '🎛 Efeitos' };
+function openBatchSheet(part) {
+  document.querySelector('.modal.fxsheet')?.remove();
+  const body = h('div', { class: 'fxsbody' });
+  const draw = () => { if (!selClips().length) { close(); return; } body.replaceChildren(batchParts(draw)[part]()); head.textContent = BATCH_TITLES[part] + ' · ' + nBlocos(selClips().length); };
+  const close = () => { m.remove(); document.removeEventListener('keydown', esc); renderEditor(); };
+  const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  const head = h('h3', {});
+  const m = h('div', { class: 'modal fxsheet batchsheet', role: 'dialog', 'aria-label': BATCH_TITLES[part], onclick: (e) => { if (e.target === m) close(); } },
+    h('div', { class: 'modalbox' },
+      h('div', { class: 'row fxshead' }, head, h('span', { class: 'grow' }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: close }, '✕')),
+      body, h('div', { class: 'row fxsfoot' }, h('button', { class: 'btn primary', type: 'button', onclick: close }, 'Pronto'))));
+  document.addEventListener('keydown', esc);
+  document.body.append(m);
+  draw();
+}
+// barra de baixo com vários blocos marcados
+function multiBar(tl) {
+  const list = selClips(), n = list.length, all = n && n === tl.clips.length;
+  const coarse = matchMedia('(pointer: coarse)').matches;
+  const none = !n;
+  return h('div', { class: 'clipbar multibar' },
+    h('div', { class: 'cbname' }, h('i', { class: 'dot mdot' }), h('b', {}, n ? '☑ ' + nBlocos(n) + ' marcado' + (n === 1 ? '' : 's') : 'Marque os blocos'),
+      h('small', {}, n ? fmtTime(Math.min(...list.map((x) => x.start))) + '–' + fmtTime(Math.max(...list.map(clipEnd))) : coarse ? 'toque nos blocos ou no nome da faixa' : 'Ctrl/Shift + clique, ou arraste no vazio')),
+    h('div', { class: 'cbtools' },
+      tool('☑', all ? 'Nenhum' : 'Todos', () => { if (all) { msel.clear(); renderEditor(); } else selectAllClips(); }, { title: all ? 'Desmarcar todos' : 'Marcar todos os blocos (Ctrl+A)' }),
+      tool('⇅', 'Faixa', () => openBatchSheet('track'), { disabled: none, title: 'Mudar os marcados de faixa (canal)' }),
+      tool('◐', 'Lado', () => openBatchSheet('pan'), { disabled: none, title: 'Esquerda, centro ou direita' }),
+      tool('🔈', 'Volume', () => openBatchSheet('vol'), { disabled: none, title: 'Volume e entradas/saídas suaves' }),
+      tool('✥', 'Mover', () => openBatchSheet('move'), { disabled: none, title: 'Mover todos juntos' }),
+      tool('🎛', 'Efeitos', () => openBatchSheet('fx'), { disabled: none, title: 'Pôr o mesmo efeito em todos' }),
+      tool('⧉', 'Duplicar', batchDuplicate, { disabled: none, title: 'Duplicar todos (Ctrl+D)' }),
+      tool(n && list.every((x) => x.mute) ? '🔈' : '🔇', n && list.every((x) => x.mute) ? 'Ativar' : 'Silenciar', batchMute, { disabled: none, title: 'Silenciar ou ativar todos (M)' }),
+      tool('🗑', 'Apagar', batchDelete, { cls: 'danger', disabled: none, title: 'Apagar todos os marcados (Delete)' }),
+      tool('✓', 'Pronto', () => { clearMulti(); renderEditor(); }, { cls: 'accent', title: 'Sair da seleção (Esc)' })));
+}
+// painel da direita (PC) com todos os ajustes em grupo
+function multiCard() {
+  const list = selClips();
+  if (!list.length) return h('section', { class: 'card inspcard' }, h('h3', {}, '☑ Selecionar vários'),
+    h('p', { class: 'hint' }, matchMedia('(pointer: coarse)').matches ? 'Toque nos blocos para marcar. Tocar no nome de uma faixa marca todos os blocos dela.' : 'Ctrl ou Shift + clique marca blocos; arrastar no espaço vazio da linha do tempo marca vários de uma vez; Ctrl/Shift + clique no nome da faixa marca a faixa inteira; Ctrl+A marca tudo.'));
+  const P = batchParts(() => renderEditor());
+  return h('section', { class: 'card inspcard multicard' },
+    h('div', { class: 'insphead' }, h('i', { class: 'dot mdot' }),
+      h('div', { class: 'ihtxt' }, h('h3', {}, '☑ ' + nBlocos(list.length) + ' marcados'), h('small', { class: 'hint' }, [...new Set(list.map((x) => clipName(x)))].slice(0, 4).join(' · ') + (new Set(list.map((x) => clipName(x))).size > 4 ? '…' : ''))),
+      h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Sair da seleção (Esc)', title: 'Sair da seleção (Esc)', onclick: () => { clearMulti(); renderEditor(); } }, '✕')),
+    h('div', { class: 'inspbody' }, P.track(), P.pan(), P.vol(), P.move(), P.fx()));
+}
+// PC: arrastar no espaço vazio das faixas desenha um retângulo e marca os blocos que ele toca
+function lassoStart(e, lanes) {
+  if (e.pointerType !== 'mouse' || e.button !== 0 || !e.target.classList.contains('lane')) return;
+  const x0 = e.clientX, y0 = e.clientY, add = e.ctrlKey || e.metaKey || e.shiftKey;
+  const base = new Set(add ? [...msel, ...(selClipId ? [selClipId] : [])] : []);
+  let box = null;
+  const move = (ev) => {
+    if (!box && Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) < 7) return;
+    if (!box) { box = h('div', { class: 'lasso' }); document.body.append(box); }
+    const l = Math.min(x0, ev.clientX), t = Math.min(y0, ev.clientY), r = Math.max(x0, ev.clientX), b = Math.max(y0, ev.clientY);
+    Object.assign(box.style, { left: l + 'px', top: t + 'px', width: r - l + 'px', height: b - t + 'px' });
+    for (const el of lanes.querySelectorAll('.clip')) {
+      const q = el.getBoundingClientRect(), hit = q.right > l && q.left < r && q.bottom > t && q.top < b;
+      el.classList.toggle('msel', hit || base.has(el.dataset.id));
+    }
+  };
+  const up = () => {
+    removeEventListener('pointermove', move); removeEventListener('pointerup', up);
+    if (!box) return;
+    box.remove(); clipTapAt = Date.now();
+    msel.clear(); for (const el of lanes.querySelectorAll('.clip.msel')) msel.add(el.dataset.id);
+    selClipId = null;
+    if (msel.size === 1) { selClipId = [...msel][0]; msel.clear(); }
+    renderEditor();
+  };
+  addEventListener('pointermove', move); addEventListener('pointerup', up);
+}
+
 function sendToVideo() {
   const tl = tlState();
   if (!tl.clips.length) { toast('Monte o som na linha do tempo primeiro.'); return; }
@@ -2188,7 +2406,7 @@ function editDock(tl) {
       tool('⤢', 'Tudo', () => { fitZoom(tl); save(); renderTimelineOnly(); const sc = $('#tab-editor .tlscroll'); if (sc) sc.scrollLeft = 0; }, { title: 'Ver a linha do tempo inteira' })),
     zoomBar(tl));
   // barra do bloco selecionado: tudo o que se faz com ele, logo acima das faixas
-  const bar = c
+  const bar = multiOn() ? multiBar(tl) : c
     ? h('div', { class: 'clipbar k-' + c.kind, style: `--tc:${trackColor(tl, tl.tracks.find((t) => t.id === c.track) || tl.tracks[0])}` },
       h('div', { class: 'cbname' }, h('i', { class: 'dot' }), h('b', {}, clipName(c)), h('small', {}, `${fmtTime(c.start)}–${fmtTime(clipEnd(c))}`)),
       h('div', { class: 'cbtools' },
@@ -2198,8 +2416,10 @@ function editDock(tl) {
         tool('⧉', 'Duplicar', () => duplicateClip(c), { title: 'Duplicar (Ctrl+D)' }),
         tool(c.mute ? '🔈' : '🔇', c.mute ? 'Ativar' : 'Silenciar', () => { c.mute = !c.mute; tlChanged(); replaySoon(100); }, { on: c.mute, title: 'Silenciar este bloco (M)' }),
         tool('🗑', 'Apagar', () => deleteClip(c), { cls: 'danger', title: 'Apagar (Delete)' }),
+        tool('☑', 'Vários', () => startSelMode(c), { title: 'Selecionar vários blocos (no PC: Ctrl ou Shift + clique)' }),
         tool('✕', 'Fechar', () => { selClipId = null; renderEditor(); }, { title: 'Tirar a seleção (Esc)' })))
     : h('div', { class: 'clipbar empty' }, ...trackNoteBtns(tl, tl.tracks.find((t) => t.id === selTrackId), 'btn small'), h('span', { class: 'hint' }, tl.clips.length ? '👆 Toque num som da linha do tempo para editar, duplicar, apagar ou pôr efeitos.' : 'Adicione sons pelo painel "Sons" (toque ＋ ou arraste para uma faixa), ou deixe a IA montar tudo:'),
+      tl.clips.length > 1 ? h('button', { class: 'btn small ghost', type: 'button', title: 'Marcar vários blocos para apagar, mudar de faixa, de lado, volume ou mover juntos', onclick: () => startSelMode() }, '☑ Selecionar vários') : null,
       h('button', { class: 'btn small composebtn', type: 'button', onclick: openComposer }, '✨ Compor com IA'));
   const extra = [];
   const instClips = tl.clips.filter((x) => x.kind === 'inst');
@@ -2545,9 +2765,9 @@ function trackHead(tl, tr, RH) {
   const vol = h('input', { type: 'range', class: 'hvol', min: 0, max: 1.5, step: 0.01, value: tr.vol, 'aria-label': 'Volume de ' + tr.name, title: 'Volume da faixa',
     oninput: (e) => { tr.vol = +e.target.value; save(); redrawWaves(); }, onchange: () => { pushHistory(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } });
   return h('div', { class: 'trackhead' + (tr.id === selTrackId ? ' sel' : '') + (tr.mute || (anySolo && !tr.solo) ? ' quiet' : ''), style: `height:${RH}px;--tc:${trackColor(tl, tr)}`,
-    onclick: (e) => { if (e.target.closest('button,input')) return; selTrackId = tr.id; selClipId = null; renderEditor(); } },
+    onclick: (e) => { if (e.target.closest('button,input')) return; if (selMode || e.ctrlKey || e.metaKey || e.shiftKey) { toggleTrackSel(tr); return; } clearMulti(); selTrackId = tr.id; selClipId = null; renderEditor(); } },
   h('div', { class: 'threw' },
-    h('button', { type: 'button', class: 'tname' + (tr.link ? ' tlinked' : ''), title: tr.link ? `Ligada à aba ${tr.link === 'music' ? 'Música' : 'Sons'} (${linkName(tr.link)})` : 'Selecionar faixa', onclick: () => { selTrackId = tr.id; selClipId = null; renderEditor(); } }, tr.link ? '🔗 ' : '', tr.name),
+    h('button', { type: 'button', class: 'tname' + (tr.link ? ' tlinked' : ''), title: tr.link ? `Ligada à aba ${tr.link === 'music' ? 'Música' : 'Sons'} (${linkName(tr.link)})` : 'Selecionar faixa (Ctrl/Shift + clique marca todos os blocos dela)', onclick: (e) => { if (selMode || e.ctrlKey || e.metaKey || e.shiftKey) { toggleTrackSel(tr); return; } clearMulti(); selTrackId = tr.id; selClipId = null; renderEditor(); } }, tr.link ? '🔗 ' : '', tr.name),
     h('button', { type: 'button', class: 'ms' + (tr.mute ? ' on m' : ''), title: tr.mute ? 'Ativar faixa' : 'Silenciar faixa (mute)', 'aria-label': 'Silenciar ' + tr.name, 'aria-pressed': String(!!tr.mute), onclick: () => { tr.mute = !tr.mute; tlChanged(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } }, 'M'),
     h('button', { type: 'button', class: 'ms' + (tr.solo ? ' on s' : ''), title: tr.solo ? 'Tirar do solo' : 'Ouvir só esta faixa (solo)', 'aria-label': 'Ouvir só ' + tr.name, 'aria-pressed': String(!!tr.solo), onclick: () => { tr.solo = !tr.solo; tlChanged(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } }, 'S')),
   vol);
@@ -2576,7 +2796,7 @@ function timelineCard(tl, scrollX) {
       onclick: (e) => {
         if (e.target !== lane || Date.now() - clipTapAt < 450) return;
         // toque no vazio: seleciona a faixa e leva o cursor até ali
-        selTrackId = tr.id; selClipId = null;
+        selTrackId = tr.id; selClipId = null; if (!selMode) msel.clear();
         playhead = Math.max(0, (e.clientX - lane.getBoundingClientRect().left) / Z);
         if (timeline.playing) tlPlay(playhead); else renderEditor();
       } });
@@ -2585,6 +2805,7 @@ function timelineCard(tl, scrollX) {
     heads.append(trackHead(tl, tr, RH));
     if (ed.auto && tr.id === selTrackId) { const a = autoLane(tl, tr, width); lanes.append(a.lane); heads.append(a.head); }
   });
+  lanes.addEventListener('pointerdown', (e) => lassoStart(e, lanes));
   const nl = Math.round(RH * 0.75);
   lanes.append(h('div', { class: 'lane newlane', style: `height:${nl}px`, 'data-track': 'new' }, h('span', {}, 'Solte aqui para criar uma faixa nova')));
   heads.append(h('div', { class: 'trackhead newhead', style: `height:${nl}px` }));
@@ -3466,7 +3687,7 @@ let clipTapAt = 0; // o toque que seleciona um bloco redesenha a tela; o "click"
 function clipEl(c, trackIdx) {
   const tl = tlState(), Z = tl.zoom;
   const tip = h('span', { class: 'dragtip' });
-  const el = h('div', { class: 'clip k-' + c.kind + (c.id === selClipId ? ' sel' : '') + (c.mute ? ' cmuted' : ''), 'data-id': c.id, title: clipName(c) },
+  const el = h('div', { class: 'clip k-' + c.kind + (c.id === selClipId ? ' sel' : '') + (msel.has(c.id) ? ' msel' : '') + (c.mute ? ' cmuted' : ''), 'data-id': c.id, title: clipName(c) },
     h('canvas', { class: 'wave', height: 64 }),
     h('i', { class: 'fadeov fin' }), h('i', { class: 'fadeov fout' }),
     h('span', { class: 'cname' }, c.link ? '🔗 ' : '', clipName(c)),
@@ -3483,10 +3704,16 @@ function clipEl(c, trackIdx) {
   const begin = (pid, x, y, mode, touch) => {
     try { el.setPointerCapture(pid); } catch {}
     drag = { x, y, start: c.start, dur: clipDur(c), off: c.off || 0, fi: c.fadeIn, fo: c.fadeOut, ti: trackIdx, mode, moved: false, touch, snap: { ...c } };
+    // bloco marcado junto com outros: arrastar leva o grupo todo
+    if (mode === 'move' && msel.has(c.id) && msel.size > 1) {
+      drag.group = tl.clips.filter((o) => o !== c && msel.has(o.id)).map((o) => ({ o, start: o.start, ti: tl.tracks.findIndex((t) => t.id === o.track), el: el.closest('.lanes')?.querySelector(`.clip[data-id="${o.id}"]`) }));
+    }
   };
   const cancelLp = () => { if (lp) { clearTimeout(lp.t); lp = null; } };
   el.addEventListener('pointerdown', (e) => {
     if (e.button > 0) return;
+    // PC: Ctrl/Cmd ou Shift + clique marca/desmarca o bloco (vários de uma vez)
+    if (e.pointerType !== 'touch' && (e.ctrlKey || e.metaKey || e.shiftKey)) { e.preventDefault(); e.stopPropagation(); toggleMsel(c); return; }
     const cl = e.target.classList;
     const mode = cl.contains('grip') ? 'trimR' : cl.contains('trimL') ? 'trimL' : cl.contains('fin') ? 'fadeIn' : cl.contains('fout') ? 'fadeOut' : 'move';
     if (e.pointerType === 'touch') {
@@ -3497,6 +3724,8 @@ function clipEl(c, trackIdx) {
       lp = { x: e.clientX, y: e.clientY, t: setTimeout(() => {
         const l = lp; lp = null;
         if (!l || window.__brisaPinch) return;
+        // modo "vários": segurar um bloco desmarcado também o marca, e o grupo inteiro se move
+        if (selMode && !msel.has(c.id)) { msel.add(c.id); el.classList.add('msel'); }
         begin(e.pointerId, l.x, l.y, 'move', true);
         drag.lifted = true;
         el.classList.add('lifted', 'dragging'); tip.textContent = 'Arraste para mover';
@@ -3513,7 +3742,7 @@ function clipEl(c, trackIdx) {
     if (lp) { if (Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) > 8) cancelLp(); return; }
     if (!drag) return;
     // segundo dedo na tela = pinça de zoom: desfaz o arrasto
-    if (window.__brisaPinch) { for (const k of Object.keys(c)) if (!(k in drag.snap)) delete c[k]; Object.assign(c, drag.snap); drag = null; el.classList.remove('dragging', 'lifted'); el.style.transform = ''; layoutClip(el, c); return; }
+    if (window.__brisaPinch) { for (const k of Object.keys(c)) if (!(k in drag.snap)) delete c[k]; Object.assign(c, drag.snap); for (const g of drag.group || []) { g.o.start = g.start; if (g.el) { g.el.style.transform = ''; g.el.classList.remove('dragging'); layoutClip(g.el, g.o); } } drag = null; el.classList.remove('dragging', 'lifted'); el.style.transform = ''; layoutClip(el, c); return; }
     const dx = (e.clientX - drag.x) / Z, dy = e.clientY - drag.y;
     if (!drag.moved && Math.abs(e.clientX - drag.x) + Math.abs(dy) < 5) return;
     if (!drag.moved) { drag.moved = true; el.classList.add('dragging'); }
@@ -3523,11 +3752,17 @@ function clipEl(c, trackIdx) {
       let s = drag.start + dx;
       const a = snapTime(tl, s, c), b = snapTime(tl, s + drag.dur, c);
       s = a.hit || !b.hit ? a.t : b.t - drag.dur;
-      c.start = Math.max(0, s);
-      const ti = Math.max(0, Math.min(tl.tracks.length - 1, drag.ti + Math.round(dy / rowH())));
-      el.style.transform = `translateY(${(ti - drag.ti) * rowH()}px)`;
-      drag.newTi = ti;
-      label = 'Início ' + fmtPrecise(c.start) + (ti !== drag.ti ? ' · ' + tl.tracks[ti].name : '');
+      const G = drag.group || [];
+      // o grupo não passa do começo nem sai das faixas existentes
+      const minS = Math.min(drag.start, ...G.map((g) => g.start));
+      c.start = Math.max(drag.start - minS, s);
+      const tis = [drag.ti, ...G.map((g) => g.ti)];
+      const dti = Math.max(-Math.min(...tis), Math.min(tl.tracks.length - 1 - Math.max(...tis), Math.round(dy / rowH())));
+      const ti = drag.ti + dti;
+      el.style.transform = `translateY(${dti * rowH()}px)`;
+      drag.newTi = ti; drag.dti = dti;
+      for (const g of G) { g.o.start = g.start + (c.start - drag.start); if (g.el) { g.el.classList.add('dragging'); g.el.style.transform = `translateY(${dti * rowH()}px)`; layoutClip(g.el, g.o); } }
+      label = (G.length ? (G.length + 1) + ' blocos · ' : '') + 'Início ' + fmtPrecise(c.start) + (ti !== drag.ti ? ' · ' + tl.tracks[ti].name : '');
     } else if (drag.mode === 'trimR') {
       const base = drag.start - drag.off;
       const units = []; for (let k = 1; k < 400 && base + k * u < drag.start + drag.dur + 600; k++) units.push(base + k * u);
@@ -3558,15 +3793,21 @@ function clipEl(c, trackIdx) {
     if (lp) {
       // toque curto (sem segurar): só seleciona
       cancelLp();
-      if (e?.type === 'pointerup' && selClipId !== c.id) { clipTapAt = Date.now(); selClipId = c.id; selTrackId = c.track; renderEditor(); }
+      if (e?.type === 'pointerup' && selMode) { toggleMsel(c); return; }
+      if (e?.type === 'pointerup' && (selClipId !== c.id || msel.size)) { clipTapAt = Date.now(); msel.clear(); selClipId = c.id; selTrackId = c.track; renderEditor(); }
       return;
     }
     if (!drag) return;
     const d = drag; drag = null;
     el.classList.remove('dragging', 'lifted');
-    if (d.moved && d.mode === 'move' && d.newTi !== undefined) c.track = tl.tracks[d.newTi].id;
-    if (d.moved) { selClipId = c.id; selTrackId = c.track; tlChanged(); replaySoon(200); return; }
-    if (selClipId !== c.id) { clipTapAt = Date.now(); selClipId = c.id; selTrackId = c.track; renderEditor(); }
+    if (d.moved && d.mode === 'move' && d.newTi !== undefined) {
+      c.track = tl.tracks[d.newTi].id;
+      for (const g of d.group || []) g.o.track = tl.tracks[g.ti + (d.dti || 0)].id;
+    }
+    if (d.moved && d.group?.length) { clipTapAt = Date.now(); selTrackId = c.track; tlChanged(); replaySoon(200); return; }
+    if (d.moved) { msel.clear(); selClipId = c.id; selTrackId = c.track; tlChanged(); replaySoon(200); return; }
+    if (selMode) { toggleMsel(c); return; }
+    if (selClipId !== c.id || msel.size) { clipTapAt = Date.now(); msel.clear(); selClipId = c.id; selTrackId = c.track; renderEditor(); }
   };
   el.addEventListener('pointerup', end);
   el.addEventListener('pointercancel', end);
@@ -4733,7 +4974,8 @@ function updUndo() { for (const id of ['#undo', '#edUndo']) { const u = $(id); i
 const SHORTCUTS = [
   ['Espaço', 'Tocar / pausar (no Editor, a linha do tempo)'], ['Ctrl+Z', 'Desfazer'], ['Ctrl+Shift+Z ou Ctrl+Y', 'Refazer'],
   ['1 a 5', 'Trocar de aba'], ['Delete', 'Apagar o bloco selecionado'], ['Ctrl+D', 'Duplicar o bloco selecionado'],
-  ['S', 'Dividir o bloco no cursor'], ['M', 'Silenciar o bloco selecionado'], ['Ctrl + roda do mouse', 'Zoom na linha do tempo'],
+  ['S', 'Dividir o bloco no cursor'], ['M', 'Silenciar o bloco selecionado'],
+  ['Ctrl/Shift + clique', 'Marcar vários blocos (ou arraste no espaço vazio)'], ['Ctrl+A', 'Marcar todos os blocos'], ['← → ↑ ↓', 'Mover os blocos marcados (Shift: passo fino)'], ['Ctrl + roda do mouse', 'Zoom na linha do tempo'],
   ['+ / −', 'Zoom da linha do tempo'], ['Home', 'Voltar ao início'], ['Esc', 'Fechar janelas / tirar seleção'], ['?', 'Mostrar esta ajuda'],
 ];
 function onKey(e) {
@@ -4762,6 +5004,20 @@ function onKey(e) {
     return;
   }
   if (currentTab !== 'editor') return;
+  if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); selectAllClips(); return; }
+  if (multiOn()) {
+    const k = e.key;
+    if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); batchDelete(); return; }
+    if (mod && k.toLowerCase() === 'd') { e.preventDefault(); batchDuplicate(); return; }
+    if (!mod && k.toLowerCase() === 'm') { batchMute(); return; }
+    if (k === 'Escape') { clearMulti(); renderEditor(); return; }
+    if (k.startsWith('Arrow') && msel.size) {
+      e.preventDefault();
+      const st = e.shiftKey ? 0.1 : 240 / tl.bpm;
+      if (k === 'ArrowLeft') batchShift(-st); else if (k === 'ArrowRight') batchShift(st); else batchShift(0, k === 'ArrowUp' ? -1 : 1);
+      return;
+    }
+  }
   if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); deleteClip(sel); }
   else if (mod && e.key.toLowerCase() === 'd' && sel) { e.preventDefault(); duplicateClip(sel); }
   else if (!mod && e.key.toLowerCase() === 's') { e.preventDefault(); splitAtPlayhead(); }

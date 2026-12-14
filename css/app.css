@@ -1650,3 +1650,29 @@ body.on-video main { max-width: none; }
 .vtrow.vtmix.sel .vtname { border-color: var(--acc); }
 .mixcard .ellist { margin: 8px 0; }
 @media (min-width: 361px) and (max-width: 1199px) { .ved:not(.wide) .vtransport .srcchip { max-width: 110px; } }
+
+/* ---------- v1.47: vários blocos marcados de uma vez no Editor ---------- */
+.clip.msel { box-shadow: 0 0 0 2px #6ee7d2, 0 4px 14px rgba(0, 0, 0, 0.5); z-index: 3; }
+.clip.msel::before { content: '✓'; position: absolute; top: 3px; right: 4px; width: 16px; height: 16px; border-radius: 50%; background: #6ee7d2; color: #0b1222;
+  font: 700 11px/16px var(--font, system-ui); text-align: center; pointer-events: none; z-index: 2; }
+.clip.msel.narrow::before { top: 2px; right: 2px; }
+.lasso { position: fixed; z-index: 40; pointer-events: none; border: 1.5px dashed #6ee7d2; background: rgba(110, 231, 210, 0.12); border-radius: 4px; }
+.lanes { user-select: none; -webkit-user-select: none; }
+.dot.mdot { background: #6ee7d2; }
+.multibar .cbname b { color: #b9f5ea; }
+.multibar .tool:disabled { opacity: 0.4; }
+.multicard .bsec { display: flex; flex-direction: column; gap: 8px; padding: 10px 0; border-top: 1px solid var(--line); }
+.multicard .bsec:first-child { border-top: 0; padding-top: 2px; }
+.batchsheet .bsec { display: flex; flex-direction: column; gap: 10px; }
+.bsec > .lbl { font-weight: 600; }
+.bsec .ctl { margin: 0; }
+.btracks, .bmove { display: flex; flex-wrap: wrap; gap: 6px; }
+.btrack { display: inline-flex; align-items: center; gap: 6px; }
+.btrack .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--tc); flex: none; }
+.bsec > .chip { align-self: flex-start; }
+@media (max-width: 700px) {
+  body.on-editor .clipbar.multibar .cbtools { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 5px; }
+  body.on-editor .clipbar.multibar .cbtools .tool { height: 52px; padding: 2px 0; }
+  body.on-editor .clipbar.multibar .cbtools .tool small { font-size: 10px; }
+  .bmove .chip { flex: 1 1 40%; min-height: 40px; }
+}

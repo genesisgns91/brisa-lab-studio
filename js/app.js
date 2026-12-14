@@ -2445,11 +2445,80 @@ const COMPOSE_EXAMPLES = [
 ];
 let composing = null, composeLast = null;
 
-async function runCompose(desc, useAi, ui, pre = null) {
+// ---------- "Compor com IA": variar o som atual / combinar com um instrumento / criar do zero (v1.49)
+const PADISH = /pad|coro|choir|orgao|organ|harmon|tanpura|drone|cordas|strings|textur/i;
+/** Papel de um instrumento na composição (lead, soft, bowl, pad) pelo nome e pela faixa. */
+function papelOf(id, trackName = '', pat = '') {
+  if (/textura/i.test(trackName) || pat === 'drone' || PADISH.test(id)) return 'pad';
+  if (/segunda voz/i.test(trackName)) return 'soft';
+  if (/tigela|tacas|sinosTub|gongo|bowl/i.test(id)) return 'bowl';
+  return 'lead';
+}
+/** Briefing a partir do que já está na linha do tempo (mesmos instrumentos e sons). */
+function briefFromTimeline(tl) {
+  const prev = tl.composeBrief;
+  const b = prev ? JSON.parse(JSON.stringify(prev)) : { titulo: '', objetivo: 'relax', afinacao: 440, droneHz: [], droneFaixa: null, camadasHz: [], natureza: [], instrumentos: [], reverb: null, eco: null, batidas: false, distantes: [] };
+  b.minutos = Math.max(1, Math.min(120, Math.round(totalLen(tl) / 60) || b.minutos || 10));
+  b.tom = tl.key ?? b.tom;
+  if (prev) return b; // já sabemos exatamente como foi composta
+  const trName = (c) => tl.tracks.find((t) => t.id === c.track)?.name || '';
+  const nat = new Map(), ins = new Map();
+  for (const c of tl.clips) {
+    if (c.kind === 'som') {
+      if (c.ref === 'droneHz') { if (c.params?.freq && b.droneHz.length < 3) b.droneHz.push(+c.params.freq); continue; }
+      if (c.ref === 'tomSuave') { if (c.params?.freq && b.camadasHz.length < 4) b.camadasHz.push(+c.params.freq); continue; }
+      if (!nat.has(c.ref)) nat.set(c.ref, { id: c.ref, distante: (c.fx?.lp ?? 1) < 0.65 });
+    } else if (c.kind === 'inst' && c.inst) {
+      if (c.inst.inst === 'kit') { if (!b.batidas && KITS[c.inst.kit]) b.batidas = { kit: c.inst.kit, db: -25, baixo: null }; continue; }
+      if (c.inst.tune === 432) b.afinacao = 432;
+      if (!ins.has(c.inst.inst)) ins.set(c.inst.inst, { inst: c.inst.inst, papel: papelOf(c.inst.inst, trName(c), c.inst.pat) });
+    }
+  }
+  b.drone = b.droneHz.length > 0;
+  b.natureza = [...nat.values()].slice(0, 8);
+  b.instrumentos = [...ins.values()].filter((i) => INSTRUMENTS[i.inst]).slice(0, 7);
+  return b;
+}
+/** Coloca o instrumento escolhido no centro da composição. Devolve a nota explicativa. */
+function focusBrief(brief, f) {
+  if (f.kit) { brief.batidas = { ...(typeof brief.batidas === 'object' && brief.batidas ? brief.batidas : { db: -25, baixo: null }), kit: f.kit }; return `Composição montada em volta da batida "${KITS[f.kit]?.name || f.kit}".`; }
+  const papel = papelOf(f.inst);
+  const rest = (brief.instrumentos || []).filter((i) => i.inst !== f.inst);
+  // o escolhido vira a voz principal; os outros leads viram segunda voz, para ele aparecer em todas as seções
+  brief.instrumentos = papel === 'pad' ? [{ inst: f.inst, papel: 'pad' }, ...rest.filter((i) => i.papel !== 'pad')]
+    : [{ inst: f.inst, papel: papel === 'bowl' ? 'bowl' : 'lead' }, ...rest.map((i) => (i.papel === 'lead' ? { ...i, papel: 'soft' } : i))];
+  if (papel === 'bowl' && !brief.instrumentos.some((i) => i.papel === 'lead')) { const l = rest.find((i) => i.papel !== 'pad'); if (l) brief.instrumentos.push({ ...l, papel: 'lead' }); }
+  brief.instrumentos = brief.instrumentos.slice(0, 6);
+  return `Composição montada em volta de ${instLabel(f.inst)}: ${papel === 'pad' ? 'ele faz o fundo contínuo' : papel === 'bowl' ? 'ele marca os toques longos' : 'ele é a melodia principal em todas as seções'}, e os outros instrumentos e sons foram escolhidos para combinar com ele.`;
+}
+const instLabel = (id) => String(INSTRUMENTS[id] || id).replace(/^🎙️\s*/, '');
+/** Variação leve: mantém blocos, volumes e efeitos; troca só as notas automáticas e as variações dos sons. */
+function varyTimeline(tl) {
+  const map = new Map(); const nw = (old) => { if (!map.has(old)) map.set(old, Math.floor(Math.random() * 1e9)); return map.get(old); };
+  let n = 0, kept = 0;
+  for (const c of tl.clips) {
+    if (c.kind === 'som') { c.seed = nw('s' + c.seed) % 1e6; n++; }
+    else if (c.kind === 'inst' && c.inst) { if (Array.isArray(c.inst.notes) && c.inst.notes.length) { kept++; continue; } c.inst.seed = nw('i' + c.inst.seed); n++; }
+    else if (c.kind === 'musica' && c.music) { c.music.seed = nw('m' + c.music.seed); n++; }
+  }
+  return { n, kept };
+}
+/** Instrumentos dos blocos marcados na linha do tempo (para "combinar com"). */
+function selectedInsts(tl) {
+  const ids = new Set([...msel, selClipId].filter(Boolean));
+  const out = [];
+  for (const c of tl.clips) if (ids.has(c.id) && c.kind === 'inst' && c.inst) {
+    const v = c.inst.inst === 'kit' ? 'kit:' + c.inst.kit : c.inst.inst;
+    if (!out.includes(v)) out.push(v);
+  }
+  return out;
+}
+
+async function runCompose(desc, useAi, ui, pre = null, opts = {}) {
   const ctl = (composing = new AbortController());
   const C = await import('./composer.js');
-  let brief = pre ? pre.brief : C.parseLocal(desc), aiNote = '';
-  if (useAi && !pre) {
+  let brief = opts.brief ? JSON.parse(JSON.stringify(opts.brief)) : pre ? pre.brief : C.parseLocal(desc), aiNote = '';
+  if (useAi && !pre && !opts.brief) {
     ui('Pedindo à IA para escolher os sons e o clima…', 0.05);
     try {
       const { ask } = await import('./ai.js');
@@ -2463,8 +2532,12 @@ async function runCompose(desc, useAi, ui, pre = null) {
     }
   }
   if (ctl.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+  const focusNote = opts.focus ? focusBrief(brief, opts.focus) : '';
   ui('Montando seções, camadas e transições…', 0.1);
   const res = C.compose(brief);
+  if (focusNote) res.notas.unshift(focusNote);
+  if (opts.brief) res.notas.unshift(opts.note || 'Nova versão com os mesmos instrumentos e sons: arranjo, notas e variações novas.');
+  res.tl.composeBrief = JSON.parse(JSON.stringify(brief));
   if (pre) {
     res.notas.unshift(...pre.notas);
     if (brief.loud) { exp.loud = brief.loud; state.exp = { ...(state.exp || {}), loud: brief.loud }; res.notas.push(`Volume final do vídeo ajustado para ${brief.loud} LUFS na exportação.`); }
@@ -2639,10 +2712,74 @@ function openComposer() {
   let mode = state.composeMode === 'texto' ? 'texto' : 'quiz';
   const quizBox = h('div', { class: 'quiz' });
   const textBox = h('div', {});
+  // o que fazer: variar o que já existe, combinar com um instrumento ou criar do zero
+  const hasClips = tl.clips.length > 0;
+  let goal = state.composeGoal || (hasClips ? 'variar' : 'zero');
+  if (goal === 'variar' && !hasClips) goal = 'zero';
+  const selNow = selectedInsts(tl);
+  if (selNow.length && !state.composeGoal) goal = 'combinar';
+  let focus = selNow[0] || state.composeFocus || (INSTRUMENTS.rPiano ? 'rPiano' : Object.keys(INSTRUMENTS)[0]);
+  let varMode = state.composeVar === 'arranjo' ? 'arranjo' : 'notas';
+  const goalBox = h('div', { class: 'cgoals', role: 'radiogroup', 'aria-label': 'O que a IA deve fazer' });
+  const goalExtra = h('div', { class: 'cgoalx' });
+  const palette = () => {
+    const b = briefFromTimeline(tlState());
+    const ins = b.instrumentos.map((i) => instLabel(i.inst));
+    const nat = b.natureza.map((x) => (SOUNDS.find((s) => s.id === x.id)?.name || x.id).replace(/^🎙️\s*/, ''));
+    return [ins.length ? 'Instrumentos: ' + ins.join(', ') : null, nat.length ? 'Sons: ' + nat.join(', ') : null, b.batidas ? 'Batida: ' + (KITS[b.batidas.kit]?.name || '') : null].filter(Boolean).join(' · ') || 'Blocos da linha do tempo atual';
+  };
+  const focusSelect = () => {
+    const types = availableTypes();
+    const opt = (v, t) => h('option', { value: v, selected: v === focus }, t);
+    const seen = new Set();
+    return h('select', { 'aria-label': 'Instrumento escolhido', onchange: (e) => { focus = e.target.value; state.composeFocus = focus; save(); } },
+      selNow.length ? h('optgroup', { label: 'Marcados na linha do tempo' }, selNow.map((v) => { seen.add(v); return opt(v, '✓ ' + (v.startsWith('kit:') ? '🥁 ' + (KITS[v.slice(4)]?.name || v) : instLabel(v))); })) : null,
+      ...types.map((t) => h('optgroup', { label: t.icon + ' ' + t.name }, t.insts.filter((i) => INSTRUMENTS[i] && !seen.has(i)).map((i) => opt(i, instLabel(i))))));
+  };
+  const drawGoal = () => {
+    const card = (v, icon, title, sub, dis) => h('button', { class: 'cgoal' + (goal === v ? ' on' : ''), type: 'button', role: 'radio', 'aria-checked': goal === v ? 'true' : 'false', disabled: !!dis,
+      onclick: () => { goal = v; state.composeGoal = v; save(); drawGoal(); } }, h('span', { class: 'cgi' }, icon), h('span', {}, h('b', {}, title), h('small', {}, dis || sub)));
+    goalBox.replaceChildren(
+      card('variar', '🔁', 'Variar o som atual', 'mesmos instrumentos e sons, numa versão nova', hasClips ? null : 'a linha do tempo ainda está vazia'),
+      card('combinar', '🎯', 'Combinar com um instrumento', 'escolha um (ou marque um bloco) e a IA monta o resto em volta'),
+      card('zero', '✨', 'Criar do zero', 'uma composição nova pelo questionário ou texto'));
+    if (goal === 'variar') {
+      goalExtra.replaceChildren(
+        h('p', { class: 'hint' }, '🎼 ' + palette()),
+        h('div', { class: 'chips' }, ...[['notas', '🎲 Só trocar notas e variações'], ['arranjo', '🧩 Refazer o arranjo']].map(([v, t]) => h('button', { class: 'chip' + (varMode === v ? ' on' : ''), type: 'button', onclick: () => { varMode = v; state.composeVar = v; save(); drawGoal(); } }, t))),
+        h('p', { class: 'hint' }, varMode === 'notas' ? 'Mantém os blocos, volumes, cortes e efeitos no lugar. Cada instrumento ganha notas novas e cada som uma variação nova. Notas que você editou à mão ficam como estão.'
+          : 'Recompõe a linha do tempo com os mesmos instrumentos, sons e tom: seções, entradas, notas e variações novas. Substitui a linha do tempo atual (↶ Desfazer volta).'));
+    } else if (goal === 'combinar') {
+      goalExtra.replaceChildren(
+        h('label', { class: 'mini-ctl cfocus' }, h('span', { class: 'lbl' }, 'Instrumento'), focusSelect()),
+        h('p', { class: 'hint' }, selNow.length ? 'Os instrumentos dos blocos marcados aparecem primeiro.' : 'Dica: marque um bloco de instrumento na linha do tempo antes de abrir e ele já vem escolhido.'),
+        h('p', { class: 'hint' }, 'O resto (para que é, estilo, sons) segue o questionário ou o texto abaixo.'));
+    } else goalExtra.replaceChildren();
+    const showForm = goal !== 'variar';
+    tabs.hidden = !showForm; quizBox.hidden = !showForm || mode !== 'quiz'; textBox.hidden = !showForm || mode !== 'texto';
+    if (warnP) warnP.hidden = goal === 'variar' && varMode === 'notas';
+    if (aiTog) aiTog.hidden = goal === 'variar';
+    btn.textContent = composing ? 'Cancelar' : goal === 'variar' ? '🔁 Criar variação' : goal === 'combinar' ? '🎯 Compor com ele' : composeLast ? '✨ Compor de novo' : '✨ Compor';
+  };
+  let warnP = null, aiTog = null;
   const btn = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
     if (composing) { composing.abort(); return; }
-    let desc = '', pre = null;
-    if (mode === 'quiz') {
+    if (goal === 'variar' && varMode === 'notas') {
+      const r = varyTimeline(tlState());
+      if (!r.n) { toast(r.kept ? 'Todos os instrumentos têm notas editadas à mão: escolha "Refazer o arranjo".' : 'Nada para variar.'); return; }
+      if (timeline.playing) tlStop();
+      tlChanged(); queueWaves(tlState());
+      out.replaceChildren(h('div', { class: 'plan composeres' }, h('b', {}, '✓ Variação pronta'),
+        h('p', { class: 'hint' }, `${r.n} ${r.n > 1 ? 'blocos ganharam' : 'bloco ganhou'} notas ou variações novas, com os mesmos instrumentos, sons, volumes e efeitos.` + (r.kept ? ` ${r.kept} ${r.kept > 1 ? 'blocos com notas editadas à mão ficaram' : 'bloco com notas editadas à mão ficou'} como estava.` : '') + ' Toque de novo para outra versão; ↶ Desfazer volta.')));
+      listen.hidden = false;
+      toast('Variação pronta. Toque ▶ para ouvir.');
+      return;
+    }
+    let desc = '', pre = null, opts = {};
+    if (goal === 'variar') opts = { brief: briefFromTimeline(tlState()) };
+    else if (goal === 'combinar') opts = { focus: focus.startsWith('kit:') ? { kit: focus.slice(4) } : { inst: focus } };
+    if (goal === 'variar') desc = 'Nova versão com os mesmos instrumentos e sons';
+    else if (mode === 'quiz') {
       const R = await import('./recipes.js');
       const C = await import('./composer.js');
       pre = R.buildBrief(state.quiz, { seed: Date.now(), history: R.loadHistory(), extra: state.quiz.extra?.trim() ? C.parseLocal(state.quiz.extra) : null });
@@ -2653,9 +2790,10 @@ function openComposer() {
     }
     btn.textContent = 'Cancelar'; out.innerHTML = '';
     try {
-      const res = await runCompose(desc, useAi, ui, pre);
+      const res = await runCompose(desc, useAi && goal !== 'variar', ui, pre, opts);
       ui('Pronto! Toque ▶ para ouvir.', 1);
       out.append(composeResult(res));
+      drawGoal();
       listen.hidden = false;
       toast('Composição pronta: ' + res.resumo.titulo);
     } catch (e) {
@@ -2663,8 +2801,8 @@ function openComposer() {
       if (e.name === 'AbortError') ui('Cancelado. Use ↶ Desfazer para voltar à linha do tempo anterior.', 0);
       else { console.error(e); ui('Não deu certo: ' + e.message, 0); }
     }
-    btn.textContent = '✨ Compor de novo';
-  } }, composeLast ? '✨ Compor de novo' : '✨ Compor');
+    btn.textContent = goal === 'variar' ? '🔁 Outra variação' : goal === 'combinar' ? '🎯 Compor de novo' : '✨ Compor de novo';
+  } }, '✨ Compor');
   const listen = h('button', { class: 'btn', type: 'button', hidden: !composeLast, onclick: () => { close(); tlStop(); playhead = 0; tlPlay(0); } }, '▶ Ouvir agora');
   textBox.append(
     h('p', { class: 'hint' }, 'Descreva a duração, o clima, os sons, os instrumentos, as frequências e os efeitos. O assistente monta a linha do tempo inteira: escolhe um tom para tudo, posiciona cada som em seções que vão mudando, cuida das entradas, saídas, volumes e efeitos. Depois você pode ajustar qualquer bloco.'),
@@ -2679,15 +2817,19 @@ function openComposer() {
   };
   setMode(mode);
   const close = () => { modal.remove(); document.removeEventListener('keydown', esc); renderEditor(); };
+  aiTog = toggle('🤖 Usar a IA online (no questionário ela dá nome, título e descrição; no texto livre também escolhe sons e clima)', useAi, (v) => { useAi = v; state.composeAi = v; save(); });
+  warnP = tl.clips.length ? h('p', { class: 'hint' }, '⚠️ Isso substitui a linha do tempo atual. Dá para voltar com ↶ Desfazer.') : null;
+  drawGoal();
   const esc = (e) => { if (e.key === 'Escape' && !composing) { e.stopPropagation(); close(); } };
   document.addEventListener('keydown', esc);
   const modal = h('div', { class: 'modal composer', role: 'dialog', 'aria-label': 'Compor com IA', onclick: (e) => { if (e.target === modal && !composing) close(); } },
     h('div', { class: 'modalbox' },
       h('div', { class: 'row' }, h('h3', {}, '✨ Compor com IA'), h('span', { class: 'grow' }),
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: () => { if (composing) composing.abort(); close(); } }, '✕')),
+      h('p', { class: 'cgoalq' }, h('b', {}, 'O que você quer fazer?')), goalBox, goalExtra,
       tabs, quizBox, textBox,
-      toggle('🤖 Usar a IA online (no questionário ela dá nome, título e descrição; no texto livre também escolhe sons e clima)', useAi, (v) => { useAi = v; state.composeAi = v; save(); }),
-      tl.clips.length ? h('p', { class: 'hint' }, '⚠️ Isso substitui a linha do tempo atual. Dá para voltar com ↶ Desfazer.') : null,
+      aiTog,
+      warnP,
       h('div', { class: 'row' }, btn, listen),
       progWrap, out));
   document.body.append(modal);

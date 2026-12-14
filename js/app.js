@@ -3834,7 +3834,7 @@ function renderExport() {
     chips([{ v: 'mixer', t: '🌿 Loop dos Sons + Música' }, { v: 'timeline', t: '🎚️ Linha do tempo do projeto (Editor)' }], fromTl ? 'timeline' : 'mixer', (v) => { exp.source = v; ch(); }),
     h('p', { class: 'hint' }, fromTl ? 'Tudo o que está no Editor (e os projetos que você colocou no Vídeo) entra no arquivo.' : 'Um loop perfeito dos sons e da música, repetido até a duração escolhida (dá para variar a música).'),
     fromTl && !tlT ? h('p', { class: 'warn' }, 'A linha do tempo está vazia. Monte seu som na aba Editor.') : null,
-    fromTl && tlT > 1200 ? h('p', { class: 'warn' }, 'Linhas do tempo acima de 20 min usam muita memória; prefira repetir um trecho menor.') : null));
+    fromTl && tlT > 1200 ? h('p', { class: 'warn' }, `A linha do tempo tem ${fmtTime(tlT)}: no vídeo, cada quadro dela é desenhado, então demora. Para vídeos de horas, prefira repetir um trecho menor.`) : null));
   root.append(card('Duração',
     select('Duração final', [{ v: 0, t: fromTl ? `A linha do tempo uma vez (${fmtTime(block)})` : `Só 1 loop (${fmtTime(block)})` }, ...[3, 10, 30, 60, 120, 180, 480, 600].map((v) => ({ v, t: v >= 60 ? v / 60 + ' hora' + (v > 60 ? 's' : '') : v + ' minutos' }))], exp.durMin, (v) => { exp.durMin = +v; ch(); }),
     !fromTl && state.music.on ? select('Variações da música', [1, 2, 3, 4, 6, 8].map((v) => ({ v, t: v === 1 ? '1 (repete o mesmo loop)' : `${v} variações (${fmtTime(L * v)} sem repetir)` })), exp.variations, (v) => { exp.variations = +v; ch(); }) : null,
@@ -3959,7 +3959,7 @@ async function doWav(repeats, K, prog, fname) {
     const base = safeName(fname || state.presetName);
     if (exp.afmt !== 'wav') {
       const { exportAudio, tempWritable } = await import('./video/export.js');
-      const tmp = await tempWritable(base + '.m4a');
+      const tmp = await tempTarget(tempWritable, base + '.m4a', (blocks.reduce((x, b) => x + b[0].length, 0) * repeats / SR) * 260000 / 8);
       let res;
       try {
         res = await exportAudio(blocks, { sr: SR, repeats, fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, writable: tmp?.writable, signal: exporting.signal, title: state.presetName, onProgress: (x) => ui({ ...x, p: 0.1 + x.p * 0.9 }) });
@@ -3975,11 +3975,23 @@ async function doWav(repeats, K, prog, fname) {
     download(blob, base + '.wav');
     ui({ phase: `WAV pronto ✓ em ${fmtTime((performance.now() - t0) / 1000)} (${fmtSize(blob.size / 1048576)})`, p: 1 });
     exporting = null; return true;
-  } catch (e) { if (e.name !== 'AbortError') { console.error(e); toast('Erro: ' + e.message, 6000); } ui({ phase: e.name === 'AbortError' ? 'Cancelado' : 'Erro: ' + e.message }); }
+  } catch (e) { if (e.name !== 'AbortError') { console.error(e); toast('Erro: ' + quotaMsg(e), 8000); } ui({ phase: e.name === 'AbortError' ? 'Cancelado' : 'Erro: ' + quotaMsg(e) }); }
   exporting = null; return false;
 }
 
 let lastExportStats = null;
+/**
+ * Arquivo temporário do app só se couber no espaço livre do navegador; vídeos pequenos
+ * podem ficar na memória. Se não couber de jeito nenhum, avisa antes de gastar tempo.
+ */
+async function tempTarget(tempWritable, name, bytes) {
+  let free = Infinity;
+  try { const e = await navigator.storage?.estimate?.(); if (e?.quota) free = e.quota - (e.usage || 0); } catch {}
+  if (free > bytes * 1.15) { const t = await tempWritable(name); if (t) return t; }
+  if (bytes < 1.2 * 1073741824) return null; // cabe na memória
+  throw new Error(`falta espaço no aparelho para este arquivo (precisa de até ~${fmtSize(bytes / 1048576)}, há ~${fmtSize(free / 1048576)} livres para o app). Libere espaço, escolha "Leve" ou uma duração menor.`);
+}
+const quotaMsg = (e) => (e?.name === 'QuotaExceededError' || /quota/i.test(e?.message || '') ? 'falta espaço no aparelho para terminar o arquivo. Libere espaço, escolha "Leve" ou uma duração menor.' : e?.message);
 async function doMp4(repeats, K, prog, fname) {
   if (exporting) return;
   const ui = progUI(prog);
@@ -3996,7 +4008,11 @@ async function doMp4(repeats, K, prog, fname) {
     }
     const { exportMp4, tempWritable } = await import('./video/export.js');
     // sem "salvar direto": grava num arquivo temporário do app (não enche a memória do celular)
-    if (!writable) { tmp = await tempWritable(name); writable = tmp?.writable || null; }
+    if (!writable) {
+      const [W0, H0] = FORMATS[state.aspect || '16:9'].sizes[exp.res];
+      tmp = await tempTarget(tempWritable, name, estMB(W0, H0, exp.fps, exportPlan().total, exp.quality) * 1048576);
+      writable = tmp?.writable || null;
+    }
     const blocks = await buildBlocks(K, (phase) => ui({ phase, p: 0 }), signal);
     const [W, H] = FORMATS[state.aspect || '16:9'].sizes[exp.res];
     const wasPlaying = engine.playing;
@@ -4015,8 +4031,8 @@ async function doMp4(repeats, K, prog, fname) {
     if (wasPlaying && !engine.playing) updatePlayer();
     exporting = null; return true;
   } catch (e) {
-    if (e.name !== 'AbortError') { console.error(e); toast('Erro: ' + e.message, 8000); }
-    ui({ phase: e.name === 'AbortError' ? 'Cancelado' : 'Erro: ' + e.message });
+    if (e.name !== 'AbortError') { console.error(e); toast('Erro: ' + quotaMsg(e), 8000); }
+    ui({ phase: e.name === 'AbortError' ? 'Cancelado' : 'Erro: ' + quotaMsg(e) });
     try { if (tmp) await tmp.discard(); else await writable?.abort?.(); } catch {}
   }
   exporting = null; return false;

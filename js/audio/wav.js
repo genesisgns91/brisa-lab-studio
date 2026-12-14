@@ -38,7 +38,10 @@ export function pcmBytes(chs, bits = 24, from = 0, to = chs[0].length, gainFn = 
  */
 export function makeWav(blocks, sr, { repeats = 1, bits = 24, fadeIn = 0, fadeOut = 0 } = {}) {
   const parts = [];
-  const plain = blocks.map((b) => pcmBytes(b, bits));
+  // em pedaços de 30 s: um WAV de 1 hora não precisa de um único bloco de 1 GB na memória
+  const CH = sr * 30;
+  const chunked = (b, gainFn, start) => { const out = []; for (let s = 0; s < b[0].length; s += CH) out.push(pcmBytes(b, bits, s, Math.min(b[0].length, s + CH), gainFn && ((i) => gainFn(i, start)))); return out; };
+  const plain = blocks.map((b) => chunked(b));
   const total = blocks.reduce((s, b) => s + b[0].length, 0) * repeats;
   const bytesPerFrame = blocks[0].length * bits / 8;
   if (total * bytesPerFrame > 4294967000) throw new Error('Arquivo WAV passaria de 4 GB. Diminua a duração.');
@@ -49,14 +52,14 @@ export function makeWav(blocks, sr, { repeats = 1, bits = 24, fadeIn = 0, fadeOu
       const len = b[0].length;
       const start = pos, end = pos + len;
       if ((fi && start < fi) || (fo && end > total - fo)) {
-        parts.push(pcmBytes(b, bits, 0, len, (i) => {
-          const abs = start + i;
+        parts.push(...chunked(b, (i, st) => {
+          const abs = st + i;
           let g = 1;
           if (abs < fi) g *= Math.sin((abs / fi) * Math.PI / 2) ** 2;
           if (abs > total - fo) g *= Math.sin(((total - abs) / fo) * Math.PI / 2) ** 2;
           return g;
-        }));
-      } else parts.push(plain[k]);
+        }, start));
+      } else parts.push(...plain[k]);
       pos = end;
     });
   }

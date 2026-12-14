@@ -165,6 +165,12 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.46.1 (vídeos de 1 hora sem erro)
+- Corrigido: exportar um vídeo ou uma música de **1 hora** a partir da linha do tempo dava erro na etapa **"Masterizando"**. A masterização fazia várias cópias do som inteiro (num vídeo de 1 hora, uns 5 GB de memória), o que estourava a memória do celular e às vezes também a do computador. Agora ela trabalha direto no som, sem cópias: nos testes o pico caiu de 5 GB para 1,8 GB, e o resultado é o mesmo (a diferença fica abaixo de −85 dB, inaudível).
+- A mixagem da linha do tempo também não cria mais uma cópia por faixa quando a faixa tem pan.
+- O WAV longo é montado em pedaços de 30 s, sem precisar de um bloco único de 1 GB na memória.
+- Antes de começar, o app confere se há espaço livre para o arquivo temporário. Se faltar, avisa logo no começo (em vez de errar no fim) e sugere "Leve" ou uma duração menor.
+
 ## Versão 1.46 (som do projeto como uma faixa só no Vídeo)
 - Na linha do tempo do **Vídeo**, todo o som que você criou (Sons, Música e o que montou no Editor) aparece como **uma faixa só**, "🎵 Som do projeto", com miniaturas dos blocos de cada faixa dentro dela.
 - Tocar nela mostra o resumo (quais faixas tem, de quando a quando) e o botão **🎚️ Editar os sons no Editor**; tocar numa faixa da lista abre o Editor já nela. No celular, a barra de baixo tem "Editar sons".

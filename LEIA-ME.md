@@ -165,13 +165,19 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
-## Versão 1.47 (partes da música no Estúdio)
+## Versão 1.48 (partes da música no Estúdio)
 - No topo do **Estúdio** aparecem as **partes da música** (Parte A, Intro, Refrão, Ponte…). Toque numa parte para abri-la; toque de novo na parte aberta para mudar o nome, mudar a ordem ou apagar.
 - **＋ Variação** cria outra parte a partir da que está aberta, com os mesmos instrumentos e o mesmo som: **Cópia igual**, **Outra melodia** (mantém acordes, grave e batida), **Mais calma** (sem batida, boa para Intro/Final), **Só a base** (sem melodia, boa para Ponte), **Mais cheia** (boa para o Refrão) ou **Vazia**. Depois as notas e os sons de cada parte mudam só nela.
 - Velocidade, tom, escala, balanço e afinação valem para **todas as partes** (são a mesma música). O tamanho e o ambiente podem ser diferentes em cada parte.
 - Botão **🎚 Som** em cada instrumento: **brilho** (escuro a vivo), **vintage** (lo-fi), **eco** próprio e **altura** (uma oitava acima ou abaixo). Com várias partes, **⧉ Usar este som nas outras partes** copia o instrumento e o som sem mexer nas notas.
 - Em **Usar na linha do tempo**, escolha **🎼 A música toda**: as partes entram no Editor uma depois da outra, na ordem, cada instrumento na sua faixa; dá para escolher quantas vezes cada parte toca e repetir a música toda até 4 vezes. Ou envie só a parte aberta.
 - Os blocos do Editor levam o nome da parte (ex.: "Piano · Refrão"); ao editar as notas de um bloco pelo Editor, o som (brilho, vintage, eco) também aparece e volta para o bloco.
+## Versão 1.47 (vários blocos de uma vez no Editor)
+- Agora dá para **marcar vários blocos** da linha do tempo e mexer em todos juntos.
+- **No celular:** toque num bloco e depois em **☑ Vários** (ou em "☑ Selecionar vários" quando nada está marcado). A partir daí, cada toque marca ou desmarca um bloco, e tocar no **nome de uma faixa** marca todos os blocos dela. Para mover o grupo, **toque e segure** um bloco marcado e arraste. Toque em **✓ Pronto** para sair.
+- **No computador:** **Ctrl** ou **Shift + clique** marca blocos; **arrastar no espaço vazio** da linha do tempo desenha um retângulo que marca tudo o que ele toca; Ctrl/Shift + clique no nome da faixa marca a faixa inteira; **Ctrl+A** marca tudo. Arraste qualquer bloco marcado para mover o grupo; as setas ← → movem 1 compasso (Shift: 0,1 s) e ↑ ↓ trocam de faixa. Delete apaga, Ctrl+D duplica, M silencia, Esc sai.
+- Barra de ações com os blocos marcados: **Faixa** (mudar de faixa/canal, inclusive para uma faixa nova), **Lado** (esquerda, centro, direita, ou "espalhar pelos lados"), **Volume** (mais alto/mais baixo, todos iguais, entrada e saída suaves), **Mover** (por compasso, por segundo, para outra faixa, para o cursor ou para o início), **Efeitos** (o mesmo efeito em todos, ou tirar), **Duplicar**, **Silenciar** e **Apagar**. Tudo pode ser desfeito com ↶.
+- No computador, o painel da direita mostra todos esses ajustes juntos enquanto há blocos marcados.
 
 ## Versão 1.46.1 (vídeos de 1 hora sem erro)
 - Corrigido: exportar um vídeo ou uma música de **1 hora** a partir da linha do tempo dava erro na etapa **"Masterizando"**. A masterização fazia várias cópias do som inteiro (num vídeo de 1 hora, uns 5 GB de memória), o que estourava a memória do celular e às vezes também a do computador. Agora ela trabalha direto no som, sem cópias: nos testes o pico caiu de 5 GB para 1,8 GB, e o resultado é o mesmo (a diferença fica abaixo de −85 dB, inaudível).
@@ -332,7 +338,7 @@ tools/build_samples.py                     script que preparou as gravações
 - Canais de bateria/percussão: uma linha por peça, ritmos prontos (kits reais e sintetizados) e qualquer peça avulsa.
 - BPM (40–180), compassos (1, 2, 4, 8), tom, escala, swing, ambiência (reverb) e afinação 440/432 Hz.
 - Piano roll por canal: duração e intensidade da nota, oitavas, "só notas da escala", transpor e **ideia automática** (melodia, arpejo, acordes, baixo…).
-- Várias partes da música (v1.47: Intro, Parte A, Refrão…), mudo/solo e volume por canal; toca ao vivo no aparelho.
+- Várias partes da música (v1.48: Intro, Parte A, Refrão…), mudo/solo e volume por canal; toca ao vivo no aparelho.
 - **Enviar para a linha do tempo**: cada canal vira uma faixa (repetida 4×, 8× ou por 1 a 30 minutos), pronta para efeitos e exportação.
 
 ## Versão 1.21 (estúdio redesenhado + assistente)

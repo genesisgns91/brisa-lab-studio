@@ -13,33 +13,42 @@ export const TARGETS = [
   { v: -24, t: 'Bem baixo (−24 LUFS)' },
 ];
 
-// filtro "K" (pré-filtro de prateleira + passa-altas), coeficientes para qualquer taxa
-function kWeight(x, sr) {
-  const shelf = biquadCoefs('hs', 1681.97, 0.7072, sr, 4.0);
-  const hp = biquadCoefs('hp', 38.13, 0.5003, sr);
-  const run = (inp, [b0, b1, b2, a1, a2]) => {
-    const y = new Float32Array(inp.length);
-    let x1 = 0, x2 = 0, y1 = 0, y2 = 0;
-    // aquecimento circular (o bloco é um loop)
-    const warm = Math.min(inp.length, Math.round(sr * 0.5));
-    for (let i = inp.length - warm; i < inp.length; i++) { const v = b0 * inp[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = inp[i]; y2 = y1; y1 = v; }
-    for (let i = 0; i < inp.length; i++) { const v = b0 * inp[i] + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = inp[i]; y2 = y1; y1 = v; y[i] = v; }
-    return y;
+// Tudo aqui trabalha "em fluxo", sem criar cópias do tamanho do áudio inteiro:
+// num vídeo de 1 hora cada cópia tem ~700 MB e o celular travava ao masterizar.
+
+/**
+ * Potência ponderada K (filtro de prateleira + passa-altas) em pedaços de `hop` amostras.
+ * Devolve um Float64Array com a soma de l²+r² filtrados por pedaço.
+ */
+function kHopSums(l, r, sr, hop) {
+  const [s0, s1, s2, s3, s4] = biquadCoefs('hs', 1681.97, 0.7072, sr, 4.0);
+  const [h0, h1, h2, h3, h4] = biquadCoefs('hp', 38.13, 0.5003, sr);
+  const n = l.length, nh = Math.ceil(n / hop);
+  const out = new Float64Array(nh);
+  const st = new Float64Array(16); // estados: [x1,x2,y1,y2] × (prateleira, passa-altas) × 2 canais
+  const step = (x, c, acc) => {
+    const o = c * 8;
+    const a = s0 * x + s1 * st[o] + s2 * st[o + 1] - s3 * st[o + 2] - s4 * st[o + 3];
+    st[o + 1] = st[o]; st[o] = x; st[o + 3] = st[o + 2]; st[o + 2] = a;
+    const y = h0 * a + h1 * st[o + 4] + h2 * st[o + 5] - h3 * st[o + 6] - h4 * st[o + 7];
+    st[o + 5] = st[o + 4]; st[o + 4] = a; st[o + 7] = st[o + 6]; st[o + 6] = y;
+    return acc ? y * y : 0;
   };
-  return run(run(x, shelf), hp);
+  // aquecimento circular (o bloco é um loop)
+  const warm = Math.min(n, Math.round(sr * 0.5));
+  for (let i = n - warm; i < n; i++) { step(l[i], 0, false); step(r[i], 1, false); }
+  for (let i = 0; i < n; i++) out[(i / hop) | 0] += step(l[i], 0, true) + step(r[i], 1, true);
+  return out;
 }
 
 /** Loudness integrado (LUFS) com portas absoluta (−70) e relativa (−10). Aceita vários blocos. */
 export function measureLufs(blocks, sr) {
   const powers = [];
+  const hop = Math.round(0.1 * sr), win = hop * 4;
   for (const [l, r] of blocks) {
-    const kl = kWeight(l, sr), kr = kWeight(r, sr);
-    const win = Math.round(0.4 * sr), hop = Math.round(0.1 * sr);
-    if (kl.length < win) { let s = 0; for (let i = 0; i < kl.length; i++) s += kl[i] * kl[i] + kr[i] * kr[i]; powers.push(s / Math.max(1, kl.length)); continue; }
-    // somas acumuladas para janelas rápidas
-    const cs = new Float64Array(kl.length + 1);
-    for (let i = 0; i < kl.length; i++) cs[i + 1] = cs[i] + kl[i] * kl[i] + kr[i] * kr[i];
-    for (let s = 0; s + win <= kl.length; s += hop) powers.push((cs[s + win] - cs[s]) / win);
+    const hs = kHopSums(l, r, sr, hop);
+    if (l.length < win) { powers.push(hs.reduce((a, b) => a + b, 0) / Math.max(1, l.length)); continue; }
+    for (let k = 0; (k + 4) * hop <= l.length; k++) powers.push((hs[k] + hs[k + 1] + hs[k + 2] + hs[k + 3]) / win);
   }
   const L = (p) => -0.691 + 10 * Math.log10(p + 1e-20);
   const abs = powers.filter((p) => L(p) > -70);
@@ -75,45 +84,57 @@ function compress(chs, sr, amount) {
   const thr = -18 - amount * 8, ratio = 1.5 + amount * 2.5, knee = 8;
   const att = Math.exp(-1 / (0.03 * sr)), rel = Math.exp(-1 / (0.3 * sr));
   let env = 0;
-  const gains = new Float32Array(n);
-  for (let pass = 0; pass < 2; pass++) {
-    for (let i = 0; i < n; i++) {
-      const p = (l[i] * l[i] + r[i] * r[i]) * 0.5;
-      env = p > env ? att * env + (1 - att) * p : rel * env + (1 - rel) * p;
-      if (pass) {
-        const db = 10 * Math.log10(env + 1e-12);
-        const over = db - thr;
-        let red = 0;
-        if (over > knee / 2) red = over * (1 - 1 / ratio);
-        else if (over > -knee / 2) red = ((over + knee / 2) ** 2 / (2 * knee)) * (1 - 1 / ratio);
-        gains[i] = Math.pow(10, -red / 20);
-      }
-    }
+  const follow = (i) => { const p = (l[i] * l[i] + r[i] * r[i]) * 0.5; env = p > env ? att * env + (1 - att) * p : rel * env + (1 - rel) * p; };
+  // aquece o detector com o fim do loop (a soltura de 0,3 s esquece o resto)
+  if (n > 1) for (let i = Math.max(0, n - Math.round(sr * 5)); i < n; i++) follow(i);
+  for (let i = 0; i < n; i++) {
+    follow(i);
+    const db = 10 * Math.log10(env + 1e-12);
+    const over = db - thr;
+    let red = 0;
+    if (over > knee / 2) red = over * (1 - 1 / ratio);
+    else if (over > -knee / 2) red = ((over + knee / 2) ** 2 / (2 * knee)) * (1 - 1 / ratio);
+    if (red > 0) { const g = Math.pow(10, -red / 20); l[i] *= g; r[i] *= g; }
   }
   // ganho de compensação moderado (o volume final é acertado pelo LUFS depois)
-  for (let i = 0; i < n; i++) { l[i] *= gains[i]; r[i] *= gains[i]; }
 }
 
-/** Limitador com antecipação (lookahead), circular. */
+/** Limitador com antecipação (lookahead), circular, processado em pedaços. */
 function limit(chs, sr, ceilingDb) {
   const ceil = Math.pow(10, ceilingDb / 20) * 0.98; // margem para o pico entre amostras
   const [l, r] = chs, n = l.length;
   const look = Math.max(1, Math.round(0.002 * sr));
-  const need = new Float32Array(n);
+  const peakAt = (j) => { j %= n; return Math.max(Math.abs(l[j]), Math.abs(r[j])); };
   let any = false;
-  for (let i = 0; i < n; i++) { const a = Math.max(Math.abs(l[i]), Math.abs(r[i])); need[i] = a > ceil ? ceil / a : 1; if (need[i] < 1) any = true; }
+  for (let i = 0; i < n; i++) if (Math.abs(l[i]) > ceil || Math.abs(r[i]) > ceil) { any = true; break; }
   if (!any) return;
-  // mínimo numa janela à frente (circular)
-  const g = new Float32Array(n).fill(1);
-  for (let i = 0; i < n; i++) if (need[i] < 1) for (let k = 0; k <= look; k++) { const j = (i - k + n) % n; if (need[i] < g[j]) g[j] = need[i]; }
-  // soltura suave (2 voltas para fechar o loop)
+  const CH = 1 << 16;
+  const need = new Float32Array(CH + look + 1), g = new Float32Array(CH);
+  /** ganho alvo (mínimo da janela à frente) das amostras start..start+len-1 (circular). */
+  const target = (start, len) => {
+    for (let k = 0; k < len + look; k++) { const a = peakAt(start + k); need[k] = a > ceil ? ceil / a : 1; }
+    g.fill(1, 0, len);
+    for (let k = 0; k < len + look; k++) {
+      if (need[k] >= 1) continue;
+      for (let d = 0; d <= look; d++) { const j = k - d; if (j >= 0 && j < len && need[k] < g[j]) g[j] = need[k]; }
+    }
+  };
   const relC = Math.exp(-1 / (0.08 * sr));
   let cur = 1;
-  for (let pass = 0; pass < 2; pass++) for (let i = 0; i < n; i++) {
-    cur = g[i] < cur ? g[i] : relC * cur + (1 - relC) * g[i];
-    if (pass) g[i] = Math.min(cur, g[i]);
+  // aquece a soltura com o fim do loop (fecha o loop como antes, sem passar o áudio todo duas vezes)
+  const warm = Math.min(n, Math.round(sr * 1));
+  for (let s = n - warm; s < n; s += CH) {
+    const len = Math.min(CH, n - s); target(s, len);
+    for (let k = 0; k < len; k++) cur = g[k] < cur ? g[k] : relC * cur + (1 - relC) * g[k];
   }
-  for (let i = 0; i < n; i++) { l[i] *= g[i]; r[i] *= g[i]; }
+  for (let s = 0; s < n; s += CH) {
+    const len = Math.min(CH, n - s); target(s, len);
+    for (let k = 0; k < len; k++) {
+      cur = g[k] < cur ? g[k] : relC * cur + (1 - relC) * g[k];
+      const gg = Math.min(cur, g[k]);
+      if (gg < 1) { l[s + k] *= gg; r[s + k] *= gg; }
+    }
+  }
 }
 
 function saturate(chs, amount) {

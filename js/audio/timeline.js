@@ -286,8 +286,11 @@ export class Timeline {
       if (!trackAudible(tl, tr)) continue;
       const auto = trackHasAuto(tr);
       const [pl, pr] = panGains(tr.pan);
-      const own = auto || pl !== 1 || pr !== 1;
+      // só a automação precisa de uma cópia da faixa; o pan entra direto na soma
+      // (num vídeo de 1 hora cada cópia tem ~1,4 GB)
+      const own = auto;
       const tl_ = own ? new Float32Array(N) : l, tr_ = own ? new Float32Array(N) : r;
+      const kl = own ? 1 : pl, kr = own ? 1 : pr;
       for (const c of tl.clips) {
         if (c.track !== tr.id || c.mute) continue;
         const [a, b] = datas.get(c.id);
@@ -298,11 +301,10 @@ export class Timeline {
           const j = s0 + i; if (j >= N) break;
           if ((i & 63) === 0) g = this.gainAt(c, tl, i / SR);
           const k = (i + o0) % u;
-          tl_[j] += a[k] * g; tr_[j] += b[k] * g;
+          tl_[j] += a[k] * g * kl; tr_[j] += b[k] * g * kr;
         }
       }
       if (auto) this.applyAuto(tr, tl_, tr_, l, r, pl, pr);
-      else if (own) for (let i = 0; i < N; i++) { l[i] += tl_[i] * pl; r[i] += tr_[i] * pr; }
     }
     return [l, r];
   }

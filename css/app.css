@@ -1651,7 +1651,7 @@ body.on-video main { max-width: none; }
 .mixcard .ellist { margin: 8px 0; }
 @media (min-width: 361px) and (max-width: 1199px) { .ved:not(.wide) .vtransport .srcchip { max-width: 110px; } }
 
-/* ===== v1.48 — Estúdio: partes da música (variações) e som de cada instrumento ===== */
+/* ===== v1.50 — Estúdio: partes da música (variações) e som de cada instrumento ===== */
 .st-header { grid-template-areas: "title play close" "pat pat undo"; }
 @media (min-width: 760px) { .st-header { grid-template-areas: "title pat undo play close"; } }
 @media (max-width: 759px) { .st-ubtn small { display: none; } .st-ubtn { padding: 0 10px; } }
@@ -1703,3 +1703,19 @@ body.on-video main { max-width: none; }
   body.on-editor .clipbar.multibar .cbtools .tool small { font-size: 10px; }
   .bmove .chip { flex: 1 1 40%; min-height: 40px; }
 }
+
+/* v1.49 — Compor com IA: variar / combinar / do zero */
+.cgoalq { margin: 4px 0 6px; }
+.cgoals { display: grid; gap: 8px; grid-template-columns: 1fr; }
+@media (min-width: 640px) { .cgoals { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.cgoal { display: flex; align-items: center; gap: 10px; text-align: left; padding: 10px 12px; min-height: 56px; border-radius: 14px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.04); color: inherit; font: inherit; cursor: pointer; min-width: 0; }
+.cgoal:hover:not(:disabled) { background: rgba(255, 255, 255, 0.08); }
+.cgoal.on { border-color: var(--acc); background: rgba(110, 231, 210, 0.15); box-shadow: inset 0 0 0 1px var(--acc); }
+.cgoal:disabled { opacity: 0.5; cursor: default; }
+.cgoal b { display: block; font-size: 14.5px; font-weight: 600; }
+.cgoal small { display: block; color: var(--mut); font-size: 12px; line-height: 1.3; margin-top: 2px; }
+.cgi { font-size: 22px; width: 30px; text-align: center; flex: none; }
+.cgoalx { display: grid; gap: 6px; margin: 8px 0 4px; }
+.cgoalx:empty { display: none; }
+.cfocus select { width: 100%; min-width: 0; }
+.modal.composer [hidden] { display: none !important; }

@@ -165,6 +165,14 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.49 (Compor com IA: variar, combinar ou criar do zero)
+
+- No **✨ Compor com IA** do Editor, a primeira pergunta agora é **"O que você quer fazer?"**:
+  - **🔁 Variar o som atual**: usa os mesmos instrumentos e sons que já estão na linha do tempo. "🎲 Só trocar notas e variações" mantém blocos, volumes, cortes e efeitos, e dá notas novas a cada instrumento e uma variação nova a cada som (notas editadas à mão ficam como estão). "🧩 Refazer o arranjo" recompõe a linha do tempo inteira com os mesmos instrumentos, sons e tom.
+  - **🎯 Combinar com um instrumento**: escolha um instrumento da lista (os dos blocos marcados na linha do tempo aparecem primeiro e já vêm escolhidos). Ele vira a voz principal em todas as seções e o resto, montado pelo questionário ou pelo texto, é escolhido para combinar com ele. Também dá para escolher uma batida.
+  - **✨ Criar do zero**: como antes, pelo questionário ou pelo texto livre.
+- Tudo pode ser desfeito com ↶ Desfazer.
+
 ## Versão 1.47 (vários blocos de uma vez no Editor)
 - Agora dá para **marcar vários blocos** da linha do tempo e mexer em todos juntos.
 - **No celular:** toque num bloco e depois em **☑ Vários** (ou em "☑ Selecionar vários" quando nada está marcado). A partir daí, cada toque marca ou desmarca um bloco, e tocar no **nome de uma faixa** marca todos os blocos dela. Para mover o grupo, **toque e segure** um bloco marcado e arraste. Toque em **✓ Pronto** para sair.

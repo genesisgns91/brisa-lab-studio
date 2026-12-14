@@ -165,6 +165,13 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.47 (vários blocos de uma vez no Editor)
+- Agora dá para **marcar vários blocos** da linha do tempo e mexer em todos juntos.
+- **No celular:** toque num bloco e depois em **☑ Vários** (ou em "☑ Selecionar vários" quando nada está marcado). A partir daí, cada toque marca ou desmarca um bloco, e tocar no **nome de uma faixa** marca todos os blocos dela. Para mover o grupo, **toque e segure** um bloco marcado e arraste. Toque em **✓ Pronto** para sair.
+- **No computador:** **Ctrl** ou **Shift + clique** marca blocos; **arrastar no espaço vazio** da linha do tempo desenha um retângulo que marca tudo o que ele toca; Ctrl/Shift + clique no nome da faixa marca a faixa inteira; **Ctrl+A** marca tudo. Arraste qualquer bloco marcado para mover o grupo; as setas ← → movem 1 compasso (Shift: 0,1 s) e ↑ ↓ trocam de faixa. Delete apaga, Ctrl+D duplica, M silencia, Esc sai.
+- Barra de ações com os blocos marcados: **Faixa** (mudar de faixa/canal, inclusive para uma faixa nova), **Lado** (esquerda, centro, direita, ou "espalhar pelos lados"), **Volume** (mais alto/mais baixo, todos iguais, entrada e saída suaves), **Mover** (por compasso, por segundo, para outra faixa, para o cursor ou para o início), **Efeitos** (o mesmo efeito em todos, ou tirar), **Duplicar**, **Silenciar** e **Apagar**. Tudo pode ser desfeito com ↶.
+- No computador, o painel da direita mostra todos esses ajustes juntos enquanto há blocos marcados.
+
 ## Versão 1.46.1 (vídeos de 1 hora sem erro)
 - Corrigido: exportar um vídeo ou uma música de **1 hora** a partir da linha do tempo dava erro na etapa **"Masterizando"**. A masterização fazia várias cópias do som inteiro (num vídeo de 1 hora, uns 5 GB de memória), o que estourava a memória do celular e às vezes também a do computador. Agora ela trabalha direto no som, sem cópias: nos testes o pico caiu de 5 GB para 1,8 GB, e o resultado é o mesmo (a diferença fica abaixo de −85 dB, inaudível).
 - A mixagem da linha do tempo também não cria mais uma cópia por faixa quando a faixa tem pan.

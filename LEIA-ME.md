@@ -165,6 +165,12 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.55 (cursor do vídeo como no Editor e efeitos mais rápidos)
+- **Cursor (linha rosa)** do Vídeo funciona como no Editor: toque ou arraste na régua de tempo (agora com uma alça rosa); no PC também dá para arrastar num espaço vazio de uma faixa. Se estava tocando, continua tocando do ponto novo.
+- **▶ toca a partir do cursor** e **⏸ deixa o cursor onde parou** (antes sempre recomeçava do 0:00).
+- **Arraste um efeito** do painel Efeitos até a linha do tempo (no celular: segure e arraste). Ele entra no momento onde você soltou, por 5 s, e na altura da lista onde soltou (frente/trás). Depois é só puxar as pontas.
+- Em Efeitos, escolha **"Ao tocar, o efeito novo vale: No vídeo todo / Do cursor (5 s)"**.
+
 ## Versão 1.54 (fundo como camada e todos os efeitos à vista)
 - O **Fundo** agora entra na lista de frente/trás como qualquer camada: segure (celular) ou arraste (PC) a linha do Fundo para cima ou para baixo, ou use **⇅ Fundo como camada** no painel do fundo (Frente de tudo, Subir, Descer, Atrás de tudo).
 - **Visibilidade do fundo** (0–100%) e **Mostrar o fundo** (👁). Com o fundo na frente, o que fica atrás dele só aparece se você baixar a visibilidade ou diminuir o fundo em Editar mídia.

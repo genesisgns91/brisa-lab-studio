@@ -1744,3 +1744,18 @@ body.on-video main { max-width: none; }
 .stackrow.under { box-shadow: inset 3px 0 0 rgba(157, 140, 255, 0.55); }
 .ordbtns { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
 .ordbtns .tbtn { width: auto; height: auto; min-height: 40px; padding: 4px 8px; font-size: 13.5px; white-space: nowrap; }
+
+/* v1.55: cursor do vídeo como no Editor e arrastar efeitos para a linha do tempo */
+.vtknob { position: absolute; bottom: 0; width: 14px; height: 14px; margin-left: -7px; border-radius: 4px 4px 7px 7px; background: #ff6f91; box-shadow: 0 0 6px rgba(255, 111, 145, 0.8); pointer-events: none; }
+.vtknob::after { content: ''; position: absolute; left: 6px; top: 100%; width: 2px; height: 4px; background: #ff6f91; }
+.vtruler { cursor: ew-resize; }
+.vtruler.scrubbing, .vtgrid.scrubbing { cursor: grabbing; }
+.ved:not(.wide) .vtrulerrow, .ved:not(.wide) .vtrulerrow .vttrack { min-height: 30px; height: 30px; }
+.fxat { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-bottom: 6px; }
+.fxat > small { color: var(--mut); font-size: 11.5px; }
+.vfxtile { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.vfxtile.dragging { opacity: 0.45; }
+.fxghost { position: fixed; left: 0; top: 0; z-index: 9999; pointer-events: none; display: flex; flex-direction: column; gap: 2px; padding: 8px 12px; border-radius: 12px; background: #2a2650; border: 1px solid var(--acc2); color: var(--txt); font-size: 13px; box-shadow: 0 10px 24px rgba(0, 0, 0, 0.5); white-space: nowrap; }
+.fxghost small { font-size: 11px; color: var(--mut); }
+.fxghost.ok { border-color: var(--acc); }
+.fxghost.ok small { color: var(--acc); }

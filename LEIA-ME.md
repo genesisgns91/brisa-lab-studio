@@ -165,6 +165,12 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.54 (fundo como camada e todos os efeitos à vista)
+- O **Fundo** agora entra na lista de frente/trás como qualquer camada: segure (celular) ou arraste (PC) a linha do Fundo para cima ou para baixo, ou use **⇅ Fundo como camada** no painel do fundo (Frente de tudo, Subir, Descer, Atrás de tudo).
+- **Visibilidade do fundo** (0–100%) e **Mostrar o fundo** (👁). Com o fundo na frente, o que fica atrás dele só aparece se você baixar a visibilidade ou diminuir o fundo em Editar mídia.
+- Para efeitos, o botão **🖼️ Só no fundo** põe o efeito logo acima do fundo, onde quer que ele esteja.
+- **Efeitos → Todos**: todos os 36 efeitos aparecem de uma vez, separados por grupo (Caleidoscópio, Espelho, Duas cores, Neve, Aurora…). Antes eles ficavam escondidos atrás das abas de grupo.
+
 ## Versão 1.53 (vídeo: o que fica na frente e atrás)
 - Na **linha do tempo do Vídeo**, elementos (textos, formas, imagens, visualizadores) e **efeitos** ficam numa lista só, **da frente para trás**: o que está mais acima aparece na frente. O **Fundo** fica sempre embaixo.
 - Um **efeito ✨ muda só o que está abaixo dele**. Ex.: ponha o "Preto e branco" abaixo do texto e o texto continua colorido; ponha acima e tudo fica P&B. Efeitos aparecem com a borda tracejada.

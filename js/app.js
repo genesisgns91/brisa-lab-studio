@@ -2503,6 +2503,55 @@ function varyTimeline(tl) {
   }
   return { n, kept };
 }
+/** Prepara o briefing para compor em volta das faixas atuais (v1.51). */
+function keepPlan(brief, role) {
+  const cur = tlState();
+  // fica tudo o que não foi criado por uma composição anterior "em volta" (assim "Compor de novo" não acumula)
+  const clips = cur.clips.filter((c) => !c.ai);
+  const tids = new Set(clips.map((c) => c.track));
+  const kept = JSON.parse(JSON.stringify({ tracks: cur.tracks.filter((t) => !t.ai || tids.has(t.id)), clips }));
+  const len = totalLen({ ...cur, clips });
+  brief.minutos = Math.max(1, Math.min(120, Math.ceil(len / 60)));
+  brief.tom = cur.key ?? brief.tom;
+  // faixas com ritmo/notas: a composição segue o mesmo andamento
+  if (kept.clips.some((c) => ['inst', 'musica', 'proj', 'mix'].includes(c.kind))) brief.ajustes = { ...(brief.ajustes || {}), bpm: cur.bpm };
+  const mine = new Set(kept.clips.filter((c) => c.kind === 'inst' && c.inst).map((c) => (c.inst.inst === 'kit' ? 'kit' : c.inst.inst)));
+  brief.instrumentos = (brief.instrumentos || []).filter((i) => !mine.has(i.inst));
+  if (mine.has('kit')) brief.batidas = false; // já tem batida: não põe outra
+  const sounds = new Set(kept.clips.filter((c) => c.kind === 'som').map((c) => c.ref));
+  brief.natureza = (brief.natureza || []).filter((n) => !sounds.has(n.id));
+  return { role, kept, len, bpm: cur.bpm, ids: new Set(kept.clips.map((c) => c.id)) };
+}
+/** Junta a composição nova com as faixas que já existiam. */
+function mergeKept(res, keep) {
+  const tl = res.tl;
+  if (keep.role === 'principal') {
+    // sua faixa é a principal: a composição vira acompanhamento (sem melodia própria competindo)
+    const lead = new Set(tl.tracks.filter((t) => /^(Melodia|Segunda voz)$/.test(t.name)).map((t) => t.id));
+    const rest = tl.clips.filter((c) => !lead.has(c.track));
+    if (rest.length) { tl.clips = rest; tl.tracks = tl.tracks.filter((t) => !lead.has(t.id)); res.resumo.instrumentos = [...new Set(rest.filter((c) => c.kind === 'inst' && c.inst).map((c) => (c.inst.inst === 'kit' ? (KITS[c.inst.kit]?.name || 'Batida') : instLabel(c.inst.inst))))]; for (const k of Object.keys(res.meta.levels)) if (!rest.some((c) => c.id === k)) delete res.meta.levels[k]; }
+  }
+  for (const t of tl.tracks) t.ai = 1;
+  for (const c of tl.clips) c.ai = 1;
+  tl.tracks = [...keep.kept.tracks, ...tl.tracks];
+  tl.clips = [...keep.kept.clips, ...tl.clips];
+  if (res.tl.bpm && keep.bpm) tl.bpm = keep.bpm;
+  const end = res.meta.T;
+  res.notas.unshift(keep.role === 'principal'
+    ? 'Sua faixa ficou como estava e é a voz principal: a IA compôs só o acompanhamento (fundo, sons, toques e ritmo) em volta dela, no mesmo tom e andamento.'
+    : 'Sua faixa ficou como estava e virou uma parte da composição: a IA acrescentou melodia, fundo e sons que combinam com ela, no mesmo tom e andamento.');
+  if (keep.len < end - 20) res.notas.push(`A composição tem ${fmtTime(end)} e suas faixas ${fmtTime(keep.len)}: estique ou repita seus blocos se quiser que elas toquem até o fim.`);
+}
+/** Ajusta o volume da composição em volta do volume da sua faixa (a sua não muda). */
+function balanceAround(tl, keep, msMap) {
+  let U = -Infinity;
+  for (const c of tl.clips) if (keep.ids.has(c.id)) { const m = msMap.get(c.id); if (m > 1e-9) U = Math.max(U, 10 * Math.log10(m * (c.vol || 0) ** 2)); }
+  if (!Number.isFinite(U)) return;
+  // referência da composição: melodia em ~-22 dB; a sua fica uns 6 dB acima (principal) ou no mesmo nível (parte)
+  const want = U - (keep.role === 'principal' ? 6 : 1);
+  const f = Math.min(2, Math.max(0.3, Math.pow(10, (want + 22) / 20)));
+  for (const c of tl.clips) if (!keep.ids.has(c.id)) c.vol = +Math.min(1.5, c.vol * f).toFixed(4);
+}
 /** Instrumentos dos blocos marcados na linha do tempo (para "combinar com"). */
 function selectedInsts(tl) {
   const ids = new Set([...msel, selClipId].filter(Boolean));
@@ -2533,9 +2582,12 @@ async function runCompose(desc, useAi, ui, pre = null, opts = {}) {
   }
   if (ctl.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
   const focusNote = opts.focus ? focusBrief(brief, opts.focus) : '';
+  // compor EM VOLTA das faixas que já existem (elas ficam como estão)
+  const keep = opts.keep ? keepPlan(brief, opts.keep.role) : null;
   ui('Montando seções, camadas e transições…', 0.1);
   const res = C.compose(brief);
   if (focusNote) res.notas.unshift(focusNote);
+  if (keep) mergeKept(res, keep);
   if (opts.brief) res.notas.unshift(opts.note || 'Nova versão com os mesmos instrumentos e sons: arranjo, notas e variações novas.');
   res.tl.composeBrief = JSON.parse(JSON.stringify(brief));
   if (pre) {
@@ -2585,7 +2637,8 @@ async function runCompose(desc, useAi, ui, pre = null, opts = {}) {
     // sem picos: nenhum bloco passa de ~-6 dBFS sozinho
     c.vol = +Math.min(1.5, 0.42 / Math.max(1e-3, pkMap.get(c.id) || 0), Math.max(0.01, Math.pow(10, db / 20) / Math.sqrt(m))).toFixed(4);
   }
-  C.levelSections(res.tl, res.meta, (c) => msMap.get(c.id));
+  C.levelSections(keep ? { ...res.tl, clips: res.tl.clips.filter((c) => !keep.ids.has(c.id)) } : res.tl, res.meta, (c) => msMap.get(c.id));
+  if (keep) balanceAround(res.tl, keep, msMap);
   save();
   composing = null;
   queueWaves(res.tl); renderEditor();
@@ -2720,6 +2773,8 @@ function openComposer() {
   if (selNow.length && !state.composeGoal) goal = 'combinar';
   let focus = selNow[0] || state.composeFocus || (INSTRUMENTS.rPiano ? 'rPiano' : Object.keys(INSTRUMENTS)[0]);
   let varMode = state.composeVar === 'arranjo' ? 'arranjo' : 'notas';
+  let keepOn = hasClips && state.composeKeep !== false;
+  let keepRole = state.composeKeepRole === 'parte' ? 'parte' : 'principal';
   const goalBox = h('div', { class: 'cgoals', role: 'radiogroup', 'aria-label': 'O que a IA deve fazer' });
   const goalExtra = h('div', { class: 'cgoalx' });
   const palette = () => {
@@ -2741,7 +2796,7 @@ function openComposer() {
       onclick: () => { goal = v; state.composeGoal = v; save(); drawGoal(); } }, h('span', { class: 'cgi' }, icon), h('span', {}, h('b', {}, title), h('small', {}, dis || sub)));
     goalBox.replaceChildren(
       card('variar', '🔁', 'Variar o som atual', 'mesmos instrumentos e sons, numa versão nova', hasClips ? null : 'a linha do tempo ainda está vazia'),
-      card('combinar', '🎯', 'Combinar com um instrumento', 'escolha um (ou marque um bloco) e a IA monta o resto em volta'),
+      card('combinar', '🎯', 'Compor em volta', hasClips ? 'mantém suas faixas e a IA cria o resto, com a sua como principal ou como parte' : 'escolha um instrumento e a IA monta o resto em volta dele'),
       card('zero', '✨', 'Criar do zero', 'uma composição nova pelo questionário ou texto'));
     if (goal === 'variar') {
       goalExtra.replaceChildren(
@@ -2749,17 +2804,28 @@ function openComposer() {
         h('div', { class: 'chips' }, ...[['notas', '🎲 Só trocar notas e variações'], ['arranjo', '🧩 Refazer o arranjo']].map(([v, t]) => h('button', { class: 'chip' + (varMode === v ? ' on' : ''), type: 'button', onclick: () => { varMode = v; state.composeVar = v; save(); drawGoal(); } }, t))),
         h('p', { class: 'hint' }, varMode === 'notas' ? 'Mantém os blocos, volumes, cortes e efeitos no lugar. Cada instrumento ganha notas novas e cada som uma variação nova. Notas que você editou à mão ficam como estão.'
           : 'Recompõe a linha do tempo com os mesmos instrumentos, sons e tom: seções, entradas, notas e variações novas. Substitui a linha do tempo atual (↶ Desfazer volta).'));
+    } else if (goal === 'combinar' && hasClips && keepOn) {
+      const mineC = tlState().clips.filter((c) => !c.ai);
+      const names = [...new Set(mineC.map((c) => clipName(c)))].slice(0, 6);
+      goalExtra.replaceChildren(
+        h('div', { class: 'chips' }, ...[[true, '🧩 Manter minhas faixas e compor em volta'], [false, '🆕 Composição nova com um instrumento']].map(([v, t]) => h('button', { class: 'chip' + (keepOn === v ? ' on' : ''), type: 'button', onclick: () => { keepOn = v; state.composeKeep = v; save(); drawGoal(); } }, t))),
+        h('p', { class: 'hint' }, '🎼 Suas faixas (ficam como estão): ' + names.join(', ') + (new Set(mineC.map((c) => clipName(c))).size > names.length ? '…' : '') + (tlState().clips.some((c) => c.ai) ? ' · o que a IA criou antes será trocado' : '')),
+        h('div', { class: 'chips' }, ...[['principal', '⭐ A minha é a principal'], ['parte', '🎻 A minha é uma parte']].map(([v, t]) => h('button', { class: 'chip' + (keepRole === v ? ' on' : ''), type: 'button', onclick: () => { keepRole = v; state.composeKeepRole = v; save(); drawGoal(); } }, t))),
+        h('p', { class: 'hint' }, keepRole === 'principal' ? 'A IA cria só o acompanhamento (fundo, sons da natureza, toques e ritmo), mais baixo que a sua faixa, sem outra melodia competindo.'
+          : 'A IA cria a música completa, com melodia própria, e a sua faixa entra como mais um elemento, no mesmo volume.'),
+        h('p', { class: 'hint' }, 'Tudo no mesmo tom e andamento do projeto. O resto (para que é, estilo, sons) segue o questionário ou o texto abaixo.'));
     } else if (goal === 'combinar') {
       goalExtra.replaceChildren(
+        hasClips ? h('div', { class: 'chips' }, ...[[true, '🧩 Manter minhas faixas e compor em volta'], [false, '🆕 Composição nova com um instrumento']].map(([v, t]) => h('button', { class: 'chip' + (keepOn === v ? ' on' : ''), type: 'button', onclick: () => { keepOn = v; state.composeKeep = v; save(); drawGoal(); } }, t))) : null,
         h('label', { class: 'mini-ctl cfocus' }, h('span', { class: 'lbl' }, 'Instrumento'), focusSelect()),
         h('p', { class: 'hint' }, selNow.length ? 'Os instrumentos dos blocos marcados aparecem primeiro.' : 'Dica: marque um bloco de instrumento na linha do tempo antes de abrir e ele já vem escolhido.'),
         h('p', { class: 'hint' }, 'O resto (para que é, estilo, sons) segue o questionário ou o texto abaixo.'));
     } else goalExtra.replaceChildren();
     const showForm = goal !== 'variar';
     tabs.hidden = !showForm; quizBox.hidden = !showForm || mode !== 'quiz'; textBox.hidden = !showForm || mode !== 'texto';
-    if (warnP) warnP.hidden = goal === 'variar' && varMode === 'notas';
+    if (warnP) warnP.hidden = (goal === 'variar' && varMode === 'notas') || (goal === 'combinar' && keepOn);
     if (aiTog) aiTog.hidden = goal === 'variar';
-    btn.textContent = composing ? 'Cancelar' : goal === 'variar' ? '🔁 Criar variação' : goal === 'combinar' ? '🎯 Compor com ele' : composeLast ? '✨ Compor de novo' : '✨ Compor';
+    btn.textContent = composing ? 'Cancelar' : goal === 'variar' ? '🔁 Criar variação' : goal === 'combinar' ? (hasClips && keepOn ? '🎯 Compor em volta da minha faixa' : '🎯 Compor com ele') : composeLast ? '✨ Compor de novo' : '✨ Compor';
   };
   let warnP = null, aiTog = null;
   const btn = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
@@ -2777,7 +2843,7 @@ function openComposer() {
     }
     let desc = '', pre = null, opts = {};
     if (goal === 'variar') opts = { brief: briefFromTimeline(tlState()) };
-    else if (goal === 'combinar') opts = { focus: focus.startsWith('kit:') ? { kit: focus.slice(4) } : { inst: focus } };
+    else if (goal === 'combinar') opts = hasClips && keepOn ? { keep: { role: keepRole } } : { focus: focus.startsWith('kit:') ? { kit: focus.slice(4) } : { inst: focus } };
     if (goal === 'variar') desc = 'Nova versão com os mesmos instrumentos e sons';
     else if (mode === 'quiz') {
       const R = await import('./recipes.js');

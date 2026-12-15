@@ -516,30 +516,55 @@ function reactFd(fd, re) {
   return { ...fd, bands: sc(fd.bands), peaks: sc(fd.peaks), wave: fd.wave.map((v) => v * g), level, bass };
 }
 
+/**
+ * Ordem de tudo o que está por cima do fundo (de trás para a frente): elementos e efeitos juntos.
+ * scene.order guarda os ids nessa ordem. Um efeito muda só o que está ATRÁS dele.
+ * Sem ordem salva (projetos antigos) fica como antes: elementos na ordem da lista e efeitos por cima de tudo.
+ * Itens novos: elemento entra logo acima do último elemento; efeito entra na frente de tudo.
+ */
+export function sceneStack(scene) {
+  const byId = new Map();
+  for (const o of scene.layers || []) if (o.id) byId.set(o.id, ['layer', o]);
+  for (const o of scene.fx || []) if (o.id) byId.set(o.id, ['fx', o]);
+  const out = [], seen = new Set();
+  for (const id of scene.order || []) { const e = byId.get(id); if (e && !seen.has(e[1])) { seen.add(e[1]); out.push(e); } }
+  let lastL = -1; out.forEach((e, i) => { if (e[0] === 'layer') lastL = i; });
+  const newL = (scene.layers || []).filter((o) => !seen.has(o)).map((o) => ['layer', o]);
+  out.splice(lastL + 1, 0, ...newL);
+  for (const o of scene.fx || []) if (!seen.has(o)) out.push(['fx', o]);
+  return out;
+}
+
+function fxNow(x, t, L) {
+  if (!x.on) return null;
+  if (x.t0 || x.t1 != null) { const tm = timing({ anIn: 'fade', anOut: 'fade', anDur: 0.6, ...x }, t, L); if (!tm) return null; return tm.vis < 0.999 ? { ...x, amount: (x.amount ?? 1) * tm.vis } : x; }
+  return x;
+}
+
 export function drawScene(ctx, W, H, t, L, fd, scene, bgLayers) {
   const S = Math.min(W, H) / 1080;
   fd = reactFd(fd, scene.react);
+  const stack = sceneStack(scene);
+  let lastL = -1; stack.forEach((e, i) => { if (e[0] === 'layer') lastL = i; });
   ctx.save();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
   drawBackground(ctx, W, H, t, L, fd, scene.bg, bgLayers, fd.f);
-  for (const layer of scene.layers) {
-    if (!layer.on || !DRAW[layer.type]) continue;
-    ctx.save();
-    if (layer.type === 'texto' || layer.type === 'forma' || layer.type === 'imagem') DRAW[layer.type](ctx, W, H, t, L, fd, layer, S);
-    else wrapLayer(ctx, W, H, t, L, fd, layer, S, () => DRAW[layer.type](ctx, W, H, t, L, fd, layer, S));
-    ctx.restore();
-  }
-  drawPost(ctx, W, H, scene.bg, fd.f);
-  ctx.restore();
-  if (scene.fx?.length) {
-    // efeitos de vídeo também têm tempo na linha do tempo (aparecem/somem com transição suave)
-    const list = [];
-    for (const x of scene.fx) {
-      if (!x.on) continue;
-      if (x.t0 || x.t1 != null) { const tm = timing({ anIn: 'fade', anOut: 'fade', anDur: 0.6, ...x }, t, L); if (!tm) continue; list.push(tm.vis < 0.999 ? { ...x, amount: (x.amount ?? 1) * tm.vis } : x); }
-      else list.push(x);
+  // efeitos seguidos são aplicados juntos (os de cor vão de uma vez pela placa de vídeo)
+  let list = [];
+  const flush = () => { if (list.length) applyVfx(ctx, W, H, t, L, fd, list, fd.f || Math.floor(t * 30)); list = []; };
+  if (lastL < 0) drawPost(ctx, W, H, scene.bg, fd.f);
+  stack.forEach(([k, o], i) => {
+    if (k === 'fx') { const x = fxNow(o, t, L); if (x) list.push(x); return; }
+    flush();
+    if (o.on && DRAW[o.type]) {
+      ctx.save();
+      if (o.type === 'texto' || o.type === 'forma' || o.type === 'imagem') DRAW[o.type](ctx, W, H, t, L, fd, o, S);
+      else wrapLayer(ctx, W, H, t, L, fd, o, S, () => DRAW[o.type](ctx, W, H, t, L, fd, o, S));
+      ctx.restore();
     }
-    if (list.length) applyVfx(ctx, W, H, t, L, fd, list, fd.f || Math.floor(t * 30));
-  }
+    if (i === lastL) drawPost(ctx, W, H, scene.bg, fd.f);
+  });
+  ctx.restore();
+  flush();
 }

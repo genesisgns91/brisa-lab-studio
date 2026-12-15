@@ -165,6 +165,13 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.53 (vídeo: o que fica na frente e atrás)
+- Na **linha do tempo do Vídeo**, elementos (textos, formas, imagens, visualizadores) e **efeitos** ficam numa lista só, **da frente para trás**: o que está mais acima aparece na frente. O **Fundo** fica sempre embaixo.
+- Um **efeito ✨ muda só o que está abaixo dele**. Ex.: ponha o "Preto e branco" abaixo do texto e o texto continua colorido; ponha acima e tudo fica P&B. Efeitos aparecem com a borda tracejada.
+- Para mudar a ordem: no PC, **arraste o nome** da linha para cima ou para baixo (ou Ctrl+↑ / Ctrl+↓; com Shift vai até o fim). No celular, **segure o ícone** da linha e arraste.
+- **Toque** num efeito ou elemento (na linha do tempo, na prévia ou na lista) para abrir os detalhes dele. A nova aba **⇅ Ordem** mostra tudo numerado (1 = frente), diz quais efeitos atingem o item e tem os botões Frente de tudo, Subir, Descer e Atrás de tudo (para efeitos: **Só no fundo**).
+- Projetos antigos continuam iguais: os efeitos começam na frente de tudo, como antes.
+
 ## Versão 1.52 (partes da música no Estúdio)
 - No topo do **Estúdio** aparecem as **partes da música** (Parte A, Intro, Refrão, Ponte…). Toque numa parte para abri-la; toque de novo na parte aberta para mudar o nome, mudar a ordem ou apagar.
 - **＋ Variação** cria outra parte a partir da que está aberta, com os mesmos instrumentos e o mesmo som: **Cópia igual**, **Outra melodia** (mantém acordes, grave e batida), **Mais calma** (sem batida, boa para Intro/Final), **Só a base** (sem melodia, boa para Ponte), **Mais cheia** (boa para o Refrão) ou **Vazia**. Depois as notas e os sons de cada parte mudam só nela.

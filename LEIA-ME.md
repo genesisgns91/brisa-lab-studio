@@ -165,6 +165,13 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.51 (Compor em volta da sua faixa)
+
+- No **✨ Compor com IA**, a opção **🎯 Compor em volta** agora mantém as faixas que você já tem no Editor (notas, volume e efeitos ficam como estão) e a IA cria o resto em volta delas, no mesmo tom e andamento do projeto:
+  - **⭐ A minha é a principal**: a IA cria só o acompanhamento (fundo, sons da natureza, toques e ritmo), mais baixo que a sua faixa e sem outra melodia competindo.
+  - **🎻 A minha é uma parte**: a IA cria a música completa, com melodia própria, e a sua faixa entra como mais um elemento, no mesmo volume.
+- "Compor de novo" troca só o que a IA criou; suas faixas continuam. Também dá para escolher "🆕 Composição nova com um instrumento" (o modo anterior).
+
 ## Versão 1.49 (Compor com IA: variar, combinar ou criar do zero)
 
 - No **✨ Compor com IA** do Editor, a primeira pergunta agora é **"O que você quer fazer?"**:

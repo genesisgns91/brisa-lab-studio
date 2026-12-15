@@ -8,7 +8,7 @@ import { KIT_COLORS } from './audio/lofi.js';
 import { PACKS } from './audio/packs.js';
 import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
-import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene, sceneStack } from './video/visuals.js';
+import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene, sceneStack, BG_ID } from './video/visuals.js';
 import { VFX_TYPES, VFX_GROUPS, newVfx, applyVfx, LUTS, parseCube } from './video/vfx.js';
 import { SHAPES, ELFX_TYPES, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG } from './video/elements.js';
 import { Background, BgSeq } from './video/background.js';
@@ -602,7 +602,7 @@ function renderMusic() {
 
 // ------------------------------------------------------------------ VÍDEO (editor estilo app de vídeo)
 let previewCanvas, previewCtx, previewStart = performance.now();
-const vid = { cat: 'modelos', fxGroup: 'Luz', sel: null };
+const vid = { cat: 'modelos', fxGroup: 'Todos', sel: null };
 const VCATS = [['fundo', '🖼️', 'Mídia'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🏷️', 'Imagem/vídeo'],
   ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos'], ['ajustes', '🎚️', 'Cor do vídeo'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados']];
 const LAYER_ICONS = { imagem: '🏷️', forma: '🔷', barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌧️', texto: '🔤' };
@@ -789,9 +789,10 @@ function mobileRail(it, ac) {
 }
 function selArr(it) { return it.k === 'fx' ? state.scene.fx : state.scene.layers; }
 /** Guarda a ordem de trás para a frente (elementos e efeitos juntos) e deixa as listas na mesma ordem. */
+const sidOf = (o) => (o === state.scene.bg ? BG_ID : o.id);
 function syncOrder() {
   const sc = state.scene, st = sceneStack(sc), pos = new Map(st.map((e, i) => [e[1], i]));
-  sc.order = st.map((e) => e[1].id);
+  sc.order = st.map((e) => sidOf(e[1]));
   sc.layers.sort((a, b) => pos.get(a) - pos.get(b)); (sc.fx || []).sort((a, b) => pos.get(a) - pos.get(b));
   return st;
 }
@@ -800,10 +801,14 @@ function placeAfter(orig, c) { const sc = state.scene; syncOrder(); const i = sc
 /** Muda a posição na ordem: +1 = um para a frente, -1 = um para trás, 'top' = na frente de tudo, 'bottom' = logo acima do fundo. */
 function moveInStack(o, d) {
   const sc = state.scene, st = syncOrder(), i = st.findIndex((e) => e[1] === o); if (i < 0) return false;
-  const j = d === 'top' ? st.length - 1 : d === 'bottom' ? 0 : Math.max(0, Math.min(st.length - 1, i + d));
+  const bi = st.findIndex((e) => e[0] === 'bg');
+  let j = d === 'top' ? st.length - 1 : d === 'bottom' ? 0 : d === 'onbg' ? bi + (bi < i ? 1 : 0) : i + d;
+  j = Math.max(0, Math.min(st.length - 1, j));
   if (j === i) return false;
-  sc.order.splice(i, 1); sc.order.splice(j, 0, o.id); syncOrder(); return true;
+  sc.order.splice(i, 1); sc.order.splice(j, 0, sidOf(o)); syncOrder(); return true;
 }
+/** Está atrás de um fundo que cobre a tela? (aí não aparece) */
+function hiddenByBg(o) { const sc = state.scene, bg = sc.bg, st = sceneStack(sc), bi = st.findIndex((e) => e[0] === 'bg'); return o !== bg && bi > st.findIndex((e) => e[1] === o) && !bg.hide && (bg.opacity ?? 1) > 0.9 && (bg.scale ?? 1) >= 1 && !bg.posX && !bg.posY && (!bg.fit || bg.fit === 'cover'); }
 /** Posição contada de cima (1 = na frente de tudo). */
 function stackPos(o) { const st = sceneStack(state.scene); const i = st.findIndex((e) => e[1] === o); return [st.length - i, st.length]; }
 function dupSel(it) {
@@ -877,8 +882,8 @@ function audioRail(c) {
 function projectCard() {
   const sc = state.scene, items = sceneStack(sc).reverse();
   return card('No seu vídeo',
-    items.length ? h('p', { class: 'hint' }, 'Da frente para trás: o primeiro aparece na frente de todos. Um efeito ✨ muda só o que está abaixo dele.') : null,
-    items.length ? h('div', { class: 'ellist' }, items.map(([k, o]) => h('button', { type: 'button', class: 'elrow' + (o.on ? '' : ' off'), onclick: () => { vid.sel = { k, id: o.id }; vid.sec = null; renderVideo(); } },
+    items.length > 1 ? h('p', { class: 'hint' }, 'Da frente para trás: o primeiro aparece na frente de todos. Um efeito ✨ muda só o que está abaixo dele.') : null,
+    items.length ? h('div', { class: 'ellist' }, items.map(([k, o]) => h('button', { type: 'button', class: 'elrow' + ((k === 'bg' ? !o.hide : o.on) ? '' : ' off'), onclick: () => { if (k === 'bg') { openBgPanel(); return; } vid.sel = { k, id: o.id }; vid.sec = null; renderVideo(); } },
       h('span', {}, elIcon(k, o)), h('b', {}, elName(k, o)), h('small', {}, (o.fx?.length ? '✨' + o.fx.length + ' · ' : '') + (o.lock ? '🔒 · ' : '') + 'editar')))) : h('p', { class: 'hint' }, 'Ainda não há textos, formas, imagens ou efeitos.'),
     h('p', { class: 'hint' }, 'Toque num item da prévia, da linha do tempo ou desta lista para editar. Atalhos no PC: Delete exclui, Ctrl+D duplica, setas movem, Esc tira a seleção.'),
     h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => pickProjects('Juntar um projeto ao vídeo', (p, where) => { const c = addProjectClip(p, where); vid.asel = c.id; renderVideo(); schedulePreviewAnalysis(300); }) }, '📁 Juntar outro projeto')),
@@ -896,12 +901,13 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vid.big 
 // ---------- linha do tempo do vídeo: uma faixa por elemento (de cima para baixo, como no vídeo final)
 const uid7 = () => Math.random().toString(36).slice(2, 9);
 function elName(k, o) {
+  if (k === 'bg') return 'Fundo' + (isSeq() ? ' · sequência' : background.kind !== 'none' ? ' · ' + (background.name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 20) : ' · degradê');
   if (k === 'fx') { const d = VFX_TYPES[o.type]; return d.name + (o.type === 'filtro' ? ' · ' + filterName(o.preset) : ''); }
   if (o.type === 'texto') return '“' + (o.text || '').replace(/\n/g, ' ').slice(0, 24) + '”';
   if (o.type === 'forma') return (SHAPES[o.shape]?.name || 'Forma');
   return LAYER_TYPES[o.type].name;
 }
-function elIcon(k, o) { return k === 'fx' ? VFX_TYPES[o.type].icon : o.type === 'forma' ? (SHAPES[o.shape]?.icon || '🔷') : (LAYER_ICONS[o.type] || '◆'); }
+function elIcon(k, o) { return k === 'bg' ? (isSeq() ? '🎞️' : '🖼️') : k === 'fx' ? VFX_TYPES[o.type].icon : o.type === 'forma' ? (SHAPES[o.shape]?.icon || '🔷') : (LAYER_ICONS[o.type] || '◆'); }
 function countEffects() { const sc = state.scene; return sc.fx.length + sc.layers.reduce((a, l) => a + (l.fx?.length || 0), 0); }
 function removeAllEffects() {
   const sc = state.scene; const n = countEffects(); if (!n) { toast('Não há efeitos para remover.'); return; }
@@ -986,7 +992,7 @@ function vtPinch(scroll, grid) {
 }
 /** Arrastar o nome de uma linha da linha do tempo para cima/baixo muda a ordem (frente/trás). Toque = escolher. */
 function rowReorder(name, rowEl, k, o) {
-  const pick = () => { vid.sel = { k, id: o.id }; vid.asel = null; renderVideo(); };
+  const pick = k === 'bg' ? () => openBgPanel() : () => { vid.sel = { k, id: o.id }; vid.asel = null; renderVideo(); };
   // olho/cadeado continuam sendo botões normais
   name.addEventListener('pointerdown', (e) => { if (e.target.closest('button')) e.stopImmediatePropagation(); }, true);
   vtGrab(name, {
@@ -1011,10 +1017,10 @@ function rowReorder(name, rowEl, k, o) {
           if (!d.moved) { pick(); return; }
           // a tela mostra da frente para trás; a ordem guardada é de trás para a frente
           const sc = state.scene; syncOrder();
-          const shown = [...sc.order].reverse().filter((id) => id !== o.id);
-          shown.splice(d.to, 0, o.id); const before = sc.order.join();
+          const sid = sidOf(o), shown = [...sc.order].reverse().filter((id) => id !== sid);
+          shown.splice(d.to, 0, sid); const before = sc.order.join();
           sc.order = shown.reverse(); syncOrder();
-          vid.sel = { k, id: o.id }; vid.asel = null;
+          if (k !== 'bg') vid.sel = { k, id: o.id }; vid.asel = null;
           if (sc.order.join() !== before) { vchanged(); toast(orderToast(o)); }
           renderVideo();
         },
@@ -1022,7 +1028,9 @@ function rowReorder(name, rowEl, k, o) {
     },
   });
 }
-function orderToast(o) { const [p, n] = stackPos(o); return p === 1 ? 'Agora está na frente de tudo.' : p === n ? 'Agora está atrás de tudo (logo acima do fundo).' : `Agora é o ${p}º de ${n} (contando da frente).`; }
+/** Abre a edição do fundo (mídia ou degradê). */
+function openBgPanel() { vid.sel = null; vid.asel = null; vid.panel = true; vid.cat = background.kind !== 'none' ? 'editar' : 'fundo'; renderVideo(); }
+function orderToast(o) { const [p, n] = stackPos(o); const m = p === 1 ? 'Agora está na frente de tudo.' : p === n ? 'Agora está atrás de tudo.' : `Agora é o ${p}º de ${n} (contando da frente).`; return hiddenByBg(o) ? m + ' Está atrás do fundo: só aparece se você deixar o fundo transparente ou menor.' : m; }
 function vtimelineCard() {
   const sc = state.scene;
   const L = previewLen() || 30;
@@ -1145,34 +1153,43 @@ function vtimelineCard() {
   const stack = sceneStack(sc);
   if (stack.length) rows.push(h('div', { class: 'vtsep vtfront', title: 'O que está mais acima aparece na frente. Um efeito ✨ muda só o que está abaixo dele. Segure e arraste o nome para mudar a ordem.' },
     h('span', {}, '⬆ Frente ', h('small', { class: 'vtfhint' }, vid.wide ? '· o de cima fica na frente · ✨ efeito muda só o que está abaixo dele · arraste o nome para reordenar' : '· de cima = na frente · segure o ícone e arraste')), h('i')));
-  for (let i = stack.length - 1; i >= 0; i--) rows.push(row(stack[i][0], stack[i][1]));
-  if (isSeq()) {
-    const segs = bgSeq.segs(L), track = h('div', { class: 'vttrack vtseq' });
-    segs.forEach((g, i) => {
-      const m = bgSeq.items.get(g.c.id); const on = vid.clip === g.c.id && vid.cat === 'editar' && !vid.sel;
-      track.append(h('button', { type: 'button', class: 'vtbar bgbar seg' + (on ? ' on' : ''), style: `left:${(g.s / L) * 100}%;width:${(g.len / L) * 100}%`, title: 'Toque para cortar e editar esta mídia',
-        onclick: () => { vid.clip = g.c.id; vid.sel = null; vid.panel = true; vid.cat = 'editar'; renderVideo(); } },
-        h('span', { class: 'vtlbl' }, `${i + 1}. ${(m?.name || 'mídia').replace(/\.[a-z0-9]+$/i, '')}`)));
-    });
-    segs.slice(0, -1).forEach((g, i) => {
-      const dv = h('i', { class: 'vtdiv', style: `left:${(g.e / L) * 100}%`, title: 'Arraste para mudar quando troca de mídia' });
-      let d = null;
-      dv.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dv.setPointerCapture(e.pointerId); d = { x0: e.clientX, w: track.getBoundingClientRect().width, a: segs[i], b: segs[i + 1] }; dv.classList.add('drag'); });
-      dv.addEventListener('pointermove', (e) => {
-        if (!d) return;
-        const MIN = Math.min(1, L / 20), tot = d.a.len + d.b.len;
-        const la = Math.max(MIN, Math.min(tot - MIN, Math.round((d.a.len + ((e.clientX - d.x0) / d.w) * L) * 10) / 10));
-        const ft = d.a.c.f + d.b.c.f; d.a.c.f = (la / tot) * ft; d.b.c.f = ((tot - la) / tot) * ft;
-        dv.style.left = ((d.a.s + la) / L) * 100 + '%'; vid.scrub = d.a.s + la;
+  const bgWrap = (icon, nm, track) => {
+    const bg = sc.bg, name = h('div', { class: 'vtname', title: 'Toque para editar o fundo. Segure e arraste para pôr o fundo na frente ou atrás de outras camadas.' },
+      h('button', { type: 'button', class: 'eye', 'aria-label': bg.hide ? 'Mostrar o fundo' : 'Esconder o fundo', title: bg.hide ? 'Mostrar o fundo' : 'Esconder o fundo', onclick: () => { bg.hide = !bg.hide; vchanged(); renderVideo(); } }, bg.hide ? '◌' : '👁'),
+      icon, nm, h('span', { class: 'vtgrip', 'aria-hidden': 'true' }, '⠿'));
+    const r = h('div', { class: 'vtrow bg vtel isbg' + (bg.hide ? ' off' : ''), 'data-sid': BG_ID }, name, track);
+    rowReorder(name, r, 'bg', bg);
+    return r;
+  };
+  const bgRow = () => {
+    if (isSeq()) {
+      const segs = bgSeq.segs(L), track = h('div', { class: 'vttrack vtseq' });
+      segs.forEach((g, i) => {
+        const m = bgSeq.items.get(g.c.id); const on = vid.clip === g.c.id && vid.cat === 'editar' && !vid.sel;
+        track.append(h('button', { type: 'button', class: 'vtbar bgbar seg' + (on ? ' on' : ''), style: `left:${(g.s / L) * 100}%;width:${(g.len / L) * 100}%`, title: 'Toque para cortar e editar esta mídia',
+          onclick: () => { vid.clip = g.c.id; vid.sel = null; vid.panel = true; vid.cat = 'editar'; renderVideo(); } },
+          h('span', { class: 'vtlbl' }, `${i + 1}. ${(m?.name || 'mídia').replace(/\.[a-z0-9]+$/i, '')}`)));
       });
-      const end = () => { if (!d) return; d = null; dv.classList.remove('drag'); vchanged(); renderVideo(); };
-      dv.addEventListener('pointerup', end); dv.addEventListener('pointercancel', end);
-      track.append(dv);
-    });
-    rows.push(h('div', { class: 'vtrow bg' }, h('div', { class: 'vtname', onclick: () => { vid.sel = null; vid.panel = true; vid.cat = 'fundo'; renderVideo(); } }, h('span', { class: 'vricon' }, '🎞️'), h('span', { class: 'vrname' }, `Fundo · ${segs.length} mídias`)), track));
-  } else rows.push(h('div', { class: 'vtrow bg' },
-    h('div', { class: 'vtname', onclick: () => { vid.sel = null; vid.panel = true; vid.cat = 'fundo'; renderVideo(); } }, h('span', { class: 'vricon' }, '🖼️'), h('span', { class: 'vrname' }, 'Fundo · ' + (background.kind !== 'none' ? background.name : 'degradê'))),
-    h('div', { class: 'vttrack' }, h('button', { type: 'button', class: 'vtbar bgbar', style: 'left:0;width:100%', onclick: () => { vid.sel = null; vid.cat = background.kind !== 'none' ? 'editar' : 'fundo'; renderVideo(); } }, h('span', { class: 'vtlbl' }, background.kind !== 'none' ? 'repete em loop até o fim · toque para editar' : 'degradê · toque para escolher uma imagem ou vídeo')))));
+      segs.slice(0, -1).forEach((g, i) => {
+        const dv = h('i', { class: 'vtdiv', style: `left:${(g.e / L) * 100}%`, title: 'Arraste para mudar quando troca de mídia' });
+        let d = null;
+        dv.addEventListener('pointerdown', (e) => { e.preventDefault(); e.stopPropagation(); dv.setPointerCapture(e.pointerId); d = { x0: e.clientX, w: track.getBoundingClientRect().width, a: segs[i], b: segs[i + 1] }; dv.classList.add('drag'); });
+        dv.addEventListener('pointermove', (e) => {
+          if (!d) return;
+          const MIN = Math.min(1, L / 20), tot = d.a.len + d.b.len;
+          const la = Math.max(MIN, Math.min(tot - MIN, Math.round((d.a.len + ((e.clientX - d.x0) / d.w) * L) * 10) / 10));
+          const ft = d.a.c.f + d.b.c.f; d.a.c.f = (la / tot) * ft; d.b.c.f = ((tot - la) / tot) * ft;
+          dv.style.left = ((d.a.s + la) / L) * 100 + '%'; vid.scrub = d.a.s + la;
+        });
+        const end = () => { if (!d) return; d = null; dv.classList.remove('drag'); vchanged(); renderVideo(); };
+        dv.addEventListener('pointerup', end); dv.addEventListener('pointercancel', end);
+        track.append(dv);
+      });
+      return bgWrap(h('span', { class: 'vricon' }, '🎞️'), h('span', { class: 'vrname' }, `Fundo · ${segs.length} mídias`), track);
+    } return bgWrap(h('span', { class: 'vricon' }, '🖼️'), h('span', { class: 'vrname' }, 'Fundo · ' + (background.kind !== 'none' ? background.name : 'degradê')),
+      h('div', { class: 'vttrack' }, h('button', { type: 'button', class: 'vtbar bgbar', style: 'left:0;width:100%', onclick: () => openBgPanel() }, h('span', { class: 'vtlbl' }, background.kind !== 'none' ? 'repete em loop até o fim · toque para editar' : 'degradê · toque para escolher uma imagem ou vídeo'))));
+  };
+  for (let i = stack.length - 1; i >= 0; i--) rows.push(stack[i][0] === 'bg' ? bgRow() : row(stack[i][0], stack[i][1]));
   rows.push(h('div', { class: 'vtsep' }, h('span', {}, '🔊 Som'), h('i')), ...audioRows());
   const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => L / x <= 8 * z) || 600;
   const ticks = []; for (let x = 0; x <= L + 0.001; x += step) ticks.push(h('span', { class: 'vttick', style: `left:${(x / L) * 100}%` }, fmtTime(x)));
@@ -1274,28 +1291,30 @@ function groupBox(title, ctrls, o, open = false, onChFor) {
 /** Painel "Ordem": tudo o que há no vídeo, da frente para trás, com botões para mudar a posição do item escolhido. */
 function orderBox(it) {
   const o = it.o, st = sceneStack(state.scene), idx = st.findIndex((e) => e[1] === o);
-  const mv = (d) => { if (moveInStack(o, d)) { vchanged(); renderVideo(); toast(orderToast(o)); } else toast(d === 'top' || d === 1 ? 'Já está na frente de tudo.' : 'Já está atrás de tudo.'); };
-  const go = (k, x) => { vid.sel = { k, id: x.id }; vid.lastSel = x.id; vid.sec = 'ordem'; vid.asel = null; renderVideo(); };
+  const mv = (d) => { if (moveInStack(o, d)) { vchanged(); renderVideo(); toast(orderToast(o)); } else toast(d === 'onbg' ? 'Já está logo acima do fundo.' : d === 'top' || d === 1 ? 'Já está na frente de tudo.' : 'Já está atrás de tudo.'); };
+  const go = (k, x) => { if (k === 'bg') { openBgPanel(); return; } vid.sel = { k, id: x.id }; vid.lastSel = x.id; vid.sec = 'ordem'; vid.asel = null; renderVideo(); };
   // efeitos ligados que estão acima deste elemento (são os que mudam ele)
   const above = st.slice(idx + 1).filter(([k, x]) => k === 'fx' && x.on);
   const rows = [];
   for (let i = st.length - 1; i >= 0; i--) {
-    const [k, x] = st[i], me = x === o, under = it.k === 'fx' && i < idx;
-    rows.push(h('button', { type: 'button', class: 'stackrow' + (k === 'fx' ? ' fx' : '') + (me ? ' on' : '') + (x.on ? '' : ' off') + (under ? ' under' : ''), 'aria-current': me ? 'true' : null, onclick: () => go(k, x) },
+    const [k, x] = st[i], me = x === o, under = it.k === 'fx' && i < idx, on = k === 'bg' ? !x.hide : x.on;
+    rows.push(h('button', { type: 'button', class: 'stackrow' + (k === 'fx' ? ' fx' : '') + (k === 'bg' ? ' isbg' : '') + (me ? ' on' : '') + (on ? '' : ' off') + (under ? ' under' : ''), 'aria-current': me ? 'true' : null, onclick: () => go(k, x) },
       h('span', { class: 'snum' }, String(st.length - i)), h('span', {}, elIcon(k, x)), h('b', {}, elName(k, x)),
-      h('small', {}, me ? 'este' : k === 'fx' ? 'efeito' : under ? 'com o efeito' : '')));
+      h('small', {}, me ? 'este' : k === 'fx' ? 'efeito' : under ? 'com o efeito' : hiddenByBg(x) ? 'atrás do fundo' : '')));
   }
-  rows.push(h('div', { class: 'stackrow bgrow' + (it.k === 'fx' ? ' under' : '') }, h('span', { class: 'snum' }, ''), h('span', {}, '🖼️'), h('b', {}, 'Fundo'), h('small', {}, it.k === 'fx' ? 'com o efeito · sempre atrás' : 'sempre atrás')));
-  const isFx = it.k === 'fx';
+  const isFx = it.k === 'fx', isBg = it.k === 'bg';
   return h('div', {},
-    h('p', { class: 'hint' }, isFx
+    h('p', { class: 'hint' }, isBg
+      ? 'O fundo também pode ir para a frente ou para trás. Ele cobre a tela inteira: o que ficar atrás dele só aparece se você baixar a transparência ou diminuir o fundo (Editar mídia → Tamanho).'
+      : isFx
       ? 'Um efeito muda só o que está ABAIXO dele nesta lista (marcado com a faixa roxa). O que está acima fica sem o efeito.'
       : above.length ? `O número 1 aparece na frente de todos. Este elemento recebe ${above.length === 1 ? 'o efeito' : 'os efeitos'} ${above.map(([, x]) => elName('fx', x)).join(', ')}, porque ${above.length === 1 ? 'ele está' : 'eles estão'} acima dele.`
       : 'O número 1 aparece na frente de todos. Nenhum efeito do vídeo está acima deste elemento, então ele fica sem efeitos do vídeo.'),
     h('div', { class: 'stacklist', role: 'list', 'aria-label': 'Ordem, da frente para trás' }, ...rows),
     h('div', { class: 'ordbtns' },
       h('button', { type: 'button', class: 'tbtn', title: 'Na frente de tudo', onclick: () => mv('top') }, '⏫ Frente de tudo'),
-      h('button', { type: 'button', class: 'tbtn', title: isFx ? 'Logo acima do fundo: o efeito muda só o fundo' : 'Atrás de tudo (logo acima do fundo)', onclick: () => mv('bottom') }, isFx ? '⏬ Só no fundo' : '⏬ Atrás de tudo'),
+      isFx ? h('button', { type: 'button', class: 'tbtn', title: 'Logo acima do fundo: o efeito muda só o fundo e o que estiver atrás dele', onclick: () => mv('onbg') }, '🖼️ Só no fundo')
+        : h('button', { type: 'button', class: 'tbtn', title: 'Atrás de tudo', onclick: () => mv('bottom') }, '⏬ Atrás de tudo'),
       h('button', { type: 'button', class: 'tbtn', title: 'Um para a frente', onclick: () => mv(1) }, '⬆ Subir'),
       h('button', { type: 'button', class: 'tbtn', title: 'Um para trás', onclick: () => mv(-1) }, '⬇ Descer')),
     h('p', { class: 'hint' }, vid.wide ? 'Dica: na linha do tempo, arraste o nome de uma linha para cima ou para baixo. Atalho: Ctrl+↑ / Ctrl+↓ (com Shift vai até o fim).' : 'Dica: na linha do tempo, segure o ícone de uma linha e arraste para cima ou para baixo.'));
@@ -1591,9 +1610,10 @@ function catPanel() {
   if (c === 'movimento') return motionCard();
   if (c === 'filtros') return filtersCard();
   if (c === 'efeitos') {
-    const groups = VFX_GROUPS.filter((g) => g !== 'Cor');
-    if (!groups.includes(vid.fxGroup)) vid.fxGroup = groups[0];
-    const tiles = Object.entries(VFX_TYPES).filter(([t, d]) => d.group === vid.fxGroup && t !== 'lut').map(([type, d]) => {
+    // "Todos" mostra todos os efeitos de uma vez (separados por grupo), para nada ficar escondido
+    const groups = ['Todos', ...VFX_GROUPS];
+    if (!groups.includes(vid.fxGroup)) vid.fxGroup = 'Todos';
+    const tileOf = ([type, d]) => {
       const has = sc.fx.find((x) => x.type === type);
       return h('button', { type: 'button', class: 'vfxtile' + (has?.on ? ' on' : ''), title: has ? 'Toque para ajustar' : 'Toque para adicionar', onclick: () => {
         if (!has) { const n = newVfx(type); sc.fx.push(n); vid.sel = { k: 'fx', id: n.id }; }
@@ -1601,11 +1621,15 @@ function catPanel() {
         else { vid.sel = { k: 'fx', id: has.id }; has.on = true; }
         vchanged(); renderVideo();
       } }, h('span', {}, d.icon), h('small', {}, d.name));
-    });
+    };
+    const ofGroup = (g) => Object.entries(VFX_TYPES).filter(([t, d]) => d.group === g && t !== 'lut' && t !== 'filtro');
+    const body = vid.fxGroup === 'Todos'
+      ? VFX_GROUPS.flatMap((g) => [h('span', { class: 'wgroup' }, g), h('div', { class: 'vfxgrid' }, ofGroup(g).map(tileOf))])
+      : [h('div', { class: 'vfxgrid' }, ofGroup(vid.fxGroup).map(tileOf))];
     return card('Efeitos de vídeo',
-      chips(groups.map((g) => ({ v: g, t: g })), vid.fxGroup, (v) => { vid.fxGroup = v; renderVideo(); }, 'small'),
-      h('div', { class: 'vfxgrid' }, tiles),
-      h('p', { class: 'hint' }, 'Toque para adicionar; toque de novo para ajustar cor, força e quanto reage ao som. Tudo continua fechando o loop.'),
+      chips(groups.map((g) => ({ v: g, t: g === 'Todos' ? `Todos (${Object.keys(VFX_TYPES).length - 2})` : g })), vid.fxGroup, (v) => { vid.fxGroup = v; renderVideo(); }, 'small'),
+      ...body,
+      h('p', { class: 'hint' }, 'Toque para adicionar; toque de novo para ajustar cor, força e quanto reage ao som. Um efeito novo entra na frente de tudo; para mudar, use ⇅ Ordem.'),
       countEffects() ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { vid.panel = true; vid.cat = 'usados'; renderVideo(); } }, '🧾 Ver todos os efeitos usados'), h('button', { class: 'btn ghost danger', type: 'button', onclick: removeAllEffects }, '🧹 Remover todos')) : null);
   }
   if (c === 'reativos') {
@@ -1793,6 +1817,16 @@ function drawFilterThumbs(grid) {
 const RAMPS = [{ v: 'nenhuma', t: 'Constante' }, { v: 'lentoMeio', t: 'Câmera lenta no meio' }, { v: 'rapidoMeio', t: 'Rápido no meio' }, { v: 'acelerar', t: 'Acelerando' }, { v: 'desacelerar', t: 'Desacelerando' }, { v: 'pulsos', t: 'Lento e rápido (2×)' }];
 const TRANSITIONS = [{ v: 'suave', t: 'Suave' }, { v: 'escurecer', t: 'Escurecer' }, { v: 'clarear', t: 'Flash branco' }, { v: 'zoom', t: 'Zoom' }, { v: 'desfoque', t: 'Desfoque' },
   { v: 'esquerda', t: 'Deslizar ←' }, { v: 'direita', t: 'Deslizar →' }, { v: 'cima', t: 'Deslizar ↑' }, { v: 'baixo', t: 'Deslizar ↓' }, { v: 'girar', t: 'Girar' }, { v: 'cortina', t: 'Cortina' }, { v: 'circulo', t: 'Círculo' }, { v: 'corte', t: 'Corte seco' }];
+/** O fundo como camada: frente/trás, transparência e mostrar/esconder. */
+function bgLayerBox() {
+  const bg = state.scene.bg, [p, n] = stackPos(bg);
+  return h('details', { class: 'pgroup pdet bgord', open: vid.bgOrdOpen ?? (p !== n || null), ontoggle: (e) => { vid.bgOrdOpen = e.target.open; } },
+    h('summary', {}, `⇅ Fundo como camada · ${p === n ? 'atrás de tudo' : p + 'º de ' + n}${(bg.opacity ?? 1) < 1 ? ' · ' + Math.round((bg.opacity ?? 1) * 100) + '%' : ''}${bg.hide ? ' · escondido' : ''}`),
+    h('div', { class: 'grid2' },
+      slider('Visibilidade do fundo', bg.opacity ?? 1, 0, 1, 0.01, (v) => { bg.opacity = Math.round(v * 100) / 100; vchanged(); }),
+      toggle('Mostrar o fundo', !bg.hide, (v) => { bg.hide = !v; vchanged(); renderVideo(); })),
+    orderBox({ k: 'bg', o: bg }));
+}
 function bgCard() {
   const sc = state.scene, bg = sc.bg;
   const file = h('input', { type: 'file', accept: 'image/*,video/*,.gif', multiple: true, class: 'hidden', onchange: async (e) => {
@@ -1821,6 +1855,7 @@ function bgCard() {
   });
   const hasMedia = seq || !!bg.mediaId;
   return card('Fundo: imagens, GIFs e vídeos',
+    bgLayerBox(),
     hasMedia ? h('div', { class: 'srcgrid' },
       h('button', { type: 'button', class: 'srcopt' + (!vid.addMode ? ' on' : ''), onclick: () => { vid.addMode = false; renderVideo(); } }, h('b', {}, '🔄 Trocar'), h('small', {}, seq ? 'Troca a mídia escolhida na linha do tempo' : 'A nova mídia substitui a atual')),
       h('button', { type: 'button', class: 'srcopt' + (vid.addMode ? ' on' : ''), onclick: () => { vid.addMode = true; renderVideo(); } }, h('b', {}, '➕ Adicionar depois'), h('small', {}, 'Monta uma sequência: uma mídia depois da outra'))) : null,
@@ -1900,6 +1935,7 @@ function mediaEditCard() {
   ] : [];
   const seq = isSeq(), cl = seq ? base.clips : null, ci = seq ? cl.indexOf(selBgClip()) : 0;
   return card(seq ? `Editar a mídia ${ci + 1} de ${cl.length}` : 'Editar a mídia',
+    bgLayerBox(),
     seq ? h('div', { class: 'chips' }, cl.map((c, i) => h('button', { type: 'button', class: 'chip small' + (i === ci ? ' on' : ''), onclick: () => { vid.clip = c.id; renderVideo(); } }, `${i + 1}. ${(bgSeq.items.get(c.id)?.name || 'mídia').slice(0, 14)}`))) : null,
     seq ? select('Transição ao entrar nesta mídia', [{ v: 'padrao', t: 'Igual às outras' }, ...TRANSITIONS], cl[ci].tr || 'padrao', (v) => { if (v === 'padrao') delete cl[ci].tr; else cl[ci].tr = v; vchanged(); }) : null,
     seq ? h('div', { class: 'row tstyle' },

@@ -522,8 +522,10 @@ function reactFd(fd, re) {
  * Sem ordem salva (projetos antigos) fica como antes: elementos na ordem da lista e efeitos por cima de tudo.
  * Itens novos: elemento entra logo acima do último elemento; efeito entra na frente de tudo.
  */
+export const BG_ID = '__bg';
 export function sceneStack(scene) {
   const byId = new Map();
+  if (scene.bg) byId.set(BG_ID, ['bg', scene.bg]);
   for (const o of scene.layers || []) if (o.id) byId.set(o.id, ['layer', o]);
   for (const o of scene.fx || []) if (o.id) byId.set(o.id, ['fx', o]);
   const out = [], seen = new Set();
@@ -532,6 +534,8 @@ export function sceneStack(scene) {
   const newL = (scene.layers || []).filter((o) => !seen.has(o)).map((o) => ['layer', o]);
   out.splice(lastL + 1, 0, ...newL);
   for (const o of scene.fx || []) if (!seen.has(o)) out.push(['fx', o]);
+  // o fundo começa atrás de tudo, mas pode ir para a frente de elementos/efeitos
+  if (scene.bg && !seen.has(scene.bg)) out.unshift(['bg', scene.bg]);
   return out;
 }
 
@@ -541,15 +545,30 @@ function fxNow(x, t, L) {
   return x;
 }
 
+let bgBuf = null;
+/** Desenha o fundo na posição dele na ordem; com transparência, passa por uma tela à parte. */
+function drawBgAt(ctx, W, H, t, L, fd, bg, bgLayers) {
+  if (bg.hide) return;
+  const a = bg.opacity ?? 1;
+  if (a >= 0.999) { ctx.save(); drawBackground(ctx, W, H, t, L, fd, bg, bgLayers, fd.f); ctx.restore(); return; }
+  if (a <= 0.001) return;
+  if (!bgBuf || bgBuf.width !== W || bgBuf.height !== H) {
+    bgBuf = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+  }
+  const b = bgBuf.getContext('2d');
+  b.save(); b.globalAlpha = 1; b.globalCompositeOperation = 'source-over'; b.filter = 'none'; b.clearRect(0, 0, W, H);
+  drawBackground(b, W, H, t, L, fd, bg, bgLayers, fd.f); b.restore();
+  ctx.save(); ctx.globalAlpha = a; ctx.drawImage(bgBuf, 0, 0); ctx.restore();
+}
+
 export function drawScene(ctx, W, H, t, L, fd, scene, bgLayers) {
   const S = Math.min(W, H) / 1080;
   fd = reactFd(fd, scene.react);
   const stack = sceneStack(scene);
-  let lastL = -1; stack.forEach((e, i) => { if (e[0] === 'layer') lastL = i; });
+  let lastL = -1; stack.forEach((e, i) => { if (e[0] !== 'fx') lastL = i; });
   ctx.save();
   ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'none';
   ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-  drawBackground(ctx, W, H, t, L, fd, scene.bg, bgLayers, fd.f);
   // efeitos seguidos são aplicados juntos (os de cor vão de uma vez pela placa de vídeo)
   let list = [];
   const flush = () => { if (list.length) applyVfx(ctx, W, H, t, L, fd, list, fd.f || Math.floor(t * 30)); list = []; };
@@ -557,6 +576,7 @@ export function drawScene(ctx, W, H, t, L, fd, scene, bgLayers) {
   stack.forEach(([k, o], i) => {
     if (k === 'fx') { const x = fxNow(o, t, L); if (x) list.push(x); return; }
     flush();
+    if (k === 'bg') { drawBgAt(ctx, W, H, t, L, fd, o, bgLayers); if (i === lastL) drawPost(ctx, W, H, scene.bg, fd.f); return; }
     if (o.on && DRAW[o.type]) {
       ctx.save();
       if (o.type === 'texto' || o.type === 'forma' || o.type === 'imagem') DRAW[o.type](ctx, W, H, t, L, fd, o, S);

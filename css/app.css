@@ -1651,7 +1651,7 @@ body.on-video main { max-width: none; }
 .mixcard .ellist { margin: 8px 0; }
 @media (min-width: 361px) and (max-width: 1199px) { .ved:not(.wide) .vtransport .srcchip { max-width: 110px; } }
 
-/* ===== v1.50 — Estúdio: partes da música (variações) e som de cada instrumento ===== */
+/* ===== v1.52 — Estúdio: partes da música (variações) e som de cada instrumento ===== */
 .st-header { grid-template-areas: "title play close" "pat pat undo"; }
 @media (min-width: 760px) { .st-header { grid-template-areas: "title pat undo play close"; } }
 @media (max-width: 759px) { .st-ubtn small { display: none; } .st-ubtn { padding: 0 10px; } }

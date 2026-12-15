@@ -24,7 +24,7 @@ const DRUM_ALL = Object.keys(DRUM_NAMES);
 const clean = (s) => String(s || '').replace(/^🎙️\s*/, '');
 let uid = 0;
 const nid = () => Date.now().toString(36) + (uid++).toString(36);
-// partes da música (v1.50): cada parte é um padrão; variações nascem de uma cópia da parte atual
+// partes da música (v1.52): cada parte é um padrão; variações nascem de uma cópia da parte atual
 const PART_NAMES = ['Intro', 'Parte A', 'Parte B', 'Parte C', 'Refrão', 'Ponte', 'Final'];
 function nextPartName(list, prefer = []) {
   const used = new Set(list.map((q) => q.name));
@@ -313,7 +313,7 @@ export function openStudio(api) {
     resetPlayers(); changed(); render();
   }
 
-  // ---------- partes da música (v1.50): Intro, Parte A, Refrão... cada uma com notas e som próprios
+  // ---------- partes da música (v1.52): Intro, Parte A, Refrão... cada uma com notas e som próprios
   const lineOf = (ch) => ch.line || ch.id;
   function goPart(i) {
     stop(); S.cur = i; ui.sel = null; ui.page = 0; ui.partPanel = null; ui.soundOpen = null; sel.clear();

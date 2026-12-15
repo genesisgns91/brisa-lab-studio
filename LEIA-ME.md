@@ -165,13 +165,20 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
-## Versão 1.50 (partes da música no Estúdio)
+## Versão 1.52 (partes da música no Estúdio)
 - No topo do **Estúdio** aparecem as **partes da música** (Parte A, Intro, Refrão, Ponte…). Toque numa parte para abri-la; toque de novo na parte aberta para mudar o nome, mudar a ordem ou apagar.
 - **＋ Variação** cria outra parte a partir da que está aberta, com os mesmos instrumentos e o mesmo som: **Cópia igual**, **Outra melodia** (mantém acordes, grave e batida), **Mais calma** (sem batida, boa para Intro/Final), **Só a base** (sem melodia, boa para Ponte), **Mais cheia** (boa para o Refrão) ou **Vazia**. Depois as notas e os sons de cada parte mudam só nela.
 - Velocidade, tom, escala, balanço e afinação valem para **todas as partes** (são a mesma música). O tamanho e o ambiente podem ser diferentes em cada parte.
 - Botão **🎚 Som** em cada instrumento: **brilho** (escuro a vivo), **vintage** (lo-fi), **eco** próprio e **altura** (uma oitava acima ou abaixo). Com várias partes, **⧉ Usar este som nas outras partes** copia o instrumento e o som sem mexer nas notas.
 - Em **Usar na linha do tempo**, escolha **🎼 A música toda**: as partes entram no Editor uma depois da outra, na ordem, cada instrumento na sua faixa; dá para escolher quantas vezes cada parte toca e repetir a música toda até 4 vezes. Ou envie só a parte aberta.
 - Os blocos do Editor levam o nome da parte (ex.: "Piano · Refrão"); ao editar as notas de um bloco pelo Editor, o som (brilho, vintage, eco) também aparece e volta para o bloco.
+## Versão 1.51 (Compor em volta da sua faixa)
+
+- No **✨ Compor com IA**, a opção **🎯 Compor em volta** agora mantém as faixas que você já tem no Editor (notas, volume e efeitos ficam como estão) e a IA cria o resto em volta delas, no mesmo tom e andamento do projeto:
+  - **⭐ A minha é a principal**: a IA cria só o acompanhamento (fundo, sons da natureza, toques e ritmo), mais baixo que a sua faixa e sem outra melodia competindo.
+  - **🎻 A minha é uma parte**: a IA cria a música completa, com melodia própria, e a sua faixa entra como mais um elemento, no mesmo volume.
+- "Compor de novo" troca só o que a IA criou; suas faixas continuam. Também dá para escolher "🆕 Composição nova com um instrumento" (o modo anterior).
+
 ## Versão 1.49 (Compor com IA: variar, combinar ou criar do zero)
 
 - No **✨ Compor com IA** do Editor, a primeira pergunta agora é **"O que você quer fazer?"**:
@@ -346,7 +353,7 @@ tools/build_samples.py                     script que preparou as gravações
 - Canais de bateria/percussão: uma linha por peça, ritmos prontos (kits reais e sintetizados) e qualquer peça avulsa.
 - BPM (40–180), compassos (1, 2, 4, 8), tom, escala, swing, ambiência (reverb) e afinação 440/432 Hz.
 - Piano roll por canal: duração e intensidade da nota, oitavas, "só notas da escala", transpor e **ideia automática** (melodia, arpejo, acordes, baixo…).
-- Várias partes da música (v1.50: Intro, Parte A, Refrão…), mudo/solo e volume por canal; toca ao vivo no aparelho.
+- Várias partes da música (v1.52: Intro, Parte A, Refrão…), mudo/solo e volume por canal; toca ao vivo no aparelho.
 - **Enviar para a linha do tempo**: cada canal vira uma faixa (repetida 4×, 8× ou por 1 a 30 minutos), pronta para efeitos e exportação.
 
 ## Versão 1.21 (estúdio redesenhado + assistente)

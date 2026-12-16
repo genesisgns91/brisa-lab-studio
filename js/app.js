@@ -4076,7 +4076,7 @@ function optionsPanel(tl) {
     out);
 }
 
-// ---------- Criar som por texto (v1.58): a IA transforma o pedido em parâmetros da síntese ----------
+// ---------- Criar som por texto (v1.59): a IA transforma o pedido em parâmetros da síntese ----------
 const SND_EXAMPLES = ['um pad etéreo com brilho de vidro', 'um sino tibetano grave', 'flauta suave com ar', 'harpa brilhante e longa', 'baixo quente e macio', 'órgão antigo de fita', 'drone escuro e profundo', 'teclado lo-fi'];
 let sndTmp = 0;
 /** Configuração de bloco para tocar um som criado, no tom e BPM do projeto. */
@@ -5929,7 +5929,7 @@ function migrate(s) {
 }
 
 async function init() {
-  await loadCustom(db); // Meus sons (criados por texto) antes de qualquer renderização
+  await loadCustom(db); // v1.59: Meus sons (criados por texto) antes de qualquer renderização
   state = migrate(await db.get('kv', 'state').catch(() => null));
   Object.assign(exp, state.exp || {});
   document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));

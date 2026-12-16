@@ -165,7 +165,7 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
-## Versão 1.58 (criar sons e instrumentos novos por texto)
+## Versão 1.59 (criar sons e instrumentos novos por texto)
 - No **Editor › 🤖 Assistente**, o novo quadro **✨ Criar um som novo**: escreva o timbre que imagina (ex.: "um pad etéreo com brilho de vidro", "um sino tibetano grave") e toque em **✨ Criar som**. Há exemplos prontos para tocar.
 - O app cria **3 versões** do som do zero, com a síntese que ele já tem (sem gravações novas e sem serviço pago). Com internet, o assistente (Workers Groq) escolhe os parâmetros; sem internet, um montador por palavras faz isso no aparelho. O volume de cada versão é acertado sozinho para ficar no nível dos outros instrumentos.
 - Cada versão: **▶** ouvir (no tom e BPM do projeto), **🎲** outra frase, **＋** pôr na linha do tempo (o som é salvo sozinho), **💾 Salvar** em Meus sons e **🎛 Ajustar**.

@@ -6,7 +6,7 @@
 export const TUNING = { a4: 440 };
 export const midiHz = (n) => TUNING.a4 * Math.pow(2, (n - 69) / 12);
 
-/** Sons criados pelo usuário (v1.58, "Meus sons"): id 'u_…' -> { name, role, oct, gen, color }. Preenchido por custom-inst.js. */
+/** Sons criados pelo usuário (v1.59, "Meus sons"): id 'u_…' -> { name, role, oct, gen, color }. Preenchido por custom-inst.js. */
 export const CUSTOM_INST = {};
 /** Receita guardada no bloco, usada só durante a renderização dele (tem prioridade sobre CUSTOM_INST). */
 export const CUSTOM_RENDER = {};

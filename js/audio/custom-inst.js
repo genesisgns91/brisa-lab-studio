@@ -1,4 +1,4 @@
-// Brisa Lab Studio — "Meus sons": instrumentos criados a partir de um pedido em texto (v1.58).
+// Brisa Lab Studio — "Meus sons": instrumentos criados a partir de um pedido em texto (v1.59).
 // O texto vira PARÂMETROS da síntese que o app já tem (makeGenInst + colorChain).
 // Online: os Workers Groq da Gênesis sugerem os parâmetros. Offline: um montador por
 // palavras-chave faz o mesmo no aparelho. Nenhuma amostra nova e nenhum serviço pago.

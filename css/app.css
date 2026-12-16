@@ -1822,7 +1822,7 @@ body.on-video main { max-width: none; }
 .cbname b { min-width: 0; }
 @media (max-width: 700px) { .nudge .nbtn { width: 38px; height: 34px; } }
 
-/* v1.58 — criar som por texto (Meus sons) */
+/* v1.59 — criar som por texto (Meus sons) */
 .sndmaker { border: 1px solid var(--line2, rgba(255,255,255,.12)); }
 .sndmaker .sndex { margin: 6px 0 8px; }
 .sndmaker .sndex .chip { font-size: .78rem; }

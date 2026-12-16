@@ -6,6 +6,7 @@ import { SR, Q, SCALES, INSTRUMENTS, TUNING, makeInstrument, makeBass, drumsFor,
 import { PACK_KITS as LOFI_KITS } from './packs.js';
 import { preloadSamples } from './samples.js';
 import { makeNotePlayer } from './noteplay.js';
+import { CUSTOM_RENDER } from './inst-defs.js';
 
 const Tone = globalThis.Tone;
 
@@ -710,6 +711,11 @@ export function composeInst(c) {
 // ------------------------------------------------------------------ renderização
 export async function renderInst(c) {
   if (!Tone) throw new Error('Tone.js não carregou');
+  // som criado (Meus sons): usa a receita guardada no bloco durante esta renderização
+  if (c.cdef && c.cdef.gen) {
+    CUSTOM_RENDER[c.inst] = c.cdef;
+    try { return await renderInst({ ...c, cdef: null, oct: Array.isArray(c.notes) ? c.oct : (c.oct || 0) + (c.cdef.oct || 0) }); } finally { delete CUSTOM_RENDER[c.inst]; }
+  }
   const { L, ev } = composeInst(c);
   const n = Math.round(L * SR);
   const tail = Math.min(L * 3, 2 + c.space * 7 + 6);

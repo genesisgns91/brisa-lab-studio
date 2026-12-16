@@ -1,6 +1,7 @@
 // Brisa Lab Studio — instrumentos organizados por tipo (flauta, ocarina, acordeon, sax, baixo…),
 // cada um com várias variações prontas (melodia, notas longas, arpejo, jazz, oriental…).
 import { INSTRUMENTS } from './music.js';
+import { CUSTOM_INST } from './inst-defs.js';
 
 export const INST_TYPES = [
   { id: 'lofi', name: 'Lo-fi hip hop', icon: '🎧', insts: ['lfRhodes', 'lfPiano', 'lfPianoFelt', 'lfRhodesSynth', 'lfGuitar', 'lfNylon', 'lfVibra', 'lfKalimba', 'lfMusicBox', 'lfHarp', 'lfSax', 'lfTrumpet', 'lfFlute', 'lfStrings', 'lfChoir', 'lfPad', 'lfSynthPad', 'lfLead'] },
@@ -89,7 +90,9 @@ export const instTypeName = (id) => INSTRUMENTS[id] || id;
 /** Variações para um instrumento. Devolve presets no formato da biblioteca. */
 export function variantsFor(typeId, inst) {
   const t = INST_TYPES.find((x) => x.id === typeId);
-  const list = t?.bass ? BASS_V : t?.drone ? DRONE_V : POLY.has(inst) ? [...POLY_V, ...MELODIC.slice(0, 6)] : MELODIC;
+  const role = CUSTOM_INST[inst]?.role;
+  const list = role === 'baixo' ? BASS_V : role === 'drone' ? DRONE_V : role === 'pad' || role === 'dedilhado' ? [...POLY_V, ...MELODIC.slice(0, 6)]
+    : t?.bass ? BASS_V : t?.drone ? DRONE_V : POLY.has(inst) ? [...POLY_V, ...MELODIC.slice(0, 6)] : MELODIC;
   const clean = (instTypeName(inst) || '').replace(/^🎙️ /, '');
   return list.map((v, i) => ({ id: `tipo-${inst}-${i}`, name: `${clean} · ${v.name}`, inst, pat: v.pat, theme: v.theme, dens: v.dens, oct: v.oct ?? 0, vname: v.name }));
 }

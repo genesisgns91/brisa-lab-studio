@@ -1821,3 +1821,16 @@ body.on-video main { max-width: none; }
 .cbname { flex-wrap: nowrap; }
 .cbname b { min-width: 0; }
 @media (max-width: 700px) { .nudge .nbtn { width: 38px; height: 34px; } }
+
+/* v1.58 — criar som por texto (Meus sons) */
+.sndmaker { border: 1px solid var(--line2, rgba(255,255,255,.12)); }
+.sndmaker .sndex { margin: 6px 0 8px; }
+.sndmaker .sndex .chip { font-size: .78rem; }
+.snditem { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.snditem.tmp > .litem { border-style: dashed; }
+.sndacts { display: flex; gap: 6px; flex-wrap: wrap; padding-left: 34px; }
+.sndacts .chip { min-height: 36px; font-size: .82rem; }
+.sndmine { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line2, rgba(255,255,255,.12)); }
+.sndsheet .sndadj input[type=text] { width: 100%; }
+.sndsheet .fxsfoot { display: flex; gap: 8px; flex-wrap: nowrap; }
+.sndsheet .fxsfoot .btn { flex: 1; width: auto; margin: 0; }

@@ -1822,6 +1822,22 @@ body.on-video main { max-width: none; }
 .cbname b { min-width: 0; }
 @media (max-width: 700px) { .nudge .nbtn { width: 38px; height: 34px; } }
 
+/* v1.58 — Separar partes de um áudio (IA no aparelho) */
+.sepgrid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 10px 0; }
+.sepopt { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 10px; align-items: center; text-align: left; padding: 12px; min-height: 64px; border-radius: 14px; border: 1px solid var(--line2, rgba(255,255,255,.14)); background: var(--card2, rgba(255,255,255,.04)); color: inherit; font: inherit; cursor: pointer; }
+.sepopt .sepic { grid-row: span 2; font-size: 26px; line-height: 1; }
+.sepopt small { opacity: .7; font-size: 12px; }
+.sepopt.on { border-color: #6ee7d2; background: rgba(110, 231, 210, .14); box-shadow: inset 0 0 0 1px #6ee7d2; }
+.sepopt:disabled { opacity: .55; cursor: default; }
+.sepmode { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 6px; }
+.sepbody .hint.small { font-size: 12.5px; }
+.sepbody .hint.warn { color: #ffd6a5; }
+.sepprog { margin: 10px 0 4px; }
+.sepbar { height: 8px; border-radius: 99px; background: rgba(255,255,255,.1); overflow: hidden; }
+.sepbar i { display: block; height: 100%; width: 0; background: linear-gradient(90deg, #6ee7d2, #89ddff); transition: width .4s; }
+.sepPill { position: fixed; right: 12px; bottom: calc(140px + var(--safe-b, 0px)); z-index: 65; max-width: calc(100vw - 24px); padding: 10px 14px; border: 0; border-radius: 999px; background: #15303a; color: #dffaf4; font: 600 13.5px/1.2 inherit; font-family: inherit; box-shadow: 0 8px 28px rgba(0,0,0,.45); display: none; cursor: pointer; }
+.sepPill.show { display: block; }
+@media (max-width: 380px) { .sepgrid { grid-template-columns: 1fr; } }
 /* v1.59 — criar som por texto (Meus sons) */
 .sndmaker { border: 1px solid var(--line2, rgba(255,255,255,.12)); }
 .sndmaker .sndex { margin: 6px 0 8px; }

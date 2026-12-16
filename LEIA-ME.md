@@ -172,6 +172,14 @@ tools/build_samples.py                     script que preparou as gravações
 - **🎛 Ajustar** usa palavras simples: Brilho, Começo (ataque), Some em (duração), Sustentação, Metal (sinos), Vibrato, Pulsar, Largura, Calor, Sujeira, Fita antiga, Oitava e Volume, além do nome e do uso (melodia, fundo, sino, dedilhado, grave, drone). Ao salvar, os blocos que já usam o som tocam a versão nova.
 - Os sons salvos aparecem em **✨ Meus sons**: no fim do quadro, em **Instrumentos › Por instrumento** (com variações prontas) e no **Estúdio** (para escrever notas no piano roll). Apagar tem **Desfazer**.
 - Cada bloco guarda a receita do som dentro dele, então o projeto toca igual em outro aparelho, mesmo que o som não esteja salvo lá.
+## Versão 1.58 (separar partes de um áudio: voz, bateria, baixo, outros)
+
+- No Editor, toque num bloco de áudio seu (gravado ou importado) e em **✂ Separar** (ou botão direito → "Separar partes"). Também dá pelo ✂️ em "Seus áudios".
+- Escolha as partes: **Voz**, **Bateria**, **Baixo** e **Outros instrumentos**. "Uma faixa para cada parte" cria uma faixa nova por parte, no mesmo ponto e corte do bloco (agrupadas), e silencia o original. "Juntar numa faixa só" soma as partes marcadas: desmarque Voz para ter o instrumental ("sem voz").
+- A IA é o HT-Demucs (Meta, licença MIT) rodando no próprio aparelho (placa de vídeo quando o navegador tem WebGPU; senão o processador). Grátis e sem conta. Na 1ª vez baixa ~180 MB; depois funciona sem internet. "🗑 Apagar a IA" libera o espaço.
+- Leva alguns minutos (no celular, mais). Pode fechar a janela: o andamento aparece num aviso no canto, e tocar nele reabre.
+- As partes são salvas em WAV 16 bits 44,1 kHz, alinhadas amostra por amostra com o original, e herdam a licença dele. Áudios de até 10 minutos.
+- Teste: `tests/t76-separar.mjs` (com um modelo falso de mesmo formato, `fake.onnx`).
 
 ## Versão 1.57 (mover blocos segundo a segundo no Editor)
 - Novo botão **⏱ Passo** na barra do Editor (ao lado do Ímã): escolha de quanto em quanto o bloco anda ao arrastar e aparar: **Auto** (batidas, como antes, só que mais fino com zoom), **Compasso**, **Batida**, **1 segundo**, **½ segundo**, **0,1 segundo** ou **Livre** (centésimos).

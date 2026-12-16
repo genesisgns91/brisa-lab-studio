@@ -2654,6 +2654,7 @@ function clipMenu(x, y, c) {
     { node: () => h('div', { class: 'pmlbl' }, clipName(c)) },
     c.kind === 'inst' ? { i: '🎹', t: c.inst.inst === 'kit' ? 'Editar batidas' : 'Editar notas', fn: () => openClipNotes(c) } : null,
     { i: '🎛', t: 'Efeitos…', fn: () => openFxSheet(c) },
+    c.kind === 'audio' ? { i: '✂', t: 'Separar partes (voz, bateria…)', fn: () => openSeparate({ clip: c }) } : null,
     { i: '🎧', t: 'Ouvir só este', fn: () => auditionToggle(c) },
     { i: '✂', t: 'Dividir no cursor', k: 'S', fn: splitAtPlayhead },
     { i: '⧉', t: 'Duplicar', k: 'Ctrl+D', fn: () => duplicateClip(c) },
@@ -2788,6 +2789,7 @@ function editDock(tl) {
       h('div', { class: 'cbtools' },
         c.kind === 'inst' ? tool('🎹', c.inst.inst === 'kit' ? 'Batidas' : 'Notas', () => openClipNotes(c), { cls: 'accent', title: c.inst.inst === 'kit' ? 'Editar as batidas deste bloco' : 'Editar as notas deste bloco (com assistente de IA)' }) : null,
         tool('🎛', 'Efeitos', () => openFxSheet(c), { on: fxOn(c.fx), cls: c.kind === 'inst' ? '' : 'accent', title: 'Editar os efeitos deste som' }),
+        c.kind === 'audio' ? tool('✂', 'Separar', () => openSeparate({ clip: c }), { title: 'Separar voz, bateria, baixo e outros instrumentos (IA no aparelho)' }) : null,
         tool('🎧', 'Ouvir', () => auditionToggle(c), { title: 'Ouvir só este bloco (toque de novo ou Esc para parar)' }),
         tool('⧉', 'Duplicar', () => duplicateClip(c), { title: 'Duplicar (Ctrl+D)' }),
         tool(c.mute ? '🔈' : '🔇', c.mute ? 'Ativar' : 'Silenciar', () => { c.mute = !c.mute; tlChanged(); replaySoon(100); }, { on: c.mute, title: 'Silenciar este bloco (M)' }),
@@ -3683,6 +3685,7 @@ function libItem(it) {
     it.reroll ? h('button', { class: 'icon-btn lbtn', type: 'button', 'aria-label': 'Outra variação de ' + it.name, title: 'Outra variação',
       onclick: (e) => { e.stopPropagation(); if (it.onReroll) it.onReroll(); else libSeeds.set(it.key, Math.floor(Math.random() * 1e9)); if (auditionBtn === playBtn) auditionBtn = null; audition(playBtn, it.make(null, 0)); } }, '🎲') : null,
     playBtn,
+    it.extra ? h('button', { class: 'icon-btn lbtn', type: 'button', 'aria-label': it.extra.title + ': ' + it.name, title: it.extra.title, onclick: (e) => { e.stopPropagation(); it.extra.fn(); } }, it.extra.icon) : null,
     it.onDelete ? h('button', { class: 'icon-btn lbtn', type: 'button', 'aria-label': 'Apagar ' + it.name, title: 'Apagar', onclick: (e) => { e.stopPropagation(); it.onDelete(); } }, '✕') : null,
     h('button', { class: 'icon-btn lbtn', type: 'button', 'aria-label': 'Adicionar ' + it.name, title: 'Adicionar à faixa selecionada',
       onclick: (e) => { e.stopPropagation(); addFromLib(it.make); } }, '＋'));
@@ -3937,6 +3940,7 @@ function myAudioPanel() {
     for (const [id, it] of items.sort((a, b) => b[1].added - a[1].added)) {
       list.append(libItem({ key: 'aud:' + id, icon: it.license === 'proprio' ? '🎙️' : '🌐', name: it.name, sub: `${fmtTime(it.duration)} · ${licShort(it.license)}${it.commons ? ' · Wikimedia' : ''}`,
         make: (t, s) => newAudioClip(it, id, t, s),
+        extra: { icon: '✂️', title: 'Separar partes (voz, bateria…)', fn: () => openSeparate({ audioId: id }) },
         onDelete: async () => {
           if (tlState().clips.some((c) => c.ref === id)) { toast('Este áudio está na linha do tempo. Apague os blocos primeiro.'); return; }
           if (!confirmInline(it.name)) return;
@@ -3946,6 +3950,135 @@ function myAudioPanel() {
     if (!items.length) list.append(h('p', { class: 'hint' }, 'Nenhum áudio ainda.'));
   });
   return wrap;
+}
+
+// ---------- Separar partes de um áudio (v1.58): voz, bateria, baixo, outros (IA HT-Demucs no aparelho)
+const sep = { job: null, want: ['vocals', 'drums', 'bass', 'other'], join: false };
+let sepMod = null;
+const loadSep = () => (sepMod ||= import('./audio/separate.js'));
+const sepPill = h('button', { id: 'sepPill', class: 'sepPill', type: 'button', title: 'Ver a separação em andamento', onclick: () => sep.job && openSeparate(sep.job.src) });
+document.body.append(sepPill);
+function sepStatus() {
+  const j = sep.job; if (!j) return '';
+  const pc = Math.round((j.p || 0) * 100) + '%';
+  if (j.phase === 'baixando') return `Baixando a IA (só na 1ª vez): ${pc}${j.mb ? ' de ' + Math.round(j.mb) + ' MB' : ''}`;
+  if (j.phase === 'preparando') return 'Abrindo a IA…';
+  if (j.phase === 'lendo') return 'Lendo o áudio…';
+  if (j.phase === 'salvando') return 'Salvando as partes…';
+  if (j.phase === 'separando') return `Separando: ${pc}` + (j.eta != null && j.p > 0.02 ? ` · falta ~${fmtTime(Math.max(1, j.eta))}` : '') + (j.device === 'webgpu' ? ' · placa de vídeo' : '');
+  return 'Preparando…';
+}
+function sepPaint() {
+  sepPill.classList.toggle('show', !!sep.job && !document.querySelector('.modal.sepsheet'));
+  sepPill.textContent = sep.job ? '✂️ ' + sepStatus() : '';
+  const m = document.querySelector('.sepsheet .sepmsg'); if (m && sep.job) m.textContent = sepStatus();
+  const b = document.querySelector('.sepsheet .sepbar i'); if (b && sep.job) b.style.width = Math.round((sep.job.phase === 'separando' ? sep.job.p : sep.job.phase === 'baixando' ? sep.job.p * 0.999 : 0) * 100) + '%';
+}
+
+/** src: { clip } (bloco do Editor) ou { audioId } (item de "Seus áudios"). */
+async function openSeparate(src) {
+  document.querySelector('.modal.sepsheet')?.remove();
+  const id = src.clip ? src.clip.ref : src.audioId;
+  const it = await db.get('audio', id);
+  if (!it) { toast('Áudio não encontrado (foi apagado?)'); return; }
+  const M = await loadSep();
+  const cached = await M.modelCached();
+  const close = () => { m.remove(); document.removeEventListener('keydown', esc); sepPaint(); };
+  const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  const body = h('div', { class: 'fxsbody sepbody' });
+  const draw = () => {
+    const running = !!sep.job;
+    const mine = running && sep.job.id === id;
+    const pick = (sid) => { const i = sep.want.indexOf(sid); if (i >= 0) sep.want.splice(i, 1); else sep.want.push(sid); sep.want.sort((a, b) => M.STEMS.findIndex((x) => x.id === a) - M.STEMS.findIndex((x) => x.id === b)); draw(); };
+    body.replaceChildren(...[
+      h('p', { class: 'hint' }, `A IA ouve "${it.name}" (${fmtTime(it.duration)}) e separa as partes da música. Roda no seu aparelho, grátis e sem conta.`),
+      it.stemOf ? h('p', { class: 'hint warn' }, 'Este áudio já é uma parte separada. Separar de novo raramente melhora.') : null,
+      h('div', { class: 'sepgrid', role: 'group', 'aria-label': 'Partes que você quer' }, M.STEMS.map((st) =>
+        h('button', { type: 'button', class: 'sepopt' + (sep.want.includes(st.id) ? ' on' : ''), 'aria-pressed': String(sep.want.includes(st.id)), disabled: running || null, onclick: () => pick(st.id) },
+          h('span', { class: 'sepic' }, st.icon), h('b', {}, st.name), h('small', {}, st.hint)))),
+      h('div', { class: 'seg sepmode', role: 'radiogroup', 'aria-label': 'Como entregar' },
+        h('button', { type: 'button', class: 'chip' + (!sep.join ? ' on' : ''), disabled: running || null, onclick: () => { sep.join = false; draw(); } }, '☰ Uma faixa para cada parte'),
+        h('button', { type: 'button', class: 'chip' + (sep.join ? ' on' : ''), disabled: running || sep.want.length < 2 || null, onclick: () => { sep.join = true; draw(); } }, '⊕ Juntar numa faixa só')),
+      h('p', { class: 'hint' }, sep.join && sep.want.length > 1
+        ? `Vai criar 1 áudio "${it.name} (${M.joinLabel(sep.want)})". Para tirar um elemento, desmarque só ele (ex.: desmarque Voz para ficar com o instrumental).`
+        : `Vai criar ${sep.want.length} áudio${sep.want.length > 1 ? 's' : ''}` + (src.clip ? ', cada um numa faixa nova logo abaixo, no mesmo ponto do bloco. O bloco original fica silenciado.' : ' em "Seus áudios".')),
+      h('p', { class: 'hint small' }, (cached ? '✓ IA já baixada (funciona sem internet). ' : `Na 1ª vez baixa a IA (~${M.SEP_MODEL_MB} MB, precisa de internet); depois fica guardada. `)
+        + 'Leva alguns minutos (no celular, mais); pode fechar esta janela e continuar usando o app.'),
+      h('p', { class: 'hint small' }, '⚖️ Use só em áudio seu ou CC0. Separar a música de outra pessoa não a torna sua: o YouTube continua reconhecendo (Content ID).'),
+      running ? h('div', { class: 'sepprog' },
+        h('div', { class: 'sepbar' }, h('i', {})),
+        h('p', { class: 'hint sepmsg' }, mine ? sepStatus() : 'Já há outra separação em andamento. Espere ela terminar.')) : null,
+      h('div', { class: 'row fxsfoot' },
+        running
+          ? h('button', { class: 'btn ghost danger', type: 'button', onclick: () => { sep.job?.ctrl.abort(); } }, '■ Cancelar')
+          : h('button', { class: 'btn primary', type: 'button', disabled: !sep.want.length || null, onclick: () => runSeparate(src, id, it, M, draw) }, '✂️ Separar'),
+        h('span', { class: 'grow' }),
+        !running && cached ? h('button', { class: 'btn small ghost', type: 'button', title: 'Libera ~' + M.SEP_MODEL_MB + ' MB; baixa de novo quando usar', onclick: async () => { await M.deleteModel(); toast('IA de separação apagada do aparelho'); close(); } }, '🗑 Apagar a IA') : null,
+        h('button', { class: 'btn ghost', type: 'button', onclick: close }, running ? 'Continuar em segundo plano' : 'Fechar'))].filter(Boolean));
+    sepPaint();
+  };
+  const m = h('div', { class: 'modal fxsheet sepsheet', role: 'dialog', 'aria-label': 'Separar partes do áudio', onclick: (e) => { if (e.target === m) close(); } },
+    h('div', { class: 'modalbox' },
+      h('div', { class: 'row fxshead' }, h('h3', {}, '✂️ Separar partes'), h('span', { class: 'grow' }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: close }, '✕')),
+      body));
+  m.redraw = draw;
+  document.addEventListener('keydown', esc);
+  document.body.append(m);
+  draw();
+}
+
+async function runSeparate(src, id, it, M, draw) {
+  if (sep.job) return;
+  const want = [...sep.want], join = sep.join && want.length > 1;
+  const ctrl = new AbortController();
+  sep.job = { id, src, ctrl, phase: 'lendo', p: 0 };
+  const redraw = () => document.querySelector('.modal.sepsheet')?.redraw?.();
+  redraw();
+  try {
+    const out = await M.separateAudio(it.blob, { want, join, signal: ctrl.signal, onProgress: (e) => { Object.assign(sep.job, e); sepPaint(); } });
+    sep.job.phase = 'salvando'; sepPaint();
+    const made = [];
+    const parts = join ? [['mix', M.joinLabel(want), '🎚️']] : want.map((w) => [w, M.stemInfo(w).name, M.stemInfo(w).icon]);
+    const n = out.stems[parts[0][0]][0].length;
+    for (const [k, label, icon] of parts) {
+      const aid = 'a' + Date.now() + k;
+      const rec = { name: `${it.name} (${label})`.slice(0, 60), type: 'audio/wav', blob: M.stemWav(out.stems[k]), duration: n / M.SEP_SR,
+        license: it.license, source: `Separado de "${it.name}" com a IA HT-Demucs (MIT)` + (it.source ? ' · origem: ' + it.source : ''), author: it.author || '',
+        added: Date.now(), stemOf: id, stem: join ? want.join('+') : k };
+      await db.set('audio', aid, rec);
+      made.push({ aid, rec, label, icon });
+    }
+    let where = 'em "Seus áudios"';
+    const c = src.clip && tlState().clips.find((x) => x.id === src.clip.id);
+    if (c) { stemsToTimeline(c, made); where = made.length > 1 ? 'em faixas novas abaixo do bloco (o original ficou silenciado)' : 'numa faixa nova abaixo do bloco (o original ficou silenciado)'; }
+    else if (currentTab === 'editor') renderEditor();
+    toast(`Pronto ✓ ${made.length > 1 ? made.length + ' partes' : '1 áudio'} ${where} · ${fmtTime(out.secs)}`, 7000);
+  } catch (e) {
+    if (e?.name === 'AbortError') toast('Separação cancelada');
+    else { console.warn(e); toast('Não consegui separar: ' + (e.message || e) + (/fetch|network|Failed|baixar/i.test(String(e.message)) ? ' (precisa de internet na 1ª vez)' : ''), 8000); }
+  } finally {
+    sep.job = null; sepPaint();
+    document.querySelector('.modal.sepsheet')?.remove();
+  }
+}
+
+/** Põe as partes separadas no Editor: uma faixa nova para cada, no mesmo ponto e corte do bloco original. */
+function stemsToTimeline(c, made) {
+  const tl = tlState();
+  const ti = Math.max(0, tl.tracks.findIndex((t) => t.id === c.track));
+  const grp = made.length > 1 ? 'g' + newId() : null;
+  made.forEach((x, i) => {
+    const tr = { id: newId(), name: (x.icon + ' ' + x.label).slice(0, 24), vol: 1, mute: false };
+    tl.tracks.splice(ti + 1 + i, 0, tr);
+    const d = JSON.parse(JSON.stringify(c));
+    d.id = newId(); d.track = tr.id; d.ref = x.aid; d.name = x.rec.name; d.len = x.rec.duration; d.mute = false;
+    delete d.link; delete d.ai;
+    if (grp) d.grp = grp; else delete d.grp;
+    tl.clips.push(d);
+  });
+  c.mute = true;
+  clearMulti(); selClipId = null; selTrackId = tl.tracks[ti + 1]?.id || selTrackId;
+  tlChanged(); replaySoon(200);
 }
 
 /** O projeto usa gravações reais (CC0) da pasta samples/? */

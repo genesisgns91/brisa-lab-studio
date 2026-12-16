@@ -9,7 +9,7 @@ const FILES = [
   'icons/icon.svg', 'icons/logo.svg', 'icons/favicon-32.png', 'icons/apple-touch-icon.png', 'icons/icon-192.png',
   'vendor/tone.js', 'vendor/mediabunny.min.mjs',
   'js/app.js', 'js/project-link.js', 'js/ux.js', 'js/sync.js', 'js/studio.js', 'js/studio-assist.js', 'js/note-assist.js', 'js/commons.js', 'js/db.js', 'js/presets.js', 'js/ai.js',
-  'js/audio/dsp.js', 'js/audio/nature.js', 'js/audio/nature-worker.js', 'js/audio/music.js', 'js/audio/engine.js', 'js/audio/wav.js', 'js/audio/timeline.js', 'js/audio/inst-defs.js', 'js/audio/instruments.js', 'js/audio/effects.js', 'js/video/vfx.js', 'js/audio/master.js', 'js/audio/rcache.js', 'js/audio/clipfx.js', 'js/audio/nature2.js', 'js/audio/nature3.js', 'js/audio/inst-types.js', 'js/audio/custom-inst.js', 'js/composer.js', 'js/recipes.js', 'js/audio/samples.js', 'js/audio/sample-data.js', 'js/audio/artic.js', 'js/audio/noteplay.js', 'js/audio/lofi.js', 'js/audio/jazz.js', 'js/audio/packs.js', 'js/audio/urban.js', 'js/audio/cine.js', 'js/audio/afro.js', 'js/audio/brasil.js', 'js/audio/rock.js', 'js/audio/electro.js',
+  'js/audio/dsp.js', 'js/audio/nature.js', 'js/audio/nature-worker.js', 'js/audio/music.js', 'js/audio/engine.js', 'js/audio/wav.js', 'js/audio/timeline.js', 'js/audio/inst-defs.js', 'js/audio/instruments.js', 'js/audio/effects.js', 'js/video/vfx.js', 'js/audio/master.js', 'js/audio/rcache.js', 'js/audio/clipfx.js', 'js/audio/nature2.js', 'js/audio/nature3.js', 'js/audio/inst-types.js', 'js/audio/custom-inst.js', 'js/composer.js', 'js/recipes.js', 'js/audio/samples.js', 'js/audio/sample-data.js', 'js/audio/artic.js', 'js/audio/noteplay.js', 'js/audio/lofi.js', 'js/audio/jazz.js', 'js/audio/packs.js', 'js/audio/urban.js', 'js/audio/cine.js', 'js/audio/afro.js', 'js/audio/brasil.js', 'js/audio/rock.js', 'js/audio/electro.js', 'js/audio/separate.js', 'js/audio/separate-worker.js',
   'js/video/analysis.js', 'js/video/ai-tools.js', 'js/video/asr-worker.js', 'js/video/background.js', 'js/video/visuals.js', 'js/video/elements.js', 'js/video/export.js', 'js/video/gl-grade.js', 'js/video/formats.js',
 ];
 
@@ -28,7 +28,7 @@ self.addEventListener('fetch', (e) => {
   const req = e.request;
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
-  const ai = /\/vendor\/(transformers|mediapipe)\//.test(url.pathname);
+  const ai = /\/vendor\/(transformers|mediapipe|demucs-web)\//.test(url.pathname);
   if (ai || (url.pathname.includes('/samples/') && !url.pathname.endsWith('.json'))) {
     e.respondWith(caches.open(ai ? AI : SAMPLES).then((c) => c.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
       if (res.ok) c.put(req, res.clone());

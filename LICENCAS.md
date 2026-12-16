@@ -33,7 +33,10 @@ O assistente (opcional) usa Workers do Cloudflare da própria usuária com model
 | `vendor/mediapipe/vision_bundle.mjs`, `vendor/mediapipe/wasm/*` | MediaPipe Tasks Vision 1.3.0 | Apache-2.0 (`vendor/mediapipe/LICENSE`) | pacote npm `@mediapipe/tasks-vision` |
 | `vendor/mediapipe/selfie_segmenter.tflite` | Selfie Segmenter (float16) | Apache-2.0 | storage.googleapis.com/mediapipe-models (modelo oficial do MediaPipe) |
 | `vendor/transformers/transformers.min.js` | Transformers.js 4.3.2 | Apache-2.0 (`vendor/transformers/LICENSE-transformers`) | pacote npm `@huggingface/transformers` |
-| `vendor/transformers/ort-wasm-simd-threaded.asyncify.*` | ONNX Runtime Web 1.31.0-dev | MIT (`vendor/transformers/LICENSE-onnxruntime`) | pacote npm `onnxruntime-web` |
+| `vendor/transformers/ort-wasm-simd-threaded.asyncify.*`, `vendor/transformers/ort.webgpu.min.mjs` | ONNX Runtime Web 1.31.0-dev.20260914-8d85527a0 | MIT (`vendor/transformers/LICENSE-onnxruntime`) | pacote npm `onnxruntime-web` |
+| `vendor/demucs-web/*.js` | demucs-web 1.0.2 (preparo do áudio e FFT do HT-Demucs) | MIT (`vendor/demucs-web/LICENSE`) | pacote npm `demucs-web` (github.com/timcsy/demucs-web) |
+
+A IA de separar partes (v1.58) é o **HT-Demucs** da Meta (Défossez et al.), licença **MIT** (repositório `facebookresearch/demucs`), convertido para ONNX em `timcsy/demucs-web-onnx` no Hugging Face (arquivo `htdemucs_embedded.onnx`, revisão fixa `92e33df`, ~180 MB). Não fica no repositório: o navegador baixa na primeira vez e guarda no cache `brisa-ai-v1`. MIT permite uso comercial. As partes separadas herdam a licença do áudio de origem (só obra própria ou CC0 são aceitas no app); separar a música de outra pessoa não muda os direitos dela.
 
 Os modelos de voz Whisper (`Xenova/whisper-tiny` e `Xenova/whisper-base`, licença MIT, OpenAI) não ficam no repositório: o navegador de quem usa as legendas automáticas baixa do Hugging Face na primeira vez (grátis, sem conta) e guarda no cache. As legendas geradas são texto da própria fala da pessoa.
 

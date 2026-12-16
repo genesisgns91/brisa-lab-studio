@@ -2053,7 +2053,7 @@ function mediaEditCard() {
     h('span', { class: 'wgroup' }, 'Enquadramento'),
     select('Encaixe na tela', [{ v: 'cover', t: 'Preencher' }, { v: 'contain', t: 'Caber inteiro' }, { v: 'contain-blur', t: 'Caber + fundo desfocado' }], bg.fit, (v) => { bg.fit = v; ch(); }),
     h('div', { class: 'grid2' },
-      slider('Zoom / recorte', bg.scale, 0.5, 3, 0.01, (v) => { bg.scale = v; ch(); }, pct),
+      slider('Tamanho (zoom)', bg.scale, 0.05, 3, 0.01, (v) => { bg.scale = v; ch(); }, pct),
       slider('Mover na horizontal', bg.posX, -1, 1, 0.01, (v) => { bg.posX = v; ch(); }, signPct),
       slider('Mover na vertical', bg.posY, -1, 1, 0.01, (v) => { bg.posY = v; ch(); }, signPct)),
     h('div', { class: 'row wrap' },

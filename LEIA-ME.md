@@ -165,6 +165,9 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.60.1
+- **Fundo bem pequeno**: em Editar mídia, o controle **Tamanho (zoom)** agora vai de 5% a 300% (antes o mínimo era 50%). Use "Mover na horizontal/vertical" para posicionar o fundo pequeno.
+
 ## Versão 1.60 (várias imagens no vídeo, cada uma com seus efeitos)
 - Botão **🏷️ Imagens** na barra de baixo do Vídeo (antes ficava em "Mais"). **＋ Adicionar imagens** aceita várias de uma vez; cada uma entra num lugar diferente, com o nome do arquivo na linha do tempo.
 - Cada imagem é independente: arraste na prévia para mover, puxe os cantos para o tamanho, ↻ para girar. No celular, tocar no meio de uma imagem pequena agora move (antes às vezes pegava a alça de tamanho).

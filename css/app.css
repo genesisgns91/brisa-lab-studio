@@ -1838,3 +1838,15 @@ body.on-video main { max-width: none; }
 .sepPill { position: fixed; right: 12px; bottom: calc(140px + var(--safe-b, 0px)); z-index: 65; max-width: calc(100vw - 24px); padding: 10px 14px; border: 0; border-radius: 999px; background: #15303a; color: #dffaf4; font: 600 13.5px/1.2 inherit; font-family: inherit; box-shadow: 0 8px 28px rgba(0,0,0,.45); display: none; cursor: pointer; }
 .sepPill.show { display: block; }
 @media (max-width: 380px) { .sepgrid { grid-template-columns: 1fr; } }
+/* v1.59 — criar som por texto (Meus sons) */
+.sndmaker { border: 1px solid var(--line2, rgba(255,255,255,.12)); }
+.sndmaker .sndex { margin: 6px 0 8px; }
+.sndmaker .sndex .chip { font-size: .78rem; }
+.snditem { display: flex; flex-direction: column; gap: 4px; margin-bottom: 6px; }
+.snditem.tmp > .litem { border-style: dashed; }
+.sndacts { display: flex; gap: 6px; flex-wrap: wrap; padding-left: 34px; }
+.sndacts .chip { min-height: 36px; font-size: .82rem; }
+.sndmine { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line2, rgba(255,255,255,.12)); }
+.sndsheet .sndadj input[type=text] { width: 100%; }
+.sndsheet .fxsfoot { display: flex; gap: 8px; flex-wrap: nowrap; }
+.sndsheet .fxsfoot .btn { flex: 1; width: auto; margin: 0; }

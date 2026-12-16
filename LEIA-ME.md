@@ -165,6 +165,13 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.59 (criar sons e instrumentos novos por texto)
+- No **Editor › 🤖 Assistente**, o novo quadro **✨ Criar um som novo**: escreva o timbre que imagina (ex.: "um pad etéreo com brilho de vidro", "um sino tibetano grave") e toque em **✨ Criar som**. Há exemplos prontos para tocar.
+- O app cria **3 versões** do som do zero, com a síntese que ele já tem (sem gravações novas e sem serviço pago). Com internet, o assistente (Workers Groq) escolhe os parâmetros; sem internet, um montador por palavras faz isso no aparelho. O volume de cada versão é acertado sozinho para ficar no nível dos outros instrumentos.
+- Cada versão: **▶** ouvir (no tom e BPM do projeto), **🎲** outra frase, **＋** pôr na linha do tempo (o som é salvo sozinho), **💾 Salvar** em Meus sons e **🎛 Ajustar**.
+- **🎛 Ajustar** usa palavras simples: Brilho, Começo (ataque), Some em (duração), Sustentação, Metal (sinos), Vibrato, Pulsar, Largura, Calor, Sujeira, Fita antiga, Oitava e Volume, além do nome e do uso (melodia, fundo, sino, dedilhado, grave, drone). Ao salvar, os blocos que já usam o som tocam a versão nova.
+- Os sons salvos aparecem em **✨ Meus sons**: no fim do quadro, em **Instrumentos › Por instrumento** (com variações prontas) e no **Estúdio** (para escrever notas no piano roll). Apagar tem **Desfazer**.
+- Cada bloco guarda a receita do som dentro dele, então o projeto toca igual em outro aparelho, mesmo que o som não esteja salvo lá.
 ## Versão 1.58 (separar partes de um áudio: voz, bateria, baixo, outros)
 
 - No Editor, toque num bloco de áudio seu (gravado ou importado) e em **✂ Separar** (ou botão direito → "Separar partes"). Também dá pelo ✂️ em "Seus áudios".

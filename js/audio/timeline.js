@@ -8,6 +8,7 @@ import { sampleFxData } from './samples.js';
 import { cached } from './rcache.js';
 import { cleanFx } from './clipfx.js';
 import { db } from '../db.js';
+import { CUSTOM_INST } from './inst-defs.js';
 
 // ---------- automação por faixa (volume, filtro, reverb)
 export const AUTO_PARAMS = {
@@ -54,7 +55,11 @@ export function newMixClip(state, track, start) {
 }
 
 export function newInstClip(cfg, track, start) {
-  return { id: newId(), kind: 'inst', inst: JSON.parse(JSON.stringify(cfg)), track, start, reps: 4, vol: 0.7, fadeIn: 0.5, fadeOut: 1.5 };
+  const inst = JSON.parse(JSON.stringify(cfg));
+  // som criado por texto (Meus sons): o bloco leva a receita junto, para tocar em qualquer aparelho
+  const cd = CUSTOM_INST[inst.inst];
+  if (cd) inst.cdef = { name: cd.name, role: cd.role, oct: cd.oct, gen: JSON.parse(JSON.stringify(cd.gen)), color: JSON.parse(JSON.stringify(cd.color || {})) };
+  return { id: newId(), kind: 'inst', inst, track, start, reps: 4, vol: 0.7, fadeIn: 0.5, fadeOut: 1.5 };
 }
 export function newAudioClip(item, id, track, start) {
   return { id: newId(), kind: 'audio', ref: id, name: item.name, len: item.duration, track, start, reps: 1, vol: 0.9, fadeIn: 0.2, fadeOut: 0.5 };

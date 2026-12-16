@@ -24,6 +24,7 @@ import { CLIP_FX_DEF, CLIP_FX_CONTROLS, CLIP_FX_PRESETS, cleanFx, fxOn, lpHz, hp
 import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, presetById, instFromPreset, instName, localOptions, notesFromAuto } from './audio/instruments.js';
 import { EFFECTS, FX_CONTROLS, effectLen } from './audio/effects.js';
 import { availableTypes, variantsFor } from './audio/inst-types.js';
+import { ROLES as SND_ROLES, register as regSound, unregister as unregSound, savedCustom, customDef, localDesign, buildPrompt as soundPrompt, parseAi as parseSoundAi, loadCustom, persistCustom, defForClip, sanitize as sanitizeSound } from './audio/custom-inst.js';
 
 const $ = (s, el = document) => el.querySelector(s);
 const engine = new AudioEngine();
@@ -3568,7 +3569,7 @@ function trackCard(tl) {
 }
 
 // ---------- painel de sons (navegador estilo estúdio)
-const ed = { instMode: 'tipo', itype: 'flautas', iinst: null, auto: null, cat: 'amb', group: 'Chuva', theme: 'meditacao', fxGroup: 'Meditação', q: '', options: [], optQ: '', optBusy: null, optSrc: '' };
+const ed = { instMode: 'tipo', itype: 'flautas', iinst: null, auto: null, cat: 'amb', group: 'Chuva', theme: 'meditacao', fxGroup: 'Meditação', q: '', options: [], optQ: '', optBusy: null, optSrc: '', sm: { q: '', opts: [], src: '', busy: null } };
 const libSeeds = new Map();
 const rowH = () => (innerWidth >= 1000 ? 84 : 66);
 
@@ -3623,7 +3624,7 @@ function browserPanel(tl) {
       if (!items.length) list.append(h('p', { class: 'hint' }, 'Você ainda não tem outros projetos salvos. Crie em 📁 Meus projetos.'));
       for (const it of items) list.append(libItem(it));
     } else {
-      list.append(optionsPanel(tl), aiCard());
+      list.append(soundMakerPanel(tl), optionsPanel(tl), aiCard());
     }
   }
   fillList();
@@ -4206,6 +4207,149 @@ function optionsPanel(tl) {
     inp, btn,
     ed.options.length ? h('button', { class: 'btn ghost', type: 'button', onclick: go }, '↻ Gerar outras opções') : null,
     out);
+}
+
+// ---------- Criar som por texto (v1.59): a IA transforma o pedido em parâmetros da síntese ----------
+const SND_EXAMPLES = ['um pad etéreo com brilho de vidro', 'um sino tibetano grave', 'flauta suave com ar', 'harpa brilhante e longa', 'baixo quente e macio', 'órgão antigo de fita', 'drone escuro e profundo', 'teclado lo-fi'];
+let sndTmp = 0;
+/** Configuração de bloco para tocar um som criado, no tom e BPM do projeto. */
+function soundCfg(def, tl, seed = 7, bars = 4) {
+  const R = SND_ROLES[def.role] || SND_ROLES.melodia;
+  return { ...instFromPreset({ name: def.name, theme: R.theme, inst: def.id, pat: R.pat, dens: R.dens, oct: R.oct, bars }, tl, seed), icon: '✨' };
+}
+/** Guarda um som da lista de opções em "Meus sons" (id fixo). */
+function keepSound(def) {
+  if (!def.tmp) return Promise.resolve(def);
+  unregSound(def.id);
+  def.id = 'u_' + newId(); def.tmp = false; def.created = Date.now();
+  regSound(def);
+  return persistCustom(db).then(() => def);
+}
+function dropSound(def) {
+  unregSound(def.id); persistCustom(db); renderEditor();
+  toastAct(`"${def.name}" foi apagado. Os blocos que já usam este som continuam tocando.`, 'Desfazer', () => { regSound(def); persistCustom(db); renderEditor(); });
+}
+function soundItem(def, tl) {
+  const it = { key: 'snd:' + def.id, icon: '✨', name: def.name, sub: `${(SND_ROLES[def.role] || SND_ROLES.melodia).name}${def.desc ? ' — ' + def.desc : ''}`, tags: 'meus sons criado ia ' + (def.prompt || ''),
+    reroll: true, onReroll: () => { def.seed = Math.floor(Math.random() * 1e9); },
+    onDelete: def.tmp ? null : () => dropSound(def),
+    make: (t, s) => {
+      if (t !== null && def.tmp) { keepSound(def).then(() => { toast(`"${def.name}" foi salvo em Meus sons.`); setTimeout(renderEditor, 50); }); }
+      return newInstClip(soundCfg(def, tl, def.seed || 7), t, s);
+    } };
+  const row = libItem(it);
+  const acts = h('div', { class: 'sndacts' },
+    def.tmp ? h('button', { class: 'chip', type: 'button', onclick: async () => { await keepSound(def); toast(`"${def.name}" foi salvo em Meus sons. Ele aparece também no Estúdio, em ✨ Meus sons.`); renderEditor(); } }, '💾 Salvar') : null,
+    h('button', { class: 'chip', type: 'button', onclick: () => openSoundAdjust(def) }, '🎛 Ajustar'));
+  return h('div', { class: 'snditem' + (def.tmp ? ' tmp' : '') }, row, acts);
+}
+function soundMakerPanel(tl) {
+  const sm = ed.sm;
+  const inp = h('input', { type: 'text', placeholder: 'Ex.: um pad etéreo com brilho de vidro', value: sm.q, 'aria-label': 'Descreva o som', oninput: (e) => { sm.q = e.target.value; },
+    onkeydown: (e) => { if (e.key === 'Enter') go(); } });
+  const out = h('div', { class: 'opts' });
+  const draw = () => {
+    out.innerHTML = '';
+    if (sm.src) out.append(h('p', { class: 'hint' }, sm.src));
+    for (const d of sm.opts) out.append(soundItem(d, tl));
+  };
+  async function go() {
+    const q = inp.value.trim(); if (!q) { toast('Descreva o som (ex.: um sino tibetano grave).'); inp.focus(); return; }
+    sm.q = q;
+    sm.busy?.abort();
+    const ctl = (sm.busy = new AbortController());
+    btn.disabled = true; btn.textContent = 'Criando o som…';
+    let list, src;
+    try {
+      const { ask } = await import('./ai.js');
+      const txt = await ask(soundPrompt(q), { signal: ctl.signal, timeout: 25000 });
+      list = parseSoundAi(txt, q);
+      if (list.length < 3) list = [...list, ...localDesign(q, 3).slice(list.length)];
+      src = 'Sons criados pelo assistente. ▶ ouve, 💾 salva, 🎛 ajusta, ＋ põe na linha do tempo.';
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      list = localDesign(q, 3);
+      src = (navigator.onLine ? 'O assistente não respondeu agora, ' : 'Sem internet, ') + 'então criei os sons aqui no aparelho. ▶ ouve, 💾 salva, 🎛 ajusta.';
+    }
+    for (const d of sm.opts) if (d.tmp) unregSound(d.id);
+    sm.opts = list.map((d) => ({ ...d, id: 'u_tmp' + (++sndTmp), tmp: true, prompt: q }));
+    sm.opts.forEach(regSound);
+    if (sm.busy === ctl) sm.busy = null;
+    btn.disabled = false; btn.textContent = '✨ Criar som';
+    sm.src = src; draw();
+    $('#tab-editor .opts')?.scrollIntoView?.({ block: 'nearest' });
+  }
+  const btn = h('button', { class: 'btn primary', type: 'button', onclick: go }, sm.busy ? 'Criando o som…' : '✨ Criar som');
+  draw();
+  const mine = savedCustom();
+  return h('div', { class: 'optpanel sndmaker' },
+    h('b', {}, '✨ Criar um som novo'),
+    h('p', { class: 'hint' }, 'Descreva com suas palavras o timbre que imagina. O app cria o som do zero (sem gravações) e você pode salvar, ajustar e usar no Editor e no Estúdio.'),
+    inp,
+    h('div', { class: 'chips small sndex' }, SND_EXAMPLES.map((x) => h('button', { class: 'chip', type: 'button', onclick: () => { inp.value = sm.q = x; go(); } }, x))),
+    btn, out,
+    mine.length ? h('div', { class: 'sndmine' }, h('b', {}, `✨ Meus sons (${mine.length})`), h('p', { class: 'hint' }, 'Também aparecem em Instrumentos › ✨ Meus sons e no Estúdio.'), mine.map((d) => soundItem(d, tl))) : null);
+}
+
+/** Ajustes do som em palavras simples. Salvar atualiza também os blocos que usam o som. */
+function openSoundAdjust(def) {
+  const tl = tlState();
+  const d = sanitizeSound(JSON.parse(JSON.stringify(def)));
+  d.id = 'u_tmpadj'; d.tmp = true;
+  const g = () => d.gen;
+  const env = () => g().env;
+  const pluck = () => g().type === 'pluck';
+  const logS = (lo, hi) => ({ to: (v) => Math.log(v / lo) / Math.log(hi / lo), from: (x) => lo * Math.pow(hi / lo, x) });
+  const LP = logS(200, 12000), AT = logS(0.001, 4), RL = logS(0.05, 10);
+  const secs = (v) => (v < 1 ? Math.round(v * 1000) + ' ms' : v.toFixed(1).replace('.', ',') + ' s');
+  const pct = (v) => Math.round(v * 100) + '%';
+  let replayT = 0;
+  const changed = () => { regSound(d); clearTimeout(replayT); if (auditionBtn === playBtn) replayT = setTimeout(() => { auditionBtn = null; listen(); }, 500); };
+  const listen = () => { regSound(d); audition(playBtn, newInstClip(soundCfg(d, tl, def.seed || 7), null, 0)); };
+  const playBtn = h('button', { class: 'btn', type: 'button', onclick: listen }, '▶');
+  const body = h('div', { class: 'sndadj' });
+  const draw = () => {
+    body.replaceChildren(
+      h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Nome'), h('input', { type: 'text', value: d.name, maxlength: 40, oninput: (e) => { d.name = e.target.value.slice(0, 40) || 'Som novo'; } })),
+      select('Uso', Object.entries(SND_ROLES).map(([v, r]) => ({ v, t: r.name })), d.role, (v) => { d.role = v; changed(); }),
+      h('div', { class: 'grid2' },
+        slider('Brilho', g().lp ? LP.to(g().lp) : 1, 0, 1, 0.01, (x) => { if (x >= 0.99) delete g().lp; else g().lp = Math.round(LP.from(x)); changed(); }, (x) => (x >= 0.99 ? 'aberto' : x < 0.3 ? 'abafado' : x < 0.6 ? 'suave' : 'brilhante')),
+        pluck() ? slider('Duração da corda', g().pluck[2], 0.8, 0.995, 0.001, (v) => { g().pluck[2] = v; changed(); }, (v) => (v > 0.985 ? 'longa' : v > 0.95 ? 'média' : 'curta'))
+          : slider('Começo (ataque)', AT.to(env()[0]), 0, 1, 0.01, (x) => { env()[0] = +AT.from(x).toFixed(3); changed(); }, (x) => secs(AT.from(x))),
+        pluck() ? null : slider('Some em (duração)', RL.to(env()[3]), 0, 1, 0.01, (x) => { const v = +RL.from(x).toFixed(2); env()[3] = v; env()[1] = Math.max(0.05, Math.min(12, v * 1.2)); changed(); }, (x) => secs(RL.from(x))),
+        pluck() ? null : slider('Sustentação', env()[2], 0, 1, 0.01, (v) => { env()[2] = v; changed(); }, pct),
+        g().type === 'fm' ? slider('Metal / brilho do sino', g().mod, 0, 20, 0.1, (v) => { g().mod = v; changed(); }, (v) => v.toFixed(1).replace('.', ',')) : null,
+        pluck() ? null : slider('Vibrato (ondular)', g().vib ? g().vib[1] : 0, 0, 0.4, 0.01, (v) => { if (v < 0.005) delete g().vib; else g().vib = [g().vib?.[0] || 5.5, v]; changed(); }, (v) => pct(v / 0.4)),
+        slider('Pulsar (tremor)', g().trem ? g().trem[1] : 0, 0, 1, 0.01, (v) => { if (v < 0.01) delete g().trem; else g().trem = [g().trem?.[0] || 4, v]; changed(); }, pct),
+        slider('Largura (coro)', g().chorus || 0, 0, 1, 0.01, (v) => { if (v < 0.01) delete g().chorus; else g().chorus = v; changed(); }, pct),
+        slider('Calor', d.color.sat || 0, 0, 0.8, 0.01, (v) => { if (v < 0.01) delete d.color.sat; else d.color.sat = v; changed(); }, (v) => pct(v / 0.8)),
+        slider('Sujeira (distorção)', g().dist || 0, 0, 0.8, 0.01, (v) => { if (v < 0.01) delete g().dist; else g().dist = v; changed(); }, (v) => pct(v / 0.8)),
+        slider('Fita antiga', d.color.wow || 0, 0, 1, 0.01, (v) => { if (v < 0.01) delete d.color.wow; else d.color.wow = v; changed(); }, pct),
+        slider('Oitava', d.oct || 0, -2, 2, 1, (v) => { d.oct = v; changed(); }, (v) => (v > 0 ? '+' + v : String(v)))),
+      h('p', { class: 'hint' }, 'O volume de cada bloco fica no próprio bloco (🎛 no Editor), como nos outros instrumentos.'));
+  };
+  const close = () => { clearTimeout(replayT); stopPreviews(); unregSound(d.id); if (customDef(def.id)) regSound(customDef(def.id)); modal.remove(); document.removeEventListener('keydown', esc); };
+  const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  const apply = async () => {
+    const keep = { name: d.name.trim() || 'Som novo', role: d.role, oct: d.oct, gen: d.gen, color: d.color };
+    Object.assign(def, JSON.parse(JSON.stringify(keep)));
+    if (def.tmp) await keepSound(def); else { regSound(def); await persistCustom(db); }
+    // blocos que já usam este som passam a tocar a versão nova
+    let n = 0;
+    for (const c of tl.clips) if (c.kind === 'inst' && c.inst.inst === def.id) { c.inst.cdef = defForClip(def.id); n++; }
+    close(); tlChanged();
+    toast(`"${def.name}" foi salvo em Meus sons${n ? ` e ${n} ${n > 1 ? 'blocos foram atualizados' : 'bloco foi atualizado'}` : ''}.`);
+  };
+  document.addEventListener('keydown', esc);
+  const modal = h('div', { class: 'modal fxsheet sndsheet', role: 'dialog', 'aria-label': 'Ajustar som', onclick: (e) => { if (e.target === modal) close(); } },
+    h('div', { class: 'modalbox' },
+      h('div', { class: 'row fxshead' }, h('h3', {}, '🎛 Ajustar som'), h('span', { class: 'grow' }), playBtn,
+        h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: close }, '✕')),
+      h('p', { class: 'hint' }, 'Mexa nos controles e toque ▶ para ouvir. Nada muda até você tocar em Salvar.'),
+      body,
+      h('div', { class: 'row fxsfoot' }, h('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Cancelar'), h('button', { class: 'btn primary', type: 'button', onclick: apply }, '💾 Salvar'))));
+  regSound(d); draw();
+  document.body.append(modal);
 }
 
 // ---------- zoom da linha do tempo ----------
@@ -5918,6 +6062,7 @@ function migrate(s) {
 }
 
 async function init() {
+  await loadCustom(db); // v1.59: Meus sons (criados por texto) antes de qualquer renderização
   state = migrate(await db.get('kv', 'state').catch(() => null));
   Object.assign(exp, state.exp || {});
   document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));

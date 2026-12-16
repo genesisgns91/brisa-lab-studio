@@ -2,7 +2,7 @@
 // O loop é renderizado uma vez com uma "cauda" extra; essa cauda (reverb e notas
 // que continuam soando) é somada de volta ao começo, então o loop fica sem emenda.
 import { rng, TAU, filt, scale, peak } from './dsp.js';
-import { GEN_INST, BASE_INST_NAMES, makeGenInst, TUNING, midiHz } from './inst-defs.js';
+import { GEN_INST, BASE_INST_NAMES, makeGenInst, TUNING, midiHz, CUSTOM_INST, CUSTOM_RENDER } from './inst-defs.js';
 import { SAMPLE_INST, makeSampler, makeSampleDrums, preloadSamples } from './samples.js';
 import { KIT_COLORS, colorChain } from './lofi.js';
 import { PACK_INST as LOFI_INST, PACK_KITS as LOFI_KITS, PACKS, packOfInst } from './packs.js';
@@ -1005,6 +1005,9 @@ export function makeInstrument(kind, L, out) {
       if (LOFI_INST[kind]) { const D = LOFI_INST[kind]; const o = colorChain(Tone, D, L, out); return D.gen ? makeGenInst(Tone, D.gen, L, o) : makeInstrument(D.base, L, o); }
       if (GEN_INST[kind]) return makeGenInst(Tone, GEN_INST[kind], L, out);
       if (SAMPLE_INST[kind]) return makeSampler(Tone, kind, out);
+      if (CUSTOM_RENDER[kind] || CUSTOM_INST[kind]) { const D = CUSTOM_RENDER[kind] || CUSTOM_INST[kind]; const o = colorChain(Tone, D.color, L, out); return makeGenInst(Tone, D.gen, L, o); }
+      // som criado que não existe mais neste aparelho: toca um timbre simples em vez de falhar
+      if (String(kind).startsWith('u_')) return makeGenInst(Tone, { type: 'synth', osc: 'triangle', env: [0.05, 0.8, 0.5, 1], lp: 3000, vol: -10 }, L, out);
       throw new Error('instrumento ' + kind);
   }
   if (!play) play = (n, t, d, v) => node.triggerAttackRelease(midi(n), d, t, v);

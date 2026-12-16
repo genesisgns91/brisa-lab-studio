@@ -165,6 +165,14 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.57 (mover blocos segundo a segundo no Editor)
+- Novo botão **⏱ Passo** na barra do Editor (ao lado do Ímã): escolha de quanto em quanto o bloco anda ao arrastar e aparar: **Auto** (batidas, como antes, só que mais fino com zoom), **Compasso**, **Batida**, **1 segundo**, **½ segundo**, **0,1 segundo** ou **Livre** (centésimos).
+- Com o bloco selecionado, a barra mostra o **começo exato** (ex.: 0:11.0) com os botões **‹ ›** para recuar ou avançar um passo por toque (no Auto, 1 s).
+- No PC, as setas **← →** movem o bloco selecionado (ou os marcados) pelo passo; **Shift + seta** anda 0,1 s.
+- A régua ganhou marquinhas de segundo (e de décimo de segundo com bastante zoom), e com passo em segundos as faixas mostram linhas de segundo.
+- Em "Mover juntos" (vários blocos) há também os botões de 0,1 s.
+- Com passos finos, o ímã gruda mais de leve nas bordas dos outros blocos, para não pular a posição que você quer.
+
 ## Versão 1.56 (grupos de blocos e faixas com alça, cor e menu no Editor)
 - **Agrupar:** marque 2 ou mais blocos e toque em **▣ Agrupar** (no PC: **Ctrl+G**). Eles viram um conjunto com borda tracejada e o sinal ▣. Tocar ou clicar em qualquer bloco do grupo marca o conjunto inteiro; arrastar move todos juntos; **Duplicar** copia o conjunto (a cópia vira um grupo novo); **Apagar** apaga o conjunto. Para mexer em um bloco só, toque nele de novo depois que o grupo estiver marcado. **⊟ Separar** (Ctrl+Shift+G) desfaz o grupo.
 - **Blocos transparentes:** os blocos agora têm um tom transparente, então dá para ver quando um bloco fica por cima de outro.
@@ -219,7 +227,7 @@ tools/build_samples.py                     script que preparou as gravações
 ## Versão 1.47 (vários blocos de uma vez no Editor)
 - Agora dá para **marcar vários blocos** da linha do tempo e mexer em todos juntos.
 - **No celular:** toque num bloco e depois em **☑ Vários** (ou em "☑ Selecionar vários" quando nada está marcado). A partir daí, cada toque marca ou desmarca um bloco, e tocar no **nome de uma faixa** marca todos os blocos dela. Para mover o grupo, **toque e segure** um bloco marcado e arraste. Toque em **✓ Pronto** para sair.
-- **No computador:** **Ctrl** ou **Shift + clique** marca blocos; **arrastar no espaço vazio** da linha do tempo desenha um retângulo que marca tudo o que ele toca; Ctrl/Shift + clique no nome da faixa marca a faixa inteira; **Ctrl+A** marca tudo. Arraste qualquer bloco marcado para mover o grupo; as setas ← → movem 1 compasso (Shift: 0,1 s) e ↑ ↓ trocam de faixa. Delete apaga, Ctrl+D duplica, M silencia, Esc sai.
+- **No computador:** **Ctrl** ou **Shift + clique** marca blocos; **arrastar no espaço vazio** da linha do tempo desenha um retângulo que marca tudo o que ele toca; Ctrl/Shift + clique no nome da faixa marca a faixa inteira; **Ctrl+A** marca tudo. Arraste qualquer bloco marcado para mover o grupo; as setas ← → movem pelo passo escolhido (Shift: 0,1 s) e ↑ ↓ trocam de faixa. Delete apaga, Ctrl+D duplica, M silencia, Esc sai.
 - Barra de ações com os blocos marcados: **Faixa** (mudar de faixa/canal, inclusive para uma faixa nova), **Lado** (esquerda, centro, direita, ou "espalhar pelos lados"), **Volume** (mais alto/mais baixo, todos iguais, entrada e saída suaves), **Mover** (por compasso, por segundo, para outra faixa, para o cursor ou para o início), **Efeitos** (o mesmo efeito em todos, ou tirar), **Duplicar**, **Silenciar** e **Apagar**. Tudo pode ser desfeito com ↶.
 - No computador, o painel da direita mostra todos esses ajustes juntos enquanto há blocos marcados.
 

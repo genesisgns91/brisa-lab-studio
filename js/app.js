@@ -2502,13 +2502,15 @@ function batchParts(redraw) {
       h('div', { class: 'bmove' },
         h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(-bar); redraw?.(); } }, '⟨ 1 compasso'),
         h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(bar); redraw?.(); } }, '1 compasso ⟩'),
+        h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(-0.1); redraw?.(); } }, '⟨ 0,1 s'),
+        h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(0.1); redraw?.(); } }, '0,1 s ⟩'),
         h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(-1); redraw?.(); } }, '⟨ 1 s'),
         h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(1); redraw?.(); } }, '1 s ⟩'),
         h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(0, -1); redraw?.(); } }, '▲ Faixa de cima'),
         h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(0, 1); redraw?.(); } }, '▼ Faixa de baixo'),
         h('button', { type: 'button', class: 'chip', title: 'O primeiro bloco começa onde está o cursor (linha rosa)', onclick: () => { batchShift(playhead - Math.min(...selClips().map((x) => x.start))); redraw?.(); } }, '⇥ Começar no cursor'),
         h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(-Math.min(...selClips().map((x) => x.start))); redraw?.(); } }, '⏮ Para o início')),
-      h('p', { class: 'hint' }, matchMedia('(pointer: coarse)').matches ? 'Ou toque e segure um bloco marcado e arraste: todos vão juntos.' : 'Ou arraste um bloco marcado: todos vão juntos. Setas ← → movem 1 compasso (Shift: 0,1 s); ↑ ↓ trocam de faixa.')),
+      h('p', { class: 'hint' }, matchMedia('(pointer: coarse)').matches ? 'Ou toque e segure um bloco marcado e arraste: todos vão juntos.' : 'Ou arraste um bloco marcado: todos vão juntos. Setas ← → movem pelo passo escolhido em ⏱ Passo (Shift: 0,1 s); ↑ ↓ trocam de faixa.')),
     fx: () => h('div', { class: 'bsec' }, h('span', { class: 'lbl' }, 'Efeitos em todos'),
       chips(Object.entries(CLIP_FX_PRESETS).map(([v, p]) => ({ v, t: p.name })), null,
         (v) => { for (const x of list) x.fx = cleanFx({ ...CLIP_FX_PRESETS[v].fx, pan: x.fx?.pan || 0 }) || null; batchDone('Efeito "' + CLIP_FX_PRESETS[v].name + '" em ' + nBlocos(list.length)); redraw?.(); }, 'small fxpresets'),
@@ -2765,6 +2767,7 @@ function editDock(tl) {
     h('div', { class: 'dgrp' },
       tool('✂', 'Dividir', splitAtPlayhead, { title: 'Dividir o bloco no cursor (S)' }),
       tool('🧲', 'Ímã', () => { tl.snap = !snap; tlChanged(); toast(tl.snap ? 'Ímã ligado: blocos grudam nas bordas, no cursor e nas batidas' : 'Ímã desligado: movimento livre'); }, { on: snap, toggle: true, title: 'Ímã (grudar nas bordas e batidas)' }),
+      tool('⏱', 'Passo ' + (STEPS.find((o) => o.v === (tl.step ?? 'auto'))?.s || 'Auto'), (e) => { const r = e.currentTarget.getBoundingClientRect(); stepMenu(r.left, r.bottom + 4); }, { cls: 'steptool', title: 'De quanto em quanto o bloco anda ao mover e aparar (1 s, ½ s, 0,1 s…)' }),
       tool('〰', 'Curvas', () => { ed.auto = ed.auto ? null : 'vol'; renderEditor(); }, { on: !!ed.auto, toggle: true, title: 'Automação: curvas de volume, filtro e reverb da faixa' })),
     // celular: zoom em botões grandes (no PC fica a barra deslizante)
     h('div', { class: 'dgrp dzoom', role: 'group', 'aria-label': 'Zoom da linha do tempo' },
@@ -2775,7 +2778,12 @@ function editDock(tl) {
   // barra do bloco selecionado: tudo o que se faz com ele, logo acima das faixas
   const bar = multiOn() ? multiBar(tl) : c
     ? h('div', { class: 'clipbar k-' + c.kind, style: `--tc:${trackColor(tl, tl.tracks.find((t) => t.id === c.track) || tl.tracks[0])}` },
-      h('div', { class: 'cbname' }, h('i', { class: 'dot' }), h('b', {}, clipName(c)), h('small', {}, `${fmtTime(c.start)}–${fmtTime(clipEnd(c))}`)),
+      h('div', { class: 'cbname' }, h('i', { class: 'dot' }), h('b', {}, clipName(c)),
+        h('span', { class: 'nudge', role: 'group', 'aria-label': 'Ajuste fino da posição' },
+          h('button', { type: 'button', class: 'nbtn', title: 'Voltar ' + fmtStep(nudgeStep(tl)) + ' (←; Shift+← = 0,1 s)', 'aria-label': 'Voltar ' + fmtStep(nudgeStep(tl)), onclick: () => nudgeSel(-1) }, '‹'),
+          h('small', { class: 'cbtime', title: 'Começo do bloco' }, fmtPrecise(c.start)),
+          h('button', { type: 'button', class: 'nbtn', title: 'Avançar ' + fmtStep(nudgeStep(tl)) + ' (→; Shift+→ = 0,1 s)', 'aria-label': 'Avançar ' + fmtStep(nudgeStep(tl)), onclick: () => nudgeSel(1) }, '›'),
+          h('small', { class: 'nstep' }, fmtStep(nudgeStep(tl))))),
       h('div', { class: 'cbtools' },
         c.kind === 'inst' ? tool('🎹', c.inst.inst === 'kit' ? 'Batidas' : 'Notas', () => openClipNotes(c), { cls: 'accent', title: c.inst.inst === 'kit' ? 'Editar as batidas deste bloco' : 'Editar as notas deste bloco (com assistente de IA)' }) : null,
         tool('🎛', 'Efeitos', () => openFxSheet(c), { on: fxOn(c.fx), cls: c.kind === 'inst' ? '' : 'accent', title: 'Editar os efeitos deste som' }),
@@ -3399,7 +3407,8 @@ function timelineCard(tl, scrollX) {
   const Z = tl.zoom, RH = rowH();
   const width = Math.max((T + 90) * Z, 900);
   const step = [1, 2, 5, 10, 15, 30, 60, 120, 300, 600].find((s) => s * Z >= 60) || 1200;
-  const ruler = h('div', { class: 'ruler', style: `width:${width}px`, title: 'Toque ou arraste para mover o cursor' });
+  // marquinhas de segundo (e de décimo, com bastante zoom) para posicionar com precisão
+  const ruler = h('div', { class: 'ruler' + (Z >= 5 ? ' secs' : '') + (Z >= 40 ? ' tenths' : ''), style: `width:${width}px;--sec:${Z}px`, title: 'Toque ou arraste para mover o cursor' });
   // arrastar na régua move o cursor (scrub)
   let scrub = null;
   const setHead = (e) => { const x = e.clientX - ruler.getBoundingClientRect().left; playhead = Math.max(0, x / Z); const hd = $('#tlHead'); if (hd) hd.style.left = playhead * Z + 'px'; const t = $('#tlTime'); if (t) t.textContent = `${fmtTime(playhead)} / ${fmtTime(totalLen(tl))}`; };
@@ -3409,7 +3418,8 @@ function timelineCard(tl, scrollX) {
   ruler.addEventListener('pointerup', endScrub); ruler.addEventListener('pointercancel', endScrub);
   for (let s = 0; s * Z < width; s += step) ruler.append(h('span', { style: `left:${s * Z}px` }, fmtTime(s)));
   const barPx = (240 / tl.bpm) * Z;
-  const lanes = h('div', { class: 'lanes', style: `width:${width}px;--bar:${barPx}px` });
+  const fine = (typeof tl.step === 'number' || tl.step === 'free') && Z >= 8;
+  const lanes = h('div', { class: 'lanes' + (fine ? ' secgrid' : ''), style: `width:${width}px;--bar:${barPx}px;--sec:${Z * (typeof tl.step === 'number' && tl.step >= 0.5 ? tl.step : 1)}px` });
   const heads = h('div', { class: 'theads' },
     h('div', { class: 'rulerpad' }, h('button', { type: 'button', class: 'addtrack', title: 'Nova faixa', onclick: () => { const tr = { id: newId(), name: 'Faixa ' + (tl.tracks.length + 1), vol: 1, mute: false }; tl.tracks.push(tr); selTrackId = tr.id; selClipId = null; tlChanged(); } }, '＋ Faixa'), helpBtn('ms')));
   tl.tracks.forEach((tr, ti) => {
@@ -4269,17 +4279,47 @@ function redrawClip(id) {
 function redrawWaves() { for (const c of tlState().clips) redrawClip(c.id); }
 
 // ---------- ímã: bordas de outros blocos, cursor e batidas
+// v1.57: passo de movimento escolhido pela pessoa (Auto = batidas; ou 1 s, ½ s, 0,1 s, livre)
+const STEPS = [{ v: 'auto', t: 'Auto (batidas)', s: 'Auto' }, { v: 'bar', t: 'Compasso', s: 'Comp.' }, { v: 'beat', t: 'Batida', s: 'Batida' }, { v: 1, t: '1 segundo', s: '1 s' }, { v: 0.5, t: '½ segundo', s: '½ s' }, { v: 0.1, t: '0,1 segundo', s: '0,1 s' }, { v: 'free', t: 'Livre (centésimos)', s: 'Livre' }];
+function stepOf(tl) {
+  const st = tl.step ?? 'auto', beat = 60 / tl.bpm;
+  if (typeof st === 'number') return st;
+  if (st === 'bar') return beat * 4;
+  if (st === 'beat') return beat;
+  if (st === 'free') return 0.01;
+  const Z = tl.zoom; // automático: a menor divisão da batida que ainda dá para ver na tela
+  for (const g of [beat / 4, beat / 2, beat, beat * 4]) if (g * Z >= 12) return g;
+  return 1;
+}
+// passo dos botões ‹ › e das setas: o passo escolhido, ou 1 s no automático
+const nudgeStep = (tl) => (typeof tl.step === 'number' ? tl.step : tl.step === 'free' ? 0.1 : tl.step === 'bar' || tl.step === 'beat' ? stepOf(tl) : 1);
+const fmtStep = (v) => (v >= 1 ? (Math.round(v * 100) / 100 + ' s').replace('.', ',') : (Math.round(v * 1000) / 1000 + ' s').replace('.', ','));
+function stepMenu(x, y) {
+  const tl = tlState(), cur = tl.step ?? 'auto';
+  popMenu(x, y, [
+    { node: () => h('div', { class: 'pmlbl' }, 'Passo para mover e aparar') },
+    ...STEPS.map((o) => ({ i: o.v === cur ? '●' : '', t: o.t + (o.v === 'bar' || o.v === 'beat' ? ' · ' + fmtStep(o.v === 'bar' ? 240 / tl.bpm : 60 / tl.bpm) : ''), fn: () => { tl.step = o.v; tlChanged(); toast('Passo: ' + o.t + (tl.snap === false ? '' : ' (o ímã ainda gruda nas bordas dos blocos e no cursor)')); } })),
+  ], 'pmstep');
+}
+function nudgeSel(dir, fine = false) {
+  const tl = tlState(), st = fine ? 0.1 : nudgeStep(tl);
+  if (multiOn()) { batchShift(dir * st); return; }
+  const c = selClip(); if (!c) return;
+  c.start = Math.max(0, Math.round((c.start + dir * st) * 1000) / 1000);
+  save(); updateClipView(c); replaySoon();
+  const tm = document.querySelector('.clipbar .cbtime'); if (tm) tm.textContent = fmtPrecise(c.start);
+}
 function snapTime(tl, t, exclude, extra = []) {
-  if (tl.snap === false) return { t: Math.round(t * 20) / 20, hit: false };
+  const grid = stepOf(tl);
+  if (tl.snap === false) return { t: Math.max(0, Math.round(Math.round(t / grid) * grid * 1000) / 1000), hit: false };
   const Z = tl.zoom;
-  let best = null, bd = 10 / Z;
+  // passos finos pedem um ímã mais fraco, para não "pular" a posição desejada
+  let best = null, bd = (typeof tl.step === 'number' || tl.step === 'free' ? 6 : 10) / Z;
   const cands = [0, playhead, ...extra];
   for (const o of tl.clips) if (o !== exclude) cands.push(o.start, clipEnd(o));
   for (const x of cands) { const d = Math.abs(x - t); if (d < bd) { bd = d; best = x; } }
   if (best !== null) return { t: best, hit: true };
-  const beat = 60 / tl.bpm;
-  const grid = beat * Z >= 12 ? beat : beat * 4 * Z >= 12 ? beat * 4 : 1;
-  return { t: Math.round(t / grid) * grid, hit: false };
+  return { t: Math.round(Math.round(t / grid) * grid * 1000) / 1000, hit: false };
 }
 
 function layoutClip(el, c) {
@@ -5609,7 +5649,7 @@ const SHORTCUTS = [
   ['Espaço', 'Tocar / pausar (no Editor, a linha do tempo)'], ['Ctrl+Z', 'Desfazer'], ['Ctrl+Shift+Z ou Ctrl+Y', 'Refazer'],
   ['1 a 5', 'Trocar de aba'], ['Delete', 'Apagar o bloco selecionado'], ['Ctrl+D', 'Duplicar o bloco selecionado'],
   ['S', 'Dividir o bloco no cursor'], ['M', 'Silenciar o bloco selecionado'],
-  ['Ctrl/Shift + clique', 'Marcar vários blocos (ou arraste no espaço vazio)'], ['Ctrl+A', 'Marcar todos os blocos'], ['Ctrl+G / Ctrl+Shift+G', 'Agrupar / desagrupar os marcados'], ['Botão direito', 'Opções do bloco ou da faixa'], ['← → ↑ ↓', 'Mover os blocos marcados (Shift: passo fino)'], ['Ctrl + roda do mouse', 'Zoom na linha do tempo'],
+  ['Ctrl/Shift + clique', 'Marcar vários blocos (ou arraste no espaço vazio)'], ['Ctrl+A', 'Marcar todos os blocos'], ['Ctrl+G / Ctrl+Shift+G', 'Agrupar / desagrupar os marcados'], ['Botão direito', 'Opções do bloco ou da faixa'], ['← → ↑ ↓', 'Mover o bloco ou os marcados pelo passo (Shift: 0,1 s)'], ['Ctrl + roda do mouse', 'Zoom na linha do tempo'],
   ['+ / −', 'Zoom da linha do tempo'], ['Home', 'Voltar ao início'], ['Esc', 'Fechar janelas / tirar seleção'], ['?', 'Mostrar esta ajuda'],
 ];
 function onKey(e) {
@@ -5649,11 +5689,12 @@ function onKey(e) {
     if (k === 'Escape') { clearMulti(); renderEditor(); return; }
     if (k.startsWith('Arrow') && msel.size) {
       e.preventDefault();
-      const st = e.shiftKey ? 0.1 : 240 / tl.bpm;
+      const st = e.shiftKey ? 0.1 : nudgeStep(tl);
       if (k === 'ArrowLeft') batchShift(-st); else if (k === 'ArrowRight') batchShift(st); else batchShift(0, k === 'ArrowUp' ? -1 : 1);
       return;
     }
   }
+  if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && sel && !multiOn()) { e.preventDefault(); nudgeSel(e.key === 'ArrowLeft' ? -1 : 1, e.shiftKey); return; }
   if ((e.key === 'Delete' || e.key === 'Backspace') && sel) { e.preventDefault(); deleteClip(sel); }
   else if (mod && e.key.toLowerCase() === 'd' && sel) { e.preventDefault(); duplicateClip(sel); }
   else if (!mod && e.key.toLowerCase() === 's') { e.preventDefault(); splitAtPlayhead(); }

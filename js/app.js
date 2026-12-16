@@ -2338,7 +2338,7 @@ function renderEditor() {
 }
 
 // ---------- barra de ferramentas (agrupada por função, como num estúdio)
-const TOOL_ICONS = {'⏮': '<path d="M6 5v14"/><path d="M19 6 9 12l10 6z"/>', '▶': '<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>', '⏸': '<rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>', '🔁': '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', '↶': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', '↷': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>', '✂': '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>', '🧲': '<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/>', '〰': '<path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/>', '🎛': '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>', '🎧': '<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>', '⧉': '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>', '🗑': '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', '✕': '<path d="M6 6l12 12M18 6 6 18"/>', '🔇': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>', '🔈': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>', '☑': '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12.5 3 3 5.5-6.5"/>', '⇅': '<path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>', '◐': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 1 12 3.5z" fill="currentColor" stroke="none"/>', '✥': '<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>', '✓': '<path d="m5 12.5 4.5 4.5L19 7.5"/>'};
+const TOOL_ICONS = {'⏮': '<path d="M6 5v14"/><path d="M19 6 9 12l10 6z"/>', '▶': '<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>', '⏸': '<rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>', '🔁': '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', '↶': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', '↷': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>', '✂': '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>', '🧲': '<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/>', '〰': '<path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/>', '🎛': '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>', '🎧': '<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>', '⧉': '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>', '🗑': '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', '✕': '<path d="M6 6l12 12M18 6 6 18"/>', '🔇': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>', '🔈': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>', '☑': '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12.5 3 3 5.5-6.5"/>', '⇅': '<path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>', '◐': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 1 12 3.5z" fill="currentColor" stroke="none"/>', '✥': '<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>', '✓': '<path d="m5 12.5 4.5 4.5L19 7.5"/>', '▣': '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="6" height="5" rx="1.2"/><rect x="11" y="12" width="6" height="5" rx="1.2"/>', '⊟': '<rect x="3" y="7" width="8" height="10" rx="2"/><rect x="13" y="7" width="8" height="10" rx="2"/><path d="M12 3v3M12 18v3"/>'};
 function toolIcon(icon) { const d = TOOL_ICONS[icon]; if (!d) return icon; const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.9'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.innerHTML = d; return s; }
 function tool(icon, label, onclick, opt = {}) {
   return h('button', { type: 'button', class: 'tool' + (opt.on ? ' on' : '') + (opt.cls ? ' ' + opt.cls : ''), id: opt.id, disabled: !!opt.disabled,
@@ -2364,7 +2364,7 @@ function splitAtPlayhead() {
 }
 function duplicateClip(c) {
   const tl = tlState();
-  const d = JSON.parse(JSON.stringify(c)); d.id = newId(); d.start = clipEnd(c); if (d.kind === 'som') d.seed = Math.floor(Math.random() * 1e6);
+  const d = JSON.parse(JSON.stringify(c)); d.id = newId(); d.start = clipEnd(c); delete d.grp; if (d.kind === 'som') d.seed = Math.floor(Math.random() * 1e6);
   tl.clips.push(d); selClipId = d.id; tlChanged(); toast('Bloco duplicado ⧉');
 }
 function deleteClip(c) {
@@ -2390,7 +2390,8 @@ function syncMulti() {
 // marca/desmarca um bloco (Ctrl/Shift + clique no PC, toque no modo "vários" no celular)
 function toggleMsel(c) {
   if (!msel.size && selClipId && selClipId !== c.id) msel.add(selClipId);
-  if (msel.has(c.id)) msel.delete(c.id); else msel.add(c.id);
+  const g = grpOf(c).length ? grpOf(c) : [c];
+  if (msel.has(c.id)) for (const x of g) msel.delete(x.id); else for (const x of g) msel.add(x.id);
   selTrackId = c.track; clipTapAt = Date.now();
   if (!selMode && msel.size === 1) { selClipId = [...msel][0]; msel.clear(); } else selClipId = null;
   renderEditor();
@@ -2435,8 +2436,11 @@ function batchDuplicate() {
   const tl = tlState();
   const a = Math.min(...list.map((x) => x.start)), b = Math.max(...list.map(clipEnd));
   msel.clear();
+  const gmap = {};
   for (const c of list) {
     const d = JSON.parse(JSON.stringify(c)); d.id = newId(); d.start = c.start + (b - a);
+    // cópia de um grupo vira um grupo novo (mover a cópia não arrasta o original)
+    if (d.grp) d.grp = gmap[d.grp] ||= 'g' + newId();
     if (d.kind === 'som') d.seed = Math.floor(Math.random() * 1e6);
     tl.clips.push(d); msel.add(d.id);
   }
@@ -2511,6 +2515,151 @@ function batchParts(redraw) {
       list.some((x) => fxOn(x.fx)) ? h('button', { type: 'button', class: 'chip', onclick: () => { for (const x of list) x.fx = x.fx?.pan ? { pan: x.fx.pan } : null; batchDone('Efeitos tirados de ' + nBlocos(list.length)); redraw?.(); } }, '↺ Tirar os efeitos') : null),
   };
 }
+// ---------- v1.56: grupos de blocos (um conjunto que se move, duplica e apaga junto)
+// c.grp = id do grupo. Tocar/clicar num bloco do grupo marca o conjunto inteiro; tocar de novo num
+// bloco já marcado escolhe só ele (para editar um bloco sem desfazer o grupo).
+function grpOf(c) {
+  if (!c?.grp) return [];
+  const g = tlState().clips.filter((x) => x.grp === c.grp);
+  return g.length > 1 ? g : [];
+}
+const grpMarked = (g) => g.length && g.length === msel.size && g.every((x) => msel.has(x.id));
+function selectGroup(c) {
+  const g = grpOf(c); if (!g.length) return false;
+  msel.clear(); for (const x of g) msel.add(x.id);
+  selClipId = null; selTrackId = c.track; clipTapAt = Date.now();
+  renderEditor(); return true;
+}
+function groupSel() {
+  const list = selClips(); if (list.length < 2) { toast('Marque 2 ou mais blocos para agrupar.'); return; }
+  const id = 'g' + newId();
+  for (const x of list) x.grp = id;
+  batchDone('Grupo criado com ' + nBlocos(list.length) + '. Agora eles se movem, duplicam e apagam juntos.');
+}
+function ungroupSel() {
+  const list = selClips().filter((x) => x.grp); if (!list.length) return;
+  for (const x of list) delete x.grp;
+  batchDone('Grupo desfeito: cada bloco voltou a ser independente.');
+}
+const selHasGroup = () => selClips().some((x) => grpOf(x).length);
+
+// ---------- menus pequenos (botão direito / toque e segure) e escolha de cor
+let popByTouch = false;
+function popMenu(x, y, items, cls = '') {
+  document.querySelector('.popmenu')?.remove();
+  const close = () => { m.remove(); removeEventListener('pointerdown', out, true); removeEventListener('keydown', esc, true); removeEventListener('resize', close); };
+  const out = (e) => { if (!m.contains(e.target)) close(); };
+  const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
+  const m = h('div', { class: 'popmenu ' + cls, role: 'menu' }, items.filter(Boolean).map((it) => it.node ? it.node(close)
+    : it.sep ? h('hr', {})
+    : h('button', { type: 'button', role: 'menuitem', class: 'pmi' + (it.danger ? ' danger' : ''), disabled: !!it.disabled, onclick: () => { if (m.byTouch && Date.now() - m.openAt < 450) return; close(); it.fn(); } },
+      h('span', { class: 'pmic' }, it.i || ''), h('span', {}, it.t), it.k ? h('kbd', {}, it.k) : null)));
+  // o "clique" que o celular gera ao soltar o dedo não pode escolher um item sem querer
+  m.openAt = Date.now(); m.byTouch = popByTouch; popByTouch = false;
+  document.body.append(m);
+  const r = m.getBoundingClientRect();
+  m.style.left = Math.max(6, Math.min(x, innerWidth - r.width - 6)) + 'px';
+  m.style.top = Math.max(6, Math.min(y, innerHeight - r.height - 6)) + 'px';
+  setTimeout(() => { addEventListener('pointerdown', out, true); addEventListener('keydown', esc, true); addEventListener('resize', close); }, 0);
+  return m;
+}
+const MORE_COLORS = ['#6ee7d2', '#ff8fa3', '#c3e88d', '#89ddff', '#f78c6c', '#d4bfff', '#ffd6a5', '#a0c4ff'];
+function colorPicker(x, y, tl, tr) {
+  const pick = (col) => { if (col) tr.color = col; else delete tr.color; tlChanged(); };
+  popMenu(x, y, [{ node: (close) => h('div', { class: 'pmcolors' },
+    h('div', { class: 'pmlbl' }, 'Cor da faixa ' + tr.name),
+    h('div', { class: 'pmsw' }, [...TRACK_COLORS, ...MORE_COLORS].map((col) => h('button', { type: 'button', class: 'swatch' + (trackColor(tl, tr) === col ? ' on' : ''), style: `background:${col}`, 'aria-label': 'Cor ' + col, onclick: () => { close(); pick(col); } }))),
+    h('div', { class: 'row pmrow' },
+      h('label', { class: 'chip pmcustom' }, '🎨 Outra cor', h('input', { type: 'color', value: trackColor(tl, tr), onchange: (e) => { close(); pick(e.target.value); } })),
+      tr.color ? h('button', { type: 'button', class: 'chip', onclick: () => { close(); pick(null); } }, '↺ Automática') : null)) }], 'pmcolor');
+}
+function moveTrack(tl, from, to) {
+  to = Math.max(0, Math.min(tl.tracks.length - 1, to));
+  if (from === to) return false;
+  const [tr] = tl.tracks.splice(from, 1); tl.tracks.splice(to, 0, tr);
+  return true;
+}
+function deleteTrack(tl, tr) {
+  if (tl.tracks.length < 2) { toast('O projeto precisa de pelo menos uma faixa.'); return; }
+  const n = tl.clips.filter((x) => x.track === tr.id).length;
+  tl.clips = tl.clips.filter((x) => x.track !== tr.id); tl.tracks = tl.tracks.filter((x) => x !== tr);
+  if (selTrackId === tr.id) selTrackId = null;
+  clearMulti(); selClipId = null; tlChanged(); replaySoon(200);
+  toast('Faixa "' + tr.name + '" excluída' + (n ? ' com ' + nBlocos(n) : '') + ' (↶ desfaz)');
+}
+function duplicateTrack(tl, tr) {
+  const nt = { ...JSON.parse(JSON.stringify(tr)), id: newId(), name: (tr.name + ' (cópia)').slice(0, 24) };
+  delete nt.link; delete nt.solo;
+  tl.tracks.splice(tl.tracks.indexOf(tr) + 1, 0, nt);
+  const gmap = {};
+  for (const c of tl.clips.filter((x) => x.track === tr.id)) {
+    const d = JSON.parse(JSON.stringify(c)); d.id = newId(); d.track = nt.id; delete d.link;
+    if (d.grp) d.grp = gmap[d.grp] ||= 'g' + newId();
+    tl.clips.push(d);
+  }
+  selTrackId = nt.id; clearMulti(); selClipId = null; tlChanged(); toast('Faixa duplicada');
+}
+function renameTrackInline(tr) {
+  const btn = document.querySelector(`#tab-editor .trackhead[data-track="${tr.id}"] .tname`); if (!btn) return;
+  const inp = h('input', { type: 'text', class: 'tnamein', value: tr.name, maxlength: 24, 'aria-label': 'Nome da faixa' });
+  let done = false;
+  const ok = (save_) => { if (done) return; done = true; if (save_ && inp.value.trim()) tr.name = inp.value.trim(); tlChanged(); };
+  inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') ok(true); else if (e.key === 'Escape') ok(false); });
+  inp.addEventListener('blur', () => ok(true));
+  btn.replaceWith(inp); inp.focus(); inp.select();
+}
+function trackMenu(x, y, tl, tr) {
+  const i = tl.tracks.indexOf(tr), n = tl.clips.filter((c) => c.track === tr.id).length;
+  const replay = () => { if (timeline.playing) tlPlay(timeline.position() ?? playhead); };
+  popMenu(x, y, [
+    { node: () => h('div', { class: 'pmlbl' }, h('i', { class: 'dot', style: `background:${trackColor(tl, tr)}` }), tr.name) },
+    { i: '✎', t: 'Renomear', fn: () => renameTrackInline(tr) },
+    { i: '🎨', t: 'Mudar a cor', fn: () => colorPicker(x, y, tl, tr) },
+    { i: '☑', t: 'Marcar todos os blocos dela', disabled: !n, fn: () => { clearMulti(); toggleTrackSel(tr); } },
+    { sep: 1 },
+    { i: '↑', t: 'Subir', disabled: i === 0, fn: () => { moveTrack(tl, i, i - 1); tlChanged(); } },
+    { i: '↓', t: 'Descer', disabled: i === tl.tracks.length - 1, fn: () => { moveTrack(tl, i, i + 1); tlChanged(); } },
+    { i: '＋', t: 'Nova faixa abaixo', fn: () => { const nt = { id: newId(), name: 'Faixa ' + (tl.tracks.length + 1), vol: 1, mute: false }; tl.tracks.splice(i + 1, 0, nt); selTrackId = nt.id; tlChanged(); } },
+    { i: '⧉', t: 'Duplicar faixa', fn: () => duplicateTrack(tl, tr) },
+    { i: tr.mute ? '🔈' : '🔇', t: tr.mute ? 'Ativar o som' : 'Silenciar', fn: () => { tr.mute = !tr.mute; tlChanged(); replay(); } },
+    { i: '🎧', t: tr.solo ? 'Tirar do solo' : 'Ouvir só esta (solo)', fn: () => { tr.solo = !tr.solo; tlChanged(); replay(); } },
+    { sep: 1 },
+    { i: '🗑', t: 'Excluir faixa' + (n ? ' (' + nBlocos(n) + ')' : ''), danger: true, disabled: tl.tracks.length < 2, fn: () => deleteTrack(tl, tr) },
+  ], 'pmtrack');
+}
+function clipMenu(x, y, c) {
+  const tl = tlState();
+  // clicar com o botão direito num bloco fora da seleção escolhe ele (ou o grupo dele) primeiro
+  if (!msel.has(c.id) && selClipId !== c.id) { clearMulti(); if (grpOf(c).length) { for (const g of grpOf(c)) msel.add(g.id); selClipId = null; } else selClipId = c.id; selTrackId = c.track; renderEditor(); }
+  if (multiOn()) {
+    const list = selClips();
+    popMenu(x, y, [
+      { node: () => h('div', { class: 'pmlbl' }, '☑ ' + nBlocos(list.length)) },
+      list.length > 1 ? { i: '▣', t: 'Agrupar', k: 'Ctrl+G', fn: groupSel } : null,
+      selHasGroup() ? { i: '⊟', t: 'Desagrupar', k: 'Ctrl+Shift+G', fn: ungroupSel } : null,
+      { i: '⧉', t: 'Duplicar', k: 'Ctrl+D', fn: batchDuplicate },
+      { i: '⇅', t: 'Mudar de faixa…', fn: () => openBatchSheet('track') },
+      { i: '◐', t: 'Lado do som…', fn: () => openBatchSheet('pan') },
+      { i: '🔈', t: 'Volume…', fn: () => openBatchSheet('vol') },
+      { i: '🔇', t: list.every((z) => z.mute) ? 'Ativar o som' : 'Silenciar', k: 'M', fn: batchMute },
+      { sep: 1 },
+      { i: '🗑', t: 'Apagar', k: 'Delete', danger: true, fn: batchDelete },
+    ], 'pmclip');
+    return;
+  }
+  popMenu(x, y, [
+    { node: () => h('div', { class: 'pmlbl' }, clipName(c)) },
+    c.kind === 'inst' ? { i: '🎹', t: c.inst.inst === 'kit' ? 'Editar batidas' : 'Editar notas', fn: () => openClipNotes(c) } : null,
+    { i: '🎛', t: 'Efeitos…', fn: () => openFxSheet(c) },
+    { i: '🎧', t: 'Ouvir só este', fn: () => auditionToggle(c) },
+    { i: '✂', t: 'Dividir no cursor', k: 'S', fn: splitAtPlayhead },
+    { i: '⧉', t: 'Duplicar', k: 'Ctrl+D', fn: () => duplicateClip(c) },
+    c.grp ? { i: '⊟', t: 'Tirar do grupo', fn: () => { delete c.grp; tlChanged(); toast('Bloco fora do grupo'); } } : null,
+    { i: c.mute ? '🔈' : '🔇', t: c.mute ? 'Ativar o som' : 'Silenciar', k: 'M', fn: () => { c.mute = !c.mute; tlChanged(); replaySoon(100); } },
+    { sep: 1 },
+    { i: '🗑', t: 'Apagar', k: 'Delete', danger: true, fn: () => deleteClip(c) },
+  ], 'pmclip');
+}
 const BATCH_TITLES = { track: '⇅ Mudar de faixa', pan: '◐ Lado do som', vol: '🔈 Volume', move: '✥ Mover juntos', fx: '🎛 Efeitos' };
 function openBatchSheet(part) {
   document.querySelector('.modal.fxsheet')?.remove();
@@ -2533,7 +2682,7 @@ function multiBar(tl) {
   const coarse = matchMedia('(pointer: coarse)').matches;
   const none = !n;
   return h('div', { class: 'clipbar multibar' },
-    h('div', { class: 'cbname' }, h('i', { class: 'dot mdot' }), h('b', {}, n ? '☑ ' + nBlocos(n) + ' marcado' + (n === 1 ? '' : 's') : 'Marque os blocos'),
+    h('div', { class: 'cbname' }, h('i', { class: 'dot mdot' }), h('b', {}, n ? (grpMarked(grpOf(list[0])) ? '▣ Grupo · ' + nBlocos(n) : '☑ ' + nBlocos(n) + ' marcado' + (n === 1 ? '' : 's')) : 'Marque os blocos'),
       h('small', {}, n ? fmtTime(Math.min(...list.map((x) => x.start))) + '–' + fmtTime(Math.max(...list.map(clipEnd))) : coarse ? 'toque nos blocos ou no nome da faixa' : 'Ctrl/Shift + clique, ou arraste no vazio')),
     h('div', { class: 'cbtools' },
       tool('☑', all ? 'Nenhum' : 'Todos', () => { if (all) { msel.clear(); renderEditor(); } else selectAllClips(); }, { title: all ? 'Desmarcar todos' : 'Marcar todos os blocos (Ctrl+A)' }),
@@ -2542,6 +2691,9 @@ function multiBar(tl) {
       tool('🔈', 'Volume', () => openBatchSheet('vol'), { disabled: none, title: 'Volume e entradas/saídas suaves' }),
       tool('✥', 'Mover', () => openBatchSheet('move'), { disabled: none, title: 'Mover todos juntos' }),
       tool('🎛', 'Efeitos', () => openBatchSheet('fx'), { disabled: none, title: 'Pôr o mesmo efeito em todos' }),
+      selHasGroup() && grpMarked(grpOf(list[0]))
+        ? tool('⊟', 'Separar', ungroupSel, { title: 'Desfazer o grupo (Ctrl+Shift+G)' })
+        : tool('▣', 'Agrupar', groupSel, { disabled: n < 2, title: 'Juntar os marcados num grupo: movem, duplicam e apagam juntos (Ctrl+G)' }),
       tool('⧉', 'Duplicar', batchDuplicate, { disabled: none, title: 'Duplicar todos (Ctrl+D)' }),
       tool(n && list.every((x) => x.mute) ? '🔈' : '🔇', n && list.every((x) => x.mute) ? 'Ativar' : 'Silenciar', batchMute, { disabled: none, title: 'Silenciar ou ativar todos (M)' }),
       tool('🗑', 'Apagar', batchDelete, { cls: 'danger', disabled: none, title: 'Apagar todos os marcados (Delete)' }),
@@ -2631,6 +2783,7 @@ function editDock(tl) {
         tool('⧉', 'Duplicar', () => duplicateClip(c), { title: 'Duplicar (Ctrl+D)' }),
         tool(c.mute ? '🔈' : '🔇', c.mute ? 'Ativar' : 'Silenciar', () => { c.mute = !c.mute; tlChanged(); replaySoon(100); }, { on: c.mute, title: 'Silenciar este bloco (M)' }),
         tool('🗑', 'Apagar', () => deleteClip(c), { cls: 'danger', title: 'Apagar (Delete)' }),
+        grpOf(c).length ? tool('▣', 'Grupo', () => selectGroup(c), { title: 'Marcar o grupo inteiro deste bloco' }) : null,
         tool('☑', 'Vários', () => startSelMode(c), { title: 'Selecionar vários blocos (no PC: Ctrl ou Shift + clique)' }),
         tool('✕', 'Fechar', () => { selClipId = null; renderEditor(); }, { title: 'Tirar a seleção (Esc)' })))
     : h('div', { class: 'clipbar empty' }, ...trackNoteBtns(tl, tl.tracks.find((t) => t.id === selTrackId), 'btn small'), h('span', { class: 'hint' }, tl.clips.length ? '👆 Toque num som da linha do tempo para editar, duplicar, apagar ou pôr efeitos.' : 'Adicione sons pelo painel "Sons" (toque ＋ ou arraste para uma faixa), ou deixe a IA montar tudo:'),
@@ -3187,13 +3340,58 @@ function trackHead(tl, tr, RH) {
   const anySolo = tl.tracks.some((t) => t.solo);
   const vol = h('input', { type: 'range', class: 'hvol', min: 0, max: 1.5, step: 0.01, value: tr.vol, 'aria-label': 'Volume de ' + tr.name, title: 'Volume da faixa',
     oninput: (e) => { tr.vol = +e.target.value; save(); redrawWaves(); }, onchange: () => { pushHistory(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } });
-  return h('div', { class: 'trackhead' + (tr.id === selTrackId ? ' sel' : '') + (tr.mute || (anySolo && !tr.solo) ? ' quiet' : ''), style: `height:${RH}px;--tc:${trackColor(tl, tr)}`,
-    onclick: (e) => { if (e.target.closest('button,input')) return; if (selMode || e.ctrlKey || e.metaKey || e.shiftKey) { toggleTrackSel(tr); return; } clearMulti(); selTrackId = tr.id; selClipId = null; renderEditor(); } },
+  const head = h('div', { class: 'trackhead' + (tr.id === selTrackId ? ' sel' : '') + (tr.mute || (anySolo && !tr.solo) ? ' quiet' : ''), style: `height:${RH}px;--tc:${trackColor(tl, tr)}`, 'data-track': tr.id,
+    oncontextmenu: (e) => { e.preventDefault(); if (Date.now() - (head.lpAt || 0) < 900) return; trackMenu(e.clientX, e.clientY, tl, tr); },
+    onclick: (e) => { if (e.target.closest('button,input')) return; if (Date.now() - (head.lpAt || 0) < 900) return; if (selMode || e.ctrlKey || e.metaKey || e.shiftKey) { toggleTrackSel(tr); return; } clearMulti(); selTrackId = tr.id; selClipId = null; renderEditor(); } },
   h('div', { class: 'threw' },
-    h('button', { type: 'button', class: 'tname' + (tr.link ? ' tlinked' : ''), title: tr.link ? `Ligada à aba ${tr.link === 'music' ? 'Música' : 'Sons'} (${linkName(tr.link)})` : 'Selecionar faixa (Ctrl/Shift + clique marca todos os blocos dela)', onclick: (e) => { if (selMode || e.ctrlKey || e.metaKey || e.shiftKey) { toggleTrackSel(tr); return; } clearMulti(); selTrackId = tr.id; selClipId = null; renderEditor(); } }, tr.link ? '🔗 ' : '', tr.name),
+    h('span', { class: 'thandle', title: 'Arraste para subir ou descer a faixa', 'aria-label': 'Arrastar para mudar a ordem de ' + tr.name, role: 'button' }, '⠿'),
+    h('button', { type: 'button', class: 'tcolor', style: `background:${trackColor(tl, tr)}`, title: 'Mudar a cor da faixa', 'aria-label': 'Cor de ' + tr.name,
+      onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); colorPicker(r.left, r.bottom + 4, tl, tr); } }),
+    h('button', { type: 'button', class: 'tname' + (tr.link ? ' tlinked' : ''), title: tr.link ? `Ligada à aba ${tr.link === 'music' ? 'Música' : 'Sons'} (${linkName(tr.link)})` : 'Selecionar faixa (Ctrl/Shift + clique marca todos os blocos dela)', onclick: (e) => { if (Date.now() - (head.lpAt || 0) < 900) return; if (selMode || e.ctrlKey || e.metaKey || e.shiftKey) { toggleTrackSel(tr); return; } clearMulti(); selTrackId = tr.id; selClipId = null; renderEditor(); } }, tr.link ? '🔗 ' : '', tr.name),
     h('button', { type: 'button', class: 'ms' + (tr.mute ? ' on m' : ''), title: tr.mute ? 'Ativar faixa' : 'Silenciar faixa (mute)', 'aria-label': 'Silenciar ' + tr.name, 'aria-pressed': String(!!tr.mute), onclick: () => { tr.mute = !tr.mute; tlChanged(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } }, 'M'),
     h('button', { type: 'button', class: 'ms' + (tr.solo ? ' on s' : ''), title: tr.solo ? 'Tirar do solo' : 'Ouvir só esta faixa (solo)', 'aria-label': 'Ouvir só ' + tr.name, 'aria-pressed': String(!!tr.solo), onclick: () => { tr.solo = !tr.solo; tlChanged(); if (timeline.playing) tlPlay(timeline.position() ?? playhead); } }, 'S')),
-  vol);
+  h('div', { class: 'threw2' }, vol,
+    h('button', { type: 'button', class: 'tmore', title: 'Opções da faixa (ou botão direito)', 'aria-label': 'Opções de ' + tr.name, onclick: (e) => { const r = e.currentTarget.getBoundingClientRect(); trackMenu(r.left, r.bottom + 4, tl, tr); } }, '⋯')));
+  trackHeadGestures(head, tl, tr, RH);
+  return head;
+}
+// alça ⠿: arrastar sobe/desce a faixa. Celular: segurar no nome também abre as opções.
+function trackHeadGestures(head, tl, tr, RH) {
+  const hd = head.querySelector('.thandle');
+  let d = null;
+  hd.addEventListener('pointerdown', (e) => {
+    if (e.button > 0) return;
+    e.preventDefault(); e.stopPropagation();
+    try { hd.setPointerCapture(e.pointerId); } catch {}
+    const heads = [...head.parentElement.querySelectorAll('.trackhead[data-track]')];
+    d = { y: e.clientY, from: tl.tracks.indexOf(tr), to: tl.tracks.indexOf(tr), heads };
+    head.classList.add('tdrag');
+  });
+  hd.addEventListener('pointermove', (e) => {
+    if (!d) return;
+    const dy = e.clientY - d.y;
+    head.style.transform = `translateY(${dy}px)`;
+    d.to = Math.max(0, Math.min(tl.tracks.length - 1, d.from + Math.round(dy / RH)));
+    d.heads.forEach((x, i) => { x.classList.toggle('tdropA', i === d.to && d.to < d.from); x.classList.toggle('tdropB', i === d.to && d.to > d.from); });
+  });
+  const up = () => {
+    if (!d) return;
+    const { from, to, heads } = d; d = null;
+    head.classList.remove('tdrag'); head.style.transform = '';
+    heads.forEach((x) => x.classList.remove('tdropA', 'tdropB'));
+    if (moveTrack(tl, from, to)) { selTrackId = tr.id; tlChanged(); toast('Faixa "' + tr.name + '" ' + (to < from ? 'subiu' : 'desceu')); }
+  };
+  hd.addEventListener('pointerup', up); hd.addEventListener('pointercancel', up);
+  hd.addEventListener('touchmove', (e) => { if (d && e.cancelable) e.preventDefault(); }, { passive: false });
+  // toque e segure no nome da faixa (celular) = menu de opções
+  let lp = null;
+  head.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' || e.target.closest('.thandle,.ms,.tmore,.tcolor,input')) return;
+    const x = e.clientX, y = e.clientY;
+    lp = { x, y, t: setTimeout(() => { lp = null; head.lpAt = Date.now(); try { navigator.vibrate?.(12); } catch {} popByTouch = true; trackMenu(x, y, tl, tr); }, 480) };
+  });
+  const cancel = (e) => { if (lp && (!e || e.type !== 'pointermove' || Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) > 8)) { clearTimeout(lp.t); lp = null; } };
+  head.addEventListener('pointermove', cancel); head.addEventListener('pointerup', () => cancel()); head.addEventListener('pointercancel', () => cancel());
 }
 
 function timelineCard(tl, scrollX) {
@@ -4110,11 +4308,12 @@ let clipTapAt = 0; // o toque que seleciona um bloco redesenha a tela; o "click"
 function clipEl(c, trackIdx) {
   const tl = tlState(), Z = tl.zoom;
   const tip = h('span', { class: 'dragtip' });
-  const el = h('div', { class: 'clip k-' + c.kind + (c.id === selClipId ? ' sel' : '') + (msel.has(c.id) ? ' msel' : '') + (c.mute ? ' cmuted' : ''), 'data-id': c.id, title: clipName(c) },
+  const trc = tl.tracks[trackIdx]?.color, inGrp = grpOf(c).length > 0;
+  const el = h('div', { class: 'clip k-' + c.kind + (c.id === selClipId ? ' sel' : '') + (msel.has(c.id) ? ' msel' : '') + (c.mute ? ' cmuted' : '') + (inGrp ? ' ingrp' : ''), 'data-id': c.id, title: clipName(c) + (inGrp ? ' (em grupo)' : ''), style: trc ? `--cb:${trc}` : null },
     h('canvas', { class: 'wave', height: 64 }),
     h('i', { class: 'fadeov fin' }), h('i', { class: 'fadeov fout' }),
     h('span', { class: 'cname' }, c.link ? '🔗 ' : '', clipName(c)),
-    h('span', { class: 'cbadges' }, fxOn(c.fx) ? h('b', { title: 'Tem efeitos' }, 'FX') : null, c.mute ? h('b', { title: 'Silenciado' }, '🔇') : null, h('span', { class: 'creps' })),
+    h('span', { class: 'cbadges' }, inGrp ? h('b', { class: 'gbadge', title: 'Em grupo: move, duplica e apaga junto' }, '▣') : null, fxOn(c.fx) ? h('b', { title: 'Tem efeitos' }, 'FX') : null, c.mute ? h('b', { title: 'Silenciado' }, '🔇') : null, h('span', { class: 'creps' })),
     h('div', { class: 'trimL', title: 'Puxe para aparar o começo' }),
     h('div', { class: 'grip', title: 'Puxe para aparar ou repetir mais vezes' }, '⟩'),
     h('div', { class: 'fh fin', title: 'Fade de entrada: puxe para o lado' }),
@@ -4127,6 +4326,11 @@ function clipEl(c, trackIdx) {
   const begin = (pid, x, y, mode, touch) => {
     try { el.setPointerCapture(pid); } catch {}
     drag = { x, y, start: c.start, dur: clipDur(c), off: c.off || 0, fi: c.fadeIn, fo: c.fadeOut, ti: trackIdx, mode, moved: false, touch, snap: { ...c } };
+    // bloco de um grupo ainda não marcado: pegar nele pega o grupo inteiro
+    if (mode === 'move' && !selMode && !msel.has(c.id)) {
+      const g = grpOf(c);
+      if (g.length) { msel.clear(); for (const x of g) msel.add(x.id); drag.grpPick = true; el.closest('.lanes')?.querySelectorAll('.clip').forEach((n) => n.classList.toggle('msel', msel.has(n.dataset.id))); }
+    }
     // bloco marcado junto com outros: arrastar leva o grupo todo
     if (mode === 'move' && msel.has(c.id) && msel.size > 1) {
       drag.group = tl.clips.filter((o) => o !== c && msel.has(o.id)).map((o) => ({ o, start: o.start, ti: tl.tracks.findIndex((t) => t.id === o.track), el: el.closest('.lanes')?.querySelector(`.clip[data-id="${o.id}"]`) }));
@@ -4160,7 +4364,12 @@ function clipEl(c, trackIdx) {
   });
   // enquanto o bloco está levantado (ou uma alça é puxada), o dedo não rola a tela
   el.addEventListener('touchmove', (e) => { if (drag && drag.touch && e.cancelable) e.preventDefault(); }, { passive: false });
-  el.addEventListener('contextmenu', (e) => { if (lp || drag || e.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches) e.preventDefault(); });
+  el.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    // PC: botão direito abre as opções do bloco (no celular, segurar continua sendo mover)
+    if (lp || drag || e.pointerType === 'touch' || matchMedia('(pointer: coarse)').matches) return;
+    clipMenu(e.clientX, e.clientY, c);
+  });
   el.addEventListener('pointermove', (e) => {
     if (lp) { if (Math.abs(e.clientX - lp.x) + Math.abs(e.clientY - lp.y) > 8) cancelLp(); return; }
     if (!drag) return;
@@ -4217,6 +4426,7 @@ function clipEl(c, trackIdx) {
       // toque curto (sem segurar): só seleciona
       cancelLp();
       if (e?.type === 'pointerup' && selMode) { toggleMsel(c); return; }
+      if (e?.type === 'pointerup' && !msel.has(c.id) && grpOf(c).length) { selectGroup(c); return; }
       if (e?.type === 'pointerup' && (selClipId !== c.id || msel.size)) { clipTapAt = Date.now(); msel.clear(); selClipId = c.id; selTrackId = c.track; renderEditor(); }
       return;
     }
@@ -4227,7 +4437,8 @@ function clipEl(c, trackIdx) {
       c.track = tl.tracks[d.newTi].id;
       for (const g of d.group || []) g.o.track = tl.tracks[g.ti + (d.dti || 0)].id;
     }
-    if (d.moved && d.group?.length) { clipTapAt = Date.now(); selTrackId = c.track; tlChanged(); replaySoon(200); return; }
+    if (d.moved && d.group?.length) { clipTapAt = Date.now(); selTrackId = c.track; selClipId = null; tlChanged(); replaySoon(200); return; }
+    if (d.grpPick) { clipTapAt = Date.now(); selClipId = null; selTrackId = c.track; renderEditor(); return; }
     if (d.moved) { msel.clear(); selClipId = c.id; selTrackId = c.track; tlChanged(); replaySoon(200); return; }
     if (selMode) { toggleMsel(c); return; }
     if (selClipId !== c.id || msel.size) { clipTapAt = Date.now(); msel.clear(); selClipId = c.id; selTrackId = c.track; renderEditor(); }
@@ -5398,7 +5609,7 @@ const SHORTCUTS = [
   ['Espaço', 'Tocar / pausar (no Editor, a linha do tempo)'], ['Ctrl+Z', 'Desfazer'], ['Ctrl+Shift+Z ou Ctrl+Y', 'Refazer'],
   ['1 a 5', 'Trocar de aba'], ['Delete', 'Apagar o bloco selecionado'], ['Ctrl+D', 'Duplicar o bloco selecionado'],
   ['S', 'Dividir o bloco no cursor'], ['M', 'Silenciar o bloco selecionado'],
-  ['Ctrl/Shift + clique', 'Marcar vários blocos (ou arraste no espaço vazio)'], ['Ctrl+A', 'Marcar todos os blocos'], ['← → ↑ ↓', 'Mover os blocos marcados (Shift: passo fino)'], ['Ctrl + roda do mouse', 'Zoom na linha do tempo'],
+  ['Ctrl/Shift + clique', 'Marcar vários blocos (ou arraste no espaço vazio)'], ['Ctrl+A', 'Marcar todos os blocos'], ['Ctrl+G / Ctrl+Shift+G', 'Agrupar / desagrupar os marcados'], ['Botão direito', 'Opções do bloco ou da faixa'], ['← → ↑ ↓', 'Mover os blocos marcados (Shift: passo fino)'], ['Ctrl + roda do mouse', 'Zoom na linha do tempo'],
   ['+ / −', 'Zoom da linha do tempo'], ['Home', 'Voltar ao início'], ['Esc', 'Fechar janelas / tirar seleção'], ['?', 'Mostrar esta ajuda'],
 ];
 function onKey(e) {
@@ -5429,6 +5640,7 @@ function onKey(e) {
   }
   if (currentTab !== 'editor') return;
   if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); selectAllClips(); return; }
+  if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); if (!multiOn()) { const s1 = selClip(); if (s1 && grpOf(s1).length && e.shiftKey) { delete s1.grp; tlChanged(); } return; } e.shiftKey ? ungroupSel() : groupSel(); return; }
   if (multiOn()) {
     const k = e.key;
     if (k === 'Delete' || k === 'Backspace') { e.preventDefault(); batchDelete(); return; }

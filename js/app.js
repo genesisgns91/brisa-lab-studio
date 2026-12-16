@@ -10,7 +10,7 @@ import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
 import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene, sceneStack, BG_ID } from './video/visuals.js';
 import { VFX_TYPES, VFX_GROUPS, newVfx, applyVfx, LUTS, parseCube } from './video/vfx.js';
-import { SHAPES, ELFX_TYPES, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG } from './video/elements.js';
+import { SHAPES, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG } from './video/elements.js';
 import { Background, BgSeq } from './video/background.js';
 import { FORMATS } from './video/formats.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
@@ -604,7 +604,7 @@ function renderMusic() {
 // ------------------------------------------------------------------ VÍDEO (editor estilo app de vídeo)
 let previewCanvas, previewCtx, previewStart = performance.now();
 const vid = { cat: 'modelos', fxGroup: 'Todos', sel: null };
-const VCATS = [['fundo', '🖼️', 'Mídia'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🏷️', 'Imagem/vídeo'],
+const VCATS = [['fundo', '🖼️', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🏷️', 'Imagens'],
   ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos'], ['ajustes', '🎚️', 'Cor do vídeo'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados']];
 const LAYER_ICONS = { imagem: '🏷️', forma: '🔷', barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌧️', texto: '🔤' };
 const TEXT_STYLES = [
@@ -780,7 +780,7 @@ function vSheet(it, ac, content) {
       h('button', { type: 'button', class: 'vsbtn', 'aria-label': 'Fechar o painel', title: 'Fechar o painel', onclick: () => { vid.panel = false; vid.panelBig = false; renderVideo(); } }, '✕')),
     content);
 }
-const MRAIL = ['fundo', 'texto', 'efeitos', 'filtros', 'audio'];
+const MRAIL = ['fundo', 'imagens', 'texto', 'efeitos', 'filtros', 'audio'];
 /** Celular: barra de baixo. Sem nada escolhido = ferramentas; com um item = ações dele. */
 function mobileRail(it, ac) {
   const b = (ic, t, fn, cls = '', extra = {}) => h('button', { type: 'button', class: 'vrb ' + cls, onclick: fn, ...extra }, h('span', { 'aria-hidden': 'true' }, ic), h('small', {}, t));
@@ -797,18 +797,24 @@ function mobileRail(it, ac) {
     b('⧉', 'Duplicar', () => dupAudioClip(ac)), b('🗑', 'Excluir', () => delAudioClip(ac), 'danger')];
   const inMain = MRAIL.includes(vid.cat);
   return [...MRAIL.map((v) => { const [, ic, t] = VCATS.find((x) => x[0] === v); const on = vid.panel && vid.cat === v;
-    return b(ic, v === 'fundo' ? 'Mídia' : t, () => { if (on) { vid.panel = false; vid.panelBig = false; } else { vid.cat = v; vid.panel = true; } renderVideo(); }, 'vcat' + (on ? ' on' : ''), { 'aria-pressed': String(on) }); }),
+    return b(ic, t, () => { if (on) { vid.panel = false; vid.panelBig = false; } else { vid.cat = v; vid.panel = true; } renderVideo(); }, 'vcat' + (on ? ' on' : ''), { 'aria-pressed': String(on) }); }),
   b('▦', 'Mais', () => { const on = vid.panel && !inMain; if (on && vid.cat === 'mais') { vid.panel = false; vid.panelBig = false; } else { vid.cat = 'mais'; vid.panel = true; } renderVideo(); }, 'vcat' + (vid.panel && !inMain ? ' on' : ''), { 'aria-pressed': String(vid.panel && !inMain) })];
 }
 function selArr(it) { return it.k === 'fx' ? state.scene.fx : state.scene.layers; }
 /** Guarda a ordem de trás para a frente (elementos e efeitos juntos) e deixa as listas na mesma ordem. */
 const sidOf = (o) => (o === state.scene.bg ? BG_ID : o.id);
 function syncOrder() {
-  const sc = state.scene, st = sceneStack(sc), pos = new Map(st.map((e, i) => [e[1], i]));
+  const sc = state.scene;
+  // conserto (v1.60): entre a v1.54 e a v1.59 um elemento novo podia entrar escondido atrás do fundo.
+  // Enquanto a pessoa não mudou a ordem do fundo de propósito, o fundo fica atrás de tudo.
+  if (!sc.bgMoved && sc.order?.length && sc.order[0] !== BG_ID && sc.order.includes(BG_ID)) sc.order = [BG_ID, ...sc.order.filter((id) => id !== BG_ID)];
+  const st = sceneStack(sc), pos = new Map(st.map((e, i) => [e[1], i]));
   sc.order = st.map((e) => sidOf(e[1]));
   sc.layers.sort((a, b) => pos.get(a) - pos.get(b)); (sc.fx || []).sort((a, b) => pos.get(a) - pos.get(b));
   return st;
 }
+/** A pessoa deixou algo atrás do fundo de propósito? Então a ordem do fundo é respeitada. */
+function markBg() { const sc = state.scene; sc.bgMoved = sc.order[0] !== BG_ID; }
 /** Põe a cópia logo na frente do original (duplicar/dividir). */
 function placeAfter(orig, c) { const sc = state.scene; syncOrder(); const i = sc.order.indexOf(orig.id); sc.order.splice(i + 1, 0, c.id); }
 /** Muda a posição na ordem: +1 = um para a frente, -1 = um para trás, 'top' = na frente de tudo, 'bottom' = logo acima do fundo. */
@@ -818,7 +824,7 @@ function moveInStack(o, d) {
   let j = d === 'top' ? st.length - 1 : d === 'bottom' ? 0 : d === 'onbg' ? bi + (bi < i ? 1 : 0) : i + d;
   j = Math.max(0, Math.min(st.length - 1, j));
   if (j === i) return false;
-  sc.order.splice(i, 1); sc.order.splice(j, 0, sidOf(o)); syncOrder(); return true;
+  sc.order.splice(i, 1); sc.order.splice(j, 0, sidOf(o)); markBg(); syncOrder(); return true;
 }
 /** Está atrás de um fundo que cobre a tela? (aí não aparece) */
 function hiddenByBg(o) { const sc = state.scene, bg = sc.bg, st = sceneStack(sc), bi = st.findIndex((e) => e[0] === 'bg'); return o !== bg && bi > st.findIndex((e) => e[1] === o) && !bg.hide && (bg.opacity ?? 1) > 0.9 && (bg.scale ?? 1) >= 1 && !bg.posX && !bg.posY && (!bg.fit || bg.fit === 'cover'); }
@@ -918,6 +924,7 @@ function elName(k, o) {
   if (k === 'fx') { const d = VFX_TYPES[o.type]; return d.name + (o.type === 'filtro' ? ' · ' + filterName(o.preset) : ''); }
   if (o.type === 'texto') return '“' + (o.text || '').replace(/\n/g, ' ').slice(0, 24) + '”';
   if (o.type === 'forma') return (SHAPES[o.shape]?.name || 'Forma');
+  if (o.type === 'imagem') return o.name || (OVERLAY_BGS.get(o.id)?.bg?.kind === 'video' ? 'Vídeo por cima' : 'Imagem');
   return LAYER_TYPES[o.type].name;
 }
 function elIcon(k, o) { return k === 'bg' ? (isSeq() ? '🎞️' : '🖼️') : k === 'fx' ? VFX_TYPES[o.type].icon : o.type === 'forma' ? (SHAPES[o.shape]?.icon || '🔷') : (LAYER_ICONS[o.type] || '◆'); }
@@ -1032,7 +1039,7 @@ function rowReorder(name, rowEl, k, o) {
           const sc = state.scene; syncOrder();
           const sid = sidOf(o), shown = [...sc.order].reverse().filter((id) => id !== sid);
           shown.splice(d.to, 0, sid); const before = sc.order.join();
-          sc.order = shown.reverse(); syncOrder();
+          sc.order = shown.reverse(); markBg(); syncOrder();
           if (k !== 'bg') vid.sel = { k, id: o.id }; vid.asel = null;
           if (sc.order.join() !== before) { vchanged(); toast(orderToast(o)); }
           renderVideo();
@@ -1299,13 +1306,15 @@ function elFxEditor(o) {
   const ctrls = cur && ELFX_TYPES[cur.type] ? h('div', { class: 'grid2 fxctrls' }, ELFX_TYPES[cur.type].controls.map((c) => ctrlFor(c, cur))) : null;
   return h('div', { class: 'pgroup' }, h('span', { class: 'wgroup' }, `Efeitos deste elemento (${o.fx.length})`),
     list, ctrls,
-    h('div', { class: 'vfxgrid small' }, allowed.map(([type, d]) => {
-      const has = o.fx.find((f) => f.type === type);
-      return h('button', { type: 'button', class: 'vfxtile' + (has ? ' on' : ''), title: has ? 'Já adicionado: toque para ajustar' : 'Adicionar', onclick: () => {
-        if (has) vid.elfx = has.id; else { const n = newElFx(type); o.fx.push(n); vid.elfx = n.id; }
-        vchanged(); renderVideo();
-      } }, h('span', {}, d.icon), h('small', {}, d.name));
-    })),
+    h('p', { class: 'hint' }, 'Estes efeitos mudam só este elemento. Dá para juntar vários (ex.: Preto e branco + Zoom lento).'),
+    ...ELFX_GROUPS.flatMap(([g, gname]) => { const its = allowed.filter(([, d]) => (d.group || 'mov') === g); return its.length ? [h('span', { class: 'wgroup' }, gname),
+      h('div', { class: 'vfxgrid small' }, its.map(([type, d]) => {
+        const has = o.fx.find((f) => f.type === type);
+        return h('button', { type: 'button', class: 'vfxtile' + (has ? ' on' : ''), title: has ? 'Já adicionado: toque para ajustar' : 'Adicionar', onclick: () => {
+          if (has) vid.elfx = has.id; else { const n = newElFx(type); o.fx.push(n); vid.elfx = n.id; }
+          vchanged(); renderVideo();
+        } }, h('span', {}, d.icon), h('small', {}, d.name));
+      }))] : []; }),
     o.fx.length ? h('button', { class: 'btn ghost small', type: 'button', onclick: () => { o.fx = []; vchanged(); renderVideo(); } }, '🧹 Tirar os efeitos deste elemento') : null);
 }
 function groupBox(title, ctrls, o, open = false, onChFor) {
@@ -1476,7 +1485,11 @@ function pvHit(cv, x, y) {
   const k = pvScale(cv), it = selItem();
   if (it?.k === 'layer' && pvCanEdit(it.o) && it.o.on && !it.o.lock) {
     const bx = pvBox(it.o); const [lx, ly] = pvLocal(bx, x, y);
-    for (const [hn, hx, hy] of pvHandles(it.o, bx, k)) if (Math.hypot(lx - hx, ly - hy) < 22 * k) return { o: it.o, h: hn, bx };
+    // o miolo sempre move (em imagens pequenas no celular, as alças ficavam por cima do centro)
+    if (Math.abs(lx) <= bx.w * 0.3 && Math.abs(ly) <= bx.h * 0.3) return { o: it.o, h: 'move', bx };
+    let best = null, bd = 22 * k;
+    for (const [hn, hx, hy] of pvHandles(it.o, bx, k)) { const dd = Math.hypot(lx - hx, ly - hy); if (dd < bd) { bd = dd; best = hn; } }
+    if (best) return { o: it.o, h: best, bx };
     if (Math.abs(lx) <= bx.w / 2 + 8 * k && Math.abs(ly) <= bx.h / 2 + 8 * k) return { o: it.o, h: 'move', bx };
   }
   const L = previewLen() || 30, t = previewTime();
@@ -1669,7 +1682,7 @@ function fxTileDrag(tile, type) {
     const sc = state.scene, n = newVfx(type), L = tg.L;
     n.t0 = tg.t; n.t1 = tg.t + FX_DROP_LEN >= L - 0.05 ? null : Math.round((tg.t + FX_DROP_LEN) * 10) / 10;
     sc.fx.push(n); syncOrder();
-    const shown = [...sc.order].reverse().filter((id) => id !== n.id); shown.splice(Math.min(tg.to, shown.length), 0, n.id); sc.order = shown.reverse(); syncOrder();
+    const shown = [...sc.order].reverse().filter((id) => id !== n.id); shown.splice(Math.min(tg.to, shown.length), 0, n.id); sc.order = shown.reverse(); markBg(); syncOrder();
     vid.sel = { k: 'fx', id: n.id }; vid.scrub = tg.t; if (previewPlaying()) previewPause(); vid.scrub = tg.t;
     vchanged(); renderVideo();
     toast(`${d.name}: de ${fmtTime(tg.t)} a ${fmtTime(n.t1 ?? L)}. Puxe as pontas na linha do tempo para mudar.`);
@@ -1759,23 +1772,29 @@ function catPanel() {
   }
   if (c === 'imagens') {
     const imgs = sc.layers.filter((l) => l.type === 'imagem');
-    const add = async (id) => { const n = { ...newLayer('imagem'), mediaId: id, x: 0.5 + ((imgs.length % 3) - 1) * 0.15, y: 0.5 }; sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; await loadOverlays(); vchanged(); renderVideo(); };
-    const file = h('input', { type: 'file', accept: 'image/*,video/*', class: 'hidden', onchange: async (e) => {
-      const f = e.target.files[0]; if (!f) return;
-      const isVid = /^video\//.test(f.type) || /\.(mp4|webm|mov|m4v)$/i.test(f.name);
-      if (f.size > (isVid ? 300 : 30) * 1024 * 1024) { toast(isVid ? 'Vídeo muito grande (máx. 300 MB).' : 'Imagem muito grande (máx. 30 MB).'); return; }
-      if (isVid || /gif$/i.test(f.type)) toast('Preparando o vídeo por cima…');
-      const id = 'm' + Date.now(); await db.set('media', id, { name: f.name, type: f.type || (isVid ? 'video/mp4' : 'image/png'), blob: f, added: Date.now() }); await add(id);
+    // cada imagem nova entra num lugar diferente (em cascata), escolhida e pronta para mover/redimensionar
+    const place = (i) => ({ x: [0.5, 0.32, 0.68, 0.32, 0.68][i % 5] + (Math.floor(i / 5) % 3) * 0.03, y: [0.5, 0.32, 0.32, 0.68, 0.68][i % 5] + (Math.floor(i / 5) % 3) * 0.03 });
+    const add = async (id, name, render = true) => { const k = sc.layers.filter((l) => l.type === 'imagem').length; const n = { ...newLayer('imagem'), mediaId: id, name: (name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 24), ...place(k), size: k ? 0.35 : 0.45 }; sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; if (render) { await loadOverlays(); vchanged(); renderVideo(); } return n; };
+    const file = h('input', { type: 'file', accept: 'image/*,video/*', multiple: true, class: 'hidden', onchange: async (e) => {
+      const files = [...e.target.files]; if (!files.length) return; let n = 0;
+      for (const f of files) {
+        const isVid = /^video\//.test(f.type) || /\.(mp4|webm|mov|m4v)$/i.test(f.name);
+        if (f.size > (isVid ? 300 : 30) * 1024 * 1024) { toast(`${f.name}: ${isVid ? 'vídeo muito grande (máx. 300 MB)' : 'imagem muito grande (máx. 30 MB)'}.`); continue; }
+        if (isVid || /gif$/i.test(f.type)) toast('Preparando o vídeo por cima…');
+        const id = 'm' + Date.now() + '_' + n; await db.set('media', id, { name: f.name, type: f.type || (isVid ? 'video/mp4' : 'image/png'), blob: f, added: Date.now() }); await add(id, f.name, false); n++;
+      }
+      e.target.value = '';
+      if (n) { await loadOverlays(); vchanged(); renderVideo(); toast(n === 1 ? 'Imagem adicionada. Arraste na prévia para mover; puxe os cantos para mudar o tamanho.' : `${n} imagens adicionadas. Toque numa para mover, redimensionar e pôr efeitos só nela.`); }
     } });
     const lib = h('div', { class: 'medialib' });
     db.all('media').then((items) => { const list = items.filter(([, m]) => /^(image|video)\//.test(m.type || '')).sort((a, b) => b[1].added - a[1].added);
       if (!list.length) lib.append(h('p', { class: 'hint' }, 'Nenhuma imagem ou vídeo guardado ainda.'));
-      for (const [id, m] of list) lib.append(h('button', { type: 'button', class: 'media', title: m.name, onclick: () => add(id) }, h('span', {}, mediaIcon(m)), h('small', {}, m.name.slice(0, 18)))); });
-    return card('Imagem ou vídeo por cima (picture-in-picture)',
-      h('p', { class: 'hint' }, 'Coloque seu logo, uma foto, um GIF ou um vídeo pequeno numa janelinha por cima do fundo. Mova e mude o tamanho direto na prévia. Em "Recorte" você corta as bordas, escolhe o formato (círculo, coração…) e tira o fundo verde.'),
-      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => file.click() }, '＋ Escolher imagem ou vídeo'), file),
+      for (const [id, m] of list) lib.append(h('button', { type: 'button', class: 'media', title: m.name, onclick: () => add(id, m.name) }, h('span', {}, mediaIcon(m)), h('small', {}, m.name.slice(0, 18)))); });
+    return card('Imagens e vídeos por cima',
+      h('p', { class: 'hint' }, 'Ponha quantas imagens quiser (fotos, logo, GIF, vídeo pequeno), além do fundo. Cada uma é independente: arraste na prévia para mover, puxe os cantos para mudar o tamanho, ↻ para girar, e em ✨ Efeitos ponha efeitos só nela.'),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => file.click() }, '＋ Adicionar imagens (pode escolher várias)'), file),
       h('span', { class: 'wgroup' }, 'Suas mídias (toque para pôr no vídeo)'), lib,
-      imgs.length ? h('div', { class: 'ellist' }, h('span', { class: 'wgroup' }, `No vídeo (${imgs.length})`), imgs.map((l) => h('button', { type: 'button', class: 'elrow', onclick: () => { vid.sel = { k: 'layer', id: l.id }; renderVideo(); } }, h('span', {}, OVERLAY_BGS.has(l.id) ? '🎞️' : '🏷️'), h('b', {}, OVERLAY_BGS.has(l.id) ? 'Vídeo por cima' : 'Imagem'), h('small', {}, 'editar')))) : null,
+      imgs.length ? h('div', { class: 'ellist' }, h('span', { class: 'wgroup' }, `No vídeo (${imgs.length})`), imgs.map((l) => h('button', { type: 'button', class: 'elrow', onclick: () => { vid.sel = { k: 'layer', id: l.id }; renderVideo(); } }, h('span', {}, OVERLAY_BGS.has(l.id) ? '🎞️' : '🏷️'), h('b', {}, elName('layer', l)), h('small', {}, (l.fx?.length ? '✨' + l.fx.length + ' · ' : '') + 'editar')))) : null,
       h('p', { class: 'hint' }, 'Use só imagens suas ou de licença livre (CC0).'));
   }
   if (c === 'usados') {
@@ -6057,7 +6076,7 @@ function migrate(s) {
   out.link = typeof s.link === 'boolean' ? s.link : !out.timeline.clips?.length;
   out.scene = { bg: { ...BG_DEFAULTS, ...(s.scene?.bg || {}) }, layers: (s.scene?.layers || d.scene.layers).filter((l) => LAYER_TYPES[l.type]).map((l) => ({ ...LAYER_TYPES[l.type].def, ...(l.type === 'texto' && l.italic === undefined ? { italic: l.font === 'serif' } : {}), ...l, fx: Array.isArray(l.fx) ? l.fx : [] })),
     fx: (s.scene?.fx || d.scene.fx || []).filter((x) => VFX_TYPES[x.type]).map((x) => ({ ...VFX_TYPES[x.type].def, ...x })),
-    react: { gain: 1, band: 'graves', ...(s.scene?.react || {}) }, ...(Array.isArray(s.scene?.order) ? { order: s.scene.order } : {}) };
+    react: { gain: 1, band: 'graves', ...(s.scene?.react || {}) }, ...(Array.isArray(s.scene?.order) ? { order: s.scene?.bgMoved || s.scene.order[0] === '__bg' || !s.scene.order.includes('__bg') ? s.scene.order : ['__bg', ...s.scene.order.filter((id) => id !== '__bg')] } : {}), ...(s.scene?.bgMoved ? { bgMoved: true } : {}) };
   return out;
 }
 

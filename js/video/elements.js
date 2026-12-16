@@ -146,25 +146,38 @@ const R = { key: 'react', label: 'Reage ao som', min: 0, max: 1, step: 0.01 };
 const A = { key: 'amount', label: 'Intensidade', min: 0, max: 1, step: 0.01 };
 const V = { key: 'speed', label: 'Velocidade', min: 0.2, max: 3, step: 0.1 };
 export const ELFX_TYPES = {
-  pulsar: { name: 'Pulsar', icon: '💓', def: { amount: 0.4, speed: 1, react: 0.6 }, controls: [A, V, R] },
-  flutuar: { name: 'Flutuar', icon: '🎈', def: { amount: 0.4, speed: 0.6, react: 0 }, controls: [A, V, R] },
-  balancar: { name: 'Balançar', icon: '🎐', def: { amount: 0.4, speed: 0.7, react: 0 }, controls: [A, V, R] },
-  girar: { name: 'Girar', icon: '🔄', def: { amount: 0.5, speed: 0.3, react: 0 }, controls: [A, V] },
-  respirar: { name: 'Respirar (some e volta)', icon: '🫁', def: { amount: 0.5, speed: 0.5, react: 0 }, controls: [A, V] },
-  piscar: { name: 'Piscar', icon: '✴️', def: { amount: 0.6, speed: 1, react: 0 }, controls: [A, V] },
-  tremer: { name: 'Tremer na batida', icon: '📳', def: { amount: 0.4, speed: 1, react: 1 }, controls: [A, R] },
-  brilho: { name: 'Brilho (neon)', icon: '🌟', def: { amount: 0.6, speed: 1, react: 0.4, color: '#9fe8ff' }, controls: [A, R, { key: 'color', label: 'Cor do brilho', type: 'color' }] },
-  arcoiris: { name: 'Cores girando', icon: '🌈', def: { amount: 0.7, speed: 0.5, react: 0 }, controls: [A, V] },
-  desfoque: { name: 'Desfoque', icon: '🫧', def: { amount: 0.3, speed: 1, react: 0 }, controls: [A, R] },
-  sombraViva: { name: 'Sombra que se move', icon: '🌗', def: { amount: 0.5, speed: 0.5, react: 0, color: '#000000' }, controls: [A, V, { key: 'color', label: 'Cor', type: 'color' }] },
-  maquina: { name: 'Letra por letra (texto)', icon: '⌨️', def: { amount: 1, speed: 1, react: 0 }, controls: [V], only: 'texto' },
+  pulsar: { group: 'mov', name: 'Pulsar', icon: '💓', def: { amount: 0.4, speed: 1, react: 0.6 }, controls: [A, V, R] },
+  flutuar: { group: 'mov', name: 'Flutuar', icon: '🎈', def: { amount: 0.4, speed: 0.6, react: 0 }, controls: [A, V, R] },
+  balancar: { group: 'mov', name: 'Balançar', icon: '🎐', def: { amount: 0.4, speed: 0.7, react: 0 }, controls: [A, V, R] },
+  girar: { group: 'mov', name: 'Girar', icon: '🔄', def: { amount: 0.5, speed: 0.3, react: 0 }, controls: [A, V] },
+  respirar: { group: 'luz', name: 'Respirar (some e volta)', icon: '🫁', def: { amount: 0.5, speed: 0.5, react: 0 }, controls: [A, V] },
+  piscar: { group: 'luz', name: 'Piscar', icon: '✴️', def: { amount: 0.6, speed: 1, react: 0 }, controls: [A, V] },
+  tremer: { group: 'mov', name: 'Tremer na batida', icon: '📳', def: { amount: 0.4, speed: 1, react: 1 }, controls: [A, R] },
+  brilho: { group: 'luz', name: 'Brilho (neon)', icon: '🌟', def: { amount: 0.6, speed: 1, react: 0.4, color: '#9fe8ff' }, controls: [A, R, { key: 'color', label: 'Cor do brilho', type: 'color' }] },
+  arcoiris: { group: 'cor', name: 'Cores girando', icon: '🌈', def: { amount: 0.7, speed: 0.5, react: 0 }, controls: [A, V] },
+  desfoque: { group: 'luz', name: 'Desfoque', icon: '🫧', def: { amount: 0.3, speed: 1, react: 0 }, controls: [A, R] },
+  sombraViva: { group: 'luz', name: 'Sombra que se move', icon: '🌗', def: { amount: 0.5, speed: 0.5, react: 0, color: '#000000' }, controls: [A, V, { key: 'color', label: 'Cor', type: 'color' }] },
+  zoomLento: { group: 'mov', name: 'Zoom lento', icon: '🔍', def: { amount: 0.5, speed: 0.5, react: 0 }, controls: [A, V] },
+  panoramica: { group: 'mov', name: 'Deslizar (panorâmica)', icon: '↔️', def: { amount: 0.5, speed: 0.5, react: 0 }, controls: [A, V] },
+  quicar: { group: 'mov', name: 'Quicar na batida', icon: '🏀', def: { amount: 0.5, speed: 1, react: 0.8 }, controls: [A, V, R] },
+  glitch: { group: 'mov', name: 'Glitch', icon: '⚡', def: { amount: 0.5, speed: 1, react: 0.4 }, controls: [A, V, R] },
+  pb: { group: 'cor', name: 'Preto e branco', icon: '⚫', def: { amount: 1, speed: 1, react: 0 }, controls: [A] },
+  sepia: { group: 'cor', name: 'Sépia (foto antiga)', icon: '📜', def: { amount: 0.8, speed: 1, react: 0 }, controls: [A] },
+  vivo: { group: 'cor', name: 'Cores vivas', icon: '🍭', def: { amount: 0.5, speed: 1, react: 0 }, controls: [A] },
+  desbotado: { group: 'cor', name: 'Desbotado', icon: '🌫️', def: { amount: 0.5, speed: 1, react: 0 }, controls: [A] },
+  contraste: { group: 'cor', name: 'Contraste forte', icon: '◐', def: { amount: 0.5, speed: 1, react: 0 }, controls: [A] },
+  negativo: { group: 'cor', name: 'Negativo', icon: '🎞️', def: { amount: 1, speed: 1, react: 0 }, controls: [A] },
+  luzPulsa: { group: 'luz', name: 'Luz pulsando', icon: '💡', def: { amount: 0.5, speed: 0.8, react: 0.5 }, controls: [A, V, R] },
+  vela: { group: 'luz', name: 'Tremeluzir (vela)', icon: '🕯️', def: { amount: 0.5, speed: 1, react: 0 }, controls: [A, V] },
+  maquina: { group: 'mov', name: 'Letra por letra (texto)', icon: '⌨️', def: { amount: 1, speed: 1, react: 0 }, controls: [V], only: 'texto' },
 };
+export const ELFX_GROUPS = [['mov', '🎬 Movimento'], ['cor', '🎨 Cor'], ['luz', '💡 Luz e foco']];
 export function newElFx(type) { return { id: Math.random().toString(36).slice(2, 9), type, on: true, ...JSON.parse(JSON.stringify(ELFX_TYPES[type].def)) }; }
 
 /** Calcula o efeito acumulado dos efeitos de um elemento no tempo t. */
 function fxState(list, t, L, fd) {
   const q = (f) => (Math.max(1, Math.round(f * L)) / L); // ciclos inteiros por loop
-  const s = { sc: 1, dx: 0, dy: 0, rot: 0, alpha: 1, glow: 0, glowColor: '#ffffff', hue: 0, blur: 0, shX: 0, shY: 0, shColor: null, type: 1 };
+  const s = { sc: 1, dx: 0, dy: 0, rot: 0, alpha: 1, glow: 0, glowColor: '#ffffff', hue: 0, blur: 0, shX: 0, shY: 0, shColor: null, type: 1, f: [] };
   for (const f of list || []) {
     if (!f.on) continue;
     const a = f.amount ?? 0.5, sp = f.speed ?? 1, re = f.react ?? 0;
@@ -181,6 +194,19 @@ function fxState(list, t, L, fd) {
       case 'arcoiris': s.hue += 360 * Math.max(1, Math.round(sp * L / 20)) * (t / L) * a; break;
       case 'desfoque': s.blur += a * 12 * (1 - re) + a * 14 * snd; break;
       case 'sombraViva': s.shX += a * 0.6 * Math.cos(TAU * q(sp * 0.3) * t); s.shY += a * 0.6 * Math.sin(TAU * q(sp * 0.3) * t); s.shColor = f.color; break;
+      case 'zoomLento': s.sc *= 1 + a * 0.3 * (0.5 - 0.5 * Math.cos(TAU * q(sp * 0.05) * t)); break;
+      case 'panoramica': s.dx += a * 0.08 * Math.sin(TAU * q(sp * 0.08) * t); break;
+      case 'quicar': s.dy -= a * 0.05 * Math.abs(Math.sin(TAU * q(sp * 0.5) * t)) * (1 - re) + a * 0.07 * snd; break;
+      case 'glitch': { const k = Math.floor(t * 12 * sp), r1 = Math.sin(k * 12.9898) * 43758.5453 % 1, on = Math.abs(r1) > 0.82 - a * 0.25 || snd > 0.55;
+        if (on) { s.dx += a * 0.025 * Math.sin(k * 78.233); s.hue += 60 * a * Math.sign(Math.sin(k * 3.1)); } break; }
+      case 'pb': s.f.push(`grayscale(${a.toFixed(2)})`); break;
+      case 'sepia': s.f.push(`sepia(${a.toFixed(2)})`); break;
+      case 'vivo': s.f.push(`saturate(${(1 + a * 1.5).toFixed(2)}) contrast(${(1 + a * 0.15).toFixed(2)})`); break;
+      case 'desbotado': s.f.push(`saturate(${(1 - a * 0.7).toFixed(2)}) contrast(${(1 - a * 0.25).toFixed(2)}) brightness(${(1 + a * 0.12).toFixed(2)})`); break;
+      case 'contraste': s.f.push(`contrast(${(1 + a * 1.2).toFixed(2)})`); break;
+      case 'negativo': s.f.push(`invert(${a.toFixed(2)})`); break;
+      case 'luzPulsa': s.f.push(`brightness(${(1 + a * 0.5 * (0.5 + 0.5 * Math.sin(TAU * q(sp * 0.5) * t)) * (1 - re) + a * 0.8 * snd).toFixed(3)})`); break;
+      case 'vela': { const n = 0.5 + 0.5 * Math.sin(t * 23.3 * sp) * Math.sin(t * 7.7 * sp + 1.3); s.f.push(`brightness(${(1 - a * 0.35 * n).toFixed(3)})`); s.alpha *= 1 - a * 0.15 * n; break; }
       case 'maquina': { const per = Math.max(2, L / Math.max(1, Math.round(sp * L / 8))); const ph = (t % per) / per; s.type = Math.min(1, ph / 0.6); break; }
     }
   }
@@ -212,6 +238,7 @@ export function beginElement(ctx, W, H, t, L, fd, o, S) {
   const filt = [];
   if (tm.blur + fs.blur > 0.2) filt.push(`blur(${((tm.blur + fs.blur) * S).toFixed(1)}px)`);
   if (fs.hue) filt.push(`hue-rotate(${Math.round(fs.hue % 360)}deg)`);
+  filt.push(...fs.f);
   if (filt.length) ctx.filter = filt.join(' ');
   ctx.globalAlpha = Math.min(1, alpha);
   if (o.blend && o.blend !== 'normal') ctx.globalCompositeOperation = o.blend;
@@ -436,6 +463,7 @@ export function wrapLayer(ctx, W, H, t, L, fd, o, S, draw) {
   if (vis < 0.999) filt.push(`opacity(${vis.toFixed(3)})`);
   if (tm.blur + fs.blur > 0.2) filt.push(`blur(${((tm.blur + fs.blur) * S).toFixed(1)}px)`);
   if (fs.hue) filt.push(`hue-rotate(${Math.round(fs.hue % 360)}deg)`);
+  filt.push(...fs.f);
   if (fs.glow > 0.01) filt.push(`drop-shadow(0 0 ${((8 + fs.glow * 30) * S).toFixed(1)}px ${rgba(fs.glowColor, 0.9)})`);
   if (filt.length) ctx.filter = filt.join(' ');
   if (o.blend && o.blend !== 'normal') ctx.globalCompositeOperation = o.blend;

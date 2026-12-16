@@ -530,7 +530,8 @@ export function sceneStack(scene) {
   for (const o of scene.fx || []) if (o.id) byId.set(o.id, ['fx', o]);
   const out = [], seen = new Set();
   for (const id of scene.order || []) { const e = byId.get(id); if (e && !seen.has(e[1])) { seen.add(e[1]); out.push(e); } }
-  let lastL = -1; out.forEach((e, i) => { if (e[0] === 'layer') lastL = i; });
+  // (conta o fundo também: elemento novo nunca entra escondido atrás do fundo)
+  let lastL = -1; out.forEach((e, i) => { if (e[0] !== 'fx') lastL = i; });
   const newL = (scene.layers || []).filter((o) => !seen.has(o)).map((o) => ['layer', o]);
   out.splice(lastL + 1, 0, ...newL);
   for (const o of scene.fx || []) if (!seen.has(o)) out.push(['fx', o]);

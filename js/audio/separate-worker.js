@@ -1,0 +1,162 @@
+// Brisa Lab Studio — separa as partes de uma música (voz, bateria, baixo, outros)
+// com a IA aberta HT-Demucs (Meta, licença MIT) rodando no próprio aparelho via
+// ONNX Runtime Web (o mesmo motor do Transformers.js). Roda num worker para a tela
+// não travar. O modelo (~172 MB) é baixado uma vez e fica no cache do navegador.
+import { CONSTANTS } from '../../vendor/demucs-web/constants.js';
+import { prepareModelInput, standaloneMask, standaloneIspec } from '../../vendor/demucs-web/processor.js';
+
+const { TRAINING_SAMPLES: SEG, MODEL_SPEC_BINS: BINS, MODEL_SPEC_FRAMES: FRAMES, TRACKS } = CONSTANTS;
+const CACHE = 'brisa-ai-v1';
+let ort = null;
+let session = null, sessionUrl = '', device = '';
+let abortFlag = false;
+
+async function loadOrt(base) {
+  if (ort) return ort;
+  ort = await import(base + 'vendor/transformers/ort.webgpu.min.mjs');
+  ort.env.wasm.wasmPaths = base + 'vendor/transformers/';
+  ort.env.wasm.numThreads = 1; // GitHub Pages não libera várias threads; 1 funciona em todo aparelho
+  ort.env.logLevel = 'error';
+  return ort;
+}
+
+/** Baixa o modelo (com progresso) ou pega do cache. Devolve os bytes. */
+async function modelBytes(url, post) {
+  const cache = await caches.open(CACHE);
+  const hit = await cache.match(url);
+  if (hit) return new Uint8Array(await hit.arrayBuffer());
+  post({ type: 'progress', phase: 'baixando', p: 0 });
+  const res = await fetch(url);
+  if (!res.ok) throw new Error('Não consegui baixar a IA (' + res.status + ')');
+  const total = +res.headers.get('Content-Length') || 0;
+  let buf = new Uint8Array(total || 180e6), got = 0;
+  const rd = res.body.getReader();
+  for (;;) {
+    if (abortFlag) { try { rd.cancel(); } catch {} throw new DOMException('Cancelado', 'AbortError'); }
+    const { done, value } = await rd.read();
+    if (done) break;
+    if (got + value.length > buf.length) { const nb = new Uint8Array(Math.max(buf.length * 1.5, got + value.length)); nb.set(buf.subarray(0, got)); buf = nb; }
+    buf.set(value, got); got += value.length;
+    post({ type: 'progress', phase: 'baixando', p: total ? got / total : 0, mb: (total || got) / 1048576 });
+  }
+  const bytes = got === buf.length ? buf : buf.slice(0, got);
+  buf = null;
+  try { await cache.put(url, new Response(bytes, { headers: { 'Content-Type': 'application/octet-stream', 'Content-Length': String(bytes.length) } })); } catch (e) { console.warn('cache da IA', e); }
+  return bytes;
+}
+
+async function getSession(url, base, post, forceWasm) {
+  if (session && sessionUrl === url && (!forceWasm || device === 'wasm')) return session;
+  await loadOrt(base);
+  const bytes = await modelBytes(url, post);
+  post({ type: 'progress', phase: 'preparando', p: 0 });
+  if (session) { try { await session.release(); } catch {} session = null; }
+  const tries = !forceWasm && self.navigator?.gpu ? ['webgpu', 'wasm'] : ['wasm'];
+  let lastErr = null;
+  for (const ep of tries) {
+    try {
+      session = await ort.InferenceSession.create(bytes, { executionProviders: [ep], graphOptimizationLevel: 'basic' });
+      device = ep; sessionUrl = url;
+      return session;
+    } catch (e) { lastErr = e; console.warn('IA de separação: ' + ep + ' falhou', e); }
+  }
+  throw lastErr || new Error('Não consegui abrir a IA neste aparelho');
+}
+
+/** Roda um trecho de ~7,8 s e devolve as 4 partes (só as pedidas são calculadas). */
+async function runSegment(segL, segR, want) {
+  const input = prepareModelInput(segL, segR);
+  const feeds = {};
+  feeds[session.inputNames[0]] = new ort.Tensor('float32', input.waveform, [1, 2, SEG]);
+  if (session.inputNames.length > 1) feeds[session.inputNames[1]] = new ort.Tensor('float32', input.magSpec, [1, 4, BINS, FRAMES]);
+  const out = await session.run(feeds);
+  let timeData = null, timeShape = null, freqData = null;
+  for (const name of session.outputNames) {
+    const t = out[name];
+    if (t.dims.length === 4 && t.dims[2] === 2) { timeData = t.data; timeShape = t.dims; }
+    else if (t.dims.length === 5 && t.dims[2] === 4) freqData = t.data;
+  }
+  if (!timeData) throw new Error('A IA devolveu um formato inesperado');
+  const ns = timeShape[3];
+  const specs = freqData ? standaloneMask(freqData) : null;
+  const res = {};
+  for (const k of want) {
+    const t = TRACKS.indexOf(k);
+    const l = new Float32Array(ns), r = new Float32Array(ns);
+    l.set(timeData.subarray((t * 2) * ns, (t * 2 + 1) * ns));
+    r.set(timeData.subarray((t * 2 + 1) * ns, (t * 2 + 2) * ns));
+    if (specs) {
+      const f = standaloneIspec(specs[t], SEG);
+      for (let i = 0; i < ns; i++) { l[i] += f.left[i] || 0; r[i] += f.right[i] || 0; }
+    }
+    res[k] = [l, r];
+  }
+  for (const name of session.outputNames) out[name].dispose?.();
+  return res;
+}
+
+function badOut(res) {
+  for (const [l] of Object.values(res)) for (let i = 0; i < l.length; i += 997) if (!Number.isFinite(l[i])) return true;
+  return false;
+}
+
+/**
+ * left/right: Float32Array a 44,1 kHz. want: partes pedidas ('vocals', 'drums', 'bass', 'other').
+ * join: soma as partes pedidas numa só (ex.: música sem a voz).
+ */
+async function separate({ left, right, want, join, url, base }, post) {
+  let s = await getSession(url, base, post);
+  const N = left.length;
+  const OVER = 0.25;
+  const stride = Math.floor(SEG * (1 - OVER));
+  const nSeg = Math.max(1, Math.ceil(Math.max(0, N - SEG) / stride) + 1);
+  const keys = join ? ['mix'] : want;
+  const acc = Object.fromEntries(keys.map((k) => [k, [new Float32Array(N), new Float32Array(N)]]));
+  const weights = new Float32Array(N);
+  const t0 = performance.now();
+  let idx = 0;
+  for (let start = 0; start < N && idx < nSeg; start += stride, idx++) {
+    if (abortFlag) throw new DOMException('Cancelado', 'AbortError');
+    const end = Math.min(start + SEG, N), len = end - start;
+    const segL = new Float32Array(SEG), segR = new Float32Array(SEG);
+    segL.set(left.subarray(start, end)); segR.set(right.subarray(start, end));
+    let res = await runSegment(segL, segR, want);
+    if (idx === 0 && device === 'webgpu' && badOut(res)) { // placa de vídeo deu resultado inválido: refaz no processador
+      s = await getSession(url, base, post, true);
+      res = await runSegment(segL, segR, want);
+    }
+    // janela triangular nas bordas para juntar os trechos sem emenda
+    const fadeLen = stride * 0.5;
+    for (let i = 0; i < len; i++) {
+      const w = Math.min(start === 0 ? 1 : (i + 0.5) / fadeLen, end === N ? 1 : (len - i - 0.5) / fadeLen, 1);
+      weights[start + i] += w;
+      for (const k of keys) {
+        const [al, ar] = acc[k];
+        if (join) { let l = 0, r = 0; for (const x of want) { l += res[x][0][i]; r += res[x][1][i]; } al[start + i] += l * w; ar[start + i] += r * w; }
+        else { al[start + i] += res[k][0][i] * w; ar[start + i] += res[k][1][i] * w; }
+      }
+    }
+    const el = (performance.now() - t0) / 1000, p = (idx + 1) / nSeg;
+    post({ type: 'progress', phase: 'separando', p, eta: el / p - el, device });
+  }
+  for (const k of keys) {
+    const [al, ar] = acc[k];
+    for (let i = 0; i < N; i++) { const w = weights[i]; if (w > 0) { al[i] /= w; ar[i] /= w; } }
+  }
+  return { stems: acc, device, secs: (performance.now() - t0) / 1000 };
+}
+
+self.onmessage = async (e) => {
+  const m = e.data;
+  if (m.type === 'abort') { abortFlag = true; return; }
+  const post = (x) => self.postMessage({ id: m.id, ...x });
+  abortFlag = false;
+  try {
+    const out = await separate(m, post);
+    const transfer = [];
+    for (const [l, r] of Object.values(out.stems)) transfer.push(l.buffer, r.buffer);
+    self.postMessage({ id: m.id, type: 'done', stems: out.stems, device: out.device, secs: out.secs }, transfer);
+  } catch (err) {
+    post({ type: 'error', message: String(err?.message || err), abort: err?.name === 'AbortError' });
+  }
+};

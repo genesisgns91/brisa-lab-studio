@@ -165,6 +165,16 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.56 (grupos de blocos e faixas com alça, cor e menu no Editor)
+- **Agrupar:** marque 2 ou mais blocos e toque em **▣ Agrupar** (no PC: **Ctrl+G**). Eles viram um conjunto com borda tracejada e o sinal ▣. Tocar ou clicar em qualquer bloco do grupo marca o conjunto inteiro; arrastar move todos juntos; **Duplicar** copia o conjunto (a cópia vira um grupo novo); **Apagar** apaga o conjunto. Para mexer em um bloco só, toque nele de novo depois que o grupo estiver marcado. **⊟ Separar** (Ctrl+Shift+G) desfaz o grupo.
+- **Blocos transparentes:** os blocos agora têm um tom transparente, então dá para ver quando um bloco fica por cima de outro.
+- **Faixas (coluna da esquerda):**
+  - **⠿ alça:** segure e arraste para subir ou descer a faixa.
+  - **Bolinha de cor:** toque para escolher a cor da faixa (16 cores ou "Outra cor"). Os blocos da faixa passam a usar essa cor; "↺ Automática" volta ao normal.
+  - **Opções:** botão direito no nome da faixa (no celular, toque e segure o nome; no PC também há o botão ⋯): renomear, mudar a cor, marcar todos os blocos, subir, descer, nova faixa abaixo, duplicar faixa, silenciar, solo e **excluir faixa**.
+- **Botão direito num bloco (PC):** efeitos, ouvir, dividir, duplicar, tirar do grupo, silenciar e apagar. Com vários marcados: agrupar, desagrupar, duplicar, faixa, lado, volume, silenciar e apagar.
+- Tudo pode ser desfeito com ↶.
+
 ## Versão 1.55 (cursor do vídeo como no Editor e efeitos mais rápidos)
 - **Cursor (linha rosa)** do Vídeo funciona como no Editor: toque ou arraste na régua de tempo (agora com uma alça rosa); no PC também dá para arrastar num espaço vazio de uma faixa. Se estava tocando, continua tocando do ponto novo.
 - **▶ toca a partir do cursor** e **⏸ deixa o cursor onde parou** (antes sempre recomeçava do 0:00).

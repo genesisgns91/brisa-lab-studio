@@ -1,12 +1,18 @@
 // Brisa Lab Studio — efeitos por clipe (equalizador, filtros, eco, reverb, saturação,
-// largura estéreo, pan e reverso). Processamento circular: o fim emenda no começo,
+// largura estéreo, pan, reverso e voz: tom/timbre). Processamento circular: o fim emenda no começo,
 // então o clipe continua repetindo sem corte. Roda no worker para não travar a tela.
 import { biquadCoefs, reverb } from './dsp.js';
+import { VOICE_DEF, voiceOn, voiceShift } from './voice.js';
 
 export const CLIP_FX_DEF = {
   pan: 0, width: 1, low: 0, mid: 0, high: 0, hp: 0, lp: 1,
   echo: 0, echoTime: 0.375, echoFb: 0.35, rev: 0, revSize: 0.7, drive: 0, reverse: false,
+  ...VOICE_DEF, // voz: tom, timbre e entonação (voice.js)
 };
+
+/** Só a parte da voz de um fx (para manter ao trocar de efeito pronto). */
+export const voicePart = (fx) => { const o = {}; for (const k of Object.keys(VOICE_DEF)) if (fx && fx[k] !== undefined) o[k] = fx[k]; return o; };
+export const withoutVoice = (fx) => { const o = { ...(fx || {}) }; for (const k of Object.keys(VOICE_DEF)) delete o[k]; return o; };
 
 /** Controles mostrados no painel "Efeitos" do clipe. */
 export const CLIP_FX_CONTROLS = [
@@ -91,6 +97,7 @@ export function applyClipFx(l, r, fx0, sr) {
   const fx = { ...CLIP_FX_DEF, ...(fx0 || {}) };
   const n = l.length;
   let a = l, b = r;
+  if (voiceOn(fx)) [a, b] = voiceShift([a, b], sr, fx); // antes de tudo: precisa da voz "limpa"
   if (fx.reverse) { a = a.slice().reverse(); b = b.slice().reverse(); }
   const chain = (x) => {
     if (fx.hp > 0.001) x = biq(x, 'hp', hpHz(fx.hp), 0.707, sr);

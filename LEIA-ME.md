@@ -165,6 +165,12 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.65 (🗂 organizar faixas e IA de mixagem à vista)
+- No topo do **Editor** (celular e PC) há agora um cartão grande **🎚 Revisar mixagem com IA**, sempre visível quando a linha do tempo tem 2 ou mais blocos.
+- A revisão ganhou **🗂 Organizar as faixas**: junta os recortes do mesmo tipo numa faixa com nome e cor (Voz, Melodia, Acordes e fundo, Grave, Batida, Efeitos, Ambiente), na ordem voz → instrumentos → grave → batida → efeitos → ambiente. Recortes do mesmo tipo que tocam ao mesmo tempo vão para "Voz 2", "Melodia 2"… Nada muda de lugar no tempo e o volume de cada bloco é mantido. Faixas com curvas, pan, mudo/solo ou ligadas ao Sons ficam como estão.
+- Reconhece **efeitos** também nos seus áudios (whoosh, impacto, subida…): pelo nome ou por serem curtos, com um golpe só e sem melodia.
+- Atualização mais fácil: ao abrir o app, se já houver versão nova baixada, ela entra sozinha (antes era preciso tocar em "Atualizar").
+
 ## Versão 1.64 (🎚 revisar mixagem com IA)
 - No **Editor**, botão **🎚 Mixar** (barra de cima) e **🎚 Revisar mixagem**: a IA ouve todos os blocos da linha do tempo (recortes de instrumentos, frases, cantos, sons) e entende o que é cada um: voz/canto, melodia, acordes/fundo, grave, batida, ambiente, efeito ou música pronta. Dá para corrigir em "O que é cada som".
 - Sugere, com explicação simples: **volume** de cada bloco pelo papel dele (voz na frente, fundo atrás, pedaços do mesmo áudio iguais), **encaixe** (tira estalos nos cortes, cruza blocos que se encostam, fecha buracos curtos), **tempo** (blocos com ataques antes/depois da batida, andamento detectado), **tom e afinação** (pedaços fora do tom ou desafinados, corrigidos pelo 🗣 Tom) e **equalização** para carro, TV e celular (corta grave que embola, tira o abafado, dá presença à voz, faz o baixo aparecer em caixinhas pequenas, estéreo seguro para som mono). Mostra também trechos que ficam bem mais altos que o resto.

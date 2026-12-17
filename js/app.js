@@ -2376,7 +2376,12 @@ function renderEditor() {
     if (!tl.clips.length) insp.append(startCard(tl));
     if (selTrackId) insp.append(trackCard(tl));
   }
-  root.append(projStrip('editor'), h('div', { class: 'studio' }, top, browserPanel(tl), insp));
+  // IA de mixagem sempre à vista no topo do Editor (pedido da Gênesis: no celular o botão da barra passava despercebido)
+  const mixCta = tl.clips.length >= 2 ? h('button', { type: 'button', class: 'mixcta', onclick: openMixReview, 'aria-label': 'Revisar e organizar a mixagem com IA' },
+    h('span', { class: 'mixcti', 'aria-hidden': 'true' }, toolIcon('🎚')),
+    h('span', { class: 'mixctt' }, h('b', {}, 'Revisar mixagem com IA'), h('small', {}, 'Organiza as faixas, equilibra volume, tempo, tom e graves/agudos')),
+    h('i', { 'aria-hidden': 'true' }, '›')) : null;
+  root.append(projStrip('editor'), mixCta, h('div', { class: 'studio' }, top, browserPanel(tl), insp));
   root.style.minHeight = '';
   if (pageY && Math.abs(scrollY - pageY) > 2) window.scrollTo(0, pageY);
   requestAnimationFrame(() => { const l = $('.blist', root); if (l) l.scrollTop = listY; const bp = $('.browser', root); if (bp) bp.scrollTop = panelY; });
@@ -2962,7 +2967,7 @@ async function openMixReview() {
         h('div', { class: 'row fxsfoot' }, h('button', { class: 'btn ghost danger', type: 'button', onclick: () => mix.job?.ctrl.abort() }, '■ Cancelar')));
     } else if (mix.phase === 'idle' || !res) {
       kids.push(h('p', { class: 'hint' }, 'A IA ouve todas as faixas do Editor (os recortes de instrumentos, frases e cantos), entende o que é cada uma e sugere ajustes para soar bem no fone, no carro e na TV:'),
-        h('ul', { class: 'mixwhat' }, Object.values(M.CATS).map((c) => h('li', {}, c.icon + ' ' + c.name))),
+        h('ul', { class: 'mixwhat' }, Object.values(M.CATS).map((c) => h('li', {}, c.icon + ' ' + c.name)), h('li', {}, '🧩 Reconhece o que é cada recorte: voz, instrumento, batida, grave, efeito ou ambiente')),
         h('p', { class: 'hint small' }, 'Você vê cada sugestão, pode ouvir antes e escolhe o que aplicar. Nada muda sem você tocar em Aplicar, e o ↶ Desfazer volta tudo.'),
         toggle('Usar também a IA online para entender as faixas pelo nome (grátis; sem internet funciona só no aparelho)', mix.useAi, (v) => { mix.useAi = v; }),
         h('div', { class: 'row fxsfoot' }, h('button', { class: 'btn primary', type: 'button', onclick: () => mixAnalyze(draw) }, '🎚 Revisar minha mixagem'), h('span', { class: 'grow' }), h('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Fechar')));

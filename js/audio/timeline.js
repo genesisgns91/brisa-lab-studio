@@ -349,7 +349,7 @@ export class Timeline {
     const token = (this.playTok = {});
     const ctx = this.engine.ensureCtx();
     await ctx.resume();
-    if (!this.out) { this.out = ctx.createGain(); this.out.connect(this.engine.limiter); }
+    if (!this.out) { this.out = ctx.createGain(); this.wireOut(); }
     this.out.gain.value = this.engine.master.gain.value || 0.85;
     const T = totalLen(tl);
     if (T <= 0) return;
@@ -484,6 +484,16 @@ export class Timeline {
     this.chains.set(tr.id, lp);
     return lp;
   }
+
+  /** Liga a saída no limitador, passando pela simulação "ouvir como" (carro, TV…) se houver. */
+  wireOut() {
+    if (!this.out) return;
+    try { this.out.disconnect(); } catch {}
+    for (const n of this.monNodes || []) { try { n.disconnect(); } catch {} }
+    this.monNodes = this.monitor ? this.monitor(this.out.context, this.out, this.engine.limiter) || [] : (this.out.connect(this.engine.limiter), []);
+  }
+  /** Simulação de aparelho: fn(ctx, entrada, saída) -> nós criados; null = som direto. */
+  setMonitor(fn) { this.monitor = fn; this.wireOut(); }
 
   position() {
     if (!this.playing) return null;

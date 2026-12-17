@@ -2386,7 +2386,7 @@ function renderEditor() {
 }
 
 // ---------- barra de ferramentas (agrupada por função, como num estúdio)
-const TOOL_ICONS = {'⏮': '<path d="M6 5v14"/><path d="M19 6 9 12l10 6z"/>', '▶': '<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>', '⏸': '<rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>', '🔁': '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', '↶': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', '↷': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>', '✂': '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>', '🧲': '<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/>', '〰': '<path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/>', '🎛': '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>', '🎧': '<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>', '⧉': '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>', '🗑': '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', '✕': '<path d="M6 6l12 12M18 6 6 18"/>', '🔇': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>', '🔈': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>', '☑': '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12.5 3 3 5.5-6.5"/>', '⇅': '<path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>', '◐': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 1 12 3.5z" fill="currentColor" stroke="none"/>', '✥': '<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>', '✓': '<path d="m5 12.5 4.5 4.5L19 7.5"/>', '▣': '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="6" height="5" rx="1.2"/><rect x="11" y="12" width="6" height="5" rx="1.2"/>', '🗣': '<circle cx="9" cy="9" r="4"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0"/><path d="M17 7.5a4 4 0 0 1 0 5M19.5 5a7.5 7.5 0 0 1 0 10"/>', '⊟': '<rect x="3" y="7" width="8" height="10" rx="2"/><rect x="13" y="7" width="8" height="10" rx="2"/><path d="M12 3v3M12 18v3"/>'};
+const TOOL_ICONS = {'🎚': '<path d="M6 4v16M12 4v16M18 4v16"/><rect x="3.5" y="13" width="5" height="3" rx="1" fill="currentColor"/><rect x="9.5" y="7" width="5" height="3" rx="1" fill="currentColor"/><rect x="15.5" y="11" width="5" height="3" rx="1" fill="currentColor"/>', '⏮': '<path d="M6 5v14"/><path d="M19 6 9 12l10 6z"/>', '▶': '<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>', '⏸': '<rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>', '🔁': '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', '↶': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', '↷': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>', '✂': '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>', '🧲': '<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/>', '〰': '<path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/>', '🎛': '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>', '🎧': '<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>', '⧉': '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>', '🗑': '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', '✕': '<path d="M6 6l12 12M18 6 6 18"/>', '🔇': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>', '🔈': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>', '☑': '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12.5 3 3 5.5-6.5"/>', '⇅': '<path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>', '◐': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 1 12 3.5z" fill="currentColor" stroke="none"/>', '✥': '<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>', '✓': '<path d="m5 12.5 4.5 4.5L19 7.5"/>', '▣': '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="6" height="5" rx="1.2"/><rect x="11" y="12" width="6" height="5" rx="1.2"/>', '🗣': '<circle cx="9" cy="9" r="4"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0"/><path d="M17 7.5a4 4 0 0 1 0 5M19.5 5a7.5 7.5 0 0 1 0 10"/>', '⊟': '<rect x="3" y="7" width="8" height="10" rx="2"/><rect x="13" y="7" width="8" height="10" rx="2"/><path d="M12 3v3M12 18v3"/>'};
 function toolIcon(icon) { const d = TOOL_ICONS[icon]; if (!d) return icon; const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.9'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.innerHTML = d; return s; }
 function tool(icon, label, onclick, opt = {}) {
   return h('button', { type: 'button', class: 'tool' + (opt.on ? ' on' : '') + (opt.cls ? ' ' + opt.cls : ''), id: opt.id, disabled: !!opt.disabled,
@@ -2812,6 +2812,8 @@ function editDock(tl) {
       h('span', { id: 'tlTime', class: 'tltime' }, `${fmtTime(playhead)} / ${fmtTime(T)}`),
       tool('🔁', 'Repetir', () => { tl.loopAll = !tl.loopAll; tlChanged(); }, { on: tl.loopAll, toggle: true, title: 'Repetir tudo ao chegar no fim' })),
     h('div', { class: 'dgrp' },
+      tool('🎚', 'Mixar', openMixReview, { cls: 'accent mixtool', disabled: !tl.clips.length, title: 'Revisar a mixagem com IA: volume, encaixe, tempo, tom e equalização para fone, carro e TV' })),
+    h('div', { class: 'dgrp' },
       tool('↶', 'Desfazer', undo, { id: 'edUndo', disabled: !hist.past.length, title: 'Desfazer (Ctrl+Z)' }),
       tool('↷', 'Refazer', redo, { id: 'edRedo', disabled: !hist.future.length, title: 'Refazer (Ctrl+Y)' })),
     h('div', { class: 'dgrp' },
@@ -2848,6 +2850,7 @@ function editDock(tl) {
         tool('✕', 'Fechar', () => { selClipId = null; renderEditor(); }, { title: 'Tirar a seleção (Esc)' })))
     : h('div', { class: 'clipbar empty' }, ...trackNoteBtns(tl, tl.tracks.find((t) => t.id === selTrackId), 'btn small'), h('span', { class: 'hint' }, tl.clips.length ? '👆 Toque num som da linha do tempo para editar, duplicar, apagar ou pôr efeitos.' : 'Adicione sons pelo painel "Sons" (toque ＋ ou arraste para uma faixa), ou deixe a IA montar tudo:'),
       tl.clips.length > 1 ? h('button', { class: 'btn small ghost', type: 'button', title: 'Marcar vários blocos para apagar, mudar de faixa, de lado, volume ou mover juntos', onclick: () => startSelMode() }, '☑ Selecionar vários') : null,
+      tl.clips.length ? h('button', { class: 'btn small mixbtn', type: 'button', onclick: openMixReview, title: 'A IA ouve as faixas e equilibra volume, encaixe, tempo, tom e graves/agudos' }, '🎚 Revisar mixagem') : null,
       h('button', { class: 'btn small composebtn', type: 'button', onclick: openComposer }, '✨ Compor com IA'));
   const extra = [];
   const instClips = tl.clips.filter((x) => x.kind === 'inst');
@@ -2857,6 +2860,176 @@ function editDock(tl) {
   if (instClips.some((x) => x.inst.key !== tl.key || x.inst.bpm !== tl.bpm)) extra.push(h('div', { class: 'row autobar' }, h('span', { class: 'hint' }, 'Alguns instrumentos estão em outro tom ou andamento.'),
     h('button', { class: 'chip', type: 'button', onclick: () => { for (const x of instClips) { x.inst.key = tl.key; x.inst.bpm = tl.bpm; } tlChanged(); toast('Todos os instrumentos agora estão em ' + KEYS[tl.key] + ', ' + tl.bpm + ' BPM'); } }, 'Afinar todos com o projeto')));
   return h('div', { class: 'edock' }, main, bar, ...extra);
+}
+
+// ---------- "Revisar mixagem" (v1.64): a IA ouve cada bloco e sugere volume, encaixe, tempo, tom e equalização
+const mix = { job: null, res: null, feats: null, roles: null, names: null, ai: null, useAi: true, mon: 'fone', phase: 'idle', open: {} };
+let mixMod = null;
+const loadMix = () => (mixMod ||= import('./audio/mixcheck.js'));
+/** Nomes que a pessoa reconhece (pedaços do mesmo áudio ganham o tempo em que começam). */
+function mixNames(tl) {
+  const base = new Map(), cnt = new Map();
+  for (const c of tl.clips) { const n = clipName(c).replace(/^\S+\s+/, '').trim() || clipName(c); base.set(c.id, n); cnt.set(n, (cnt.get(n) || 0) + 1); }
+  const out = new Map();
+  for (const c of tl.clips) { const n = base.get(c.id); out.set(c.id, cnt.get(n) > 1 ? `${n} (${fmtTime(c.start)})` : n); }
+  return out;
+}
+function mixSetMonitor(kind, M) {
+  mix.mon = kind;
+  timeline.setMonitor(kind === 'fone' || !M ? null : (ctx, inp, out) => M.monitorChain(ctx, kind, inp, out));
+}
+function mixRecompute(M) {
+  const tl = tlState();
+  mix.roles = new Map(tl.clips.map((c) => [c.id, c.mixRole && M.ROLES[c.mixRole] ? c.mixRole : mix.ai?.roles.get(c.id) || M.guessRole(c, mix.feats.get(c.id), tl.tracks.find((t) => t.id === c.track)?.name)]));
+  mix.names = mixNames(tl);
+  mix.res = M.review(tl, mix.feats, mix.roles, { names: mix.names, mastering: state.mastering, loud: exp.loud ?? -14 });
+}
+async function mixAnalyze(redraw) {
+  const tl = tlState();
+  if (!tl.clips.length) { toast('Monte o som na linha do tempo primeiro.'); return; }
+  if (mix.job) return;
+  const ctrl = new AbortController();
+  mix.job = { ctrl, msg: 'Preparando os sons…', p: 0 }; mix.phase = 'analisando'; mix.ai = null; redraw();
+  try {
+    const M = await loadMix();
+    if (timeline.playing) tlStop();
+    const datas = await timeline.prepare(tl, (k, n, c) => { if (ctrl.signal.aborted) throw new DOMException('Cancelado', 'AbortError'); mix.job.msg = `Gerando o áudio ${k} de ${n}: ${clipName(c)}`; mix.job.p = 0.4 * k / n; redraw(true); });
+    mix.feats = new Map();
+    let k = 0;
+    for (const c of tl.clips) {
+      if (ctrl.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
+      k++; mix.job.msg = `Ouvindo ${k} de ${tl.clips.length}: ${clipName(c)}`; mix.job.p = 0.4 + 0.5 * k / tl.clips.length; redraw(true);
+      await new Promise((r) => setTimeout(r, 0));
+      const d = datas.get(c.id); if (d) mix.feats.set(c.id, M.analyzeClip(c, d, SR));
+    }
+    mixRecompute(M);
+    if (mix.useAi && navigator.onLine) {
+      mix.job.msg = 'Pedindo à IA para entender o que é cada faixa…'; mix.job.p = 0.93; redraw(true);
+      try {
+        const { ask } = await import('./ai.js');
+        const txt = await ask(M.buildAiPrompt(tl, mix.feats, mix.roles, mix.res.summary, mix.names), { signal: ctrl.signal, timeout: 25000 });
+        mix.ai = M.parseAi(txt, tl);
+        mixRecompute(M);
+      } catch (e) { if (ctrl.signal.aborted) throw e; mix.ai = { roles: new Map(), resumo: '', dicas: [], err: e.message }; }
+    }
+    mix.phase = 'pronto';
+  } catch (e) {
+    mix.phase = 'idle';
+    if (e?.name !== 'AbortError') { console.warn(e); toast('Não consegui revisar: ' + (e.message || e), 7000); }
+  } finally { mix.job = null; redraw(); }
+}
+/** Ouve o trecho do bloco como está (antes) ou com o ajuste (depois). */
+async function mixListen(c, patch) {
+  stopPreviews();
+  const M = await loadMix();
+  const x = JSON.parse(JSON.stringify(c));
+  if (patch) for (const [k, v] of Object.entries(patch)) { if (k === 'fx') x.fx = { ...(x.fx || {}), ...v }; else if (k === 'inst') Object.assign(x.inst, v); else x[k] = v; }
+  const ctx = engine.ensureCtx(); await ctx.resume();
+  const tok = (timeline.audTok = {}); timeline.onAud?.(true);
+  let d; try { d = await timeline.data(x); } catch (e) { timeline.audTok = null; timeline.onAud?.(false); toast('Não consegui gerar a prévia: ' + e.message); return; }
+  if (timeline.audTok !== tok) return;
+  const [l, r] = M.playedWindow(x, d, SR, 12).map((ch) => ch.slice()); // cópia: não mexer no áudio guardado
+  // entradas/saídas do bloco (para ouvir o estalo antes e depois)
+  const n = l.length, fi = Math.round((x.fadeIn || 0) * SR), fo = Math.round((x.fadeOut || 0) * SR), endIn = Math.round(clipDur(x) * SR) <= n;
+  for (let i = 0; i < Math.min(fi, n); i++) { const g = Math.sin((i / fi) * Math.PI / 2) ** 2; l[i] *= g; r[i] *= g; }
+  if (endIn) for (let i = 0; i < Math.min(fo, n); i++) { const g = Math.sin((i / fo) * Math.PI / 2) ** 2; l[n - 1 - i] *= g; r[n - 1 - i] *= g; }
+  const buf = ctx.createBuffer(2, l.length, SR); buf.copyToChannel(l, 0); buf.copyToChannel(r, 1);
+  const src = ctx.createBufferSource(); src.buffer = buf;
+  const g = ctx.createGain(); g.gain.value = Math.min(1.5, x.vol ?? 1);
+  const mon = mix.mon !== 'fone' ? M.monitorChain(ctx, mix.mon, g, engine.limiter) : (g.connect(engine.limiter), []);
+  src.connect(g); src.start();
+  timeline.aud = src;
+  src.onended = () => { for (const n of mon) { try { n.disconnect(); } catch {} } try { g.disconnect(); } catch {} if (timeline.aud === src) { timeline.aud = null; timeline.audTok = null; timeline.onAud?.(false); } };
+}
+async function openMixReview() {
+  document.querySelector('.modal.mixsheet')?.remove();
+  const M = await loadMix();
+  const close = () => { mix.job?.ctrl.abort(); stopPreviews(); if (timeline.playing) tlStop(); mixSetMonitor('fone', M); m.remove(); document.removeEventListener('keydown', esc); };
+  const esc = (e) => { if (e.key === 'Escape' && !previewActive()) { e.stopPropagation(); close(); } };
+  const body = h('div', { class: 'fxsbody mixbody' });
+  const tl0 = tlState();
+  if (mix.feats && tl0.clips.some((c) => !mix.feats.has(c.id))) mix.phase = 'idle'; // a linha do tempo mudou
+  const draw = (light) => {
+    if (light && mix.job) { const p = $('.mixprog', body); if (p) { p.querySelector('i').style.width = Math.round(mix.job.p * 100) + '%'; p.querySelector('.hint').textContent = mix.job.msg; return; } }
+    const tl = tlState(), res = mix.res;
+    const monRow = h('div', { class: 'mixmon' }, h('span', { class: 'lbl' }, 'Ouvir como:'),
+      chips(M.MONITORS.map((o) => ({ v: o.id, t: o.name })), mix.mon, (v) => { mixSetMonitor(v, M); draw(); }, 'small'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { if (timeline.playing) tlStop(); else tlPlay(); setTimeout(draw, 300); } }, timeline.playing ? '⏸ Pausar' : '▶ Tocar tudo'));
+    const kids = [];
+    if (mix.phase === 'analisando' && mix.job) {
+      kids.push(h('p', { class: 'hint' }, 'Estou ouvindo cada bloco da linha do tempo: volume, ataques (batida), notas, afinação, graves e agudos. Tudo no seu aparelho.'),
+        h('div', { class: 'sepprog mixprog' }, h('div', { class: 'sepbar' }, h('i', { style: `width:${Math.round(mix.job.p * 100)}%` })), h('p', { class: 'hint sepmsg' }, mix.job.msg)),
+        h('div', { class: 'row fxsfoot' }, h('button', { class: 'btn ghost danger', type: 'button', onclick: () => mix.job?.ctrl.abort() }, '■ Cancelar')));
+    } else if (mix.phase === 'idle' || !res) {
+      kids.push(h('p', { class: 'hint' }, 'A IA ouve todas as faixas do Editor (os recortes de instrumentos, frases e cantos), entende o que é cada uma e sugere ajustes para soar bem no fone, no carro e na TV:'),
+        h('ul', { class: 'mixwhat' }, Object.values(M.CATS).map((c) => h('li', {}, c.icon + ' ' + c.name))),
+        h('p', { class: 'hint small' }, 'Você vê cada sugestão, pode ouvir antes e escolhe o que aplicar. Nada muda sem você tocar em Aplicar, e o ↶ Desfazer volta tudo.'),
+        toggle('Usar também a IA online para entender as faixas pelo nome (grátis; sem internet funciona só no aparelho)', mix.useAi, (v) => { mix.useAi = v; }),
+        h('div', { class: 'row fxsfoot' }, h('button', { class: 'btn primary', type: 'button', onclick: () => mixAnalyze(draw) }, '🎚 Revisar minha mixagem'), h('span', { class: 'grow' }), h('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Fechar')));
+    } else {
+      const S = res.summary;
+      const roleTxt = Object.entries(S.roles).map(([r, n]) => `${n} ${M.ROLES[r].icon} ${M.ROLES[r].name.toLowerCase()}`).join(', ');
+      kids.push(h('div', { class: 'mixsum' },
+        h('p', {}, h('b', {}, `Ouvi ${S.clips} bloco${S.clips > 1 ? 's' : ''}: `), roleTxt + '.'),
+        h('p', { class: 'hint' }, [S.key ? `🎼 Tom: ${S.key}` : null, S.bpm ? `⏱ Batida: ${S.bpm} BPM` : '⏱ Sem batida constante', S.tune ? `Afinação de referência: ${S.tune > 0 ? '+' : '−'}${Math.abs(S.tune)} centésimos` : null].filter(Boolean).join(' · ')),
+        mix.ai?.resumo ? h('p', { class: 'mixai' }, '🤖 ' + mix.ai.resumo) : null,
+        mix.ai?.dicas?.length ? h('ul', { class: 'mixai' }, mix.ai.dicas.map((d) => h('li', {}, d))) : null,
+        mix.ai?.err ? h('p', { class: 'hint small' }, 'A IA online não respondeu agora; a revisão foi feita só no aparelho.') : null));
+      kids.push(monRow);
+      // o que é cada som (a pessoa pode corrigir)
+      const det = h('details', { class: 'pdet mixroles', open: !!mix.open.roles, ontoggle: (e) => { mix.open.roles = e.target.open; } },
+        h('summary', {}, '🧩 O que é cada som (toque para corrigir)'),
+        h('div', { class: 'mixrlist' }, tl.clips.filter((c) => mix.feats.has(c.id)).sort((a, b) => a.start - b.start).map((c) => h('label', { class: 'mixr' },
+          h('span', { class: 'mixrn' }, mix.names.get(c.id)),
+          h('select', { 'aria-label': 'O que é ' + mix.names.get(c.id), onchange: (e) => { c.mixRole = e.target.value; save(); mixRecompute(M); draw(); } },
+            Object.entries(M.ROLES).map(([v, r]) => h('option', { value: v, selected: mix.roles.get(c.id) === v }, r.icon + ' ' + r.name)))))));
+      kids.push(det);
+      if (!res.items.length) kids.push(h('p', { class: 'mixok' }, '✓ Não achei nada importante para mudar. A mistura está equilibrada.'));
+      for (const [cat, info] of Object.entries(M.CATS)) {
+        const list = res.items.filter((it) => it.cat === cat);
+        if (!list.length) continue;
+        const allOn = list.every((it) => it.on);
+        kids.push(h('section', { class: 'mixcat' },
+          h('div', { class: 'row mixcath' }, h('h4', {}, `${info.icon} ${info.name}`), h('span', { class: 'grow' }),
+            h('button', { class: 'chip small', type: 'button', onclick: () => { for (const it of list) it.on = !allOn; draw(); } }, allOn ? 'Desmarcar' : 'Marcar todos')),
+          list.map((it) => {
+            const c = it.clip && tl.clips.find((x) => x.id === it.clip);
+            return h('div', { class: 'mixit' + (it.on ? ' on' : '') },
+              h('label', { class: 'mixchk' }, h('input', { type: 'checkbox', checked: it.on, disabled: mix.phase === 'aplicado' || null, onchange: (e) => { it.on = e.target.checked; draw(); } }),
+                h('span', {}, h('b', {}, it.title), h('small', {}, it.why))),
+              c && (it.listen || it.cat === 'encaixe') ? h('div', { class: 'mixlis' },
+                h('button', { class: 'chip small', type: 'button', onclick: () => mixListen(c, null) }, '🎧 Antes'),
+                h('button', { class: 'chip small', type: 'button', onclick: () => mixListen(c, it.patch) }, '🎧 Depois')) : null,
+              it.seek !== undefined ? h('div', { class: 'mixlis' }, h('button', { class: 'chip small', type: 'button', onclick: () => { playhead = it.seek; tlPlay(it.seek); } }, '▶ Ouvir esse trecho')) : null);
+          })));
+      }
+      if (res.notes.length) kids.push(h('ul', { class: 'mixnotes hint small' }, res.notes.map((n) => h('li', {}, n))));
+      const nOn = res.items.filter((it) => it.on).length;
+      kids.push(h('div', { class: 'row fxsfoot' },
+        mix.phase === 'aplicado'
+          ? h('button', { class: 'btn primary', type: 'button', onclick: () => mixAnalyze(draw) }, '🔁 Revisar de novo')
+          : h('button', { class: 'btn primary', type: 'button', disabled: !nOn || null, onclick: () => {
+            const n = M.applyItems(tlState(), res.items, { mastering: state.mastering });
+            mix.phase = 'aplicado';
+            for (const it of res.items) it.applied = it.on;
+            if (timeline.playing) tlStop();
+            tlChanged(); draw();
+            toastAct(`Mixagem ajustada ✓ ${n} bloco${n === 1 ? '' : 's'} mudado${n === 1 ? '' : 's'}`, 'Desfazer', undo);
+          } }, `✓ Aplicar ${nOn} ajuste${nOn === 1 ? '' : 's'}`),
+        h('span', { class: 'grow' }),
+        mix.phase === 'aplicado' ? h('span', { class: 'hint small' }, 'Aplicado. Toque ▶ e compare no "Ouvir como". ↶ Desfazer volta.') : h('button', { class: 'btn small ghost', type: 'button', onclick: () => mixAnalyze(draw) }, '🔁 Ouvir de novo'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Fechar')));
+    }
+    body.replaceChildren(...kids.filter(Boolean));
+  };
+  const m = h('div', { class: 'modal fxsheet mixsheet', role: 'dialog', 'aria-label': 'Revisar mixagem', onclick: (e) => { if (e.target === m && !mix.job) close(); } },
+    h('div', { class: 'modalbox' },
+      h('div', { class: 'row fxshead' }, h('h3', {}, '🎚 Revisar mixagem com IA'), h('span', { class: 'grow' }), h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: close }, '✕')),
+      body));
+  document.addEventListener('keydown', esc);
+  document.body.append(m);
+  if (mix.phase === 'aplicado') mix.phase = 'idle';
+  draw();
 }
 
 // ---------- compositor: um pedido em texto vira a linha do tempo inteira

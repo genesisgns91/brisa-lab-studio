@@ -20,7 +20,8 @@ import { setupUpdates, setupGlossary, setupCompactPlayer, backupReminder, helpBt
 import { sync, initSync, signIn, signOutSync, syncNow, schedulePush, markDeleted, setSyncMedia, MEDIA_MAX } from './sync.js';
 import { mixState, tlLinks, pushLinks, pullLinks, adoptLinks, linkName } from './project-link.js';
 import { AUTO_PARAMS, autoAt, lpFreq, Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, newProjClip, newInstClip, newFxClip, newAudioClip, clipName, unitLen, clipEnd, clipDur, setClipDur, setClipReps, splitClip, trackAudible, totalLen, newId } from './audio/timeline.js';
-import { CLIP_FX_DEF, CLIP_FX_CONTROLS, CLIP_FX_PRESETS, cleanFx, fxOn, lpHz, hpHz } from './audio/clipfx.js';
+import { CLIP_FX_DEF, CLIP_FX_CONTROLS, CLIP_FX_PRESETS, cleanFx, fxOn, lpHz, hpHz, voicePart, withoutVoice } from './audio/clipfx.js';
+import { VOICE_CONTROLS, VOICE_PRESETS, voiceOn } from './audio/voice.js';
 import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, presetById, instFromPreset, instName, localOptions, notesFromAuto } from './audio/instruments.js';
 import { EFFECTS, FX_CONTROLS, effectLen } from './audio/effects.js';
 import { availableTypes, variantsFor } from './audio/inst-types.js';
@@ -2385,7 +2386,7 @@ function renderEditor() {
 }
 
 // ---------- barra de ferramentas (agrupada por função, como num estúdio)
-const TOOL_ICONS = {'⏮': '<path d="M6 5v14"/><path d="M19 6 9 12l10 6z"/>', '▶': '<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>', '⏸': '<rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>', '🔁': '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', '↶': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', '↷': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>', '✂': '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>', '🧲': '<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/>', '〰': '<path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/>', '🎛': '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>', '🎧': '<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>', '⧉': '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>', '🗑': '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', '✕': '<path d="M6 6l12 12M18 6 6 18"/>', '🔇': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>', '🔈': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>', '☑': '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12.5 3 3 5.5-6.5"/>', '⇅': '<path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>', '◐': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 1 12 3.5z" fill="currentColor" stroke="none"/>', '✥': '<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>', '✓': '<path d="m5 12.5 4.5 4.5L19 7.5"/>', '▣': '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="6" height="5" rx="1.2"/><rect x="11" y="12" width="6" height="5" rx="1.2"/>', '⊟': '<rect x="3" y="7" width="8" height="10" rx="2"/><rect x="13" y="7" width="8" height="10" rx="2"/><path d="M12 3v3M12 18v3"/>'};
+const TOOL_ICONS = {'⏮': '<path d="M6 5v14"/><path d="M19 6 9 12l10 6z"/>', '▶': '<path d="M7 5v14l12-7z" fill="currentColor" stroke="none"/>', '⏸': '<rect x="6.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/><rect x="13.5" y="5" width="4" height="14" rx="1" fill="currentColor" stroke="none"/>', '🔁': '<path d="M17 2l3 3-3 3"/><path d="M4 11V9a4 4 0 0 1 4-4h12"/><path d="M7 22l-3-3 3-3"/><path d="M20 13v2a4 4 0 0 1-4 4H4"/>', '↶': '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>', '↷': '<path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/>', '✂': '<circle cx="6" cy="6" r="3"/><circle cx="6" cy="18" r="3"/><path d="M20 4 8.1 15.9M14.5 14.5 20 20M8.1 8.1 12 12"/>', '🧲': '<path d="M6 3v8a6 6 0 0 0 12 0V3"/><path d="M6 7h4M14 7h4"/>', '〰': '<path d="M3 15c3 0 3-6 6-6s3 6 6 6 3-6 6-6"/>', '🎛': '<path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M2 14h4M10 8h4M18 16h4"/>', '🎧': '<path d="M3 14v-2a9 9 0 0 1 18 0v2"/><rect x="3" y="14" width="5" height="7" rx="2"/><rect x="16" y="14" width="5" height="7" rx="2"/>', '⧉': '<rect x="8" y="8" width="13" height="13" rx="2.5"/><path d="M16 8V5.5A2.5 2.5 0 0 0 13.5 3h-8A2.5 2.5 0 0 0 3 5.5v8A2.5 2.5 0 0 0 5.5 16H8"/>', '🗑': '<path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/>', '✕': '<path d="M6 6l12 12M18 6 6 18"/>', '🔇': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="m22 9-6 6M16 9l6 6"/>', '🔈': '<path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/>', '☑': '<rect x="3.5" y="3.5" width="17" height="17" rx="4"/><path d="m8 12.5 3 3 5.5-6.5"/>', '⇅': '<path d="M8 20V4M4 8l4-4 4 4M16 4v16M12 16l4 4 4-4"/>', '◐': '<circle cx="12" cy="12" r="8.5"/><path d="M12 3.5v17A8.5 8.5 0 0 1 12 3.5z" fill="currentColor" stroke="none"/>', '✥': '<path d="M12 3v18M3 12h18M12 3 9.5 5.5M12 3l2.5 2.5M12 21l-2.5-2.5M12 21l2.5-2.5M3 12l2.5-2.5M3 12l2.5 2.5M21 12l-2.5-2.5M21 12l-2.5 2.5"/>', '✓': '<path d="m5 12.5 4.5 4.5L19 7.5"/>', '▣': '<rect x="3" y="3" width="18" height="18" rx="3" stroke-dasharray="3 2.5"/><rect x="7" y="7" width="6" height="5" rx="1.2"/><rect x="11" y="12" width="6" height="5" rx="1.2"/>', '🗣': '<circle cx="9" cy="9" r="4"/><path d="M2.5 20.5a6.5 6.5 0 0 1 13 0"/><path d="M17 7.5a4 4 0 0 1 0 5M19.5 5a7.5 7.5 0 0 1 0 10"/>', '⊟': '<rect x="3" y="7" width="8" height="10" rx="2"/><rect x="13" y="7" width="8" height="10" rx="2"/><path d="M12 3v3M12 18v3"/>'};
 function toolIcon(icon) { const d = TOOL_ICONS[icon]; if (!d) return icon; const s = document.createElementNS('http://www.w3.org/2000/svg', 'svg'); s.setAttribute('viewBox', '0 0 24 24'); s.setAttribute('fill', 'none'); s.setAttribute('stroke', 'currentColor'); s.setAttribute('stroke-width', '1.9'); s.setAttribute('stroke-linecap', 'round'); s.setAttribute('stroke-linejoin', 'round'); s.innerHTML = d; return s; }
 function tool(icon, label, onclick, opt = {}) {
   return h('button', { type: 'button', class: 'tool' + (opt.on ? ' on' : '') + (opt.cls ? ' ' + opt.cls : ''), id: opt.id, disabled: !!opt.disabled,
@@ -2560,7 +2561,7 @@ function batchParts(redraw) {
       h('p', { class: 'hint' }, matchMedia('(pointer: coarse)').matches ? 'Ou toque e segure um bloco marcado e arraste: todos vão juntos.' : 'Ou arraste um bloco marcado: todos vão juntos. Setas ← → movem pelo passo escolhido em ⏱ Passo (Shift: 0,1 s); ↑ ↓ trocam de faixa.')),
     fx: () => h('div', { class: 'bsec' }, h('span', { class: 'lbl' }, 'Efeitos em todos'),
       chips(Object.entries(CLIP_FX_PRESETS).map(([v, p]) => ({ v, t: p.name })), null,
-        (v) => { for (const x of list) x.fx = cleanFx({ ...CLIP_FX_PRESETS[v].fx, pan: x.fx?.pan || 0 }) || null; batchDone('Efeito "' + CLIP_FX_PRESETS[v].name + '" em ' + nBlocos(list.length)); redraw?.(); }, 'small fxpresets'),
+        (v) => { for (const x of list) x.fx = cleanFx({ ...CLIP_FX_PRESETS[v].fx, pan: x.fx?.pan || 0, ...voicePart(x.fx) }) || null; batchDone('Efeito "' + CLIP_FX_PRESETS[v].name + '" em ' + nBlocos(list.length)); redraw?.(); }, 'small fxpresets'),
       list.some((x) => fxOn(x.fx)) ? h('button', { type: 'button', class: 'chip', onclick: () => { for (const x of list) x.fx = x.fx?.pan ? { pan: x.fx.pan } : null; batchDone('Efeitos tirados de ' + nBlocos(list.length)); redraw?.(); } }, '↺ Tirar os efeitos') : null),
   };
 }
@@ -2700,6 +2701,7 @@ function clipMenu(x, y, c) {
     { node: () => h('div', { class: 'pmlbl' }, clipName(c)) },
     c.kind === 'inst' ? { i: '🎹', t: c.inst.inst === 'kit' ? 'Editar batidas' : 'Editar notas', fn: () => openClipNotes(c) } : null,
     { i: '🎛', t: 'Efeitos…', fn: () => openFxSheet(c) },
+    c.kind === 'audio' ? { i: '🗣', t: 'Mudar tom e timbre da voz…', fn: () => openFxSheet(c) } : null,
     c.kind === 'audio' ? { i: '✂', t: 'Separar partes (voz, bateria…)', fn: () => openSeparate({ clip: c }) } : null,
     { i: '🎧', t: 'Ouvir só este', fn: () => auditionToggle(c) },
     { i: '✂', t: 'Dividir no cursor', k: 'S', fn: splitAtPlayhead },
@@ -2835,6 +2837,7 @@ function editDock(tl) {
       h('div', { class: 'cbtools' },
         c.kind === 'inst' ? tool('🎹', c.inst.inst === 'kit' ? 'Batidas' : 'Notas', () => openClipNotes(c), { cls: 'accent', title: c.inst.inst === 'kit' ? 'Editar as batidas deste bloco' : 'Editar as notas deste bloco (com assistente de IA)' }) : null,
         tool('🎛', 'Efeitos', () => openFxSheet(c), { on: fxOn(c.fx), cls: c.kind === 'inst' ? '' : 'accent', title: 'Editar os efeitos deste som' }),
+        c.kind === 'audio' ? tool('🗣', 'Voz', () => openFxSheet(c), { on: voiceOn(c.fx), title: 'Mudar o tom e o timbre da voz (grave, aguda, masculina, feminina…)' }) : null,
         c.kind === 'audio' ? tool('✂', 'Separar', () => openSeparate({ clip: c }), { title: 'Separar voz, bateria, baixo e outros instrumentos (IA no aparelho)' }) : null,
         tool('🎧', 'Ouvir', () => auditionToggle(c), { title: 'Ouvir só este bloco (toque de novo ou Esc para parar)' }),
         tool('⧉', 'Duplicar', () => duplicateClip(c), { title: 'Duplicar (Ctrl+D)' }),
@@ -4522,6 +4525,7 @@ const FXFMT = {
   pct: (v) => Math.round(v * 100) + '%',
   s: (v) => v.toFixed(2) + ' s',
   pan: panFmt,
+  st: (v) => (Math.abs(v) < 0.01 ? 'original' : (v > 0 ? '+' : '−') + String(Math.round(Math.abs(v) * 100) / 100).replace('.', ',') + (Math.abs(v) === 1 ? ' semitom' : ' semitons')),
 };
 const secFmt = (v) => (v < 10 ? v.toFixed(1) : Math.round(v)) + ' s';
 
@@ -4856,14 +4860,30 @@ function clipTab(c, ch) {
   ];
 }
 
+// 🗣️ Voz: mudar tom e timbre de uma voz gravada (PSOLA em js/audio/voice.js, no aparelho)
+function voiceBox(c, ch) {
+  const fx = { ...CLIP_FX_DEF, ...(c.fx || {}) };
+  const vp = voicePart(c.fx); // só para saber qual pronto está ativo
+  const curV = Object.entries(VOICE_PRESETS).find(([, p]) => ['vPitch', 'vForm', 'vExpr'].every((k) => (p.fx[k] ?? CLIP_FX_DEF[k]) === (vp[k] ?? CLIP_FX_DEF[k])))?.[0] || null;
+  const setV = (o) => { c.fx = cleanFx({ ...withoutVoice(c.fx), ...o }) || null; };
+  return h('details', { class: 'fxgroup voicebox', open: true },
+    h('summary', {}, '🗣️ Voz: tom e timbre' + (voiceOn(c.fx) ? ' •' : '')),
+    h('p', { class: 'hint' }, 'Para gravações de voz (fala ou canto de uma pessoa só). Muda a altura e o "jeito" da voz mantendo respiração, sotaque e entonação. Mudanças pequenas soam mais naturais.'),
+    chips(Object.entries(VOICE_PRESETS).map(([v, p]) => ({ v, t: p.name })), curV, (v) => { setV(VOICE_PRESETS[v].fx); ch(true); }, 'small fxpresets'),
+    h('div', { class: 'grid2' }, VOICE_CONTROLS.map((k) => slider(k.label, fx[k.key], k.min, k.max, k.step, (v) => { setV({ ...voicePart(c.fx), [k.key]: v }); ch(); }, FXFMT[k.fmt]))),
+    h('p', { class: 'hint' }, 'Dica: para trocar de voz masculina ↔ feminina, mexa no Tom e no Timbre juntos. Só o Tom muito alto ou baixo soa artificial.'));
+}
+
 function fxTab(c, ch) {
   const fx = { ...CLIP_FX_DEF, ...(c.fx || {}) };
   const set = (k, v) => { c.fx = { ...(c.fx || {}), [k]: v }; };
   const presets = Object.entries(CLIP_FX_PRESETS).map(([v, p]) => ({ v, t: p.name }));
-  const cur = Object.entries(CLIP_FX_PRESETS).find(([, p]) => JSON.stringify(cleanFx({ ...p.fx, pan: fx.pan })) === JSON.stringify(cleanFx(c.fx)))?.[0] || null;
+  const same = (a, b) => JSON.stringify(cleanFx(a)) === JSON.stringify(cleanFx(b));
+  const cur = Object.entries(CLIP_FX_PRESETS).find(([, p]) => same({ ...p.fx, pan: fx.pan }, withoutVoice(c.fx)))?.[0] || null;
   return [
+    ...(c.kind === 'audio' ? [voiceBox(c, ch)] : []),
     h('p', { class: 'hint' }, 'Efeitos só deste bloco. Escolha um pronto e ajuste à vontade; mudanças tocam sozinhas se estiver tocando.'),
-    chips(presets, cur, (v) => { c.fx = { ...CLIP_FX_PRESETS[v].fx, pan: fx.pan }; ch(true); }, 'small fxpresets'),
+    chips(presets, cur, (v) => { c.fx = { ...CLIP_FX_PRESETS[v].fx, pan: fx.pan, ...voicePart(c.fx) }; ch(true); }, 'small fxpresets'),
     ...CLIP_FX_CONTROLS.map((g) => h('details', { class: 'fxgroup', open: g.group !== 'Cor e estéreo' || fx.drive > 0 || fx.width !== 1 },
       h('summary', {}, g.group),
       h('div', { class: 'grid2' }, g.items.map((k) => slider(k.label, fx[k.key], k.min, k.max, k.step, (v) => { set(k.key, v); ch(); }, FXFMT[k.fmt]))))),

@@ -1860,3 +1860,7 @@ body.on-video main { max-width: none; }
 .ved-top .chip { white-space: nowrap; }
 @media (max-width: 1500px) { .ved .ved-top .chip:not(.addimg) .bbtxt { display: none; } }
 .ved .ved-top { min-width: 0; overflow: hidden; }
+
+/* v1.63 — 🗣️ Voz: tom e timbre (Efeitos do bloco de áudio) */
+.fxgroup.voicebox { border-color: color-mix(in srgb, var(--acc) 45%, var(--line)); background: color-mix(in srgb, var(--acc) 7%, rgba(0, 0, 0, 0.1)); margin-bottom: 10px; }
+.fxgroup.voicebox summary { text-transform: none; letter-spacing: 0; font-size: 14px; font-weight: 600; }

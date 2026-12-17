@@ -165,6 +165,12 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.63 (🗣️ mudar tom e timbre da voz)
+- No **Editor**, todo bloco de **Meu áudio** (gravação, voz separada etc.) ganhou o botão **🗣 Voz** (também no menu do bloco e no topo de Efeitos).
+- **Tom**: deixa a voz mais grave ou mais aguda (até 12 semitons) sem mudar a duração. **Timbre**: muda o "corpo" da voz (mais encorpada ↔ mais leve) sem mudar a altura. **Entonação**: deixa a fala mais monótona/calma ou mais expressiva.
+- Prontos: um pouco mais grave/aguda, narrador grave, calma (meditação), mais masculina, mais feminina, mais jovem, mais madura, outra pessoa (mesmo tom) e mais expressiva.
+- Funciona no aparelho, sem internet e sem IA: a técnica (PSOLA) recoloca cada ciclo da voz no novo tom, mantendo respiração, sotaque e as subidas e descidas da fala, por isso não fica com cara de robô nem de esquilo. Mudanças pequenas (até ±5 semitons) soam mais naturais. Feito para voz de uma pessoa só; em coro ou voz com música junto, separe a voz antes (✂ Separar).
+
 ## Versão 1.62 (botão "Inserir imagem" sempre à vista)
 - Botão **＋🖼️ Inserir imagem** em destaque acima da prévia do Vídeo (PC e celular): abre direto a escolha de arquivos (PNG, JPG, GIF ou vídeo, vários de uma vez), separado do Fundo.
 - Na barra lateral, **🖼️ Inserir imagem** (o Fundo agora usa 🌄 para não confundir).

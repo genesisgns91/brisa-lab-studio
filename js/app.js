@@ -17,9 +17,9 @@ import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState }
 import { masterBlocks, MASTER_DEFAULTS, TARGETS } from './audio/master.js';
 import { db, persist } from './db.js';
 import { setupUpdates, setupGlossary, setupCompactPlayer, backupReminder, helpBtn, offlineStatus, downloadAllSamples, fmtMB } from './ux.js';
-import { sync, initSync, signIn, signOutSync, syncNow, schedulePush, markDeleted, setSyncMedia, MEDIA_MAX } from './sync.js';
+import { sync, initSync, signIn, signOutSync, syncNow, schedulePush, markDeleted, setSyncMedia, MEDIA_MAX, fetchMissingMedia } from './sync.js';
 import { mixState, tlLinks, pushLinks, pullLinks, adoptLinks, linkName } from './project-link.js';
-import { AUTO_PARAMS, autoAt, lpFreq, Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, newProjClip, newInstClip, newFxClip, newAudioClip, clipName, unitLen, clipEnd, clipDur, setClipDur, setClipReps, splitClip, trackAudible, totalLen, newId } from './audio/timeline.js';
+import { AUTO_PARAMS, autoAt, lpFreq, Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, newProjClip, newInstClip, newFxClip, newAudioClip, clipName, unitLen, clipEnd, clipDur, setClipDur, setClipReps, splitClip, trackAudible, totalLen, newId, setMissingAudioFetcher } from './audio/timeline.js';
 import { CLIP_FX_DEF, CLIP_FX_CONTROLS, CLIP_FX_PRESETS, cleanFx, fxOn, lpHz, hpHz, voicePart, withoutVoice } from './audio/clipfx.js';
 import { VOICE_CONTROLS, VOICE_PRESETS, voiceOn } from './audio/voice.js';
 import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, presetById, instFromPreset, instName, localOptions, notesFromAuto } from './audio/instruments.js';
@@ -2244,7 +2244,7 @@ async function loadOverlays() {
     const cur = OVERLAY_BGS.get(l.id);
     if (cur && cur.mediaId === id) { live.add(l.id); continue; }
     if (!cur && OVERLAY_IMAGES.get(id)) continue;
-    let it = null; try { it = await db.get('media', id); } catch {}
+    let it = null; try { it = await getMedia(id); } catch {}
     if (!it) continue;
     const anim = /^video\//.test(it.type || '') || /gif$/i.test(it.type || '');
     if (anim) {
@@ -2290,8 +2290,12 @@ async function overlayReaders(MB, L, times, size) {
     close() { for (const { r } of rs) r.close(); OVERLAY_FRAMES.clear(); },
   };
 }
+/** Imagem/vídeo importado: deste aparelho ou, se ainda não chegou, da conta sincronizada. */
+async function getMedia(id) {
+  return (await db.get('media', id)) || ((await fetchMissingMedia('media', id)) ? db.get('media', id) : null);
+}
 async function mediaFile(id) {
-  const it = await db.get('media', id); if (!it) return null;
+  const it = await getMedia(id); if (!it) return null;
   return it.blob instanceof File ? it.blob : new File([it.blob], it.name, { type: it.type });
 }
 async function loadBg() {
@@ -2304,8 +2308,11 @@ async function loadBg() {
   const id = state.scene.bg.mediaId;
   if (!id) { background.dispose(); return; }
   try {
-    const it = await db.get('media', id);
-    if (!it) { state.scene.bg.mediaId = null; background.dispose(); return; }
+    const it = await getMedia(id);
+    if (!it) { // com a sincronização ligada, o arquivo pode estar chegando: não apaga a referência
+      if (!sync.on) state.scene.bg.mediaId = null; else toast('A mídia de fundo deste projeto ainda não chegou neste aparelho.', 8000);
+      background.dispose(); return;
+    }
     const f = it.blob instanceof File ? it.blob : new File([it.blob], it.name, { type: it.type });
     await background.load(f);
   } catch (e) { console.error(e); toast('Não consegui abrir a mídia: ' + e.message); background.dispose(); }
@@ -2313,6 +2320,23 @@ async function loadBg() {
 
 // ------------------------------------------------------------------ EDITOR (linha do tempo)
 const timeline = new Timeline(engine);
+// Áudio importado em outro aparelho que ainda não chegou neste: busca na conta; se não der, toca o resto e avisa.
+setMissingAudioFetcher((id) => fetchMissingMedia('audio', id));
+const missingNow = new Set();
+let missingT = null;
+function onMissingAudio(c) {
+  missingNow.add(c.name || 'áudio importado');
+  clearTimeout(missingT);
+  missingT = setTimeout(() => toast(missingAudioMsg(), 12000), 300);
+}
+function missingAudioMsg() {
+  const names = [...missingNow].map((n) => `"${n}"`).join(', ');
+  const why = !sync.on ? 'Ligue a sincronização (Meus projetos → ☁️) neste aparelho e no outro.'
+    : !sync.withMedia ? 'Ligue "Levar também imagens e áudios importados" na sincronização do outro aparelho.'
+    : `Abra o Brisa Lab (versão nova) no aparelho onde você importou, com internet, para ele enviar o arquivo (até ${MEDIA_MAX / 1048576} MB). Depois toque de novo aqui.`;
+  return `⚠️ Tocando sem ${names}: ${missingNow.size > 1 ? 'esses áudios ainda não chegaram' : 'esse áudio ainda não chegou'} neste aparelho. ${why}`;
+}
+timeline.onMissing = onMissingAudio;
 let selClipId = null, selTrackId = null, playhead = 0;
 
 function tlState() {
@@ -5334,7 +5358,9 @@ async function buildBlocks(K, onPhase, signal) {
   if (videoSource() === 'timeline') {
     const tl = tlState();
     if (!tl.clips.length) throw new Error('A linha do tempo está vazia.');
+    missingNow.clear();
     blocks = [await timeline.mixdown(tl, (k, n, c) => onPhase(`Gerando ${k}/${n}: ${clipName(c)}…`))];
+    if (missingNow.size) { clearTimeout(missingT); throw new Error(missingAudioMsg().replace(/^⚠️ Tocando sem/, 'Faltam')); }
   } else if (!state.music.on || K <= 1) {
     onPhase('Mixando o áudio…');
     blocks = [await engine.mixdown(state)];
@@ -5793,6 +5819,7 @@ async function renderProjectAudio(id, stack) {
     const sub = new Timeline(engine); // instância própria: não mexe no cache da linha do tempo aberta
     const inner = new Set(stack); inner.add(id);
     sub.projAudio = (c) => projAudioFor(c, inner);
+    sub.onMissing = (c) => { onMissingAudio(c); setTimeout(() => projAudioMem.delete(key)); }; // não guarda o som incompleto
     let tl = s.timeline;
     if (!tl?.clips?.length) { // projeto só com Sons/Música: um loop deles
       const any = Object.values(s.stems || {}).some((x) => x.on && x.vol > 0) || s.music?.on;

@@ -66,11 +66,15 @@ export function newAudioClip(item, id, track, start) {
 }
 /** Decodifica um áudio salvo (gravação ou arquivo importado) em 48 kHz estéreo. */
 const audioCache = new Map();
+/** Quem sabe buscar um áudio que falta neste aparelho (a sincronização): fn(id) → true se trouxe. */
+let missingFetcher = null;
+export function setMissingAudioFetcher(fn) { missingFetcher = fn; }
 export async function decodeStored(id) {
   if (audioCache.has(id)) return audioCache.get(id);
   const p = (async () => {
-    const it = await db.get('audio', id);
-    if (!it) throw new Error('Áudio não encontrado (foi apagado?)');
+    let it = await db.get('audio', id);
+    if (!it && missingFetcher && await missingFetcher(id).catch(() => false)) it = await db.get('audio', id);
+    if (!it) { const e = new Error('Áudio não encontrado neste aparelho'); e.missing = true; throw e; }
     const buf = await it.blob.arrayBuffer();
     const ctx = new OfflineAudioContext(2, 1, SR);
     const ab = await ctx.decodeAudioData(buf);
@@ -190,13 +194,14 @@ export class Timeline {
     if (!fx) p = this.raw(c);
     else {
       if (!this.fxCache.has(fk)) {
-        const q = this.raw(c).then(([l, r]) => this.engine.pool.run({ clipfx: fx, sr: SR, l: l.slice(), r: r.slice() }));
+        const q = this.raw(c).then((d) => d.missing ? d : this.engine.pool.run({ clipfx: fx, sr: SR, l: d[0].slice(), r: d[1].slice() }));
         this.fxCache.set(fk, q); q.catch(() => this.fxCache.delete(fk));
       }
       p = this.fxCache.get(fk);
     }
     const out = await p;
-    this.done.set(fk, out);
+    if (out.missing) { this.cache.delete(this.key(c)); this.fxCache.delete(fk); } // tenta de novo quando o arquivo chegar
+    else this.done.set(fk, out);
     return out;
   }
 
@@ -217,8 +222,17 @@ export class Timeline {
     if (c.kind === 'musica') return toneSerial(async () => { const m = await renderMusic(c.music); return [m.l, m.r]; });
     if (c.kind === 'inst') return toneSerial(() => renderInst(c.inst));
     if (c.kind === 'audio') {
-      const [a, b] = await decodeStored(c.ref);
       const n = Math.round(unitLen(c) * SR);
+      let ab;
+      try { ab = await decodeStored(c.ref); }
+      catch (e) {
+        if (!e.missing) throw e;
+        // o arquivo ainda não está neste aparelho (veio de outro pela sincronização): toca o resto e avisa
+        const sil = [new Float32Array(n), new Float32Array(n)]; sil.missing = true;
+        this.onMissing?.(c);
+        return sil;
+      }
+      const [a, b] = ab;
       if (n === a.length) return [a, b];
       const l = new Float32Array(n), r = new Float32Array(n);
       l.set(a.subarray(0, n)); r.set(b.subarray(0, n));

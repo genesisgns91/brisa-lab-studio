@@ -18,7 +18,7 @@ export const FIREBASE_CONFIG = {
 };
 const SDK_URL = new URL('../vendor/firebase.mjs', import.meta.url).href;
 const CHUNK = 700 * 1024;
-export const MEDIA_MAX = 20 * 1048576; // arquivos maiores ficam só no aparelho
+export const MEDIA_MAX = 100 * 1048576; // arquivos maiores ficam só no aparelho (era 20 MB até a v1.66)
 const PULL_EVERY = 45e3;
 
 export const sync = {
@@ -28,7 +28,7 @@ export const sync = {
 const emit = () => { for (const f of sync.listeners) try { f(sync); } catch (e) { console.warn(e); } };
 const setStatus = (status, error = '') => { sync.status = status; sync.error = error; emit(); };
 
-let api = null, fb = null, auth = null, fs = null, sdkP = null, meta = null, pushT = null, running = null, pullTimer = null;
+let swept = false, api = null, fb = null, auth = null, fs = null, sdkP = null, meta = null, pushT = null, running = null, pullTimer = null;
 
 async function sdk() {
   sdkP ||= import(SDK_URL).then((m) => {
@@ -147,6 +147,7 @@ export function syncNow() {
     setStatus('busy');
     try {
       do { running.again = false; await pull(); await push(); } while (running.again);
+      if (!swept) { await sweepMedia(); swept = true; }
       sync.last = Date.now(); setStatus('idle');
     } catch (e) {
       console.warn('sync', e);
@@ -231,15 +232,40 @@ async function pushMedia(st) {
   }
 }
 async function pullMedia(st) {
-  for (const [store, id] of mediaRefs(st)) {
-    if (await api.db.get(store, id).catch(() => null)) continue;
+  for (const [store, id] of mediaRefs(st)) await getMedia(store, id).catch((e) => console.warn('mídia', id, e));
+}
+/** Baixa da conta um arquivo que falta neste aparelho. true se ele está aqui agora. */
+const fetching = new Map();
+async function getMedia(store, id) {
+  if (await api.db.get(store, id).catch(() => null)) return true;
+  if (fetching.has(id)) return fetching.get(id);
+  const p = (async () => {
     const m = await fb.getDoc(userDoc('media', id));
-    if (!m.exists()) continue;
+    if (!m.exists()) return false;
     const info = m.data();
     const parts = (await fb.getDocs(userCol('media', id, 'c'))).docs.sort((a, b) => a.id.localeCompare(b.id)).map((d) => d.data().d.toUint8Array());
-    if (parts.length !== info.chunks) continue;
+    if (parts.length !== info.chunks) return false; // o outro aparelho ainda está enviando
     const { srv, chunks, size, store: _s, ...rest } = info;
     await api.db.set(store, id, { ...rest, blob: new Blob(parts, { type: info.type || '' }) });
     meta.media[id] = 1;
+    return true;
+  })();
+  fetching.set(id, p); p.finally(() => fetching.delete(id));
+  return p;
+}
+/** Para quem toca um projeto e não acha um áudio/imagem: tenta trazer da conta na hora. */
+export async function fetchMissingMedia(store, id) {
+  if (!sync.on || !navigator.onLine) return false;
+  if (!sync.user) { await new Promise((r) => setTimeout(r, 2500)); if (!sync.user) return false; } // login ainda abrindo
+  try { await sdk(); return await getMedia(store, id); } catch (e) { console.warn('mídia', id, e); return false; }
+}
+/** Uma vez por abertura do app: envia o que ficou para trás (ex.: arquivos acima do limite antigo de 20 MB)
+ * e baixa o que falta aqui de projetos que já tinham chegado sem os arquivos. */
+async function sweepMedia() {
+  for (const p of api.list()) {
+    const st = await api.read(p.id).catch(() => null); if (!st) continue;
+    if (sync.withMedia) await pushMedia(st);
+    await pullMedia(st);
   }
+  await saveMeta();
 }

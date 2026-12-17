@@ -165,6 +165,12 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.66 (☁️ áudios do PC tocando no celular)
+- A sincronização agora leva áudios, imagens e vídeos importados de **até 100 MB** cada (antes eram 20 MB: arquivos WAV e partes separadas costumavam ficar só no aparelho onde foram importados).
+- Ao abrir o app, ele confere todos os projetos uma vez: envia os arquivos que tinham ficado para trás e baixa os que faltam neste aparelho.
+- Se um áudio do projeto ainda não chegou, o Editor busca na sua conta na hora de tocar. Se ainda não estiver lá, **toca o resto** e avisa qual áudio falta e o que fazer (antes o projeto inteiro parava com "foi apagado?"). A exportação de vídeo não segue sem ele, para não sair um vídeo sem parte do som.
+- O fundo do vídeo não some mais de um projeto só porque a mídia ainda não chegou ao celular.
+
 ## Versão 1.65 (🗂 organizar faixas e IA de mixagem à vista)
 - No topo do **Editor** (celular e PC) há agora um cartão grande **🎚 Revisar mixagem com IA**, sempre visível quando a linha do tempo tem 2 ou mais blocos.
 - A revisão ganhou **🗂 Organizar as faixas**: junta os recortes do mesmo tipo numa faixa com nome e cor (Voz, Melodia, Acordes e fundo, Grave, Batida, Efeitos, Ambiente), na ordem voz → instrumentos → grave → batida → efeitos → ambiente. Recortes do mesmo tipo que tocam ao mesmo tempo vão para "Voz 2", "Melodia 2"… Nada muda de lugar no tempo e o volume de cada bloco é mantido. Faixas com curvas, pan, mudo/solo ou ligadas ao Sons ficam como estão.

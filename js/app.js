@@ -10,7 +10,7 @@ import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
 import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene, sceneStack, BG_ID } from './video/visuals.js';
 import { VFX_TYPES, VFX_GROUPS, newVfx, applyVfx, LUTS, parseCube } from './video/vfx.js';
-import { SHAPES, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG } from './video/elements.js';
+import { SHAPES, imageSize, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG } from './video/elements.js';
 import { Background, BgSeq } from './video/background.js';
 import { FORMATS } from './video/formats.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
@@ -1321,6 +1321,21 @@ function groupBox(title, ctrls, o, open = false, onChFor) {
   return h('details', { class: 'pgroup pdet', open: open || vid.open?.[title] || null, ontoggle: (e) => { (vid.open ||= {})[title] = e.target.open; } },
     h('summary', { class: 'wgroup' }, title), h('div', { class: 'grid2' }, ctrls.map((c) => ctrlFor(c, o, onChFor?.(c) || vchanged))));
 }
+/** Tamanho de imagem/vídeo por cima: de bem pequeno (3%) até cobrir a tela toda. */
+const IMG_SIZE = { key: 'size', label: 'Tamanho', min: 0.03, max: 8, step: 0.01 };
+/** Atalhos de tamanho: Pequena, Média, Grande, Caber na tela e Tela cheia (calculados pela proporção da imagem). */
+function imgSizeRow(o, rr) {
+  const set = (fit) => {
+    const W = previewCanvas?.width || 1920, H = previewCanvas?.height || 1080, M = Math.min(W, H);
+    const [w1, h1] = imageSize({ ...o, size: 1 }, M);
+    const tgt = o.kf?.length ? keyAt(o, previewTime(), previewLen() || 30) : o;
+    if (typeof fit === 'number') tgt.size = fit;
+    else { tgt.size = Math.round((fit === 'cover' ? Math.max(W / w1, H / h1) : Math.min(W / w1, H / h1)) * 1000) / 1000; tgt.x = 0.5; tgt.y = 0.5; tgt.rot = 0; }
+    rr();
+  };
+  return h('div', { class: 'chips small imgsizes' },
+    [['Pequena', 0.25], ['Média', 0.6], ['Grande', 1.2], ['⤢ Caber na tela', 'contain'], ['⛶ Tela cheia', 'cover']].map(([t, v]) => h('button', { type: 'button', class: 'chip', onclick: () => set(v) }, t)));
+}
 /** Painel "Ordem": tudo o que há no vídeo, da frente para trás, com botões para mudar a posição do item escolhido. */
 function orderBox(it) {
   const o = it.o, st = sceneStack(state.scene), idx = st.findIndex((e) => e[1] === o);
@@ -1394,7 +1409,8 @@ function vInspector(it) {
         { key: 'vramp', label: 'Rampa de velocidade', type: 'select', options: RAMPS }, { key: 'vrampAmt', label: 'Força da rampa', min: 0.1, max: 0.9, step: 0.01 }], o, true));
     }
     body.push(h('span', { class: 'wgroup' }, 'Trocar a imagem ou vídeo'), pick,
-      h('div', { class: 'grid2' }, [STYLE_GROUPS[3][1].find((c) => c.key === 'size'), { key: 'radius', label: 'Cantos arredondados', min: 0, max: 1, step: 0.01 }, { key: 'stroke', label: 'Borda', min: 0, max: 1, step: 0.01 }, { key: 'strokeColor', label: 'Cor da borda', type: 'color' }].map((c) => ctrlFor(c, o))));
+      imgSizeRow(o, rr),
+      h('div', { class: 'grid2' }, [IMG_SIZE, { key: 'radius', label: 'Cantos arredondados', min: 0, max: 1, step: 0.01 }, { key: 'stroke', label: 'Borda', min: 0, max: 1, step: 0.01 }, { key: 'strokeColor', label: 'Cor da borda', type: 'color' }].map((c) => ctrlFor(c, o))));
   } else if (sec === 'recorte') {
     body.push(h('span', { class: 'wgroup' }, 'Formato (máscara)'),
       h('div', { class: 'chips small' }, MASKS.map((m) => h('button', { type: 'button', class: 'chip' + ((o.mask || 'nenhuma') === m.v ? ' on' : ''), onclick: () => { o.mask = m.v; rr(); } }, m.t))),
@@ -1436,7 +1452,7 @@ function vInspector(it) {
       h('button', { type: 'button', class: 'tbtn', title: 'Meio (vertical)', onclick: () => al(null, 0.5) }, '↕'), h('button', { type: 'button', class: 'tbtn', title: 'Encostar embaixo', onclick: () => al(null, 1) }, '⤓'),
       h('button', { type: 'button', class: 'tbtn', title: 'Bem no centro', onclick: () => al(0.5, 0.5) }, '⊕')));
     if (kfOn) body.push(h('p', { class: 'hint kfnote' }, `◆ Este elemento tem quadros-chave: as mudanças valem para o ponto ${fmtTime(T)} da linha do tempo.`));
-    const pc = pvCanEdit(o) ? [...STYLE_GROUPS[3][1].filter((c) => c.type !== 'check'), { key: 'opacity', label: 'Transparência', min: 0, max: 1, step: 0.01 }] : [COMMON_CONTROLS.find((c) => c.key === 'x'), COMMON_CONTROLS.find((c) => c.key === 'y'), COMMON_CONTROLS.find((c) => c.key === 'size')];
+    const pc = pvCanEdit(o) ? [...STYLE_GROUPS[3][1].filter((c) => c.type !== 'check').map((c) => (c.key === 'size' && o.type === 'imagem' ? IMG_SIZE : c)), { key: 'opacity', label: 'Transparência', min: 0, max: 1, step: 0.01 }] : [COMMON_CONTROLS.find((c) => c.key === 'x'), COMMON_CONTROLS.find((c) => c.key === 'y'), COMMON_CONTROLS.find((c) => c.key === 'size')];
     body.push(h('div', { class: 'grid2' }, pc.filter(Boolean).map((c) => ctrlFor(c, KF_KEYS.includes(c.key) ? proxy : o, KF_KEYS.includes(c.key) ? onCh : vchanged))));
     body.push(h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { vid.sec = 'ordem'; renderVideo(); } }, '⇅ Frente e trás (ordem)')));
     if (pvCanEdit(o)) body.push(h('div', { class: 'grid2' }, toggle('🔒 Travar (não mexe ao tocar na prévia)', !!o.lock, (v) => { o.lock = v; vchanged(); }), toggle('Espelhar ↔', !!o.flipH, (v) => { o.flipH = v; vchanged(); })));
@@ -1560,7 +1576,7 @@ function previewDrag(cv) {
       pv.guides = { rot: true };
     } else if (drag.h.length === 2) {
       const f = Math.hypot(x - drag.bx.cx, y - drag.bx.cy) / drag.d0;
-      P.size = r2(Math.max(0.05, Math.min(3, drag.size * f)));
+      P.size = r2(Math.max(0.03, Math.min(o.type === 'imagem' ? 8 : 3, drag.size * f)));
     } else {
       // um lado: o lado oposto fica parado
       const bx = drag.bx, [lx, ly] = pvLocal(bx, x, y);
@@ -1586,7 +1602,7 @@ function previewDrag(cv) {
     const it = selItem();
     if (!it || it.k !== 'layer' || !(e.ctrlKey || e.metaKey)) return;
     e.preventDefault();
-    const P = it.o.kf?.length ? keyAt(it.o, previewTime(), previewLen() || 30) : it.o; P.size = Math.round(Math.max(0.05, Math.min(3, (P.size ?? 1) * (e.deltaY < 0 ? 1.08 : 1 / 1.08))) * 100) / 100; vchanged();
+    const P = it.o.kf?.length ? keyAt(it.o, previewTime(), previewLen() || 30) : it.o; P.size = Math.round(Math.max(0.03, Math.min(it.o.type === 'imagem' ? 8 : 3, (P.size ?? 1) * (e.deltaY < 0 ? 1.08 : 1 / 1.08))) * 100) / 100; vchanged();
   }, { passive: false });
   cv.title = 'Toque num texto ou forma para escolher; arraste para mover; use as alças para mudar o tamanho e girar';
 }
@@ -1775,7 +1791,7 @@ function catPanel() {
     // cada imagem nova entra num lugar diferente (em cascata), escolhida e pronta para mover/redimensionar
     const place = (i) => ({ x: [0.5, 0.32, 0.68, 0.32, 0.68][i % 5] + (Math.floor(i / 5) % 3) * 0.03, y: [0.5, 0.32, 0.32, 0.68, 0.68][i % 5] + (Math.floor(i / 5) % 3) * 0.03 });
     const add = async (id, name, render = true) => { const k = sc.layers.filter((l) => l.type === 'imagem').length; const n = { ...newLayer('imagem'), mediaId: id, name: (name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 24), ...place(k), size: k ? 0.35 : 0.45 }; sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; if (render) { await loadOverlays(); vchanged(); renderVideo(); } return n; };
-    const file = h('input', { type: 'file', accept: 'image/*,video/*', multiple: true, class: 'hidden', onchange: async (e) => {
+    const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp,image/*,video/*,.gif,.mp4,.webm,.mov', multiple: true, class: 'hidden', onchange: async (e) => {
       const files = [...e.target.files]; if (!files.length) return; let n = 0;
       for (const f of files) {
         const isVid = /^video\//.test(f.type) || /\.(mp4|webm|mov|m4v)$/i.test(f.name);
@@ -1791,7 +1807,7 @@ function catPanel() {
       if (!list.length) lib.append(h('p', { class: 'hint' }, 'Nenhuma imagem ou vídeo guardado ainda.'));
       for (const [id, m] of list) lib.append(h('button', { type: 'button', class: 'media', title: m.name, onclick: () => add(id, m.name) }, h('span', {}, mediaIcon(m)), h('small', {}, m.name.slice(0, 18)))); });
     return card('Imagens e vídeos por cima',
-      h('p', { class: 'hint' }, 'Ponha quantas imagens quiser (fotos, logo, GIF, vídeo pequeno), além do fundo. Cada uma é independente: arraste na prévia para mover, puxe os cantos para mudar o tamanho, ↻ para girar, e em ✨ Efeitos ponha efeitos só nela.'),
+      h('p', { class: 'hint' }, 'Separado do fundo: ponha quantas quiser (PNG, JPG, GIF animado ou vídeo). Cada uma pode ficar bem pequena ou cobrir a tela toda: arraste na prévia para mover, puxe os cantos para o tamanho (ou use Pequena / Média / Grande / Tela cheia), ↻ para girar, e em ✨ Efeitos ponha efeitos só nela.'),
       h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => file.click() }, '＋ Adicionar imagens (pode escolher várias)'), file),
       h('span', { class: 'wgroup' }, 'Suas mídias (toque para pôr no vídeo)'), lib,
       imgs.length ? h('div', { class: 'ellist' }, h('span', { class: 'wgroup' }, `No vídeo (${imgs.length})`), imgs.map((l) => h('button', { type: 'button', class: 'elrow', onclick: () => { vid.sel = { k: 'layer', id: l.id }; renderVideo(); } }, h('span', {}, OVERLAY_BGS.has(l.id) ? '🎞️' : '🏷️'), h('b', {}, elName('layer', l)), h('small', {}, (l.fx?.length ? '✨' + l.fx.length + ' · ' : '') + 'editar')))) : null,
@@ -1961,6 +1977,8 @@ function bgCard() {
   });
   const hasMedia = seq || !!bg.mediaId;
   return card('Fundo: imagens, GIFs e vídeos',
+    h('div', { class: 'fundohint' }, h('span', {}, 'O fundo ocupa a tela toda. Para pôr fotos, PNG, JPG, GIF ou vídeo por cima, do tamanho que quiser:'),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { vid.sel = null; vid.panel = true; vid.cat = 'imagens'; renderVideo(); } }, '🏷️ Inserir imagens por cima')),
     bgLayerBox(),
     hasMedia ? h('div', { class: 'srcgrid' },
       h('button', { type: 'button', class: 'srcopt' + (!vid.addMode ? ' on' : ''), onclick: () => { vid.addMode = false; renderVideo(); } }, h('b', {}, '🔄 Trocar'), h('small', {}, seq ? 'Troca a mídia escolhida na linha do tempo' : 'A nova mídia substitui a atual')),

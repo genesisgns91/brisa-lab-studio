@@ -1853,3 +1853,10 @@ body.on-video main { max-width: none; }
 /* v1.61: atalho do Fundo para Imagens por cima e tamanhos rápidos */
 .fundohint { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; margin-bottom: 8px; border-radius: 10px; border: 1px dashed var(--line2); font-size: 12.5px; color: var(--mut); }
 .imgsizes { margin: 4px 0 8px; }
+
+/* v1.62: botão "Inserir imagem" sempre à vista acima da prévia */
+.ved-top .chip.addimg { background: var(--grad); color: #10131c; border-color: transparent; font-weight: 700; }
+.ved-top .chip.addimg:hover { filter: brightness(1.08); }
+.ved-top .chip { white-space: nowrap; }
+@media (max-width: 1500px) { .ved .ved-top .chip:not(.addimg) .bbtxt { display: none; } }
+.ved .ved-top { min-width: 0; overflow: hidden; }

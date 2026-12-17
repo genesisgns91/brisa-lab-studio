@@ -604,9 +604,9 @@ function renderMusic() {
 // ------------------------------------------------------------------ VÍDEO (editor estilo app de vídeo)
 let previewCanvas, previewCtx, previewStart = performance.now();
 const vid = { cat: 'modelos', fxGroup: 'Todos', sel: null };
-const VCATS = [['fundo', '🖼️', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🏷️', 'Imagens'],
+const VCATS = [['fundo', '🌄', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🖼️', 'Inserir imagem'],
   ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos'], ['ajustes', '🎚️', 'Cor do vídeo'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados']];
-const LAYER_ICONS = { imagem: '🏷️', forma: '🔷', barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌧️', texto: '🔤' };
+const LAYER_ICONS = { imagem: '🖼️', forma: '🔷', barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌧️', texto: '🔤' };
 const TEXT_STYLES = [
   { t: 'Título elegante', o: { font: 'serif', italic: true, y: 0.16, size: 0.55, color: '#ffffff', color2: '#ffd9a8' } },
   { t: 'Moderno no centro', o: { font: 'sans', bold: true, y: 0.5, size: 0.7, color: '#ffffff', color2: '#9fd8ff' } },
@@ -698,6 +698,7 @@ function renderVideo() {
     h('select', { class: 'fmtsel', 'aria-label': 'Formato do vídeo', title: 'Formato do vídeo', onchange: (e) => { state.aspect = e.target.value; save(); setPreviewAspect(); renderVideo(); } },
       Object.keys(FORMATS).map((v) => h('option', { value: v, selected: v === (state.aspect || '16:9') }, (wide ? { '16:9': '▭ 16:9 YouTube', '9:16': '▯ 9:16 Shorts', '1:1': '◻ 1:1' } : { '16:9': '▭ 16:9', '9:16': '▯ 9:16', '1:1': '◻ 1:1' })[v] || v))),
     h('button', { type: 'button', class: 'chip small srcchip', title: 'Trocar o som do vídeo', onclick: () => { vid.sel = null; vid.asel = null; vid.panel = true; vid.cat = 'audio'; renderVideo(); } }, src === 'timeline' ? (wide ? '🎚️ Som do Editor' : '🎚️ Editor') : (wide ? '🌿 Loop dos sons' : '🌿 Loop')),
+    h('button', { type: 'button', class: 'chip small addimg', title: 'Inserir imagens, GIFs ou vídeos por cima (separado do fundo)', onclick: () => pickOverlayFiles() }, '＋🖼️', h('span', { class: 'bbtxt' }, ' Inserir imagem')),
     h('span', { class: 'grow' }),
     h('button', { type: 'button', class: 'chip small' + (vid.guides ? ' on' : ''), title: 'Mostrar guias (terços e área segura)', 'aria-pressed': String(!!vid.guides), onclick: () => { vid.guides = !vid.guides; renderVideo(); } }, '⊞', h('span', { class: 'bbtxt' }, ' Guias')),
     h('button', { type: 'button', class: 'chip small bigbtn', title: vid.big ? 'Voltar (Esc)' : 'Ver a prévia em tela grande', 'aria-label': vid.big ? 'Sair da tela grande' : 'Tela grande', onclick: () => setBig(!vid.big) }, vid.big ? '✕' : '⛶', h('span', { class: 'bbtxt' }, vid.big ? ' Fechar' : ' Tela grande')));
@@ -797,7 +798,7 @@ function mobileRail(it, ac) {
     b('⧉', 'Duplicar', () => dupAudioClip(ac)), b('🗑', 'Excluir', () => delAudioClip(ac), 'danger')];
   const inMain = MRAIL.includes(vid.cat);
   return [...MRAIL.map((v) => { const [, ic, t] = VCATS.find((x) => x[0] === v); const on = vid.panel && vid.cat === v;
-    return b(ic, t, () => { if (on) { vid.panel = false; vid.panelBig = false; } else { vid.cat = v; vid.panel = true; } renderVideo(); }, 'vcat' + (on ? ' on' : ''), { 'aria-pressed': String(on) }); }),
+    return b(ic, v === 'imagens' ? 'Imagem' : t, () => { if (on) { vid.panel = false; vid.panelBig = false; } else { vid.cat = v; vid.panel = true; } renderVideo(); }, 'vcat' + (on ? ' on' : ''), { 'aria-pressed': String(on) }); }),
   b('▦', 'Mais', () => { const on = vid.panel && !inMain; if (on && vid.cat === 'mais') { vid.panel = false; vid.panelBig = false; } else { vid.cat = 'mais'; vid.panel = true; } renderVideo(); }, 'vcat' + (vid.panel && !inMain ? ' on' : ''), { 'aria-pressed': String(vid.panel && !inMain) })];
 }
 function selArr(it) { return it.k === 'fx' ? state.scene.fx : state.scene.layers; }
@@ -927,7 +928,7 @@ function elName(k, o) {
   if (o.type === 'imagem') return o.name || (OVERLAY_BGS.get(o.id)?.bg?.kind === 'video' ? 'Vídeo por cima' : 'Imagem');
   return LAYER_TYPES[o.type].name;
 }
-function elIcon(k, o) { return k === 'bg' ? (isSeq() ? '🎞️' : '🖼️') : k === 'fx' ? VFX_TYPES[o.type].icon : o.type === 'forma' ? (SHAPES[o.shape]?.icon || '🔷') : (LAYER_ICONS[o.type] || '◆'); }
+function elIcon(k, o) { return k === 'bg' ? (isSeq() ? '🎞️' : '🌄') : k === 'fx' ? VFX_TYPES[o.type].icon : o.type === 'forma' ? (SHAPES[o.shape]?.icon || '🔷') : (LAYER_ICONS[o.type] || '◆'); }
 function countEffects() { const sc = state.scene; return sc.fx.length + sc.layers.reduce((a, l) => a + (l.fx?.length || 0), 0); }
 function removeAllEffects() {
   const sc = state.scene; const n = countEffects(); if (!n) { toast('Não há efeitos para remover.'); return; }
@@ -1206,7 +1207,7 @@ function vtimelineCard() {
         track.append(dv);
       });
       return bgWrap(h('span', { class: 'vricon' }, '🎞️'), h('span', { class: 'vrname' }, `Fundo · ${segs.length} mídias`), track);
-    } return bgWrap(h('span', { class: 'vricon' }, '🖼️'), h('span', { class: 'vrname' }, 'Fundo · ' + (background.kind !== 'none' ? background.name : 'degradê')),
+    } return bgWrap(h('span', { class: 'vricon' }, '🌄'), h('span', { class: 'vrname' }, 'Fundo · ' + (background.kind !== 'none' ? background.name : 'degradê')),
       h('div', { class: 'vttrack' }, h('button', { type: 'button', class: 'vtbar bgbar', style: 'left:0;width:100%', onclick: () => openBgPanel() }, h('span', { class: 'vtlbl' }, background.kind !== 'none' ? 'repete em loop até o fim · toque para editar' : 'degradê · toque para escolher uma imagem ou vídeo'))));
   };
   for (let i = stack.length - 1; i >= 0; i--) rows.push(stack[i][0] === 'bg' ? bgRow() : row(stack[i][0], stack[i][1]));
@@ -1324,6 +1325,28 @@ function groupBox(title, ctrls, o, open = false, onChFor) {
 /** Tamanho de imagem/vídeo por cima: de bem pequeno (3%) até cobrir a tela toda. */
 const IMG_SIZE = { key: 'size', label: 'Tamanho', min: 0.03, max: 8, step: 0.01 };
 /** Atalhos de tamanho: Pequena, Média, Grande, Caber na tela e Tela cheia (calculados pela proporção da imagem). */
+// v1.62: inserir imagens/GIF/vídeo por cima (separado do fundo), acessível de qualquer lugar do Vídeo
+const overlayPlace = (i) => ({ x: [0.5, 0.32, 0.68, 0.32, 0.68][i % 5] + (Math.floor(i / 5) % 3) * 0.03, y: [0.5, 0.32, 0.32, 0.68, 0.68][i % 5] + (Math.floor(i / 5) % 3) * 0.03 });
+async function addOverlayImage(id, name, render = true) {
+  const sc = state.scene; const k = sc.layers.filter((l) => l.type === 'imagem').length;
+  const n = { ...newLayer('imagem'), mediaId: id, name: (name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 24), ...overlayPlace(k), size: k ? 0.35 : 0.45 };
+  sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; vid.sec = 'imagem'; vid.cat = 'imagens'; vid.panel = true;
+  if (render) { await loadOverlays(); vchanged(); renderVideo(); } return n;
+}
+function pickOverlayFiles() {
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp,image/*,video/*,.gif,.mp4,.webm,.mov', multiple: true, class: 'hidden', onchange: async (e) => {
+    const files = [...e.target.files]; file.remove(); if (!files.length) return; let n = 0;
+    for (const f of files) {
+      const isVid = /^video\//.test(f.type) || /\.(mp4|webm|mov|m4v)$/i.test(f.name);
+      if (f.size > (isVid ? 300 : 30) * 1024 * 1024) { toast(`${f.name}: ${isVid ? 'vídeo muito grande (máx. 300 MB)' : 'imagem muito grande (máx. 30 MB)'}.`); continue; }
+      if (isVid || /gif$/i.test(f.type)) toast('Preparando o vídeo por cima…');
+      const id = 'm' + Date.now() + '_' + n; await db.set('media', id, { name: f.name, type: f.type || (isVid ? 'video/mp4' : 'image/png'), blob: f, added: Date.now() }); await addOverlayImage(id, f.name, false); n++;
+    }
+    if (n) { await loadOverlays(); vchanged(); renderVideo(); toast(n === 1 ? 'Imagem adicionada. Arraste na prévia para mover; puxe os cantos para mudar o tamanho.' : `${n} imagens adicionadas. Clique numa para mover, redimensionar e pôr efeitos só nela.`); }
+  } });
+  document.body.append(file); file.click();
+}
+
 function imgSizeRow(o, rr) {
   const set = (fit) => {
     const W = previewCanvas?.width || 1920, H = previewCanvas?.height || 1080, M = Math.min(W, H);
@@ -1408,9 +1431,8 @@ function vInspector(it) {
         { key: 'vloop', label: 'Repetição', type: 'select', options: [{ v: 'normal', t: 'Volta ao começo' }, { v: 'pingpong', t: 'Vai e volta (ping-pong)' }] },
         { key: 'vramp', label: 'Rampa de velocidade', type: 'select', options: RAMPS }, { key: 'vrampAmt', label: 'Força da rampa', min: 0.1, max: 0.9, step: 0.01 }], o, true));
     }
-    body.push(h('span', { class: 'wgroup' }, 'Trocar a imagem ou vídeo'), pick,
-      imgSizeRow(o, rr),
-      h('div', { class: 'grid2' }, [IMG_SIZE, { key: 'radius', label: 'Cantos arredondados', min: 0, max: 1, step: 0.01 }, { key: 'stroke', label: 'Borda', min: 0, max: 1, step: 0.01 }, { key: 'strokeColor', label: 'Cor da borda', type: 'color' }].map((c) => ctrlFor(c, o))));
+    body.unshift(imgSizeRow(o, rr), h('div', { class: 'grid2' }, [IMG_SIZE, { key: 'radius', label: 'Cantos arredondados', min: 0, max: 1, step: 0.01 }, { key: 'stroke', label: 'Borda', min: 0, max: 1, step: 0.01 }, { key: 'strokeColor', label: 'Cor da borda', type: 'color' }].map((c) => ctrlFor(c, o))));
+    body.push(h('span', { class: 'wgroup' }, 'Trocar a imagem ou vídeo'), pick);
   } else if (sec === 'recorte') {
     body.push(h('span', { class: 'wgroup' }, 'Formato (máscara)'),
       h('div', { class: 'chips small' }, MASKS.map((m) => h('button', { type: 'button', class: 'chip' + ((o.mask || 'nenhuma') === m.v ? ' on' : ''), onclick: () => { o.mask = m.v; rr(); } }, m.t))),
@@ -1788,29 +1810,16 @@ function catPanel() {
   }
   if (c === 'imagens') {
     const imgs = sc.layers.filter((l) => l.type === 'imagem');
-    // cada imagem nova entra num lugar diferente (em cascata), escolhida e pronta para mover/redimensionar
-    const place = (i) => ({ x: [0.5, 0.32, 0.68, 0.32, 0.68][i % 5] + (Math.floor(i / 5) % 3) * 0.03, y: [0.5, 0.32, 0.32, 0.68, 0.68][i % 5] + (Math.floor(i / 5) % 3) * 0.03 });
-    const add = async (id, name, render = true) => { const k = sc.layers.filter((l) => l.type === 'imagem').length; const n = { ...newLayer('imagem'), mediaId: id, name: (name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 24), ...place(k), size: k ? 0.35 : 0.45 }; sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; if (render) { await loadOverlays(); vchanged(); renderVideo(); } return n; };
-    const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/gif,image/webp,image/*,video/*,.gif,.mp4,.webm,.mov', multiple: true, class: 'hidden', onchange: async (e) => {
-      const files = [...e.target.files]; if (!files.length) return; let n = 0;
-      for (const f of files) {
-        const isVid = /^video\//.test(f.type) || /\.(mp4|webm|mov|m4v)$/i.test(f.name);
-        if (f.size > (isVid ? 300 : 30) * 1024 * 1024) { toast(`${f.name}: ${isVid ? 'vídeo muito grande (máx. 300 MB)' : 'imagem muito grande (máx. 30 MB)'}.`); continue; }
-        if (isVid || /gif$/i.test(f.type)) toast('Preparando o vídeo por cima…');
-        const id = 'm' + Date.now() + '_' + n; await db.set('media', id, { name: f.name, type: f.type || (isVid ? 'video/mp4' : 'image/png'), blob: f, added: Date.now() }); await add(id, f.name, false); n++;
-      }
-      e.target.value = '';
-      if (n) { await loadOverlays(); vchanged(); renderVideo(); toast(n === 1 ? 'Imagem adicionada. Arraste na prévia para mover; puxe os cantos para mudar o tamanho.' : `${n} imagens adicionadas. Toque numa para mover, redimensionar e pôr efeitos só nela.`); }
-    } });
+    const add = (id, name) => addOverlayImage(id, name);
     const lib = h('div', { class: 'medialib' });
     db.all('media').then((items) => { const list = items.filter(([, m]) => /^(image|video)\//.test(m.type || '')).sort((a, b) => b[1].added - a[1].added);
       if (!list.length) lib.append(h('p', { class: 'hint' }, 'Nenhuma imagem ou vídeo guardado ainda.'));
       for (const [id, m] of list) lib.append(h('button', { type: 'button', class: 'media', title: m.name, onclick: () => add(id, m.name) }, h('span', {}, mediaIcon(m)), h('small', {}, m.name.slice(0, 18)))); });
     return card('Imagens e vídeos por cima',
       h('p', { class: 'hint' }, 'Separado do fundo: ponha quantas quiser (PNG, JPG, GIF animado ou vídeo). Cada uma pode ficar bem pequena ou cobrir a tela toda: arraste na prévia para mover, puxe os cantos para o tamanho (ou use Pequena / Média / Grande / Tela cheia), ↻ para girar, e em ✨ Efeitos ponha efeitos só nela.'),
-      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => file.click() }, '＋ Adicionar imagens (pode escolher várias)'), file),
+      h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => pickOverlayFiles() }, '＋ Adicionar imagens (pode escolher várias)')),
       h('span', { class: 'wgroup' }, 'Suas mídias (toque para pôr no vídeo)'), lib,
-      imgs.length ? h('div', { class: 'ellist' }, h('span', { class: 'wgroup' }, `No vídeo (${imgs.length})`), imgs.map((l) => h('button', { type: 'button', class: 'elrow', onclick: () => { vid.sel = { k: 'layer', id: l.id }; renderVideo(); } }, h('span', {}, OVERLAY_BGS.has(l.id) ? '🎞️' : '🏷️'), h('b', {}, elName('layer', l)), h('small', {}, (l.fx?.length ? '✨' + l.fx.length + ' · ' : '') + 'editar')))) : null,
+      imgs.length ? h('div', { class: 'ellist' }, h('span', { class: 'wgroup' }, `No vídeo (${imgs.length})`), imgs.map((l) => h('button', { type: 'button', class: 'elrow', onclick: () => { vid.sel = { k: 'layer', id: l.id }; renderVideo(); } }, h('span', {}, OVERLAY_BGS.has(l.id) ? '🎞️' : '🖼️'), h('b', {}, elName('layer', l)), h('small', {}, (l.fx?.length ? '✨' + l.fx.length + ' · ' : '') + 'editar')))) : null,
       h('p', { class: 'hint' }, 'Use só imagens suas ou de licença livre (CC0).'));
   }
   if (c === 'usados') {
@@ -1978,7 +1987,7 @@ function bgCard() {
   const hasMedia = seq || !!bg.mediaId;
   return card('Fundo: imagens, GIFs e vídeos',
     h('div', { class: 'fundohint' }, h('span', {}, 'O fundo ocupa a tela toda. Para pôr fotos, PNG, JPG, GIF ou vídeo por cima, do tamanho que quiser:'),
-      h('button', { class: 'btn small', type: 'button', onclick: () => { vid.sel = null; vid.panel = true; vid.cat = 'imagens'; renderVideo(); } }, '🏷️ Inserir imagens por cima')),
+      h('button', { class: 'btn small', type: 'button', onclick: () => { vid.sel = null; vid.panel = true; vid.cat = 'imagens'; renderVideo(); } }, '🖼️ Inserir imagens por cima')),
     bgLayerBox(),
     hasMedia ? h('div', { class: 'srcgrid' },
       h('button', { type: 'button', class: 'srcopt' + (!vid.addMode ? ' on' : ''), onclick: () => { vid.addMode = false; renderVideo(); } }, h('b', {}, '🔄 Trocar'), h('small', {}, seq ? 'Troca a mídia escolhida na linha do tempo' : 'A nova mídia substitui a atual')),

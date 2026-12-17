@@ -165,8 +165,13 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.62 (botão "Inserir imagem" sempre à vista)
+- Botão **＋🖼️ Inserir imagem** em destaque acima da prévia do Vídeo (PC e celular): abre direto a escolha de arquivos (PNG, JPG, GIF ou vídeo, vários de uma vez), separado do Fundo.
+- Na barra lateral, **🖼️ Inserir imagem** (o Fundo agora usa 🌄 para não confundir).
+- Ao inserir, a imagem já fica selecionada com **Tamanho** no topo do painel; Efeitos, Posição, Recorte e Animação ficam nas abas ao lado, só para ela.
+
 ## Versão 1.61 (imagens por cima: PNG, JPG, GIF ou vídeo, de bem pequena a tela cheia)
-- **🏷️ Imagens** é separado do Fundo e aceita PNG, JPG, WebP, **GIF animado** e **vídeo** (MP4, WebM, MOV), vários de uma vez. No painel do Fundo há um atalho "Inserir imagens por cima".
+- **Imagens** é separado do Fundo e aceita PNG, JPG, WebP, **GIF animado** e **vídeo** (MP4, WebM, MOV), vários de uma vez. No painel do Fundo há um atalho "Inserir imagens por cima".
 - Tamanho de cada imagem de **3% até 800%** (antes ia só até 200%, o que não cobria a tela 16:9). Atalhos: **Pequena, Média, Grande, Caber na tela e Tela cheia**.
 
 ## Versão 1.60.1

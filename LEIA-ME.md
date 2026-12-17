@@ -165,6 +165,14 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.64 (🎚 revisar mixagem com IA)
+- No **Editor**, botão **🎚 Mixar** (barra de cima) e **🎚 Revisar mixagem**: a IA ouve todos os blocos da linha do tempo (recortes de instrumentos, frases, cantos, sons) e entende o que é cada um: voz/canto, melodia, acordes/fundo, grave, batida, ambiente, efeito ou música pronta. Dá para corrigir em "O que é cada som".
+- Sugere, com explicação simples: **volume** de cada bloco pelo papel dele (voz na frente, fundo atrás, pedaços do mesmo áudio iguais), **encaixe** (tira estalos nos cortes, cruza blocos que se encostam, fecha buracos curtos), **tempo** (blocos com ataques antes/depois da batida, andamento detectado), **tom e afinação** (pedaços fora do tom ou desafinados, corrigidos pelo 🗣 Tom) e **equalização** para carro, TV e celular (corta grave que embola, tira o abafado, dá presença à voz, faz o baixo aparecer em caixinhas pequenas, estéreo seguro para som mono). Mostra também trechos que ficam bem mais altos que o resto.
+- Cada sugestão tem ☑ para escolher, **🎧 Antes / 🎧 Depois** para ouvir o bloco, e **Aplicar** muda tudo num passo só (↶ Desfazer volta).
+- **Ouvir como**: 🎧 Fone, 🚗 Carro, 📺 TV e 📱 Celular simulam esses aparelhos enquanto toca, para conferir sem sair de casa.
+- Tudo roda no aparelho, grátis e sem internet. Com internet, a IA online (opcional) ajuda a reconhecer as faixas pelo nome e dá dicas em linguagem simples.
+- O volume final continua sendo ajustado na exportação (−14 LUFS, padrão do YouTube, com limitador), então fica igual em qualquer aparelho.
+
 ## Versão 1.63 (🗣️ mudar tom e timbre da voz)
 - No **Editor**, todo bloco de **Meu áudio** (gravação, voz separada etc.) ganhou o botão **🗣 Voz** (também no menu do bloco e no topo de Efeitos).
 - **Tom**: deixa a voz mais grave ou mais aguda (até 12 semitons) sem mudar a duração. **Timbre**: muda o "corpo" da voz (mais encorpada ↔ mais leve) sem mudar a altura. **Entonação**: deixa a fala mais monótona/calma ou mais expressiva.

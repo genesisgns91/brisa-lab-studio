@@ -7,6 +7,7 @@ import { VOICE_DEF, voiceOn, voiceShift } from './voice.js';
 export const CLIP_FX_DEF = {
   pan: 0, width: 1, low: 0, mid: 0, high: 0, hp: 0, lp: 1,
   echo: 0, echoTime: 0.375, echoFb: 0.35, rev: 0, revSize: 0.7, drive: 0, reverse: false,
+  phase: false, // inverte o lado direito (corrige estéreo em fase invertida, que some em som mono)
   ...VOICE_DEF, // voz: tom, timbre e entonação (voice.js)
 };
 
@@ -99,6 +100,7 @@ export function applyClipFx(l, r, fx0, sr) {
   let a = l, b = r;
   if (voiceOn(fx)) [a, b] = voiceShift([a, b], sr, fx); // antes de tudo: precisa da voz "limpa"
   if (fx.reverse) { a = a.slice().reverse(); b = b.slice().reverse(); }
+  if (fx.phase) b = b.map((x) => -x);
   const chain = (x) => {
     if (fx.hp > 0.001) x = biq(x, 'hp', hpHz(fx.hp), 0.707, sr);
     if (fx.lp < 0.999) x = biq(x, 'lp', Math.min(sr * 0.45, lpHz(fx.lp)), 0.707, sr);

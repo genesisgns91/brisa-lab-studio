@@ -38,10 +38,13 @@ export function setupUpdates({ beforeReload } = {}) {
   };
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (shown && !reloading) { reloading = true; location.reload(); } });
   navigator.serviceWorker.register('sw.js').then((reg) => {
-    if (reg.waiting && navigator.serviceWorker.controller) show(reg.waiting);
+    // logo ao abrir (nada sendo editado ainda): já usa a versão nova sozinho, sem depender do aviso
+    const early = () => performance.now() < 15000 && !sessionStorage.getItem('brisaAutoUpd');
+    const auto = (w) => { sessionStorage.setItem('brisaAutoUpd', '1'); shown = true; w.postMessage('skip'); setTimeout(() => { if (!reloading) { reloading = true; location.reload(); } }, 3000); };
+    if (reg.waiting && navigator.serviceWorker.controller) (early() ? auto : show)(reg.waiting);
     reg.addEventListener('updatefound', () => {
       const w = reg.installing;
-      w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) show(w); });
+      w?.addEventListener('statechange', () => { if (w.state === 'installed' && navigator.serviceWorker.controller) (early() ? auto : show)(w); });
     });
     // confere se há versão nova ao voltar para o app (no máximo a cada 30 min)
     let last = Date.now();

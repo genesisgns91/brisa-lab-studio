@@ -5,20 +5,21 @@
 // As sugestões são dados simples (patches) que o app aplica num passo só (Ctrl+Z desfaz).
 import { measureLufs } from './master.js';
 import { trackF0 } from './voice.js';
-import { unitLen, clipDur, trackAudible } from './timeline.js';
+import { unitLen, clipDur, trackAudible, newId } from './timeline.js';
 import { KEYS } from './music.js';
 
 export const ROLES = {
-  voz: { name: 'Voz / canto', icon: '🎤', target: -18 },
-  melodia: { name: 'Melodia (solo)', icon: '🎵', target: -19 },
-  harmonia: { name: 'Acordes / fundo', icon: '🎹', target: -24 },
-  baixo: { name: 'Grave / baixo', icon: '🎸', target: -22 },
-  ritmo: { name: 'Batida / percussão', icon: '🥁', target: -21 },
-  ambiente: { name: 'Ambiente / natureza', icon: '🌿', target: -28 },
-  efeito: { name: 'Efeito', icon: '✨', target: -24 },
-  mistura: { name: 'Música pronta', icon: '🎚️', target: -19 },
+  voz: { name: 'Voz / canto', icon: '🎤', target: -18, track: 'Voz', color: '#f5b6d0' },
+  melodia: { name: 'Melodia (solo)', icon: '🎵', target: -19, track: 'Melodia', color: '#b7a6ff' },
+  harmonia: { name: 'Acordes / fundo', icon: '🎹', target: -24, track: 'Acordes e fundo', color: '#7fb8ff' },
+  baixo: { name: 'Grave / baixo', icon: '🎸', target: -22, track: 'Grave', color: '#ffb38a' },
+  ritmo: { name: 'Batida / percussão', icon: '🥁', target: -21, track: 'Batida', color: '#ffe08a' },
+  ambiente: { name: 'Ambiente / natureza', icon: '🌿', target: -28, track: 'Ambiente', color: '#9be38f' },
+  efeito: { name: 'Efeito', icon: '✨', target: -24, track: 'Efeitos', color: '#e7a6ff' },
+  mistura: { name: 'Música pronta', icon: '🎚️', target: -19, track: 'Música', color: '#8fd3c7' },
 };
 export const CATS = {
+  organizar: { name: 'Organizar as faixas', icon: '🗂' },
   volume: { name: 'Volume entre as faixas', icon: '🔊' },
   encaixe: { name: 'Encaixe de um som para outro', icon: '🔗' },
   tempo: { name: 'Tempo (no ritmo da batida)', icon: '⏱' },
@@ -194,8 +195,10 @@ export function analyzeClip(c, data, sr) {
 }
 
 // ---------------------------------------------------------------- o que é cada faixa
+const median = (a) => { const b = Array.from(a).sort((x, y) => x - y); return b.length ? b[b.length >> 1] : 0; };
 const norm = (s) => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
 const KW = [
+  ['efeito', /\b(efeito|sfx|fx\b|whoosh|swoosh|woosh|impacto|impact|riser|transicao|sweep|boom|hit\b|reverse|reverso|glitch|zap|swell|subida|queda)/],
   ['voz', /\b(voz|vozes|vocal|vocais|canto|cantad|cantor|frase|fala|narra|mantra|coro|coral|choir|vox|letra|refrao|verso|sing|voice|kirtan|monges?|reza|oracao)/],
   ['ritmo', /\b(bateria|drums?|kick|bumbo|caixa|snare|hats?|chimbal|perc|tambor|batida|beat|pandeiro|tabla|clap|palma|shaker|conga|djembe|bongo|cajon|groove|ritmo)/],
   ['baixo', /\b(baixo|bass|808|sub\b|contrabaixo)/],
@@ -225,6 +228,8 @@ export function guessRole(c, f, trackName = '') {
   const lowish = f.bands.sub + f.bands.low;
   if (lowish > 0.55 && f.centroid < 350) return 'baixo';
   if (f.onsetRate > 1.6 && f.flat > 0.18 && f.voiced < 0.45) return 'ritmo';
+  // efeito: curto, um golpe ou uma "subida" (muda muito de volume), sem melodia (whoosh, impacto, riser…)
+  if (f.dur < 4.5 && f.onsets.length <= 2 && f.voiced < 0.4 && f.envMax - median(f.env) > 10) return 'efeito';
   if (f.flat > 0.35 && f.onsetRate < 0.8) return 'ambiente';
   // voz: tem tom, mas com consoantes (quadros sem tom) e brilho de fala/canto
   if (f.voiced > 0.35 && f.voiced < 0.85 && f.f0 > 80 && f.f0 < 700 && f.bands.pres + f.bands.air > 0.04) return 'voz';
@@ -264,6 +269,51 @@ function inScale(chroma, key, k) {
   return s;
 }
 
+// ---------------------------------------------------------------- organizar faixas por tipo
+const ROLE_ORDER = ['voz', 'melodia', 'harmonia', 'baixo', 'ritmo', 'efeito', 'ambiente', 'mistura'];
+/** Faixas fixas: com automação, pan, solo/mudo ou ligadas ao Sons/Música ficam como estão. */
+const fixedTrack = (tl, tr) => !!(tr.link || tr.mute || tr.solo || tr.pan || (tr.auto && Object.values(tr.auto).some((a) => a?.length)));
+/** Uma faixa por tipo (Voz, Melodia, Batida, Efeitos…); blocos que tocam juntos vão para "Voz 2" etc. Não muda o tempo de nada. */
+export function organizePlan(tl, roles) {
+  const fixed = new Set(tl.tracks.filter((t) => fixedTrack(tl, t)).map((t) => t.id));
+  const movable = tl.clips.filter((c) => !fixed.has(c.track) && !c.link);
+  const lanes = []; // { role, n, ends: fim do último bloco, ids }
+  for (const ro of ROLE_ORDER) {
+    const list = movable.filter((c) => (roles.get(c.id) || 'melodia') === ro).sort((a, b) => a.start - b.start);
+    const mine = [];
+    for (const c of list) {
+      let lane = mine.find((l) => l.end <= c.start + 0.03);
+      if (!lane) { lane = { role: ro, n: mine.length + 1, end: 0, ids: [] }; mine.push(lane); }
+      lane.ids.push(c.id); lane.end = c.start + clipDur(c);
+    }
+    lanes.push(...mine);
+  }
+  const counts = {}; for (const l of lanes) counts[l.role] = (counts[l.role] || 0) + 1;
+  // já está organizado? (cada faixa só com um tipo, sem faixas vazias sobrando)
+  const byTr = new Map(); for (const c of movable) { if (!byTr.has(c.track)) byTr.set(c.track, new Set()); byTr.get(c.track).add(roles.get(c.id) || 'melodia'); }
+  const empty = tl.tracks.filter((t) => !fixed.has(t.id) && !tl.clips.some((c) => c.track === t.id)).length;
+  const mixed = [...byTr.values()].filter((s) => s.size > 1).length;
+  const sameShape = byTr.size === lanes.length && !mixed && empty === 0;
+  // e com os nomes e a ordem certos (Voz, Melodia… nessa ordem)
+  const want = lanes.map((l) => ROLES[l.role].track + (counts[l.role] > 1 ? ' ' + l.n : ''));
+  const have = tl.tracks.filter((t) => !fixed.has(t.id)).map((t) => t.name);
+  const named = want.length === have.length && want.every((n, i) => n === have[i]);
+  return { lanes, counts, mixed, empty, fixed: fixed.size, done: (sameShape && named) || !movable.length, moving: movable.length };
+}
+function applyOrganize(tl, plan) {
+  const fixed = tl.tracks.filter((t) => fixedTrack(tl, t));
+  const oldVol = new Map(tl.tracks.map((t) => [t.id, t.vol ?? 1]));
+  const tracks = [];
+  for (const l of plan.lanes) {
+    const r = ROLES[l.role];
+    const tr = { id: newId(), name: r.track + ((plan.counts[l.role] || 0) > 1 ? ' ' + l.n : ''), vol: 1, mute: false, color: r.color, role: l.role };
+    for (const id of l.ids) { const c = tl.clips.find((x) => x.id === id); if (!c) continue; c.vol = +((c.vol ?? 1) * (oldVol.get(c.track) ?? 1)).toFixed(4); c.track = tr.id; }
+    tracks.push(tr);
+  }
+  tl.tracks = [...tracks, ...fixed];
+  if (!tl.tracks.length) tl.tracks.push({ id: newId(), name: 'Faixa 1', vol: 1, mute: false });
+}
+
 // ---------------------------------------------------------------- revisão
 const wrap = (x, p) => { x %= p; if (x > p / 2) x -= p; if (x < -p / 2) x += p; return x; };
 
@@ -283,6 +333,17 @@ export function review(tl, feats, roles, env = {}) {
   const roleOf = (c) => roles.get(c.id) || 'melodia';
   const hasVoz = live.some((c) => roleOf(c) === 'voz');
   const gainOf = (c) => (c.vol ?? 1) * (trOf(c)?.vol ?? 1);
+
+  // ---------- 0) organizar: uma faixa para cada tipo de som
+  const plan = organizePlan(tl, roles);
+  if (!plan.done) {
+    const parts = ROLE_ORDER.filter((r) => plan.counts[r]).map((r) => `${ROLES[r].icon} ${ROLES[r].track}${plan.counts[r] > 1 ? ' (' + plan.counts[r] + ')' : ''}`);
+    add({ cat: 'organizar', clip: null, organize: plan, title: `🗂 Separar em faixas por tipo: ${parts.join(', ')}`,
+      why: `Junta os recortes do mesmo tipo na mesma faixa (cada faixa com nome e cor), na ordem voz → instrumentos → grave → batida → efeitos → ambiente. Nenhum bloco muda de lugar no tempo e o volume de cada um é mantido.`
+        + (!plan.mixed && !plan.empty ? ' Suas faixas ganham nome e cor pelo tipo e ficam em ordem.' : '')
+        + (plan.mixed ? ` Hoje ${plan.mixed} faixa${plan.mixed > 1 ? 's misturam' : ' mistura'} tipos diferentes.` : '') + (plan.empty ? ` ${plan.empty} faixa${plan.empty > 1 ? 's vazias somem' : ' vazia some'}.` : '')
+        + (plan.fixed ? ` Faixas com curvas, pan, mudo/solo ou ligadas ao Sons ficam como estão.` : '') });
+  }
 
   // ---------- 1) volume: cada papel na sua altura (a voz/melodia na frente, o fundo atrás)
   const want = new Map();
@@ -559,13 +620,16 @@ export function applyItems(tl, items, env = {}) {
     }
     touched.add(id);
   };
+  let org = null;
   for (const it of items) {
     if (!it.on) continue;
+    if (it.organize) { org = it.organize; continue; }
     if (it.clip && it.patch) patchClip(it.clip, it.patch);
     for (const x of it.extra || []) patchClip(x.clip, x.patch);
     if (it.tlPatch) Object.assign(tl, it.tlPatch);
     if (it.envPatch?.masterOn && env.mastering) env.mastering.on = true;
   }
+  if (org) { applyOrganize(tl, org); for (const l of org.lanes) for (const id of l.ids) touched.add(id); }
   return touched.size;
 }
 

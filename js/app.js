@@ -115,6 +115,17 @@ function toastAct(msg, label, fn, ms = 8000) {
   el.classList.add('show', 'act');
   clearTimeout(toastT); toastT = setTimeout(() => el.classList.remove('show', 'act'), ms);
 }
+/** Tempo com décimos (0:06.4), para o cursor do vídeo. */
+function fmtTimeP(s) {
+  s = Math.max(0, Math.round(s * 10) / 10); const m = Math.floor(s / 60), x = s - m * 60;
+  return `${m}:${x.toFixed(1).padStart(4, '0')}`;
+}
+/** Lê "1:23", "1:23.5", "83" ou "83,5" (segundos). */
+function parseTimeStr(v) {
+  v = String(v || '').trim().replace(',', '.'); if (!v) return null;
+  const p = v.split(':').map(Number); if (p.some((x) => !Number.isFinite(x) || x < 0)) return null;
+  return p.reduce((a, x) => a * 60 + x, 0);
+}
 function fmtTime(s) {
   s = Math.max(0, Math.round(s));
   const hh = Math.floor(s / 3600), mm = Math.floor((s % 3600) / 60), ss = s % 60;
@@ -609,6 +620,10 @@ let previewCanvas, previewCtx, previewStart = performance.now();
 const vid = { cat: 'modelos', fxGroup: 'Todos', sel: null };
 const VCATS = [['fundo', '🌄', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🖼️', 'Inserir imagem'],
   ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos'], ['ajustes', '🎚️', 'Cor do vídeo'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados']];
+// v1.70: duas famílias de ferramentas, sempre no mesmo lugar.
+// ADICIONAR (coisas novas no vídeo) abre à esquerda; AJUSTAR (o vídeo como um todo) e o item escolhido abrem à direita.
+const ADD_CATS = ['texto', 'formas', 'imagens', 'efeitos', 'filtros', 'reativos', 'modelos'];
+const SET_CATS = ['fundo', 'editar', 'movimento', 'ajustes', 'audio', 'usados'];
 const LAYER_ICONS = { imagem: '🖼️', forma: '🔷', barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌧️', texto: '🔤' };
 const TEXT_STYLES = [
   { t: 'Título elegante', o: { font: 'serif', italic: true, y: 0.16, size: 0.55, color: '#ffffff', color2: '#ffd9a8' } },
@@ -667,6 +682,44 @@ async function previewToggle() {
   if (previewPlaying()) previewPause(); else await previewPlayFrom(vid.scrub ?? previewTime());
   updateVidPlay();
 }
+const FRAME = 1 / 30;
+/** Leva o cursor (linha rosa) para t. Se estava tocando, continua tocando de lá. */
+function seekTo(t) {
+  const L = previewLen() || 30; t = Math.max(0, Math.min(L - 0.01, t));
+  if (previewPlaying()) { previewPlayFrom(t); return; }
+  vid.scrub = t; cursorUI(t, L);
+}
+function stepCursor(d) { seekTo((previewPlaying() ? previewTime() : vid.scrub ?? previewTime()) + d); }
+/** Atualiza a linha rosa, a alça com o tempo e os relógios. */
+function cursorUI(t, L) {
+  const ph = $('#vtPlay'); if (ph) ph.style.setProperty('--p', (t / L).toFixed(5));
+  const kn = $('#vtKnob'); if (kn) { kn.style.left = (t / L) * 100 + '%'; const s = fmtTimeP(t); if (kn.textContent !== s) kn.textContent = s; }
+  const vt = $('#vidTime'); if (vt && !vt.querySelector('input')) { const s = fmtTimeP(t); if (vt.firstChild?.textContent !== s) vt.firstChild.textContent = s; }
+}
+/** ‹ › andam 1 quadro; segurando, o cursor continua andando cada vez mais rápido. */
+function stepBtn(d) {
+  const el = h('button', { type: 'button', class: 'icon-btn vstep', title: d < 0 ? 'Voltar 1 quadro (←; Shift+← volta 1 s). Segure para voltar mais.' : 'Avançar 1 quadro (→; Shift+→ avança 1 s). Segure para avançar mais.', 'aria-label': d < 0 ? 'Voltar um quadro' : 'Avançar um quadro' }, d < 0 ? '‹' : '›');
+  let tm = 0, n = 0;
+  const stop = () => { clearTimeout(tm); tm = 0; };
+  const rep = () => { n++; stepCursor(d * (n > 12 ? 0.5 : n > 4 ? 0.2 : FRAME)); tm = setTimeout(rep, n === 1 ? 380 : 90); };
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); n = 0; rep(); });
+  el.addEventListener('pointerup', stop); el.addEventListener('pointerleave', stop); el.addEventListener('pointercancel', stop);
+  el.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); stepCursor(d * FRAME); } });
+  return el;
+}
+/** O relógio da prévia vira um campo: digite 1:23 para ir direto a esse ponto. */
+function timeBox() {
+  const el = h('button', { id: 'vidTime', type: 'button', class: 'tltime vtimebtn', title: 'Toque para digitar o tempo exato (ex.: 1:23.5)' }, h('b', {}, fmtTimeP(vid.scrub ?? previewTime())), h('small', {}, ' / ' + fmtTime(previewLen())));
+  el.addEventListener('click', () => {
+    if (el.querySelector('input')) return;
+    const inp = h('input', { type: 'text', inputmode: 'decimal', class: 'vtimeinp', value: fmtTimeP(previewTime()), 'aria-label': 'Ir para o tempo' });
+    const done = (go) => { if (!inp.isConnected) return; const t = go ? parseTimeStr(inp.value) : null; el.replaceChildren(h('b', {}, fmtTimeP(t ?? previewTime())), h('small', {}, ' / ' + fmtTime(previewLen()))); if (t != null) seekTo(t); };
+    inp.addEventListener('keydown', (e) => { e.stopPropagation(); if (e.key === 'Enter') { e.preventDefault(); done(true); } else if (e.key === 'Escape') done(false); });
+    inp.addEventListener('blur', () => done(true));
+    el.replaceChildren(inp); inp.focus(); inp.select();
+  });
+  return el;
+}
 function updateVidPlay() {
   const b = $('#vidPlay'); if (!b) return;
   const on = previewPlaying();
@@ -696,7 +749,7 @@ function renderVideo() {
   const amix = vid.asel === 'mix' && videoSource() === 'timeline' && tlState().clips.some((c) => c.kind !== 'proj');
   const ac = amix ? { mix: true } : vid.asel ? tlState().clips.find((c) => c.id === vid.asel) || null : null;
   if (!ac) vid.asel = null;
-  if ((vid.sel?.id || null) !== (vid.lastSel || null)) { vid.lastSel = vid.sel?.id || null; if (vid.sel) { vid.sec = null; vid.panel = true; } }
+  if ((vid.sel?.id || null) !== (vid.lastSel || null)) { vid.lastSel = vid.sel?.id || null; if (vid.sel) { vid.sec = null; vid.panel = true; if (vid.wide && SET_CATS.includes(vid.cat)) vid.cat = vid.addCat || 'efeitos'; } }
   if ((vid.asel || null) !== (vid.lastAsel || null)) { vid.lastAsel = vid.asel || null; if (vid.asel) vid.panel = true; }
   loadOverlays();
   const wide = innerWidth >= 1200; vid.wide = wide;
@@ -716,15 +769,22 @@ function renderVideo() {
   const stage = h('div', { class: 'ved-stage vstage' + (vid.big ? ' vbig' : '') },
     h('div', { class: 'ved-canvas' }, previewCanvas, countEffects() ? compareBtn() : null),
     h('div', { class: 'vtransport' },
-      h('button', { type: 'button', class: 'icon-btn', title: 'Voltar ao começo', 'aria-label': 'Voltar ao começo', onclick: () => { if (previewPlaying()) previewToggle(); vid.scrub = 0; } }, '⏮'),
+      h('button', { type: 'button', class: 'icon-btn', title: 'Voltar ao começo (Home)', 'aria-label': 'Voltar ao começo', onclick: () => { if (previewPlaying()) previewPause(); seekTo(0); } }, '⏮'),
+      wide ? stepBtn(-1) : null,
       h('button', { id: 'vidPlay', class: 'vplay', type: 'button', 'aria-label': 'Tocar', onclick: previewToggle }, '▶'),
-      h('span', { id: 'vidTime', class: 'tltime' }, '0:00 / ' + fmtTime(previewLen())),
+      wide ? stepBtn(1) : null,
+      timeBox(),
       h('span', { class: 'grow' }),
       ...(wide ? [] : [top]),
       ...(vid.big ? [h('button', { type: 'button', class: 'chip small', onclick: () => setBig(false) }, '✕ Fechar')] : [])));
   const it = selItem();
-  const lib = h('div', { class: 'ved-lib' }, catPanel());
-  const insp = h('div', { class: 'ved-insp' }, it ? vInspector(it) : ac?.mix ? projSoundCard() : ac ? audioClipCard(ac) : projectCard());
+  if (ADD_CATS.includes(vid.cat)) vid.addCat = vid.cat;
+  // PC: esquerda = só "Adicionar"; direita = o que está sendo ajustado (item escolhido, ajuste do vídeo ou a lista do vídeo)
+  const setCat = wide && SET_CATS.includes(vid.cat) && !it && !ac ? vid.cat : null;
+  const lib = h('div', { class: 'ved-lib' }, wide ? [h('div', { class: 'vphead' }, '＋ Adicionar ao vídeo'), catPanel(wide && !ADD_CATS.includes(vid.cat) ? vid.addCat || 'efeitos' : vid.cat)] : catPanel());
+  const insp = h('div', { class: 'ved-insp' }, wide ? h('div', { class: 'vphead' }, it || ac ? '✏️ Editando o item escolhido' : setCat ? '🎚️ Ajustar o vídeo' : '✏️ Editar · escolha um item',
+    setCat ? h('button', { type: 'button', class: 'vphclose', title: 'Fechar e ver a lista do vídeo', 'aria-label': 'Fechar', onclick: () => { vid.cat = vid.addCat || 'efeitos'; renderVideo(); } }, '✕') : null) : null,
+  it ? vInspector(it) : ac?.mix ? projSoundCard() : ac ? audioClipCard(ac) : setCat ? catPanel(setCat) : projectCard());
   if (wide) {
     const rail = h('nav', { class: 'ved-rail', 'aria-label': 'Ferramentas do vídeo' }, ...railButtons(it, wide));
     root.append(top, stage, vtimelineCard(), lib, insp, rail);
@@ -774,8 +834,11 @@ function railButtons(it, wide) {
       h('button', { type: 'button', class: 'vrb', onclick: () => splitSel(it) }, h('span', {}, '✂️'), h('small', {}, 'Dividir')),
       h('button', { type: 'button', class: 'vrb danger', onclick: () => delSel(it) }, h('span', {}, '🗑'), h('small', {}, 'Excluir'))];
   }
-  return VCATS.map(([v, ic, t]) => h('button', { type: 'button', class: 'vrb vcat' + (vid.cat === v ? ' on' : ''), 'aria-pressed': String(vid.cat === v),
-    onclick: () => { vid.cat = v; if (!wide) vid.sel = null; renderVideo(); } }, h('span', {}, ic), h('small', {}, t)));
+  const on = (v) => (wide ? (ADD_CATS.includes(v) ? (vid.addCat || vid.cat) === v : vid.cat === v && !it && !vid.asel) : vid.cat === v);
+  const btn = ([v, ic, t]) => h('button', { type: 'button', class: 'vrb vcat' + (on(v) ? ' on' : ''), 'aria-pressed': String(on(v)),
+    onclick: () => { vid.cat = v; if (!wide || SET_CATS.includes(v)) { vid.sel = null; vid.asel = null; } renderVideo(); } }, h('span', {}, ic), h('small', {}, t));
+  return [h('b', { class: 'vrhead' }, 'Adicionar'), ...VCATS.filter((x) => ADD_CATS.includes(x[0])).map(btn),
+    h('b', { class: 'vrhead' }, 'Ajustar'), ...VCATS.filter((x) => SET_CATS.includes(x[0])).map(btn)];
 }
 /** Celular: painel que sobe de baixo com as ferramentas ou os ajustes do item escolhido. */
 function vSheet(it, ac, content) {
@@ -1225,11 +1288,13 @@ function vtimelineCard() {
   rows.push(h('div', { class: 'vtsep' }, h('span', {}, '🔊 Som'), h('i')), ...audioRows());
   const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => L / x <= 8 * z) || 600;
   const ticks = []; for (let x = 0; x <= L + 0.001; x += step) ticks.push(h('span', { class: 'vttick', style: `left:${(x / L) * 100}%` }, fmtTime(x)));
-  const ruler = h('div', { class: 'vtruler', title: 'Toque ou arraste para mover o cursor (linha rosa)' }, ...ticks, h('i', { class: 'vtknob', id: 'vtKnob', style: `left:${((vid.scrub ?? previewTime()) / L) * 100}%` }));
+  const t0 = vid.scrub ?? previewTime();
+  // marquinhas menores entre os números (5 por intervalo) para ver o tempo com precisão
+  const ruler = h('div', { class: 'vtruler', title: 'Toque ou arraste para mover o cursor (linha rosa)', style: `--minor:${((step / 5) / L) * 100}%` }, ...ticks, h('i', { class: 'vtknob', id: 'vtKnob', style: `left:${(t0 / L) * 100}%` }, fmtTimeP(t0)));
   // cursor como no Editor: tocar ou arrastar na régua (ou, no PC, num espaço vazio de uma faixa) move a linha rosa;
   // se estava tocando, continua tocando do ponto novo ao soltar
   const tAt = (x) => { const r = ruler.getBoundingClientRect(); return Math.max(0, Math.min(L - 0.01, ((x - r.left) / r.width) * L)); };
-  const setT = (t) => { vid.scrub = t; const ph = $('#vtPlay'); if (ph) ph.style.setProperty('--p', (t / L).toFixed(4)); const kn = $('#vtKnob'); if (kn) kn.style.left = (t / L) * 100 + '%'; const tt = $('#vtTime'); if (tt) tt.textContent = fmtTime(t); };
+  const setT = (t) => { vid.scrub = t; cursorUI(t, L); };
   let scrub = null;
   const scrubStart = (e, el) => { e.preventDefault(); try { el.setPointerCapture(e.pointerId); } catch {} scrub = { el, was: previewPlaying() }; if (scrub.was) previewPause(); setT(tAt(e.clientX)); el.classList.add('scrubbing'); };
   const scrubMove = (e) => { if (scrub) setT(tAt(e.clientX)); };
@@ -1242,7 +1307,12 @@ function vtimelineCard() {
   const zoomBy = (f) => { vid.tz = Math.max(1, Math.min(24, Math.round((vid.tz || 1) * f * 100) / 100)); vid.zoomAt = previewTime() / L; renderVideo(); };
   const grid = h('div', { class: 'vtgrid', style: `--z:${z}` },
     h('div', { class: 'vtrow vtrulerrow' }, h('div', { class: 'vtname' }, h('small', { class: 'hint' }, 'Tempo')), h('div', { class: 'vttrack' }, ruler)),
-    ...rows, h('div', { class: 'vtplayhead', id: 'vtPlay' }));
+    ...rows, h('div', { class: 'vtplayhead', id: 'vtPlay', style: `--p:${(t0 / L).toFixed(5)}`, title: 'Arraste a linha rosa para ver outro ponto do vídeo' }));
+  // a própria linha rosa também pode ser arrastada (não só a régua)
+  const phEl = grid.lastChild;
+  phEl.addEventListener('pointerdown', (e) => { e.stopPropagation(); scrubStart(e, phEl); });
+  phEl.addEventListener('pointermove', (e) => { e.stopPropagation(); scrubMove(e); });
+  phEl.addEventListener('pointerup', (e) => { e.stopPropagation(); scrubEnd(); }); phEl.addEventListener('pointercancel', (e) => { e.stopPropagation(); scrubEnd(); });
   const scroll = h('div', { class: 'vtscroll' }, grid);
   // toque numa parte vazia de uma faixa leva o cursor (linha rosa) para lá; no PC dá para arrastar
   const emptyTrack = (e) => { const tr = e.target.closest?.('.vttrack'); return tr && e.target === tr && !tr.closest('.vtrulerrow') ? tr : null; };
@@ -1253,6 +1323,9 @@ function vtimelineCard() {
     const t = tAt(e.clientX); if (previewPlaying()) previewPlayFrom(t); else setT(t);
   });
   vtPinch(scroll, grid);
+  // PC: Ctrl + rodinha do mouse = zoom na linha do tempo (sem Ctrl a rodinha rola normalmente)
+  let wz = 1, wzT = 0;
+  scroll.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); wz *= e.deltaY < 0 ? 1.15 : 1 / 1.15; clearTimeout(wzT); wzT = setTimeout(() => { const f = wz; wz = 1; zoomBy(f); }, 70); }, { passive: false });
   // botões de zoom: mantém o cursor (linha rosa) no meio da tela
   if (z > 1) requestAnimationFrame(() => {
     if (vid.zoomAt != null) { const lw = grid.firstChild.firstChild.offsetWidth; scroll.scrollLeft = lw + (grid.offsetWidth - lw) * vid.zoomAt - (scroll.clientWidth + lw) / 2; vid.zoomAt = null; }
@@ -1271,9 +1344,13 @@ function vtimelineCard() {
   return h('section', { class: 'card vtl' },
     h('div', { class: 'vthead' },
       h('b', { class: 'vthtitle' }, 'Linha do tempo'),
-      h('span', { id: 'vtTime', class: 'vttime' }, vid.scrub != null && !previewPlaying() ? fmtTime(vid.scrub) : ''),
+      ...(vid.wide ? [] : [stepBtn(-1), stepBtn(1)]),
+      h('span', { id: 'vtTime', class: 'vttime' }),
       h('span', { class: 'grow' }),
+      it && vid.wide ? h('span', { class: 'vtselname' }, elIcon(it.k, it.o) + ' ' + elName(it.k, it.o)) : null,
       it && vid.wide ? h('button', { class: 'chip small', type: 'button', title: 'Dividir o item escolhido no cursor', onclick: () => splitSel(it) }, '✂️', h('span', { class: 'bbtxt' }, ' Dividir')) : null,
+      it && vid.wide ? h('button', { class: 'chip small', type: 'button', title: 'Duplicar o item escolhido (Ctrl+D)', onclick: () => dupSel(it) }, '⧉', h('span', { class: 'bbtxt' }, ' Duplicar')) : null,
+      it && vid.wide ? h('button', { class: 'chip small danger vtdel', type: 'button', title: 'Excluir o item escolhido (Delete)', onclick: () => delSel(it) }, '🗑', h('span', { class: 'bbtxt' }, ' Excluir')) : null,
       it && vid.wide && it.k === 'layer' && pvCanEdit(it.o) ? h('button', { class: 'chip small', type: 'button', title: 'Marcar um quadro-chave (◆) neste ponto', onclick: () => { const t = previewTime(); keyAt(it.o, t, L); vid.scrub = t; vid.sec = 'anim'; vchanged(); renderVideo(); toast('◆ Quadro-chave em ' + fmtTime(t) + '. Mude posição/tamanho/giro em outro ponto e marque de novo.'); } }, '◆', h('span', { class: 'bbtxt' }, ' Marcar')) : null,
       h('button', { class: 'chip small addproj', type: 'button', title: 'Juntar outro projeto seu ao vídeo (o som dele entra como um bloco)', onclick: () => pickProjects('Juntar um projeto ao vídeo', (p, where) => { const c = addProjectClip(p, where); vid.asel = c.id; vid.sel = null; renderVideo(); schedulePreviewAnalysis(300); }) }, '📁', h('span', { class: 'bbtxt' }, ' ＋ Projeto')),
       h('div', { class: 'vzoom', role: 'group', 'aria-label': 'Zoom da linha do tempo' },
@@ -1556,19 +1633,21 @@ function vInspector(it) {
     body.push(h('div', { class: 'grid2' }, pc.filter(Boolean).map((c) => ctrlFor(c, KF_KEYS.includes(c.key) ? proxy : o, KF_KEYS.includes(c.key) ? onCh : vchanged))));
     body.push(h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn ghost small', onclick: () => { vid.sec = 'ordem'; renderVideo(); } }, '⇅ Frente e trás (ordem)')));
     if (pvCanEdit(o)) body.push(h('div', { class: 'grid2' }, toggle('🔒 Travar (não mexe ao tocar na prévia)', !!o.lock, (v) => { o.lock = v; vchanged(); }), toggle('Espelhar ↔', !!o.flipH, (v) => { o.flipH = v; vchanged(); })));
-    if (def && !vid.wide) body.push(h('div', { class: 'row' }, h('button', { class: 'btn ghost small', type: 'button', onclick: () => { const keep = { id: o.id, type: o.type, on: true, text: o.text, shape: o.shape, mediaId: o.mediaId, t0: o.t0, t1: o.t1 }; Object.assign(o, JSON.parse(JSON.stringify(def)), keep); delete o.kf; for (const k of Object.keys(keep)) if (keep[k] === undefined) delete o[k]; rr(); } }, '↺ Restaurar o padrão deste elemento')));
   }
+  if (def) body.push(h('div', { class: 'row' }, h('button', { class: 'btn ghost small', type: 'button', title: 'Volta este item ao jeito padrão', onclick: () => { const keep = { id: o.id, type: o.type, on: true, text: o.text, shape: o.shape, mediaId: o.mediaId, t0: o.t0, t1: o.t1 }; Object.assign(o, JSON.parse(JSON.stringify(def)), keep); delete o.kf; for (const k of Object.keys(keep)) if (keep[k] === undefined) delete o[k]; rr(); } }, '↺ Restaurar tudo ao padrão')));
   return h('section', { class: 'card propcard vinsp' },
+    h('div', { class: 'insptop' },
     h('div', { class: 'insphead' }, h('span', { class: 'picon' }, icon), h('div', { class: 'ihtxt' }, h('h3', {}, title)),
       toggle('', o.on, (v) => { o.on = v; rr(); }, 'compact'),
       h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Fechar', title: 'Fechar (Esc)', onclick: () => { vid.sel = null; renderVideo(); } }, '✕')),
-    h('div', { class: 'vsecs', role: 'tablist' }, ss.map((k) => h('button', { type: 'button', role: 'tab', class: 'vsec' + (k === sec ? ' on' : ''), 'aria-selected': String(k === sec), onclick: () => { vid.sec = k; renderVideo(); } }, h('span', { class: 'vsi' }, VSECS[k][0]), h('span', { class: 'vsl' }, ' ' + VSECS[k][1] + (k === 'efeitos' && o.fx?.length ? ` (${o.fx.length})` : ''))))),
-    h('div', { class: 'vsecbody' }, ...body),
+    // ações sempre no mesmo lugar, logo abaixo do nome: não precisa rolar para achar o Excluir
     h('div', { class: 'row pactions' },
-      h('button', { class: 'btn ghost small', type: 'button', onclick: () => dupSel(it) }, '⧉ Duplicar'),
-      h('button', { class: 'btn ghost small', type: 'button', onclick: () => splitSel(it) }, '✂️ Dividir no cursor'),
-      def ? h('button', { class: 'btn ghost small', type: 'button', onclick: () => { const keep = { id: o.id, type: o.type, on: true, text: o.text, shape: o.shape, mediaId: o.mediaId, t0: o.t0, t1: o.t1 }; Object.assign(o, JSON.parse(JSON.stringify(def)), keep); delete o.kf; for (const k of Object.keys(keep)) if (keep[k] === undefined) delete o[k]; rr(); } }, '↺ Restaurar') : null,
-      h('button', { class: 'btn ghost small danger', type: 'button', onclick: () => delSel(it) }, '🗑 Excluir')));
+      h('button', { class: 'btn ghost small', type: 'button', title: 'Duplicar (Ctrl+D)', onclick: () => dupSel(it) }, '⧉ Duplicar'),
+      h('button', { class: 'btn ghost small', type: 'button', title: 'Cortar em duas partes no ponto da linha rosa', onclick: () => splitSel(it) }, '✂️ Dividir'),
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn small danger pdel', type: 'button', title: 'Excluir (Delete)', onclick: () => delSel(it) }, '🗑 Excluir'))),
+    h('div', { class: 'vsecs', role: 'tablist' }, ss.map((k) => h('button', { type: 'button', role: 'tab', class: 'vsec' + (k === sec ? ' on' : ''), 'aria-selected': String(k === sec), onclick: () => { vid.sec = k; renderVideo(); } }, h('span', { class: 'vsi' }, VSECS[k][0]), h('span', { class: 'vsl' }, ' ' + VSECS[k][1] + (k === 'efeitos' && o.fx?.length ? ` (${o.fx.length})` : ''))))),
+    h('div', { class: 'vsecbody' }, ...body));
 }
 /** Quadros-chave: o elemento vai sozinho de um ponto ◆ ao outro (posição, tamanho, giro e transparência). */
 function kfBlock(o, L) {
@@ -1937,10 +2016,12 @@ function fxLibrary(sc) {
     h('p', { class: 'hint' }, 'As miniaturas mostram o efeito no seu próprio vídeo. Toque para adicionar; toque de novo para ajustar. No celular, segure e arraste até a linha do tempo para pôr num momento exato.'),
     countEffects() ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { vid.panel = true; vid.cat = 'usados'; renderVideo(); } }, `🧾 Efeitos usados (${countEffects()})`), h('button', { class: 'btn ghost danger', type: 'button', onclick: removeAllEffects }, '🧹 Remover todos')) : null);
 }
-function catPanel() {
+function catPanel(c = vid.cat) {
   const sc = state.scene;
-  const c = vid.cat;
-  if (c === 'mais') return h('section', { class: 'card vmore' }, h('div', { class: 'vmoregrid' }, VCATS.map(([v, ic, t]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => { vid.cat = v; vid.panel = true; renderVideo(); } }, h('span', {}, ic), h('small', {}, t)))));
+  const tile = ([v, ic, t]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => { vid.cat = v; vid.panel = true; renderVideo(); } }, h('span', {}, ic), h('small', {}, t));
+  if (c === 'mais') return h('section', { class: 'card vmore' },
+    h('span', { class: 'wgroup' }, '＋ Adicionar ao vídeo'), h('div', { class: 'vmoregrid' }, VCATS.filter((x) => ADD_CATS.includes(x[0])).map(tile)),
+    h('span', { class: 'wgroup' }, '🎚️ Ajustar o vídeo'), h('div', { class: 'vmoregrid' }, VCATS.filter((x) => SET_CATS.includes(x[0])).map(tile)));
   if (c === 'modelos') {
     return card('Modelos prontos',
       h('p', { class: 'hint' }, 'Um ponto de partida com fundo, camadas e efeitos combinando. Depois ajuste tudo como quiser (o arquivo de fundo é mantido).'),
@@ -2336,10 +2417,11 @@ function drawPreview() {
   const playing = previewPlaying();
   const pos = playing ? previewPos() : null;
   if (playing) vid.scrub = null;
-  const t = pos !== null && pos !== undefined ? ((pos % L) + L) % L : vid.scrub != null ? Math.min(vid.scrub, L - 0.001) : ((performance.now() - previewStart) / 1000) % L;
+  // parado = o cursor (linha rosa) fica onde está e a prévia mostra exatamente aquele ponto, como num editor de vídeo
+  else if (vid.scrub == null) vid.scrub = Math.min(drawPreview.t || 0, L - 0.001);
+  const t = pos !== null && pos !== undefined ? ((pos % L) + L) % L : Math.min(vid.scrub, L - 0.001);
+  cursorUI(t, L);
   const ph = $('#vtPlay'); if (ph) {
-    ph.style.setProperty('--p', (t / L).toFixed(4));
-    const kn = $('#vtKnob'); if (kn) kn.style.left = (t / L) * 100 + '%';
     // com zoom, a linha do tempo acompanha o vídeo tocando
     if (playing && (vid.tz || 1) > 1 && !window.__vtPinch) { const sc = ph.parentElement.parentElement, x = ph.offsetLeft, lw = ph.parentElement.firstChild.firstChild.offsetWidth;
       if (x > sc.scrollLeft + sc.clientWidth - 24 || x < sc.scrollLeft + lw) sc.scrollLeft = x - lw - 16; }
@@ -2350,7 +2432,6 @@ function drawPreview() {
   drawScene(previewCtx, previewCanvas.width, previewCanvas.height, t, L, fd, scn, bgSource().previewLayers(t, L));
   drawPreview.t = t;
   drawPreviewOverlay(previewCtx);
-  const vt = $('#vidTime'); if (vt) vt.textContent = fmtTime(t) + ' / ' + fmtTime(Lsrc);
   if (playing !== drawPreview.was) { drawPreview.was = playing; updateVidPlay(); }
 }
 function previewTime() { return drawPreview.t || 0; }
@@ -6601,7 +6682,7 @@ function onKey(e) {
   if (typing || document.querySelector('.modal')) return;
   const tl = tlState();
   const sel = tl.clips.find((x) => x.id === selClipId);
-  if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (currentTab === 'editor') (timeline.playing ? tlStop() : tlPlay()); else togglePlay(); return; }
+  if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (currentTab === 'editor') (timeline.playing ? tlStop() : tlPlay()); else if (currentTab === 'video') previewToggle(); else togglePlay(); return; }
   if (!mod && /^[1-5]$/.test(e.key)) { showTab(['mixer', 'musica', 'editor', 'video', 'exportar'][+e.key - 1]); return; }
   if (e.key === '?') { showHelp(); return; }
   if (currentTab === 'video') {
@@ -6610,7 +6691,12 @@ function onKey(e) {
       if (e.key === 'Escape') { vid.asel = null; renderVideo(); } else if (c && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); delAudioClip(c); }
       return;
     }
-    const it = selItem(); if (!it || it.k === 'bg') return;
+    const it = selItem();
+    // setas sem nada para mover = andar com o cursor (1 quadro; Shift = 1 s); Home/End = começo/fim
+    if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !mod && (!it || it.k === 'bg' || !('x' in it.o))) { e.preventDefault(); stepCursor((e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : FRAME)); return; }
+    if (e.key === 'Home') { e.preventDefault(); seekTo(0); return; }
+    if (e.key === 'End') { e.preventDefault(); seekTo((previewLen() || 30) - 0.05); return; }
+    if (!it || it.k === 'bg') return;
     const arr = it.k === 'fx' ? state.scene.fx : state.scene.layers;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); arr.splice(arr.indexOf(it.o), 1); vid.sel = null; vchanged(); renderVideo(); toast('Excluído (↶ desfaz)'); }
     else if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); dupSel(it); }

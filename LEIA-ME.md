@@ -671,3 +671,13 @@ Ainda não tem: legendas automáticas e remover fundo sem tela verde (precisam d
 - **☀️ Igualar luz de todas**: ajusta brilho, contraste e cor viva de cada imagem para todas ficarem com a mesma luz (média de todas). **🎯 Igualar à esta** usa a imagem escolhida como referência. Partes transparentes não contam na conta. Tem **Desfazer**. Fica na aba Imagem e em Recorte → Cor da imagem (aparece com 2 imagens ou mais).
 - O controle de Brilho da imagem agora vai de 0,2 a 3.
 - Teste: `tests/t83-transparencia.mjs` (W=390|1280; usa sem-fundo.png, escura.png, clara.png).
+
+## Versão 1.70 (🎯 cursor do vídeo fácil de mexer + ferramentas sempre no mesmo lugar)
+- **Cursor (linha rosa)**: com o vídeo parado, o cursor fica parado e a prévia mostra exatamente aquele ponto (antes a prévia seguia andando sozinha). A alça da régua mostra o tempo com décimos (ex.: 0:12.5) e a régua tem marquinhas menores.
+- Dá para **arrastar a própria linha rosa** (no PC), além da régua.
+- **‹ ›** andam 1 quadro (segure para andar mais rápido). No PC ficam ao lado do ▶; no celular, na barra da linha do tempo.
+- **Toque no relógio** (0:12.5) e digite o tempo exato para ir direto a ele.
+- Teclado (PC): **Espaço** toca/pausa o vídeo, **← →** andam 1 quadro (Shift = 1 s) quando nada está escolhido, **Home/End** vão ao começo/fim, **Ctrl + rodinha** aproxima a linha do tempo.
+- **PC: cada coluna tem uma função só.** Esquerda = **＋ Adicionar ao vídeo** (Texto, Formas, Imagem, Efeitos, Filtros, Visualizador, Modelos). Direita = **o que você está ajustando**: o item escolhido ou um ajuste do vídeo inteiro (Fundo, Editar mídia, Movimento, Cor do vídeo, Áudio, Usados). A barra lateral mostra esses dois grupos separados.
+- **Excluir sempre à vista**: Duplicar, Dividir e 🗑 Excluir ficam presos no topo do painel do item (não precisa rolar) e também na barra da linha do tempo. No celular continuam na barra de baixo. "Restaurar ao padrão" foi para o fim dos ajustes.
+- Teste: `tests/t84-cursor-paineis.mjs` (W=390|1280).

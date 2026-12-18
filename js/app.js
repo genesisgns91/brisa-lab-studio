@@ -650,17 +650,6 @@ const TEXT_STYLES = [
   { t: 'Rodopio', o: { font: 'sans', bold: true, y: 0.5, size: 0.7, color: '#ffd6a5', anIn: 'rodopio', anOut: 'rodopio', anDur: 1.1, shadow: 0.5 } },
   { t: 'Batimento', o: { text: '♥ Brisa Lab', font: 'serif', italic: true, y: 0.5, size: 0.6, color: '#ff8fab', fx: [{ id: 'k1', type: 'batimento', on: true, amount: 0.6, speed: 1, react: 0 }, { id: 'k2', type: 'brilho', on: true, amount: 0.4, speed: 1, react: 0.2, color: '#ff4f86' }], shadow: 0 } },
   { t: 'Sobe de fora da tela', o: { font: 'impact', y: 0.75, size: 0.7, color: '#ffffff', upper: true, anIn: 'subirForte', anOut: 'descerForte', anDur: 0.9, shadow: 0.5 } },
-  { t: 'Neon rosa', o: { font: 'round', bold: true, y: 0.5, size: 0.65, color: '#ffe3f1', glow: 0.85, glowColor: '#ff3fa4', shadow: 0 } },
-  { t: '3D clássico', o: { font: 'impact', y: 0.45, size: 0.8, color: '#ffd166', upper: true, depth: 0.6, d3Ang: 45, d3Color: '#7a3b10', stroke: 0.15, strokeColor: '#4a2208', shadow: 0.5 } },
-  { t: 'Sombra longa', o: { font: 'impact', y: 0.45, size: 0.8, color: '#ffffff', upper: true, longSh: 0.7, longAng: 45, shadowColor: '#000000', shadow: 0.7 } },
-  { t: 'Contorno duplo', o: { font: 'round', bold: true, y: 0.45, size: 0.75, color: '#1b1b1b', stroke: 0.35, strokeColor: '#ffffff', stroke2: 0.35, stroke2Color: '#ff4d8d', shadow: 0.3 } },
-  { t: 'Dourado brilhante', o: { font: 'classic', bold: true, y: 0.4, size: 0.7, fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#fff6c9', color3: '#d4a017', color2: '#8a5a00', shine: 0.6, stroke: 0.1, strokeColor: '#4a3000', shadow: 0.6 } },
-  { t: 'Cromado', o: { font: 'impact', y: 0.45, size: 0.8, upper: true, fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#ffffff', color3: '#7d8ca3', color2: '#eef2f8', shine: 0.7, stroke: 0.12, strokeColor: '#2b3440', shadow: 0.5 } },
-  { t: 'Fogo', o: { font: 'impact', y: 0.45, size: 0.8, upper: true, fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#fff3a0', color3: '#ff8a00', color2: '#d7263d', gradMove: 0.4, glow: 0.5, glowColor: '#ff5a00', shadow: 0 } },
-  { t: 'Arco-íris andando', o: { font: 'round', bold: true, y: 0.45, size: 0.75, fillMode: 'degrade', grad: true, gradDir: 'arco', gradMove: 0.5, stroke: 0.2, strokeColor: '#1a1030', shadow: 0.3 } },
-  { t: 'Vídeo dentro do texto', o: { font: 'impact', y: 0.5, size: 1.1, upper: true, fillMode: 'video', knockColor: '#000000', knockA: 1, shadow: 0 } },
-  { t: 'Reflexo na água', o: { font: 'serif', italic: true, y: 0.4, size: 0.6, color: '#ffffff', refl: 0.6, reflGap: 0.1, shadow: 0.3 } },
-  { t: 'Retrô anos 80', o: { font: 'impact', y: 0.4, size: 0.8, upper: true, color: '#ffef5a', depth: 0.45, d3Ang: 135, d3Color: '#ff2f92', stroke: 0.2, strokeColor: '#2b0a3d', shadow: 0.4 } },
   { t: 'Calmo flutuando', o: { font: 'hand', y: 0.5, size: 0.6, color: '#ffffff', anIn: 'fade', anOut: 'fade', anDur: 2.5, fx: [{ id: 'f1', type: 'respirar', on: true, amount: 0.25, speed: 0.4, react: 0 }, { id: 'f2', type: 'balancar', on: true, amount: 0.2, speed: 0.4, react: 0 }] } },
 ];
 const SHAPE_STYLES = { cheia: { t: 'Cheia', o: { fill: true, stroke: 0 } }, contorno: { t: 'Só contorno', o: { fill: false, stroke: 0.25 } }, degrade: { t: 'Degradê', o: { fill: true, grad: true } }, vidro: { t: 'Vidro', o: { fill: true, color: '#ffffff', opacity: 0.18, stroke: 0.12, strokeColor: '#ffffff', shadow: 0 } } };
@@ -1897,45 +1886,44 @@ function fxTileDrag(tile, type) {
   tile.addEventListener('pointerup', fin); tile.addEventListener('pointercancel', fin);
   tile.addEventListener('click', (e) => { if (tile.dataset.dragged) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
-// ---------- v1.71: estilos rápidos de texto/forma (tocar aplica, tocar de novo tira e volta ao que era)
-const TEXT_LOOKS = [
-  { id: 'neon', t: 'Neon azul', o: { fillMode: 'cor', grad: false, color: '#e9fdff', glow: 0.8, glowColor: '#4fd8ff', stroke: 0, shadow: 0 } },
-  { id: 'neonRosa', t: 'Neon rosa', o: { fillMode: 'cor', grad: false, color: '#ffe3f1', glow: 0.85, glowColor: '#ff3fa4', stroke: 0, shadow: 0 } },
-  { id: 'neonTubo', t: 'Neon de tubo', o: { fillMode: 'nenhum', grad: false, fill: false, color: '#7dfcff', stroke: 0.3, glow: 0.9, glowColor: '#00e5ff', shadow: 0 } },
-  { id: 'd3', t: '3D clássico', o: { fillMode: 'cor', grad: false, color: '#ffd166', depth: 0.6, d3Ang: 45, d3Color: '#7a3b10', stroke: 0.15, strokeColor: '#4a2208' } },
-  { id: 'd3bloco', t: '3D bloco', o: { fillMode: 'cor', grad: false, color: '#f1faee', depth: 0.95, d3Ang: 120, d3Color: '#1d3557', stroke: 0 } },
-  { id: 'd3incl', t: '3D inclinado', o: { fillMode: 'cor', grad: false, color: '#ffffff', depth: 0.5, d3Ang: 60, d3Color: '#5a4bff', tiltY: 28, tiltX: 10 } },
-  { id: 'longa', t: 'Sombra longa', o: { longSh: 0.7, longAng: 45, shadowColor: '#000000', shadow: 0.7 } },
-  { id: 'duplo', t: 'Contorno duplo', o: { color: '#1b1b1b', fillMode: 'cor', grad: false, stroke: 0.35, strokeColor: '#ffffff', stroke2: 0.35, stroke2Color: '#ff4d8d' } },
-  { id: 'vazado', t: 'Só contorno', o: { fillMode: 'nenhum', grad: false, fill: false, stroke: 0.3, color: '#ffffff', strokeColor: '#ffffff' } },
-  { id: 'ouro', t: 'Dourado', o: { fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#fff6c9', color3: '#d4a017', color2: '#8a5a00', shine: 0.6, stroke: 0.1, strokeColor: '#4a3000' } },
-  { id: 'cromo', t: 'Cromado', o: { fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#ffffff', color3: '#7d8ca3', color2: '#eef2f8', shine: 0.7, stroke: 0.12, strokeColor: '#2b3440' } },
-  { id: 'fogo', t: 'Fogo', o: { fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#fff3a0', color3: '#ff8a00', color2: '#d7263d', gradMove: 0.4, glow: 0.5, glowColor: '#ff5a00', shadow: 0 } },
-  { id: 'gelo', t: 'Gelo', o: { fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: false, color: '#ffffff', color2: '#7fd6ff', glow: 0.4, glowColor: '#bff3ff', stroke: 0.1, strokeColor: '#2a6f97' } },
-  { id: 'arco', t: 'Arco-íris', o: { fillMode: 'degrade', grad: true, gradDir: 'arco', gradMove: 0.5 } },
-  { id: 'por', t: 'Pôr do sol', o: { fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#ffd36e', color3: '#ff6b6b', color2: '#7b2ff7', gradMove: 0 } },
-  { id: 'retro', t: 'Retrô 80', o: { fillMode: 'cor', grad: false, color: '#ffef5a', depth: 0.45, d3Ang: 135, d3Color: '#ff2f92', stroke: 0.2, strokeColor: '#2b0a3d' } },
-  { id: 'reflexo', t: 'Reflexo na água', o: { refl: 0.6, reflGap: 0.1 } },
-  { id: 'brilhoPassa', t: 'Luz passando', o: { shine: 0.8 } },
-  { id: 'videoDentro', t: 'Vídeo dentro', o: { fillMode: 'video', grad: false, knockColor: '#000000', knockA: 1, glow: 0, shadow: 0 } },
-  { id: 'imgDentro', t: 'Imagem dentro', o: { fillMode: 'imagem', grad: false, imgMove: 'zoom' } },
+// ---------- v1.71.1: efeitos de texto/forma AVULSOS. Cada um liga uma coisa só; a pessoa combina como quiser.
+// tocar liga (com valor inicial e prévia), tocar de novo desliga. Os ajustes de cada um aparecem logo abaixo.
+const TEXT_PARTS = [
+  { id: 'contorno', t: 'Contorno', is: (o) => o.stroke > 0.01, on: { stroke: 0.3 }, off: { stroke: 0 } },
+  { id: 'contorno2', t: 'Segundo contorno', is: (o) => o.stroke2 > 0.01, on: { stroke2: 0.3 }, off: { stroke2: 0 } },
+  { id: 'sombra', t: 'Sombra', is: (o) => o.shadow > 0.01, on: { shadow: 0.6 }, off: { shadow: 0 } },
+  { id: 'sombraLonga', t: 'Sombra longa', is: (o) => o.longSh > 0.01, on: { longSh: 0.6 }, off: { longSh: 0 } },
+  { id: 'brilho', t: 'Brilho (neon)', is: (o) => o.glow > 0.01, on: { glow: 0.7 }, off: { glow: 0 } },
+  { id: 'luz', t: 'Luz passando', is: (o) => o.shine > 0.01, on: { shine: 0.7 }, off: { shine: 0 } },
+  { id: 'd3', t: '3D (profundidade)', is: (o) => o.depth > 0.01, on: { depth: 0.5 }, off: { depth: 0 } },
+  { id: 'inclinar', t: 'Inclinar em 3D', is: (o) => !!(o.tiltX || o.tiltY), on: { tiltY: 25 }, off: { tiltX: 0, tiltY: 0 } },
+  { id: 'reflexo', t: 'Reflexo embaixo', is: (o) => o.refl > 0.01, on: { refl: 0.5 }, off: { refl: 0 } },
+  { id: 'caixa', t: 'Fundo atrás', only: 'texto', is: (o) => o.box > 0.01, on: { box: 0.6 }, off: { box: 0 } },
+  { id: 'degrade', t: 'Degradê', is: (o) => fillModeOf(o) === 'degrade' && o.gradDir !== 'arco', on: { fillMode: 'degrade', grad: true, gradDir: 'diagonal' }, off: { fillMode: 'cor', grad: false } },
+  { id: 'arco', t: 'Arco-íris', is: (o) => fillModeOf(o) === 'degrade' && o.gradDir === 'arco', on: { fillMode: 'degrade', grad: true, gradDir: 'arco' }, off: { fillMode: 'cor', grad: false, gradDir: 'diagonal' } },
+  { id: 'andando', t: 'Cores andando', is: (o) => o.gradMove > 0.001 && fillModeOf(o) === 'degrade', on: { gradMove: 0.5 }, off: { gradMove: 0 }, needs: { fillMode: 'degrade', grad: true } },
+  { id: 'imagem', t: 'Imagem dentro', is: (o) => fillModeOf(o) === 'imagem', on: { fillMode: 'imagem', grad: false, fill: true }, off: { fillMode: 'cor' } },
+  { id: 'video', t: 'Vídeo dentro', is: (o) => fillModeOf(o) === 'video', on: { fillMode: 'video', grad: false, fill: true }, off: { fillMode: 'cor' } },
+  { id: 'vazado', t: 'Só contorno', is: (o) => fillModeOf(o) === 'nenhum', on: { fillMode: 'nenhum', grad: false, fill: false }, off: { fillMode: 'cor', fill: true } },
 ];
-function toggleTextLook(o, lk) {
-  if (o.tlook) { const was = o.tlook; Object.assign(o, o.tlookPrev || {}); delete o.tlook; delete o.tlookPrev; if (was === lk.id) return false; }
-  o.tlookPrev = Object.fromEntries(Object.keys(lk.o).map((k) => [k, o[k] ?? null]));
-  Object.assign(o, JSON.parse(JSON.stringify(lk.o))); o.tlook = lk.id;
-  return true;
+function toggleTextPart(o, p) {
+  const was = p.is(o);
+  if (was) Object.assign(o, p.off);
+  else { if (p.needs && fillModeOf(o) !== p.needs.fillMode) Object.assign(o, p.needs); Object.assign(o, p.on); }
+  if (o.type === 'texto') delete o.fill;
+  delete o.tlook; delete o.tlookPrev;
+  return !was;
 }
 /** Miniatura de um estilo rápido: o texto/forma com o estilo, por cima do seu próprio vídeo. */
 function lookThumb(o, lk) {
   const cv = h('canvas', { class: 'fxthumb ok', width: 168, height: 96, 'aria-hidden': 'true' });
   try {
     const g = cv.getContext('2d'); const base = thumbBase(); if (base) g.drawImage(base, 0, 0, 168, 96); else { g.fillStyle = '#223'; g.fillRect(0, 0, 168, 96); }
-    const el = { ...o, ...JSON.parse(JSON.stringify(lk.o)), x: 0.5, y: 0.5, t0: 0, t1: null, anIn: 'nenhuma', anOut: 'nenhuma', fx: [], kf: null, opacity: 1, rot: 0 };
+    const el = { ...o, ...(lk.needs || {}), ...JSON.parse(JSON.stringify(lk.o || lk.on)), x: 0.5, y: 0.5, t0: 0, t1: null, anIn: 'nenhuma', anOut: 'nenhuma', fx: [], kf: null, opacity: 1, rot: 0 };
     if (o.type === 'texto') { el.text = (o.text || 'Aa').split('\n')[0].slice(0, 10) || 'Aa'; el.size = Math.min(4, 14 / Math.max(2, el.text.length)); }
     else { el.size = 2; }
     g.save(); (o.type === 'texto' ? drawText : drawShape)(g, 168, 96, 2.5, 10, THUMB_FD, el, 0.35); g.restore();
-  } catch (e) { console.warn('estilo', lk.id, e); }
+  } catch (e) { console.warn('efeito de texto', lk.id, e); }
   return cv;
 }
 function pickFillImage(o, done) {
@@ -1956,20 +1944,18 @@ function fillImgPicker(o, rr) {
 /** Aba Estilo de textos e formas: estilos rápidos, preenchimento (cor, degradê, imagem, vídeo), contorno, brilho, sombra, 3D e reflexo. */
 function styleSection(o, rr) {
   const mode = fillModeOf(o), op = { key: 'opacity', label: 'Transparência', min: 0, max: 1, step: 0.01 };
-  const setMode = (v) => { o.fillMode = v; o.grad = v === 'degrade'; if (o.type === 'forma') o.fill = v !== 'nenhum'; delete o.tlook; delete o.tlookPrev; rr(); if (v === 'video' || v === 'imagem') demoPreview(FILL_MODES.find((m) => m.v === v).t.replace(/^\S+ /, '')); };
-  const looks = h('div', { class: 'vfxgrid fxgrid looksgrid' }, TEXT_LOOKS.map((lk) => h('button', { type: 'button', class: 'vfxtile fxtile' + (o.tlook === lk.id ? ' on' : ''), 'aria-pressed': String(o.tlook === lk.id),
-    title: o.tlook === lk.id ? 'Toque para tirar e voltar como estava' : 'Toque para testar', onclick: () => {
-      const on = toggleTextLook(o, lk); rr();
-      if (on) { demoPreview(lk.t); toast(`${lk.t}: aplicado. Toque de novo para tirar.`); if (lk.id === 'imgDentro' && !o.fillImg) toast('Agora escolha a imagem logo abaixo, em "Imagem que vai dentro".'); } else toast(`${lk.t}: tirado.`);
-    } }, h('i', { class: 'fxpic' }, lookThumb(o, lk), o.tlook === lk.id ? h('em', {}, '✓') : null), h('small', {}, lk.t))));
+  const parts = h('div', { class: 'vfxgrid fxgrid looksgrid' }, TEXT_PARTS.filter((p) => !p.only || p.only === o.type).map((p) => { const on = p.is(o);
+    return h('button', { type: 'button', class: 'vfxtile fxtile' + (on ? ' on' : ''), 'aria-pressed': String(on), title: on ? 'Toque para desligar' : 'Toque para ligar e testar', onclick: () => {
+      const now = toggleTextPart(o, p); rr();
+      if (now) { demoPreview(p.t); toast(`${p.t}: ligado. Ajuste logo abaixo; toque de novo para desligar.`); if (p.id === 'imagem' && !o.fillImg) toast('Agora escolha a imagem logo abaixo, em "Imagem que vai dentro".'); } else toast(`${p.t}: desligado.`);
+    } }, h('i', { class: 'fxpic' }, lookThumb(o, p), on ? h('em', {}, '✓') : null), h('small', {}, p.t)); }));
   const modeBody = mode === 'degrade' ? [h('div', { class: 'grid2' }, [...LOOK_GROUPS.degrade, op].map((c) => ctrlFor(c, o)))]
     : mode === 'imagem' ? [...fillImgPicker(o, rr), h('div', { class: 'grid2' }, [...LOOK_GROUPS.imagem, op].map((c) => ctrlFor(c, o)))]
     : mode === 'video' ? [h('p', { class: 'hint' }, `A tela fica coberta e o seu vídeo (e o que estiver atrás) aparece só por dentro ${o.type === 'texto' ? 'das letras' : 'da forma'}. Deixe "Quanto cobre" menor para o vídeo aparecer fraquinho em volta.`), h('div', { class: 'grid2' }, [...LOOK_GROUPS.video, op].map((c) => ctrlFor(c, o)))]
     : [h('div', { class: 'grid2' }, [{ key: 'color', label: mode === 'nenhum' ? 'Cor do contorno' : 'Cor', type: 'color' }, ...(mode === 'nenhum' ? [{ key: 'stroke', label: 'Espessura', min: 0, max: 1, step: 0.01 }] : []), op].map((c) => ctrlFor(c, o)))];
   return [
-    h('span', { class: 'wgroup' }, '✨ Estilos rápidos: toque para testar, toque de novo para tirar'), looks,
-    h('span', { class: 'wgroup' }, '🎨 Preenchimento'),
-    h('div', { class: 'chips small fillmodes' }, FILL_MODES.map((m) => h('button', { type: 'button', class: 'chip' + (mode === m.v ? ' on' : ''), title: m.d, 'aria-pressed': String(mode === m.v), onclick: () => setMode(m.v) }, m.t))),
+    h('span', { class: 'wgroup' }, '✨ Efeitos (toque liga, toque de novo desliga; junte quantos quiser)'), parts,
+    h('span', { class: 'wgroup' }, '🎨 Cor e preenchimento'),
     ...modeBody,
     groupBox('✏️ Contorno (simples e duplo)', LOOK_GROUPS.contorno, o, o.stroke > 0.01 || o.stroke2 > 0.01),
     groupBox('💡 Brilho e luz', LOOK_GROUPS.brilho, o, o.glow > 0.01 || o.shine > 0.01),
@@ -2121,7 +2107,6 @@ function fxLibrary(sc) {
     ...VFX_GROUPS.flatMap((g) => sect(`${VFX_GROUP_ICONS[g] || ''} ${g}`, ofGroup(g).map(tileOf)))];
   else if (vid.fxGroup === 'Looks') body = sect('⚡ Looks prontos: um toque põe vários efeitos combinando', LOOKS.map(lookTile), 'looks');
   else body = sect(`${VFX_GROUP_ICONS[vid.fxGroup] || ''} ${vid.fxGroup}`, ofGroup(vid.fxGroup).map(tileOf));
-  if (vid.fxGroup === 'Todos') body.push(h('button', { type: 'button', class: 'btn ghost small looksbtn', onclick: () => { vid.fxGroup = 'Looks'; renderVideo(); } }, `⚡ Também há ${LOOKS.length} looks (pacotes com vários efeitos juntos)`));
   const list = h('div', { class: 'fxlist' }, ...body, h('p', { class: 'hint fxnone', hidden: true }, 'Nenhum efeito com esse nome. Tente outra palavra (ex.: luz, zoom, retrô, flores).'));
   const filter = (q) => {
     const f = fold(q).trim(); vid.fxQuery = q;

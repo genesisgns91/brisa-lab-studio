@@ -9,7 +9,7 @@ import { PACKS } from './audio/packs.js';
 import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
 import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene, sceneStack, BG_ID } from './video/visuals.js';
-import { VFX_TYPES, VFX_GROUPS, newVfx, applyVfx, LUTS, parseCube } from './video/vfx.js';
+import { VFX_TYPES, VFX_GROUPS, VFX_GROUP_ICONS, newVfx, applyVfx, LUTS, parseCube } from './video/vfx.js';
 import { SHAPES, imageSize, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG } from './video/elements.js';
 import { Background, BgSeq } from './video/background.js';
 import { FORMATS } from './video/formats.js';
@@ -624,6 +624,14 @@ const TEXT_STYLES = [
   { t: 'Citação', o: { text: '“Respire fundo.”', font: 'serif', italic: true, y: 0.5, size: 0.55, color: '#fff7e6', anIn: 'desfoque', anOut: 'desfoque', anDur: 2, shadow: 0.6 } },
   { t: 'Etiqueta que quica', o: { font: 'round', bold: true, y: 0.2, size: 0.4, color: '#1a1a1a', box: 0.95, boxColor: '#ffd166', boxRadius: 1, anIn: 'quicar', anOut: 'fade', anDur: 1, shadow: 0.2 } },
   { t: 'Cai do céu', o: { font: 'classic', y: 0.3, size: 0.6, color: '#e9f6ff', anIn: 'cair', anOut: 'subir', anDur: 1.2, fx: [{ id: 'c1', type: 'flutuar', on: true, amount: 0.3, speed: 0.5, react: 0 }] } },
+  { t: 'Holograma', o: { font: 'narrow', bold: true, y: 0.5, size: 0.65, color: '#c9fbff', upper: true, spacing: 0.12, anIn: 'piscarIn', anOut: 'piscarIn', anDur: 0.9, fx: [{ id: 'h1', type: 'holograma', on: true, amount: 0.7, speed: 1, react: 0 }], shadow: 0 } },
+  { t: 'Bate com a música', o: { font: 'impact', y: 0.5, size: 0.85, color: '#ffffff', upper: true, stroke: 0.35, strokeColor: '#1b0f2e', fx: [{ id: 'b1', type: 'pulsar', on: true, amount: 0.5, speed: 1, react: 1 }, { id: 'b2', type: 'corBatida', on: true, amount: 0.5, speed: 1, react: 1 }] } },
+  { t: 'Entrada de cinema', o: { font: 'classic', y: 0.45, size: 0.75, color: '#f5efe0', spacing: 0.18, upper: true, anIn: 'desfoqueZoom', anOut: 'fade', anDur: 2.2, shadow: 0.7 } },
+  { t: 'Cartão virando', o: { font: 'round', bold: true, y: 0.3, size: 0.55, color: '#1a1a1a', box: 0.95, boxColor: '#ffffff', boxRadius: 0.4, anIn: 'virar', anOut: 'virar', anDur: 0.8, shadow: 0.3 } },
+  { t: 'Elástico divertido', o: { font: 'round', bold: true, y: 0.5, size: 0.8, grad: true, color: '#7fffd4', color2: '#7f9dff', stroke: 0.3, strokeColor: '#101828', anIn: 'elastico', anOut: 'encolher', anDur: 1, fx: [{ id: 'e1', type: 'gelatina', on: true, amount: 0.35, speed: 1, react: 0.4 }] } },
+  { t: 'Rodopio', o: { font: 'sans', bold: true, y: 0.5, size: 0.7, color: '#ffd6a5', anIn: 'rodopio', anOut: 'rodopio', anDur: 1.1, shadow: 0.5 } },
+  { t: 'Batimento', o: { text: '♥ Brisa Lab', font: 'serif', italic: true, y: 0.5, size: 0.6, color: '#ff8fab', fx: [{ id: 'k1', type: 'batimento', on: true, amount: 0.6, speed: 1, react: 0 }, { id: 'k2', type: 'brilho', on: true, amount: 0.4, speed: 1, react: 0.2, color: '#ff4f86' }], shadow: 0 } },
+  { t: 'Sobe de fora da tela', o: { font: 'impact', y: 0.75, size: 0.7, color: '#ffffff', upper: true, anIn: 'subirForte', anOut: 'descerForte', anDur: 0.9, shadow: 0.5 } },
   { t: 'Calmo flutuando', o: { font: 'hand', y: 0.5, size: 0.6, color: '#ffffff', anIn: 'fade', anOut: 'fade', anDur: 2.5, fx: [{ id: 'f1', type: 'respirar', on: true, amount: 0.25, speed: 0.4, react: 0 }, { id: 'f2', type: 'balancar', on: true, amount: 0.2, speed: 0.4, react: 0 }] } },
 ];
 const SHAPE_STYLES = { cheia: { t: 'Cheia', o: { fill: true, stroke: 0 } }, contorno: { t: 'Só contorno', o: { fill: false, stroke: 0.25 } }, degrade: { t: 'Degradê', o: { fill: true, grad: true } }, vidro: { t: 'Vidro', o: { fill: true, color: '#ffffff', opacity: 0.18, stroke: 0.12, strokeColor: '#ffffff', shadow: 0 } } };
@@ -704,7 +712,7 @@ function renderVideo() {
     h('button', { type: 'button', class: 'chip small' + (vid.guides ? ' on' : ''), title: 'Mostrar guias (terços e área segura)', 'aria-pressed': String(!!vid.guides), onclick: () => { vid.guides = !vid.guides; renderVideo(); } }, '⊞', h('span', { class: 'bbtxt' }, ' Guias')),
     h('button', { type: 'button', class: 'chip small bigbtn', title: vid.big ? 'Voltar (Esc)' : 'Ver a prévia em tela grande', 'aria-label': vid.big ? 'Sair da tela grande' : 'Tela grande', onclick: () => setBig(!vid.big) }, vid.big ? '✕' : '⛶', h('span', { class: 'bbtxt' }, vid.big ? ' Fechar' : ' Tela grande')));
   const stage = h('div', { class: 'ved-stage vstage' + (vid.big ? ' vbig' : '') },
-    h('div', { class: 'ved-canvas' }, previewCanvas),
+    h('div', { class: 'ved-canvas' }, previewCanvas, countEffects() ? compareBtn() : null),
     h('div', { class: 'vtransport' },
       h('button', { type: 'button', class: 'icon-btn', title: 'Voltar ao começo', 'aria-label': 'Voltar ao começo', onclick: () => { if (previewPlaying()) previewToggle(); vid.scrub = 0; } }, '⏮'),
       h('button', { id: 'vidPlay', class: 'vplay', type: 'button', 'aria-label': 'Tocar', onclick: previewToggle }, '▶'),
@@ -1391,6 +1399,16 @@ function orderBox(it) {
       h('button', { type: 'button', class: 'tbtn', title: 'Um para trás', onclick: () => mv(-1) }, '⬇ Descer')),
     h('p', { class: 'hint' }, vid.wide ? 'Dica: na linha do tempo, arraste o nome de uma linha para cima ou para baixo. Atalho: Ctrl+↑ / Ctrl+↓ (com Shift vai até o fim).' : 'Dica: na linha do tempo, segure o ícone de uma linha e arraste para cima ou para baixo.'));
 }
+/** Segure para ver o vídeo sem nenhum efeito (antes/depois). */
+function compareBtn() {
+  const b = h('button', { type: 'button', class: 'cmpbtn', title: 'Segure para ver sem os efeitos (antes); solte para voltar (depois)', 'aria-label': 'Segure para comparar antes e depois dos efeitos' }, h('span', { class: 'cmpa' }, '◐ Antes/depois'), h('span', { class: 'cmpb' }, 'Sem efeitos'));
+  const on = (v) => (e) => { if (e.cancelable && v) e.preventDefault(); vid.compare = v; b.classList.toggle('on', v); };
+  b.addEventListener('pointerdown', on(true)); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, on(false));
+  b.addEventListener('contextmenu', (e) => e.preventDefault());
+  b.addEventListener('keydown', (e) => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); on(true)(e); } });
+  b.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') on(false)(e); });
+  return b;
+}
 function vInspector(it) {
   const sc = state.scene, o = it.o, L = previewLen() || 30;
   const sec = curSec(it), ss = sectionsFor(it);
@@ -1402,7 +1420,10 @@ function vInspector(it) {
   if (sec === 'ajustes' && it.k === 'fx') {
     const d = VFX_TYPES[o.type];
     const ctrls = d.controls.some((c) => c.key === 'amount') ? d.controls : [{ key: 'amount', label: 'Intensidade', min: 0, max: 1, step: 0.01 }, ...d.controls];
-    body.push(h('div', { class: 'grid2' }, ctrls.map((c) => ctrlFor(c, o))));
+    body.push(h('div', { class: 'grid2' }, ctrls.map((c) => ctrlFor(c, o))),
+      h('div', { class: 'row fxreset' },
+        h('button', { type: 'button', class: 'btn ghost small', title: 'Volta todos os controles deste efeito ao padrão', onclick: () => { Object.assign(o, JSON.parse(JSON.stringify(d.def))); rr(); } }, '↺ Voltar ao padrão'),
+        h('button', { type: 'button', class: 'btn ghost small', title: 'Mostra o efeito na metade, mais forte ou no máximo', onclick: () => { const st = [0.25, 0.5, 0.75, 1]; o.amount = st.find((x) => x > (o.amount ?? 0) + 0.01) ?? 0.25; rr(); toast('Intensidade: ' + Math.round(o.amount * 100) + '%'); } }, '◐ Intensidade ' + Math.round((o.amount ?? 1) * 100) + '%')));
   } else if (sec === 'tempo') {
     body.push(h('p', { class: 'hint' }, 'Quando o efeito aparece e some (entra e sai suave).'), h('div', { class: 'grid2' }, TIME_GROUP[1].slice(0, 2).map((c) => ctrlFor(c, o))));
   } else if (sec === 'texto') {
@@ -1729,6 +1750,137 @@ function fxTileDrag(tile, type) {
   tile.addEventListener('pointerup', fin); tile.addEventListener('pointercancel', fin);
   tile.addEventListener('click', (e) => { if (tile.dataset.dragged) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
+// ---------- biblioteca de efeitos (v1.67): busca, miniaturas ao vivo, recentes e looks prontos
+const LOOKS = [
+  { id: 'lofi', name: 'Sonho lo-fi', icon: '📻', fx: [['filtro', { preset: 'filme', amount: 0.6 }], ['granulado', { amount: 0.35 }], ['poeira', { amount: 0.45 }], ['vinhetaCor', { amount: 0.35, color: '#2a1840' }]] },
+  { id: 'noite', name: 'Noite estrelada', icon: '🌌', fx: [['filtro', { preset: 'noite', amount: 0.7 }], ['estrelas', { amount: 0.7 }], ['cadentes', { count: 3 }]] },
+  { id: 'chuva', name: 'Chuva melancólica', icon: '🌧️', fx: [['filtro', { preset: 'moody', amount: 0.7 }], ['chuvaFx', { amount: 0.5 }], ['gotas', { count: 25, amount: 0.7 }]] },
+  { id: 'templo', name: 'Templo dourado', icon: '🛕', fx: [['filtro', { preset: 'dourado', amount: 0.6 }], ['raios', { amount: 0.45 }], ['fumaca', { amount: 0.5 }], ['poeira', { amount: 0.5 }]] },
+  { id: 'medita', name: 'Meditação suave', icon: '🧘', fx: [['orton', { amount: 0.45 }], ['bokeh', { amount: 0.45, count: 14 }], ['respirarLuz', { amount: 0.3 }]] },
+  { id: 'vhs', name: 'Fita VHS anos 90', icon: '📼', fx: [['vhs', { amount: 0.5 }], ['rec', { amount: 0.9 }], ['granulado', { amount: 0.3 }]] },
+  { id: 'super8', name: 'Memória Super 8', icon: '📽️', fx: [['super8', { amount: 0.75 }], ['luzes', { amount: 0.35 }]] },
+  { id: 'outono', name: 'Outono', icon: '🍁', fx: [['filtro', { preset: 'outono', amount: 0.7 }], ['folhas', { count: 22 }], ['luzes', { amount: 0.3 }]] },
+  { id: 'inverno', name: 'Inverno', icon: '❄️', fx: [['filtro', { preset: 'frio', amount: 0.6 }], ['neve', { amount: 0.6 }], ['neblina', { amount: 0.35 }]] },
+  { id: 'romance', name: 'Romântico', icon: '💞', fx: [['filtro', { preset: 'sonho', amount: 0.6 }], ['petalas', { count: 30 }], ['bokeh', { amount: 0.4, color: '#ffb7cf' }]] },
+  { id: 'fogueira', name: 'Fogueira', icon: '🔥', fx: [['filtro', { preset: 'quente', amount: 0.6 }], ['brasas', { count: 60 }], ['fumaca', { amount: 0.35 }], ['respirarLuz', { amount: 0.3, speed: 0.8 }]] },
+  { id: 'neon', name: 'Festa neon', icon: '🪩', fx: [['filtro', { preset: 'neon', amount: 0.6 }], ['molduraNeon', { amount: 0.8 }], ['pulsoCor', { amount: 0.5 }], ['zoomBatida', { amount: 0.35 }]] },
+  { id: 'epico', name: 'Cinema épico', icon: '🎬', fx: [['filtro', { preset: 'tealOrange', amount: 0.7 }], ['flare', { amount: 0.55 }], ['cinema', { amount: 0.6 }]] },
+  { id: 'floresta', name: 'Floresta mágica', icon: '🌳', fx: [['filtro', { preset: 'floresta', amount: 0.5 }], ['vagalumes', { count: 26 }], ['neblina', { amount: 0.35, color: '#cfe8d0' }]] },
+  { id: 'musica', name: 'Música no ar', icon: '🎶', fx: [['notas', { count: 12 }], ['pulsoCor', { amount: 0.35, color: '#8a6bff' }], ['brilhoSuave', { amount: 0.35 }]] },
+  { id: 'game', name: 'Videogame 8-bit', icon: '🕹️', fx: [['bit8', { size: 0.35 }], ['crt', { amount: 0.4 }]] },
+];
+const lookFx = (lk) => lk.fx.filter(([t]) => VFX_TYPES[t]).map(([t, ov]) => Object.assign(newVfx(t), ov));
+const FX_RECENT_KEY = 'brisa-fx-recentes';
+const fxRecent = () => { try { return JSON.parse(localStorage.getItem(FX_RECENT_KEY) || '[]').filter((t) => VFX_TYPES[t]); } catch { return []; } };
+function fxRemember(type) { try { const r = fxRecent().filter((t) => t !== type); r.unshift(type); localStorage.setItem(FX_RECENT_KEY, JSON.stringify(r.slice(0, 8))); } catch {} }
+const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+const FX_WORDS = { neve: 'inverno frio', chuvaFx: 'agua tempestade', relampago: 'raio tempestade trovao', vhs: 'retro antigo fita', filmeAntigo: 'retro velho', granulado: 'grao ruido filme', glitch: 'erro digital', rgb: 'glitch erro', petalas: 'flores sakura romantico', coracoes: 'amor romantico', confete: 'festa aniversario', notas: 'musica', fumaca: 'incenso vapor', brasas: 'fogo faisca', vagalumes: 'luz noite', estrelas: 'brilho', bokeh: 'luz desfocada', lente: 'distorcer peixe bolha', redemoinho: 'girar espiral', tunel: 'zoom infinito', telaDividida: 'grade repetir dividir', rec: 'camera filmadora gravar', polaroid: 'foto moldura', cinema: 'barras filme', kenBurns: 'zoom', zoomRitmo: 'batida zoom', camMao: 'tremer camera', corSeletiva: 'vermelho cor', termico: 'calor', negativo: 'inverter', console4: 'game verde', bit8: 'game pixel', desenho: 'lapis esboco', aquarela: 'pintura arte', halftone: 'quadrinhos pontos', neonBorda: 'contorno brilho borda' };
+const FX_FLICK = new Set(['relampago', 'cadentes', 'flash', 'glitch']);
+const thumbs = { sig: '', base: null, cache: new Map(), queue: [], busy: false, w: 0, h: 0, t: 0, L: 30 };
+const THUMB_FD = { f: 7, bands: new Float32Array(64).fill(0.5), peaks: new Float32Array(64).fill(0.6), wave: new Float32Array(256), level: 0.55, bass: 0.75 };
+/** Quadro de base (sem os efeitos do vídeo inteiro) para as miniaturas. */
+function thumbBase() {
+  const pc = previewCanvas; const pw = pc?.width || 640, ph = pc?.height || 360;
+  const w = 168, hh = Math.max(40, Math.round(w * ph / pw)), L = previewLen() || 30, t = Math.min(L - 0.01, Math.max(0, drawPreview.t ?? 0));
+  const sig = [w, hh, Math.round(t * 2), state.scene.bg?.mediaId, JSON.stringify(state.scene.layers).length, state.scene.bg?.gradA, state.scene.bg?.motion, (state.scene.bg?.clips || []).length].join('|');
+  if (sig !== thumbs.sig || !thumbs.base) {
+    const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d', { willReadFrequently: true });
+    try { drawScene(g, w, hh, t, L, THUMB_FD, { ...state.scene, fx: [] }, bgSource().previewLayers(t, L)); } catch { g.fillStyle = '#334'; g.fillRect(0, 0, w, hh); }
+    thumbs.sig = sig; thumbs.base = c; thumbs.cache.clear(); thumbs.w = w; thumbs.h = hh; thumbs.t = t; thumbs.L = L;
+  }
+  return thumbs.base;
+}
+function renderThumb(key, list) {
+  if (thumbs.cache.has(key)) return thumbs.cache.get(key);
+  const base = thumbs.base, w = thumbs.w, hh = thumbs.h;
+  const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d', { willReadFrequently: true });
+  const draw = (t) => { g.globalCompositeOperation = 'copy'; g.drawImage(base, 0, 0); g.globalCompositeOperation = 'source-over'; applyVfx(g, w, hh, t, thumbs.L, THUMB_FD, list, 7); };
+  const flick = list.some((o) => FX_FLICK.has(o.type));
+  if (!flick) draw(thumbs.t);
+  else { // efeitos que só aparecem de vez em quando: procura um instante em que apareçam
+    const b = base.getContext('2d').getImageData(0, 0, w, hh).data; let best = -1, bt = thumbs.t;
+    for (let i = 0; i < 24; i++) { const t = (thumbs.t + i * thumbs.L / 24 + 0.03) % thumbs.L; draw(t); const d = g.getImageData(0, 0, w, hh).data; let s = 0; for (let j = 0; j < d.length; j += 64) s += Math.abs(d[j] - b[j]); if (s > best) { best = s; bt = t; } }
+    draw(bt);
+  }
+  thumbs.cache.set(key, c); return c;
+}
+function queueThumb(cv, key, list) {
+  const done = thumbs.cache.get(key);
+  if (done) { cv.getContext('2d').drawImage(done, 0, 0); cv.classList.add('ok'); return; }
+  thumbs.queue.push([cv, key, list]);
+  if (thumbs.busy) return; thumbs.busy = true;
+  const step = () => {
+    const t0 = performance.now();
+    while (thumbs.queue.length && performance.now() - t0 < 12) {
+      const [c, k, l] = thumbs.queue.shift(); if (!c.isConnected) continue;
+      try { c.getContext('2d').drawImage(renderThumb(k, l), 0, 0); c.classList.add('ok'); } catch (e) { console.warn('miniatura', k, e); }
+    }
+    if (thumbs.queue.length) setTimeout(step, 16); else thumbs.busy = false;
+  };
+  setTimeout(step, 30);
+}
+function fxThumbCanvas(key, list) {
+  const cv = h('canvas', { class: 'fxthumb', width: thumbs.w, height: thumbs.h, 'aria-hidden': 'true' });
+  queueThumb(cv, key, list); return cv;
+}
+function addFxType(type) {
+  const sc = state.scene, n = newVfx(type);
+  if (vid.fxAt === 'cursor') { const T = previewLen() || 30, t0 = Math.round(previewTime() * 10) / 10; n.t0 = t0; n.t1 = Math.min(T, t0 + FX_DROP_LEN) >= T - 0.05 ? null : t0 + FX_DROP_LEN; }
+  sc.fx.push(n); vid.sel = { k: 'fx', id: n.id }; fxRemember(type); return n;
+}
+function applyLook(lk) {
+  const sc = state.scene, list = lookFx(lk), before = sc.fx.length;
+  if (vid.fxAt === 'cursor') { const T = previewLen() || 30, t0 = Math.round(previewTime() * 10) / 10; for (const n of list) { n.t0 = t0; n.t1 = Math.min(T, t0 + FX_DROP_LEN) >= T - 0.05 ? null : t0 + FX_DROP_LEN; } }
+  sc.fx.push(...list); syncOrder(); vid.sel = null; vchanged(); renderVideo();
+  toastAct(`Look "${lk.name}": ${list.length} efeitos adicionados. Ajuste cada um na linha do tempo.`, 'Desfazer', () => { const ids = new Set(list.map((x) => x.id)); sc.fx = sc.fx.filter((x) => !ids.has(x.id)); syncOrder(); vchanged(); renderVideo(); });
+  return before;
+}
+function fxLibrary(sc) {
+  const groups = ['Todos', 'Looks', ...VFX_GROUPS];
+  if (!groups.includes(vid.fxGroup)) vid.fxGroup = 'Todos';
+  thumbBase();
+  const tileOf = ([type, d]) => {
+    const has = sc.fx.find((x) => x.type === type);
+    const tile = h('button', { type: 'button', class: 'vfxtile fxtile' + (has?.on ? ' on' : ''), 'data-n': fold(d.name + ' ' + d.group + ' ' + type + ' ' + (FX_WORDS[type] || '')), title: has ? 'Toque para ajustar' : 'Toque para adicionar · arraste até a linha do tempo para pôr num ponto exato', onclick: () => {
+      if (!has) addFxType(type);
+      else if (vid.sel?.id === has.id) { has.on = !has.on; }
+      else { vid.sel = { k: 'fx', id: has.id }; has.on = true; }
+      vchanged(); renderVideo();
+    } }, h('i', { class: 'fxpic' }, fxThumbCanvas(type, [newVfx(type)]), h('b', {}, d.icon), has ? h('em', {}, has.on ? '✓' : '⏸') : null), h('small', {}, d.name));
+    fxTileDrag(tile, type);
+    return tile;
+  };
+  const lookTile = (lk) => h('button', { type: 'button', class: 'vfxtile fxtile look', 'data-n': fold('look ' + lk.name + ' ' + lk.fx.map(([t]) => VFX_TYPES[t]?.name || '').join(' ')), title: 'Adiciona ' + lk.fx.length + ' efeitos de uma vez', onclick: () => applyLook(lk) },
+    h('i', { class: 'fxpic' }, fxThumbCanvas("look:" + lk.id, lookFx(lk)), h('b', {}, lk.icon)), h('small', {}, lk.name), h('span', { class: 'fxn' }, lk.fx.length + ' efeitos'));
+  const ofGroup = (g) => Object.entries(VFX_TYPES).filter(([t, d]) => d.group === g && t !== 'lut' && t !== 'filtro');
+  const total = Object.keys(VFX_TYPES).length - 2;
+  const sect = (title, tiles, cls = '') => tiles.length ? [h('span', { class: 'wgroup fxsec' }, title), h('div', { class: 'vfxgrid fxgrid ' + cls }, tiles)] : [];
+  const rec = fxRecent();
+  let body;
+  if (vid.fxGroup === 'Todos') body = [...sect('🕘 Usados há pouco', rec.map((t) => tileOf([t, VFX_TYPES[t]]))), ...sect('⚡ Looks prontos (vários efeitos de uma vez)', LOOKS.slice(0, 6).map(lookTile), 'looks'),
+    ...VFX_GROUPS.flatMap((g) => sect(`${VFX_GROUP_ICONS[g] || ''} ${g}`, ofGroup(g).map(tileOf)))];
+  else if (vid.fxGroup === 'Looks') body = sect('⚡ Looks prontos: um toque põe vários efeitos combinando', LOOKS.map(lookTile), 'looks');
+  else body = sect(`${VFX_GROUP_ICONS[vid.fxGroup] || ''} ${vid.fxGroup}`, ofGroup(vid.fxGroup).map(tileOf));
+  const list = h('div', { class: 'fxlist' }, ...body, h('p', { class: 'hint fxnone', hidden: true }, 'Nenhum efeito com esse nome. Tente outra palavra (ex.: luz, zoom, retrô, flores).'));
+  const filter = (q) => {
+    const f = fold(q).trim(); vid.fxQuery = q;
+    list.querySelectorAll('.fxtile').forEach((t) => { t.hidden = !!f && !t.dataset.n.includes(f); });
+    list.querySelectorAll('.fxsec').forEach((s) => { const g = s.nextElementSibling; s.hidden = g && ![...g.children].some((x) => !x.hidden); if (g) g.hidden = s.hidden; });
+    list.querySelector('.fxnone').hidden = !!list.querySelector('.fxtile:not([hidden])');
+  };
+  const search = h('input', { type: 'search', class: 'fxsearch', placeholder: `🔎 Buscar entre ${total} efeitos e ${LOOKS.length} looks`, value: vid.fxQuery || '', 'aria-label': 'Buscar efeito',
+    oninput: (e) => { if (e.target.value && vid.fxGroup !== 'Todos') { vid.fxGroup = 'Todos'; renderVideo(); setTimeout(() => { const s = $('.fxsearch'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 0); return; } filter(e.target.value); } });
+  if (vid.fxQuery) setTimeout(() => filter(vid.fxQuery), 0);
+  const groupSel = h('select', { class: 'fxgsel', 'aria-label': 'Tipo de efeito', onchange: (e) => { vid.fxGroup = e.target.value; vid.fxQuery = ''; renderVideo(); } },
+    groups.map((g) => h('option', { value: g, selected: vid.fxGroup === g }, g === 'Todos' ? `✨ Todos (${total})` : g === 'Looks' ? `⚡ Looks prontos (${LOOKS.length})` : `${VFX_GROUP_ICONS[g] || ''} ${g} (${ofGroup(g).length})`)));
+  return card('Efeitos de vídeo',
+    h('div', { class: 'fxhead' }, search,
+      h('div', { class: 'fxrow' }, groupSel,
+        h('div', { class: 'fxat seg', role: 'group', 'aria-label': 'Onde o efeito novo entra', title: 'Ao tocar num efeito, ele vale no vídeo todo ou só a partir do cursor (5 s)' }, [['todo', '🎬 Todo'], ['cursor', `📍 Cursor`]].map(([v, t]) => h('button', { type: 'button', class: (vid.fxAt || 'todo') === v ? 'on' : '', 'aria-pressed': String((vid.fxAt || 'todo') === v), title: v === 'todo' ? 'O efeito novo vale no vídeo todo' : `O efeito novo entra no cursor e dura ${FX_DROP_LEN} s`, onclick: () => { vid.fxAt = v; renderVideo(); } }, t))))),
+    list,
+    h('p', { class: 'hint' }, 'As miniaturas mostram o efeito no seu próprio vídeo. Toque para adicionar; toque de novo para ajustar. No celular, segure e arraste até a linha do tempo para pôr num momento exato.'),
+    countEffects() ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { vid.panel = true; vid.cat = 'usados'; renderVideo(); } }, `🧾 Efeitos usados (${countEffects()})`), h('button', { class: 'btn ghost danger', type: 'button', onclick: removeAllEffects }, '🧹 Remover todos')) : null);
+}
 function catPanel() {
   const sc = state.scene;
   const c = vid.cat;
@@ -1744,33 +1896,7 @@ function catPanel() {
   if (c === 'editar') return mediaEditCard();
   if (c === 'movimento') return motionCard();
   if (c === 'filtros') return filtersCard();
-  if (c === 'efeitos') {
-    // "Todos" mostra todos os efeitos de uma vez (separados por grupo), para nada ficar escondido
-    const groups = ['Todos', ...VFX_GROUPS];
-    if (!groups.includes(vid.fxGroup)) vid.fxGroup = 'Todos';
-    const tileOf = ([type, d]) => {
-      const has = sc.fx.find((x) => x.type === type);
-      const tile = h('button', { type: 'button', class: 'vfxtile' + (has?.on ? ' on' : ''), title: has ? 'Toque para ajustar' : 'Toque para adicionar · arraste até a linha do tempo para pôr num ponto exato', onclick: () => {
-        if (!has) { const n = newVfx(type); if (vid.fxAt === 'cursor') { const T = previewLen() || 30, t0 = Math.round(previewTime() * 10) / 10; n.t0 = t0; n.t1 = Math.min(T, t0 + FX_DROP_LEN) >= T - 0.05 ? null : t0 + FX_DROP_LEN; } sc.fx.push(n); vid.sel = { k: 'fx', id: n.id }; }
-        else if (vid.sel?.id === has.id) { has.on = !has.on; }
-        else { vid.sel = { k: 'fx', id: has.id }; has.on = true; }
-        vchanged(); renderVideo();
-      } }, h('span', {}, d.icon), h('small', {}, d.name));
-      fxTileDrag(tile, type);
-      return tile;
-    };
-    const ofGroup = (g) => Object.entries(VFX_TYPES).filter(([t, d]) => d.group === g && t !== 'lut' && t !== 'filtro');
-    const body = vid.fxGroup === 'Todos'
-      ? VFX_GROUPS.flatMap((g) => [h('span', { class: 'wgroup' }, g), h('div', { class: 'vfxgrid' }, ofGroup(g).map(tileOf))])
-      : [h('div', { class: 'vfxgrid' }, ofGroup(vid.fxGroup).map(tileOf))];
-    return card('Efeitos de vídeo',
-      h('div', { class: 'fxat' }, h('small', {}, 'Ao tocar, o efeito novo vale:'),
-        chips([{ v: 'todo', t: '🎬 No vídeo todo' }, { v: 'cursor', t: `📍 Do cursor (${FX_DROP_LEN} s)` }], vid.fxAt || 'todo', (v) => { vid.fxAt = v; renderVideo(); }, 'small')),
-      chips(groups.map((g) => ({ v: g, t: g === 'Todos' ? `Todos (${Object.keys(VFX_TYPES).length - 2})` : g })), vid.fxGroup, (v) => { vid.fxGroup = v; renderVideo(); }, 'small'),
-      ...body,
-      h('p', { class: 'hint' }, 'Toque para adicionar; toque de novo para ajustar. Mais rápido: arraste o efeito até a linha do tempo (no celular, segure e arraste): ele entra naquele momento e naquela altura da lista.'),
-      countEffects() ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { vid.panel = true; vid.cat = 'usados'; renderVideo(); } }, '🧾 Ver todos os efeitos usados'), h('button', { class: 'btn ghost danger', type: 'button', onclick: removeAllEffects }, '🧹 Remover todos')) : null);
-  }
+  if (c === 'efeitos') return fxLibrary(sc);
   if (c === 'reativos') {
     return card('Visualizadores que reagem ao som',
       h('div', { class: 'vfxgrid' }, Object.entries(LAYER_TYPES).filter(([t]) => t !== 'texto' && t !== 'forma' && t !== 'imagem').map(([type, d]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
@@ -1892,11 +2018,12 @@ function filtersCard() {
     cur ? slider('Intensidade do filtro', cur.amount, 0, 1, 0.01, (v) => { cur.amount = v; vchanged(); }) : null,
     lutCard(),
     h('p', { class: 'hint' }, 'Para mais controle (duas cores, cores girando) veja Efeitos → Cor; para brilho e contraste, Ajustes.'),
-    h('div', { class: 'vfxgrid' }, Object.entries(VFX_TYPES).filter(([t, d]) => d.group === 'Cor' && t !== 'filtro' && t !== 'ajustes' && t !== 'lut').map(([type, d]) => {
+    h('span', { class: 'wgroup' }, '🎨 Mais efeitos de cor'),
+    (thumbBase(), h('div', { class: 'vfxgrid fxgrid' }, Object.entries(VFX_TYPES).filter(([t, d]) => d.group === 'Cor' && t !== 'filtro' && t !== 'ajustes' && t !== 'lut').map(([type, d]) => {
       const has = sc.fx.find((x) => x.type === type);
-      return h('button', { type: 'button', class: 'vfxtile' + (has?.on ? ' on' : ''), onclick: () => { if (!has) { const n = newVfx(type); sc.fx.push(n); vid.sel = { k: 'fx', id: n.id }; } else vid.sel = { k: 'fx', id: has.id }; vchanged(); renderVideo(); } },
-        h('span', {}, d.icon), h('small', {}, d.name));
-    })));
+      return h('button', { type: 'button', class: 'vfxtile fxtile' + (has?.on ? ' on' : ''), onclick: () => { if (!has) { addFxType(type); } else vid.sel = { k: 'fx', id: has.id }; vchanged(); renderVideo(); } },
+        h('i', { class: 'fxpic' }, fxThumbCanvas(type, [newVfx(type)]), h('b', {}, d.icon), has ? h('em', {}, has.on ? '✓' : '⏸') : null), h('small', {}, d.name));
+    }))));
 }
 /** LUTs (.cube) do usuário: ficam guardados no aparelho e viram um efeito de cor. */
 async function loadLuts() {
@@ -1947,8 +2074,16 @@ function drawFilterThumbs(grid) {
 }
 
 const RAMPS = [{ v: 'nenhuma', t: 'Constante' }, { v: 'lentoMeio', t: 'Câmera lenta no meio' }, { v: 'rapidoMeio', t: 'Rápido no meio' }, { v: 'acelerar', t: 'Acelerando' }, { v: 'desacelerar', t: 'Desacelerando' }, { v: 'pulsos', t: 'Lento e rápido (2×)' }];
-const TRANSITIONS = [{ v: 'suave', t: 'Suave' }, { v: 'escurecer', t: 'Escurecer' }, { v: 'clarear', t: 'Flash branco' }, { v: 'zoom', t: 'Zoom' }, { v: 'desfoque', t: 'Desfoque' },
-  { v: 'esquerda', t: 'Deslizar ←' }, { v: 'direita', t: 'Deslizar →' }, { v: 'cima', t: 'Deslizar ↑' }, { v: 'baixo', t: 'Deslizar ↓' }, { v: 'girar', t: 'Girar' }, { v: 'cortina', t: 'Cortina' }, { v: 'circulo', t: 'Círculo' }, { v: 'corte', t: 'Corte seco' }];
+const TRANSITIONS = [{ v: 'suave', t: 'Suave', ic: '🌫️' }, { v: 'corte', t: 'Corte seco', ic: '✂️' }, { v: 'escurecer', t: 'Escurecer', ic: '🌑' }, { v: 'clarear', t: 'Flash branco', ic: '⚪' }, { v: 'flashCor', t: 'Flash rosa', ic: '🌸' }, { v: 'queimar', t: 'Queimar (luz quente)', ic: '🔥' },
+  { v: 'zoom', t: 'Zoom', ic: '🔍' }, { v: 'zoomOut', t: 'Afastar', ic: '🔎' }, { v: 'zoomDesfoque', t: 'Zoom com desfoque', ic: '💫' }, { v: 'desfoque', t: 'Desfoque', ic: '🫧' }, { v: 'girar', t: 'Girar', ic: '🔄' }, { v: 'giro360', t: 'Giro completo', ic: '🌀' },
+  { v: 'esquerda', t: 'Deslizar ←', ic: '⬅️' }, { v: 'direita', t: 'Deslizar →', ic: '➡️' }, { v: 'cima', t: 'Deslizar ↑', ic: '⬆️' }, { v: 'baixo', t: 'Deslizar ↓', ic: '⬇️' }, { v: 'chicote', t: 'Chicote (rápido)', ic: '💨' }, { v: 'glitch', t: 'Glitch', ic: '⚡' },
+  { v: 'cortina', t: 'Cortina →', ic: '▶️' }, { v: 'cortinaEsq', t: 'Cortina ←', ic: '◀️' }, { v: 'cortinaCima', t: 'Cortina ↑', ic: '🔼' }, { v: 'cortinaBaixo', t: 'Cortina ↓', ic: '🔽' }, { v: 'diagonal', t: 'Diagonal', ic: '◤' }, { v: 'abrir', t: 'Abrir do meio', ic: '↔️' },
+  { v: 'circulo', t: 'Círculo', ic: '⭕' }, { v: 'quadrado', t: 'Quadrado', ic: '⏹️' }, { v: 'losango', t: 'Losango', ic: '🔷' }, { v: 'coracao', t: 'Coração', ic: '💗' }, { v: 'estrela', t: 'Estrela', ic: '⭐' }, { v: 'relogio', t: 'Relógio', ic: '🕐' },
+  { v: 'persiana', t: 'Persiana', ic: '🪟' }, { v: 'listras', t: 'Listras', ic: '🦓' }, { v: 'xadrez', t: 'Quadradinhos', ic: '🏁' }];
+/** Grade de transições (ícone + nome), no lugar de uma fileira enorme de botões. */
+function trGrid(cur, pick, extra) {
+  return h('div', { class: 'vfxgrid trgrid' }, [...(extra || []), ...TRANSITIONS].map((x) => h('button', { type: 'button', class: 'vfxtile' + (cur === x.v ? ' on' : ''), 'aria-pressed': String(cur === x.v), onclick: () => pick(x.v) }, h('span', {}, x.ic || '🎬'), h('small', {}, x.t))));
+}
 /** O fundo como camada: frente/trás, transparência e mostrar/esconder. */
 function bgLayerBox() {
   const bg = state.scene.bg, [p, n] = stackPos(bg);
@@ -1998,7 +2133,7 @@ function bgCard() {
     h('p', { class: 'hint' }, vid.addMode && hasMedia ? 'Toque numa mídia da lista para colocá-la no fim da sequência.' : 'Toque numa mídia da lista para usá-la. Com uma só, ela repete em loop até o fim do vídeo.'),
     lib,
     seq ? h('span', { class: 'wgroup' }, 'Transição entre as mídias') : null,
-    seq ? chips(TRANSITIONS, bg.tr || 'suave', (v) => { bg.tr = v; for (const c of bg.clips) delete c.tr; vchanged(); renderVideo(); }, 'small') : null,
+    seq ? trGrid(bg.tr || 'suave', (v) => { bg.tr = v; for (const c of bg.clips) delete c.tr; vchanged(); renderVideo(); toast('Transição de todas as mídias: ' + (TRANSITIONS.find((x) => x.v === v)?.t || v)); }) : null,
     hasMedia ? h('div', { class: 'grid2' }, slider(seq ? 'Duração da transição' : 'Transição suave', bg.xf ?? 1.2, 0, 4, 0.1, (v) => { bg.xf = v; vchanged(); }, (v) => (v < 0.05 ? 'sem' : v.toFixed(1).replace('.', ',') + ' s'))) : null,
     hasMedia ? h('p', { class: 'hint' }, seq ? 'Mistura o fim de uma mídia com o começo da próxima, e a última com a primeira: o loop fecha sem emenda.' : 'Nos vídeos e GIFs, mistura o fim com o começo para o loop fechar sem emenda.') : null,
     h('p', { class: 'hint' }, 'Use só imagens/clipes seus ou de licença livre (CC0). GIFs e clipes são ajustados para fechar o loop.'),
@@ -2155,7 +2290,8 @@ function drawPreview() {
   }
   const fd = previewAn && Math.abs(previewAn.L - Math.min(Lsrc, PREVIEW_MAX)) < 0.05 ? frameAt(previewAn, t) : EMPTY_FD;
   if (!exporting) updateOverlayFrames(t, L);
-  drawScene(previewCtx, previewCanvas.width, previewCanvas.height, t, L, fd, state.scene, bgSource().previewLayers(t, L));
+  const scn = vid.compare ? { ...state.scene, fx: [], layers: state.scene.layers.map((l) => (l.fx?.length ? { ...l, fx: [] } : l)) } : state.scene;
+  drawScene(previewCtx, previewCanvas.width, previewCanvas.height, t, L, fd, scn, bgSource().previewLayers(t, L));
   drawPreview.t = t;
   drawPreviewOverlay(previewCtx);
   const vt = $('#vidTime'); if (vt) vt.textContent = fmtTime(t) + ' / ' + fmtTime(Lsrc);
@@ -6372,7 +6508,7 @@ async function init() {
 init().catch((e) => { console.error(e); document.body.prepend(h('p', { class: 'warn' }, 'Erro ao iniciar: ' + e.message)); });
 
 // para testes automatizados
-globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, get lastExportStats() { return lastExportStats; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, renderVideo: () => renderVideo() };
+globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, get lastExportStats() { return lastExportStats; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, renderVideo: () => renderVideo(), newVfx, save: () => save() };
 globalThis.__brisaTest = {
   names: () => projIndex.map((p) => p.name),
   rename: async (n) => { const p = curMeta(); p.name = n; p.updated = Date.now(); p.touched = 1; await flushProject(); await saveIndex(); updProjBtn(); },

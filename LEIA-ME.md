@@ -165,6 +165,28 @@ tools/build_samples.py                     script que preparou as gravações
 - Efeitos novos: vibração, zoom lento, giro suave, ondulação, glitch na batida, pulso de cor, neblina, raios de luz, duotone (duas cores), cores girando e moldura. Ajustes ganharam temperatura e desbotado.
 - Aba **Áudio**: escolha entre o som do Mixer ou da linha do tempo do Editor, e ajuste a sensibilidade ao som.
 
+## Versão 1.67 (🎬 muito mais efeitos e recursos no editor de vídeo)
+- **54 efeitos de vídeo novos** (agora são 89), em 9 grupos:
+  - **Partículas**: pétalas, folhas de outono, bolhas, vaga-lumes, brasas de fogueira, corações, confete, estrelas cadentes, fumaça/incenso, notas musicais e borboletas.
+  - **Clima**: relâmpago, nuvens passando, gotas no vidro e ar tremendo (calor).
+  - **Luz**: reflexo de lente, holofote, luz de prisma (arco-íris) e sonho (brilho suave Orton).
+  - **Cor**: só uma cor (cor seletiva), negativo, câmera térmica, infravermelho, pôster, mapa de 3 cores e troca de canais.
+  - **Câmera**: câmera na mão, Ken Burns, zoom ritmado, desfoque de zoom, desfoque de movimento, miniatura (tilt-shift) e foco que respira.
+  - **Distorção**: lente (olho de peixe / bolha / beliscar), redemoinho, tela dividida (2, 3, 4 ou 9), túnel infinito e eco de cores. O Espelho ganhou direita→esquerda, baixo→cima e 4 lados.
+  - **Estilo**: contorno neon, desenho a lápis, pontilhado (retícula), aquarela e vidro fosco/canelado.
+  - **Retrô**: granulado de filme, lomo, console antigo (4 tons), 8-bit e Super 8.
+  - **Molduras**: visor de câmera (REC com contador), foto instantânea, tira de filme, moldura neon e janela redonda.
+- **⚡ 16 looks prontos**: um toque põe vários efeitos combinando (Sonho lo-fi, Noite estrelada, Chuva melancólica, Templo dourado, Fita VHS, Super 8, Outono, Inverno, Romântico, Fogueira, Festa neon, Cinema épico, Floresta mágica…). "Desfazer" no aviso tira tudo de uma vez.
+- **Biblioteca de efeitos nova**: **busca** por nome ou palavra (ex.: "chuva", "zoom", "retrô"), **miniaturas ao vivo** que mostram cada efeito no seu próprio vídeo, **usados há pouco** no topo e escolha de grupo numa lista compacta (sobra mais espaço para os efeitos no celular).
+- **◐ Antes/depois**: segure o botão no canto da prévia para ver o vídeo sem nenhum efeito; solte para voltar.
+- Nos ajustes de um efeito: **↺ Voltar ao padrão** e **◐ Intensidade** (25/50/75/100% num toque).
+- **19 transições novas** entre as mídias do fundo (agora 33), numa grade com ícones: cortinas nas 4 direções, diagonal, abrir do meio, quadrado, losango, coração, estrela, relógio, persiana, listras, quadradinhos, afastar, zoom com desfoque, giro completo, chicote, glitch, flash rosa e queimar.
+- **10 animações de entrada/saída novas** para textos, formas e imagens: encolher, elástico, virar (cartão), rodopio, diagonal, piscar (lâmpada), tremendo, desfoque com zoom, subir e descer de fora da tela.
+- **7 efeitos novos por elemento**: orbitar, batimento (coração), gelatina, zigue-zague, holograma, muda de cor na batida e aparece na batida.
+- **8 modelos de texto novos** (holograma, bate com a música, entrada de cinema, cartão virando, elástico, rodopio, batimento, sobe de fora da tela) e **8 formas novas** (balão de fala, nuvem, gota, raio, mais, flor, sol, folha).
+- **6 movimentos de câmera novos** para o fundo: Ken Burns, mergulho, órbita, inclinar, zoom em pulsos e subir com zoom.
+- Todos os efeitos novos fecham o loop sem emenda e saem iguais na exportação MP4.
+
 ## Versão 1.66 (☁️ áudios do PC tocando no celular)
 - A sincronização agora leva áudios, imagens e vídeos importados de **até 100 MB** cada (antes eram 20 MB: arquivos WAV e partes separadas costumavam ficar só no aparelho onde foram importados).
 - Ao abrir o app, ele confere todos os projetos uma vez: envia os arquivos que tinham ficado para trás e baixa os que faltam neste aparelho.

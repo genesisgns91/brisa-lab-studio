@@ -739,6 +739,17 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.78 (⏳ exportar em segundo plano e continuar depois de recarregar)
+- **Exportação que não se perde**: vídeos a partir de 1,5 min são desenhados em pedaços de ~1 min guardados no disco do app. Se a página recarregar, fechar, o navegador fechar a aba ou o PC reiniciar, ao abrir o app de novo ele **continua sozinho de onde parou** (perde no máximo o pedaço que estava sendo feito) e baixa o arquivo no fim. No fim os pedaços são juntados no MP4 sem recodificar: a qualidade é a mesma da exportação normal.
+  - Com "Salvar direto no disco", o arquivo vai para o lugar escolhido; se a página recarregou e o navegador não deixar mais gravar lá, ele vai para a pasta Downloads (e o app avisa).
+  - A música (M4A/WAV) também recomeça sozinha depois de recarregar (ela é rápida de refazer).
+  - A fila de exportação continua do item interrompido.
+  - Se a mesma exportação for interrompida 3 vezes, o app desiste e avisa (para não ficar preso num erro).
+- **Aba no fundo**: a exportação segue com a aba trocada ou a janela minimizada. O progresso aparece no **título da aba** ("42% · Exportando") e, no fim, "✓ Vídeo pronto". Botão **🔔 Avisar quando terminar** liga a notificação do sistema.
+- Duas abas do app abertas não exportam o mesmo trabalho ao mesmo tempo.
+- **Salvar na hora**: ao trocar de aba, minimizar ou fechar, o projeto é gravado na hora (antes esperava ~1 s).
+- **Editor mais leve no PC**: a forma de onda dos blocos que não mudaram é reaproveitada quando a tela do Editor é redesenhada (antes era recalculada para todos os blocos a cada mudança).
+
 ## Versão 1.77 (🎬 revisão do editor de vídeo)
 Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de pacotes que juntam vários efeitos).
 - **Cor e luz do vídeo** (antes "Cor do vídeo"): um painel com os ajustes na ordem de um colorista. Abra um, mexa, e ele liga sozinho.

@@ -21,7 +21,7 @@ export const QUALITY = {
   leve: { k: 0.28, a: 320000, t: 'Leve (arquivo pequeno)' },
   maxima: { k: 1, a: 320000, t: 'Máxima (arquivo grande)' },
 };
-const qOf = (q) => QUALITY[q] || QUALITY.equilibrada;
+export const qOf = (q) => QUALITY[q] || QUALITY.equilibrada;
 export function bitrateFor(w, h, fps, q) {
   const px = w * h;
   const base = px <= 409920 ? 3.5e6 : px <= 921600 ? 6.5e6 : px <= 2073600 ? 10e6 : px <= 3686400 ? 18e6 : 42e6;
@@ -87,7 +87,7 @@ export async function pickAudioCodec(target = 320000) {
 const chan = new MessageChannel(); const waiters = [];
 chan.port1.onmessage = () => waiters.shift()?.();
 export const yieldTask = () => new Promise((r) => { waiters.push(r); chan.port2.postMessage(0); });
-function waitDequeue(enc) {
+export function waitDequeue(enc) {
   return new Promise((r) => {
     let done = false; const fin = () => { if (!done) { done = true; enc.removeEventListener?.('dequeue', fin); r(); } };
     if ('ondequeue' in enc) enc.addEventListener('dequeue', fin); else yieldTask().then(fin);
@@ -103,7 +103,7 @@ function waitDequeue(enc) {
  * (sobra descartada), então os pacotes se encaixam sem emenda audível. Os pacotes
  * recebem tempos exatos pela contagem de amostras.
  */
-function parallelAudio(MBx, blocks, sr, acfg, totalBlocks, fadeIn, fadeOut, onErr) {
+export function parallelAudio(MBx, blocks, sr, acfg, totalBlocks, fadeIn, fadeOut, onErr) {
   const K = blocks.length, n = blocks[0].audio[0].length, T = totalBlocks * n;
   const GRID = 15360; // múltiplo de 1024 (AAC) e 960 (Opus)
   const PAD = GRID;

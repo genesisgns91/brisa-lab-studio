@@ -198,6 +198,15 @@ export function parallelAudio(MBx, blocks, sr, acfg, totalBlocks, fadeIn, fadeOu
   };
 }
 
+/** v1.79: texto curto com o custo de cada quadro, para achar o que deixa a exportação lenta. */
+export function detailText(pt, W, H, fps, cfg) {
+  if (!pt) return '';
+  const tot = pt.fundo + pt.desenho + pt.codificador, ideal = 1000 / tot;
+  const big = [['desenho da cena (camadas e efeitos)', pt.desenho], ['leitura do vídeo de fundo', pt.fundo], ['codificador de vídeo', pt.codificador]].sort((a, b) => b[1] - a[1])[0];
+  const enc = cfg?.hardwareAcceleration === 'prefer-hardware' ? 'placa de vídeo' : cfg?.hardwareAcceleration === 'prefer-software' ? 'processador' : 'automático';
+  return `${W}×${H} · ${tot.toFixed(0)} ms por quadro (~${ideal.toFixed(0)} quadros/s, o vídeo tem ${fps}/s) · desenho ${pt.desenho} ms, fundo ${pt.fundo} ms, codificador ${pt.codificador} ms (${enc}) · mais lento: ${big[0]}`;
+}
+
 /**
  * blocks: [{ audio: [l, r] }] (todos com o mesmo tamanho)
  * opts: { width, height, fps, repeats, scene, background, sr, fadeIn, fadeOut, onProgress, signal, writable }
@@ -297,13 +306,18 @@ export async function exportMp4(blocks, opts) {
   const loopMode = VL > 0 && Lv < L - 1 && (vcfg.config.bitrate / 8) * Lv < 600e6;
   const t0 = performance.now();
   let drawn = 0, tFrames = 0;
+  const prof = { bg: 0, draw: 0, enc: 0, n: 0 };
+  const profOut = () => (prof.n ? { fundo: +(prof.bg / prof.n).toFixed(1), desenho: +(prof.draw / prof.n).toFixed(1), codificador: +(prof.enc / prof.n).toFixed(1) } : null);
+  let lastDet = 0;
   const totalWork = loopMode ? Fv + (Math.round(L * fps) % Fv) + 0.02 * Math.round(L * fps) * repeats : K * F + (totalBlocks - K) * (keep ? 0.02 : 1) * F;
   let work = 0;
   const report = (phase) => {
     const pv = Math.min(1, work / totalWork);
     const p = Math.min(0.999, pa ? pv * 0.8 + pa.progress() * 0.2 : pv);
     const el = (performance.now() - t0) / 1000;
-    onProgress({ p, phase, eta: p > 0.02 ? el / p - el : null });
+    const now = performance.now();
+    const detail = prof.n > 30 && now - lastDet > 2000 ? ((lastDet = now), detailText(profOut(), W, H, fps, vcfg.config)) : undefined;
+    onProgress({ p, phase, eta: p > 0.02 ? el / p - el : null, detail });
   };
 
   // v1.77: "imagem em loop" para linhas do tempo longas. O som segue inteiro, mas a imagem é desenhada
@@ -381,16 +395,20 @@ export async function exportMp4(blocks, opts) {
           check();
           if (encErr) throw encErr;
           const t = times[i];
+          let q0 = performance.now();
           const bgLayers = await nextBg;
           nextBg = i + 1 < F ? reader.next(i + 1) : null;
           nextBg?.catch(() => {});
           if (ovr) await ovr.next(i);
+          let q1 = performance.now(); prof.bg += q1 - q0;
           drawScene(ctx, W, H, t, L, frameAt(an, t), scene, bgLayers);
+          q0 = performance.now(); prof.draw += q0 - q1;
           const frame = new VideoFrame(canvas, { timestamp: Math.round((base + t) * 1e6), duration: Math.round(frameDur * 1e6) });
           encoder.encode(frame, { keyFrame: i === 0 || i % Math.round(fps * 2) === 0 });
           frame.close();
           while (encoder.encodeQueueSize > 6) await waitDequeue(encoder);
           if (pending.length > 30 && firstMeta) await flushPending(0);
+          prof.enc += performance.now() - q0; prof.n++;
           work++;
           if (i % 10 === 0) { report(`Desenhando quadros (bloco ${b + 1}/${K})${label}…`); if (i % 30 === 0) await yieldTask(); }
         }
@@ -439,7 +457,7 @@ export async function exportMp4(blocks, opts) {
   return {
     blob: useStream ? null : new Blob([target.buffer], { type: 'video/mp4' }),
     codec: vcfg.config.codec, audio: acfg.codec, duration: totalBlocks * L,
-    stats: { secs: (performance.now() - t0) / 1000, frames: drawn, visualLoop: loopMode ? Lv : 0, msPerFrame: loopMode ? tFrames / Fv : tFrames / (K * F), vbitrate: vcfg.config.bitrate, abitrate: acfg.bitrate, hw: vcfg.config.hardwareAcceleration },
+    stats: { secs: (performance.now() - t0) / 1000, frames: drawn, visualLoop: loopMode ? Lv : 0, msPerFrame: loopMode ? tFrames / Fv : tFrames / (K * F), vbitrate: vcfg.config.bitrate, abitrate: acfg.bitrate, hw: vcfg.config.hardwareAcceleration, parts: profOut() },
   };
 }
 

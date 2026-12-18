@@ -2145,3 +2145,11 @@ ul.mixai { padding-left: 28px; }
 .pvfps.slow { color: #ffd59a; background: rgba(220, 150, 40, 0.18); }
 .pvqsel { max-width: 150px; min-height: 32px; font-size: 12.5px; padding: 4px 6px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(0, 0, 0, 0.25); color: var(--txt); }
 @media (max-width: 520px) { .pvqsel { max-width: 92px; } }
+/* v1.79: andamento da exportação visível em qualquer tela */
+.exppill { position: fixed; right: 12px; top: calc(10px + env(safe-area-inset-top, 0px)); z-index: 40; display: flex; align-items: center; gap: 2px; max-width: min(420px, calc(100% - 24px)); background: var(--bg3); border: 1px solid var(--line); border-radius: 999px; box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45); padding: 2px; }
+.exppill.hidden { display: none; }
+.exppill button { background: none; border: 0; color: inherit; font: inherit; cursor: pointer; }
+.exppill .eptxt { padding: 8px 12px; font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.exppill .epx { width: 34px; height: 34px; border-radius: 50%; opacity: 0.8; }
+.exppill .epx:hover { background: rgba(255, 255, 255, 0.08); opacity: 1; }
+.progress .pdet:empty { display: none; }

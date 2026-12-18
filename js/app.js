@@ -134,7 +134,7 @@ function fmtTime(s) {
 
 // ------------------------------------------------------------------ estado
 let saveT;
-function save() { const pm = curMeta(); if (pm) pm.touched = 1; linkSync(); clearTimeout(saveT); saveT = setTimeout(() => { db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
+function save() { pvDirty(); const pm = curMeta(); if (pm) pm.touched = 1; linkSync(); clearTimeout(saveT); saveT = setTimeout(() => { db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
 
 // ---------- projeto único: Sons + Música ⇄ Editor (v1.43, js/project-link.js)
 let linkSig = null;
@@ -258,6 +258,10 @@ engine.on((ev, data) => {
 });
 
 function tickProgress() {
+  // parado, a barrinha de progresso não precisa ser recalculada 60×/s (v1.73)
+  const idle = !engine.playing && !timeline.playing, now = performance.now();
+  if (document.hidden || (idle && now - (tickProgress.at || 0) < 300)) { requestAnimationFrame(tickProgress); return; }
+  tickProgress.at = now;
   let p = 0;
   if (playerMode() === 'tl') {
     const T = totalLen(tlState()); const pos = timeline.playing ? timeline.position() : playhead;
@@ -267,7 +271,8 @@ function tickProgress() {
     const L = engine.n / SR;
     p = engine.playing ? engine.position() / L : 0;
   }
-  $('#loopBar').style.transform = `scaleX(${p})`;
+  const tr = `scaleX(${p.toFixed(4)})`;
+  if (tr !== tickProgress.tr) { tickProgress.tr = tr; $('#loopBar').style.transform = tr; }
   requestAnimationFrame(tickProgress);
 }
 
@@ -740,6 +745,7 @@ function selItem() {
 const vchanged = () => { save(); };
 
 function renderVideo() {
+  pvDirty();
   const root = $('#tab-video'); root.innerHTML = ''; root.classList.add('ved');
   const sc = state.scene; if (!sc.fx) sc.fx = [];
   for (const x of [...sc.fx, ...sc.layers]) if (!x.id) x.id = Math.random().toString(36).slice(2, 9);
@@ -2065,7 +2071,7 @@ function thumbBase() {
   const sig = [w, hh, Math.round(t * 2), state.scene.bg?.mediaId, JSON.stringify(state.scene.layers).length, state.scene.bg?.gradA, state.scene.bg?.motion, (state.scene.bg?.clips || []).length].join('|');
   if (sig !== thumbs.sig || !thumbs.base) {
     const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d', { willReadFrequently: true });
-    try { drawScene(g, w, hh, t, L, THUMB_FD, { ...state.scene, fx: [] }, bgSource().previewLayers(t, L)); } catch { g.fillStyle = '#334'; g.fillRect(0, 0, w, hh); }
+    try { drawScene(g, w, hh, t, L, THUMB_FD, { ...state.scene, fx: [] }, bgSource().previewLayers(t, L, { still: true })); } catch { g.fillStyle = '#334'; g.fillRect(0, 0, w, hh); }
     thumbs.sig = sig; thumbs.base = c; thumbs.cache.clear(); thumbs.w = w; thumbs.h = hh; thumbs.t = t; thumbs.L = L;
   }
   return thumbs.base;
@@ -2597,12 +2603,34 @@ function setPreviewAspect() {
 }
 
 const EMPTY_FD = { f: 0, bands: new Float32Array(64), peaks: new Float32Array(64), wave: new Float32Array(256), level: 0, bass: 0 };
+// v1.73: parada, a prévia só redesenha quando algo muda (toque, ajuste, cursor) e no máximo 2×/s fora isso.
+// Antes ela desenhava a cena inteira com efeitos 60×/s mesmo parada, e isso deixava o app todo pesado.
+var pvDirtyUntil = 0, pvLastDraw = 0, pvLastKey = "";
+function pvDirty(ms = 1200) { pvDirtyUntil = Math.max(pvDirtyUntil, performance.now() + ms); }
+Background.onFrame = () => pvDirty(250);
+for (const ev of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'input', 'change', 'touchmove']) document.addEventListener(ev, () => pvDirty(), { capture: true, passive: true });
+const pvRes = { s: 1, ms: 0, n: 0, c: null };
+function pvAdapt(ms, sc) {
+  // média dos últimos quadros; desce um degrau se passar de ~28 ms (abaixo de ~30 quadros/s), sobe se sobrar folga
+  pvRes.ms = pvRes.n ? pvRes.ms * 0.85 + ms * 0.15 : ms; pvRes.n++;
+  if (pvRes.n < 12) return;
+  const steps = [1, 0.75, 0.5], i = steps.indexOf(pvRes.s);
+  if (pvRes.ms > 28 && i < steps.length - 1) { pvRes.s = steps[i + 1]; pvRes.n = 0; }
+  else if (pvRes.ms * (steps[i - 1] / sc) ** 2 < 14 && i > 0) { pvRes.s = steps[i - 1]; pvRes.n = 0; }
+}
 function drawPreview() {
   requestAnimationFrame(drawPreview);
-  if (currentTab !== 'video' || !previewCanvas || document.hidden) return;
+  const off = currentTab !== 'video' || !previewCanvas || document.hidden;
+  const playing0 = !off && previewPlaying();
+  if (Background.live !== playing0) Background.live = playing0;
+  if (off) { if (drawPreview.on) { drawPreview.on = false; Background.pauseAll(); } return; }
+  if (!drawPreview.on) { drawPreview.on = true; pvDirty(); }
+  // exportando: a prévia fica parada (o aparelho todo trabalha no arquivo; antes as duas disputavam o processador)
+  if (exporting) { if (!drawPreview.exp) { drawPreview.exp = true; Background.pauseAll(); } return; }
+  if (drawPreview.exp) { drawPreview.exp = false; pvDirty(); }
   const Lsrc = previewLen() || 30;
   const L = previewAn?.L || Lsrc;
-  const playing = previewPlaying();
+  const playing = playing0;
   const pos = playing ? previewPos() : null;
   if (playing) vid.scrub = null;
   // parado = o cursor (linha rosa) fica onde está e a prévia mostra exatamente aquele ponto, como num editor de vídeo
@@ -2618,10 +2646,24 @@ function drawPreview() {
   let td = t, demo = !playing && vid.demo;
   if (playing && vid.demo) vid.demo = null;
   if (demo) { const el = (performance.now() - demo.start) / 1000, span = Math.max(0.5, Math.min(L, demo.b) - demo.a); if (el * 1000 > demo.dur) { vid.demo = demo = null; } else td = Math.min(L - 0.001, demo.a + (el % span)); }
+  const now = performance.now(), key = td.toFixed(4) + '|' + L + '|' + (vid.compare ? 1 : 0) + '|' + state.aspect + '|' + (previewAn ? 1 : 0);
+  if (!playing && !demo && key === pvLastKey && now > pvDirtyUntil && now - pvLastDraw < 500) { placeSelBar(); return; }
+  pvLastKey = key; pvLastDraw = now;
   const fd = previewAn && Math.abs(previewAn.L - Math.min(Lsrc, PREVIEW_MAX)) < 0.05 ? frameAt(previewAn, td) : EMPTY_FD;
   if (!exporting) updateOverlayFrames(td, L);
   const scn = vid.compare ? { ...state.scene, fx: [], layers: state.scene.layers.map((l) => (l.fx?.length ? { ...l, fx: [] } : l)) } : state.scene;
-  drawScene(previewCtx, previewCanvas.width, previewCanvas.height, td, L, fd, scn, bgSource().previewLayers(td, L));
+  // v1.73: tocando num aparelho que não dá conta, a prévia desenha menor (e amplia) para não engasgar.
+  // Parada, desenha sempre no tamanho cheio (é quando a pessoa confere os detalhes). O MP4 não muda.
+  const moving = playing || !!demo, sc = moving ? pvRes.s : 1, PW = previewCanvas.width, PH = previewCanvas.height;
+  const t0 = performance.now();
+  if (sc < 1) {
+    const w = Math.round(PW * sc), hh = Math.round(PH * sc);
+    if (!pvRes.c) pvRes.c = document.createElement('canvas');
+    if (pvRes.c.width !== w || pvRes.c.height !== hh) { pvRes.c.width = w; pvRes.c.height = hh; }
+    drawScene(pvRes.c.getContext('2d', { alpha: false }), w, hh, td, L, fd, scn, bgSource().previewLayers(td, L));
+    previewCtx.save(); previewCtx.imageSmoothingEnabled = true; previewCtx.imageSmoothingQuality = 'high'; previewCtx.drawImage(pvRes.c, 0, 0, PW, PH); previewCtx.restore();
+  } else drawScene(previewCtx, PW, PH, td, L, fd, scn, bgSource().previewLayers(td, L));
+  if (moving) pvAdapt(performance.now() - t0, sc);
   drawPreview.t = t;
   drawPreviewOverlay(previewCtx);
   placeSelBar();
@@ -5948,7 +5990,7 @@ function applyPlan(p, target) {
 const exp = { durMin: 60, variations: 1, loud: -16, fadeIn: 0, fadeOut: 0, bits: 24, afmt: 'm4a', quality: 'equilibrada', res: '1080p', fps: 30, direct: true };
 // tamanho do arquivo (mesma tabela de export.js, copiada para não carregar o módulo só para estimar)
 const VQ = { equilibrada: [0.5, 'Equilibrada'], leve: [0.28, 'Leve'], maxima: [1, 'Máxima'] };
-function estMB(W, H, fps, sec, q) { const px = W * H; const base = px <= 921600 ? 6.5e6 : px <= 2073600 ? 10e6 : px <= 3686400 ? 18e6 : 42e6; return ((base * (fps > 30 ? 1.5 : 1) * (VQ[q] || VQ.equilibrada)[0] + 192000) * sec) / 8 / 1048576; }
+function estMB(W, H, fps, sec, q) { const px = W * H; const base = px <= 921600 ? 6.5e6 : px <= 2073600 ? 10e6 : px <= 3686400 ? 18e6 : 42e6; return ((base * (fps > 30 ? 1.5 : 1) * (VQ[q] || VQ.equilibrada)[0] + 320000) * sec) / 8 / 1048576; }
 const fmtSize = (mb) => mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(mb)) + ' MB';
 let exporting = null;
 
@@ -6280,7 +6322,7 @@ function thumbCanvas(pub) {
   const L = previewAn?.L || engine.n / SR;
   const t = L * 0.37;
   const fd = previewAn ? frameAt(previewAn, t) : EMPTY_FD;
-  drawScene(ctx, W, H, t, L, fd, state.scene, bgSource().previewLayers(t, L));
+  drawScene(ctx, W, H, t, L, fd, state.scene, bgSource().previewLayers(t, L, { still: true }));
   // faixa escura para o texto
   const pos = pub.pos || 'centro';
   const y0 = pos === 'topo' ? 0 : pos === 'baixo' ? H * 0.5 : H * 0.22;

@@ -187,6 +187,7 @@ export class Timeline {
   peek(c) { return this.done.get(this.fullKey(c)) || null; }
 
   async data(c) {
+    if (this.bypassFx && c.id === this.bypassClip) return this.raw(c); // "Comparar": este bloco sem os efeitos
     const fx = cleanFx(c.fx);
     const fk = this.fullKey(c);
     if (this.done.has(fk)) return this.done.get(fk);

@@ -20,7 +20,9 @@ import { setupUpdates, setupGlossary, setupCompactPlayer, backupReminder, helpBt
 import { sync, initSync, signIn, signOutSync, syncNow, schedulePush, markDeleted, setSyncMedia, MEDIA_MAX, fetchMissingMedia } from './sync.js';
 import { mixState, tlLinks, pushLinks, pullLinks, adoptLinks, linkName } from './project-link.js';
 import { AUTO_PARAMS, autoAt, lpFreq, Timeline, emptyTimeline, newSoundClip, newMusicClip, newMixClip, newProjClip, newInstClip, newFxClip, newAudioClip, clipName, unitLen, clipEnd, clipDur, setClipDur, setClipReps, splitClip, trackAudible, totalLen, newId, setMissingAudioFetcher } from './audio/timeline.js';
-import { CLIP_FX_DEF, CLIP_FX_CONTROLS, CLIP_FX_PRESETS, cleanFx, fxOn, lpHz, hpHz, voicePart, withoutVoice } from './audio/clipfx.js';
+import { CLIP_FX_DEF, CLIP_FX_SECTIONS, CLIP_FX_PRESETS, FX_CATS, FX_LABELS, FX_SECTION_OF, presetFx, randomFx, activeFx, cleanFx, fxOn, lpHz, hpHz, voicePart, withoutVoice } from './audio/clipfx.js';
+import { PULSE_KEYS } from './audio/fxmore.js';
+import { biquadCoefs } from './audio/dsp.js';
 import { VOICE_CONTROLS, VOICE_PRESETS, voiceOn } from './audio/voice.js';
 import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, presetById, instFromPreset, instName, localOptions, notesFromAuto } from './audio/instruments.js';
 import { EFFECTS, FX_CONTROLS, effectLen } from './audio/effects.js';
@@ -2529,6 +2531,7 @@ function renderEditor() {
   const top = h('div', { class: 'sttop' }, timelineCard(tl, scrollX), projectBar(tl));
   const insp = h('div', { class: 'stinsp' });
   const c = tl.clips.find((x) => x.id === selClipId);
+  if (timeline.bypassFx && timeline.bypassClip !== selClipId) endBypass();
   document.body.classList.toggle('clipsel', !!c || multiOn());
   if (multiOn()) insp.append(multiCard());
   else if (c) insp.append(inspector(c));
@@ -2725,9 +2728,14 @@ function batchParts(redraw) {
         h('button', { type: 'button', class: 'chip', onclick: () => { batchShift(-Math.min(...selClips().map((x) => x.start))); redraw?.(); } }, '⏮ Para o início')),
       h('p', { class: 'hint' }, matchMedia('(pointer: coarse)').matches ? 'Ou toque e segure um bloco marcado e arraste: todos vão juntos.' : 'Ou arraste um bloco marcado: todos vão juntos. Setas ← → movem pelo passo escolhido em ⏱ Passo (Shift: 0,1 s); ↑ ↓ trocam de faixa.')),
     fx: () => h('div', { class: 'bsec' }, h('span', { class: 'lbl' }, 'Efeitos em todos'),
-      chips(Object.entries(CLIP_FX_PRESETS).map(([v, p]) => ({ v, t: p.name })), null,
-        (v) => { for (const x of list) x.fx = cleanFx({ ...CLIP_FX_PRESETS[v].fx, pan: x.fx?.pan || 0, ...voicePart(x.fx) }) || null; batchDone('Efeito "' + CLIP_FX_PRESETS[v].name + '" em ' + nBlocos(list.length)); redraw?.(); }, 'small fxpresets'),
-      list.some((x) => fxOn(x.fx)) ? h('button', { type: 'button', class: 'chip', onclick: () => { for (const x of list) x.fx = x.fx?.pan ? { pan: x.fx.pan } : null; batchDone('Efeitos tirados de ' + nBlocos(list.length)); redraw?.(); } }, '↺ Tirar os efeitos') : null),
+      presetGrid(null, (id, pfx, name) => {
+        const base = id.startsWith('meu:') ? { ...pfx } : presetFx(id, 1);
+        for (const x of list) { const o = { ...base, pan: x.fx?.pan || 0, ...voicePart(x.fx) }; if (PULSE_KEYS.some((k) => o[k] > 0)) o.bpm = tl.bpm || 90; x.fx = cleanFx(o) || null; x.fxp = { id, k: 1 }; }
+        batchDone('Efeito "' + name + '" em ' + nBlocos(list.length)); redraw?.();
+      }, { noDelete: true }),
+      h('div', { class: 'chips small' },
+        fxCopied() ? h('button', { type: 'button', class: 'chip', title: 'Colar os efeitos copiados de "' + fxCopied().from + '"', onclick: () => { if (pasteFx(list)) { batchDone('Efeitos de "' + fxCopied().from + '" colados em ' + nBlocos(list.length)); redraw?.(); } } }, '📥 Colar efeitos copiados') : null,
+        list.some((x) => fxOn(x.fx)) ? h('button', { type: 'button', class: 'chip', onclick: () => { for (const x of list) { x.fx = x.fx?.pan ? { pan: x.fx.pan } : null; delete x.fxp; } batchDone('Efeitos tirados de ' + nBlocos(list.length)); redraw?.(); } }, '↺ Tirar os efeitos') : null)),
   };
 }
 // ---------- v1.56: grupos de blocos (um conjunto que se move, duplica e apaga junto)
@@ -2856,6 +2864,8 @@ function clipMenu(x, y, c) {
       { i: '⇅', t: 'Mudar de faixa…', fn: () => openBatchSheet('track') },
       { i: '◐', t: 'Lado do som…', fn: () => openBatchSheet('pan') },
       { i: '🔈', t: 'Volume…', fn: () => openBatchSheet('vol') },
+      { i: '🎛', t: 'Efeitos…', fn: () => openBatchSheet('fx') },
+      fxCopied() ? { i: '📥', t: 'Colar efeitos', k: 'Ctrl+Shift+V', fn: () => { if (pasteFx(list)) batchDone('Efeitos colados em ' + nBlocos(list.length)); } } : null,
       { i: '🔇', t: list.every((z) => z.mute) ? 'Ativar o som' : 'Silenciar', k: 'M', fn: batchMute },
       { sep: 1 },
       { i: '🗑', t: 'Apagar', k: 'Delete', danger: true, fn: batchDelete },
@@ -2866,7 +2876,9 @@ function clipMenu(x, y, c) {
     { node: () => h('div', { class: 'pmlbl' }, clipName(c)) },
     c.kind === 'inst' ? { i: '🎹', t: c.inst.inst === 'kit' ? 'Editar batidas' : 'Editar notas', fn: () => openClipNotes(c) } : null,
     { i: '🎛', t: 'Efeitos…', fn: () => openFxSheet(c) },
-    c.kind === 'audio' ? { i: '🗣', t: 'Mudar tom e timbre da voz…', fn: () => openFxSheet(c) } : null,
+    fxOn(c.fx) ? { i: '📋', t: 'Copiar efeitos', k: 'Ctrl+Shift+C', fn: () => copyFx(c) } : null,
+    fxCopied() ? { i: '📥', t: 'Colar efeitos', k: 'Ctrl+Shift+V', fn: () => { pasteFx([c]); tlChanged(); replaySoon(200); toast('Efeitos colados em "' + clipName(c) + '"'); } } : null,
+    c.kind === 'audio' ? { i: '🗣', t: 'Mudar tom e timbre da voz…', fn: () => { fxUi.sec = 'voz'; openFxSheet(c); } } : null,
     c.kind === 'audio' ? { i: '✂', t: 'Separar partes (voz, bateria…)', fn: () => openSeparate({ clip: c }) } : null,
     { i: '🎧', t: 'Ouvir só este', fn: () => auditionToggle(c) },
     { i: '✂', t: 'Dividir no cursor', k: 'S', fn: splitAtPlayhead },
@@ -3004,7 +3016,7 @@ function editDock(tl) {
       h('div', { class: 'cbtools' },
         c.kind === 'inst' ? tool('🎹', c.inst.inst === 'kit' ? 'Batidas' : 'Notas', () => openClipNotes(c), { cls: 'accent', title: c.inst.inst === 'kit' ? 'Editar as batidas deste bloco' : 'Editar as notas deste bloco (com assistente de IA)' }) : null,
         tool('🎛', 'Efeitos', () => openFxSheet(c), { on: fxOn(c.fx), cls: c.kind === 'inst' ? '' : 'accent', title: 'Editar os efeitos deste som' }),
-        c.kind === 'audio' ? tool('🗣', 'Voz', () => openFxSheet(c), { on: voiceOn(c.fx), title: 'Mudar o tom e o timbre da voz (grave, aguda, masculina, feminina…)' }) : null,
+        c.kind === 'audio' ? tool('🗣', 'Voz', () => { fxUi.sec = 'voz'; openFxSheet(c); }, { on: voiceOn(c.fx), title: 'Mudar o tom e o timbre da voz (grave, aguda, masculina, feminina…)' }) : null,
         c.kind === 'audio' ? tool('✂', 'Separar', () => openSeparate({ clip: c }), { title: 'Separar voz, bateria, baixo e outros instrumentos (IA no aparelho)' }) : null,
         tool('🎧', 'Ouvir', () => auditionToggle(c), { title: 'Ouvir só este bloco (toque de novo ou Esc para parar)' }),
         tool('⧉', 'Duplicar', () => duplicateClip(c), { title: 'Duplicar (Ctrl+D)' }),
@@ -3700,7 +3712,9 @@ function openFxSheet(c, scope = 'one') {
   const spread = () => { if (scope !== 'all') return; for (const x of copies()) x.fx = c.fx ? { ...c.fx, pan: x.fx?.pan || 0 } : (x.fx?.pan ? { pan: x.fx.pan } : null); };
   const body = h('div', { class: 'fxsbody' });
   const draw = () => {
+    const box = body.closest('.modalbox'), y = box?.scrollTop || 0;
     body.innerHTML = '';
+    requestAnimationFrame(() => { if (box) box.scrollTop = y; });
     const n = copies().length;
     body.append(
       n ? h('div', { class: 'fxscope' }, h('span', { class: 'lbl' }, 'Aplicar em'),
@@ -3716,7 +3730,7 @@ function openFxSheet(c, scope = 'one') {
     replaySoon();
     if (re) { draw(); renderEditor(); }
   }
-  const close = () => { modal.remove(); document.removeEventListener('keydown', esc); renderEditor(); };
+  const close = () => { modal.remove(); document.removeEventListener('keydown', esc); endBypass(); renderEditor(); };
   const esc = (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } };
   document.addEventListener('keydown', esc);
   const modal = h('div', { class: 'modal fxsheet', role: 'dialog', 'aria-label': 'Efeitos do som', onclick: (e) => { if (e.target === modal) close(); } },
@@ -4863,6 +4877,7 @@ const FXFMT = {
   pct: (v) => Math.round(v * 100) + '%',
   s: (v) => v.toFixed(2) + ' s',
   pan: panFmt,
+  rate: (v) => (v < 1 ? (Math.round(v * 100) / 100).toString().replace('.', ',') : v.toFixed(1).replace('.', ',')) + (v < 0.3 ? ' (bem lento)' : v > 2 ? ' (rápido)' : ''),
   st: (v) => (Math.abs(v) < 0.01 ? 'original' : (v > 0 ? '+' : '−') + String(Math.round(Math.abs(v) * 100) / 100).replace('.', ',') + (Math.abs(v) === 1 ? ' semitom' : ' semitons')),
 };
 const secFmt = (v) => (v < 10 ? v.toFixed(1) : Math.round(v)) + ' s';
@@ -5212,25 +5227,213 @@ function voiceBox(c, ch) {
     h('p', { class: 'hint' }, 'Dica: para trocar de voz masculina ↔ feminina, mexa no Tom e no Timbre juntos. Só o Tom muito alto ou baixo soa artificial.'));
 }
 
-function fxTab(c, ch) {
-  const fx = { ...CLIP_FX_DEF, ...(c.fx || {}) };
-  const set = (k, v) => { c.fx = { ...(c.fx || {}), [k]: v }; };
-  const presets = Object.entries(CLIP_FX_PRESETS).map(([v, p]) => ({ v, t: p.name }));
-  const same = (a, b) => JSON.stringify(cleanFx(a)) === JSON.stringify(cleanFx(b));
-  const cur = Object.entries(CLIP_FX_PRESETS).find(([, p]) => same({ ...p.fx, pan: fx.pan }, withoutVoice(c.fx)))?.[0] || null;
-  return [
-    ...(c.kind === 'audio' ? [voiceBox(c, ch)] : []),
-    h('p', { class: 'hint' }, 'Efeitos só deste bloco. Escolha um pronto e ajuste à vontade; mudanças tocam sozinhas se estiver tocando.'),
-    chips(presets, cur, (v) => { c.fx = { ...CLIP_FX_PRESETS[v].fx, pan: fx.pan, ...voicePart(c.fx) }; ch(true); }, 'small fxpresets'),
-    ...CLIP_FX_CONTROLS.map((g) => h('details', { class: 'fxgroup', open: g.group !== 'Cor e estéreo' || fx.drive > 0 || fx.width !== 1 },
-      h('summary', {}, g.group),
-      h('div', { class: 'grid2' }, g.items.map((k) => slider(k.label, fx[k.key], k.min, k.max, k.step, (v) => { set(k.key, v); ch(); }, FXFMT[k.fmt]))))),
-    toggle('⏪ Tocar ao contrário (reverso)', !!fx.reverse, (v) => { set('reverse', v); ch(true); }),
-    h('div', { class: 'row' },
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => auditionToggle(c) }, '🎧 Ouvir com efeitos'),
-      fxOn(c.fx) ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { c.fx = fx.pan ? { pan: fx.pan } : null; ch(true); } }, '↺ Tirar os efeitos') : null),
-  ];
+// ---------- v1.68: painel de efeitos do bloco em seções (prontos, voz, equalizar, espaço, movimento, ritmo, lo-fi, volume, cor)
+const fxUi = { sec: 'presets', cat: 'all', q: '' };
+const FX_MINE_KEY = 'brisa-fx-meus', FX_CLIP_KEY = 'brisa-fx-copia';
+const fxMine = () => { try { return JSON.parse(localStorage.getItem(FX_MINE_KEY) || '[]'); } catch { return []; } };
+const fxCopied = () => { try { return JSON.parse(localStorage.getItem(FX_CLIP_KEY) || 'null'); } catch { return null; } };
+/** Copia os efeitos (menos o lado do som, que é de cada bloco). */
+function copyFx(c) {
+  const fx = { ...(cleanFx(c.fx) || {}) }; delete fx.pan;
+  localStorage.setItem(FX_CLIP_KEY, JSON.stringify({ fx, from: clipName(c), fxp: c.fxp || null }));
+  toast(Object.keys(fx).length ? 'Efeitos copiados de "' + clipName(c) + '". Toque em outro bloco e use 📥 Colar efeitos.' : 'Este bloco não tem efeitos para copiar.');
 }
+/** Cola os efeitos copiados em vários blocos (mantém o lado do som de cada um). */
+function pasteFx(list) {
+  const cp = fxCopied(); if (!cp) { toast('Copie os efeitos de um bloco primeiro (📋 Copiar efeitos).'); return false; }
+  for (const x of list) { x.fx = cleanFx({ ...cp.fx, pan: x.fx?.pan || 0 }) || null; if (cp.fxp) x.fxp = { ...cp.fxp }; else delete x.fxp; }
+  return true;
+}
+/** Tempo do eco que cai na batida do projeto. */
+const beatEcho = (bpm, beats) => Math.round((60 / (bpm || 90)) * beats * 1000) / 1000;
+
+/** Curva do equalizador (graves → agudos) desenhada a partir dos mesmos filtros do processamento. */
+function eqCurve(fx) {
+  const cv = h('canvas', { class: 'eqcurve', width: 600, height: 120, 'aria-label': 'Curva do equalizador' });
+  const draw = () => {
+    const W = cv.width, H = cv.height, g = cv.getContext('2d'); if (!g) return;
+    const sr = 48000, bands = [];
+    if (fx.hp > 0.001) bands.push(['hp', hpHz(fx.hp), 0.707, 0]);
+    if (fx.lp < 0.999) bands.push(['lp', Math.min(sr * 0.45, lpHz(fx.lp)), 0.707, 0]);
+    if (fx.low) bands.push(['ls', 180, 0.707, fx.low]);
+    if (fx.mid) bands.push(['peak', 1100, 0.8, fx.mid]);
+    if (fx.high) bands.push(['hs', 5200, 0.707, fx.high]);
+    if (fx.sub) bands.push(['peak', 55, 0.9, fx.sub]);
+    if (fx.pres) bands.push(['peak', 3000, 0.9, fx.pres]);
+    if (fx.air) bands.push(['hs', 12000, 0.707, fx.air]);
+    const co = bands.map(([t, f, q, gn]) => biquadCoefs(t, f, q, sr, gn));
+    const dbAt = (f) => {
+      const w = 2 * Math.PI * f / sr, c1 = Math.cos(w), s1 = Math.sin(w), c2 = Math.cos(2 * w), s2 = Math.sin(2 * w);
+      let db = 0;
+      for (const [b0, b1, b2, a1, a2] of co) {
+        const nr = b0 + b1 * c1 + b2 * c2, ni = -(b1 * s1 + b2 * s2), dr = 1 + a1 * c1 + a2 * c2, di = -(a1 * s1 + a2 * s2);
+        db += 10 * Math.log10((nr * nr + ni * ni) / (dr * dr + di * di) + 1e-12);
+      }
+      return db;
+    };
+    g.clearRect(0, 0, W, H);
+    const y = (db) => H / 2 - Math.max(-18, Math.min(18, db)) / 18 * (H / 2 - 8);
+    g.strokeStyle = 'rgba(255,255,255,.08)'; g.lineWidth = 1; g.fillStyle = 'rgba(255,255,255,.35)'; g.font = '18px system-ui';
+    for (const [f, t] of [[50, 'graves'], [500, 'médios'], [5000, 'agudos']]) { const x = Math.log(f / 20) / Math.log(1000) * W; g.beginPath(); g.moveTo(x, 0); g.lineTo(x, H); g.stroke(); g.fillText(t, x + 4, H - 6); }
+    g.beginPath(); g.moveTo(0, H / 2); g.lineTo(W, H / 2); g.stroke();
+    const grad = g.createLinearGradient(0, 0, W, 0); grad.addColorStop(0, '#8fd3c7'); grad.addColorStop(1, '#b7a6ff');
+    g.strokeStyle = grad; g.lineWidth = 3; g.beginPath();
+    for (let x = 0; x <= W; x += 3) { const f = 20 * Math.pow(1000, x / W), yy = y(dbAt(f)); x ? g.lineTo(x, yy) : g.moveTo(x, yy); }
+    g.stroke();
+    g.lineTo(W, H); g.lineTo(0, H); g.closePath(); g.fillStyle = 'rgba(143,211,199,.08)'; g.fill();
+  };
+  cv.redraw = draw; requestAnimationFrame(draw);
+  return cv;
+}
+
+/** Grade de efeitos prontos (com busca, categorias e "Meus efeitos"). onPick(id, fx, nome). */
+function presetGrid(cur, onPick, opts = {}) {
+  const wrap = h('div', { class: 'fxpick' });
+  const draw = () => {
+    wrap.innerHTML = '';
+    const mine = fxMine();
+    const cats = [...FX_CATS, ...(mine.length ? [{ id: 'meus', t: '⭐ Meus efeitos' }] : [])];
+    const q = fxUi.q.trim().toLowerCase();
+    let items = fxUi.cat === 'meus' ? mine.map((m, i) => ({ id: 'meu:' + i, name: '⭐ ' + m.name, fx: m.fx }))
+      : Object.entries(CLIP_FX_PRESETS).filter(([id, p]) => id !== 'limpo' && (fxUi.cat === 'all' || p.cat === fxUi.cat)).map(([id, p]) => ({ id, name: p.name, fx: p.fx }));
+    if (q) items = [...Object.entries(CLIP_FX_PRESETS).filter(([id]) => id !== 'limpo').map(([id, p]) => ({ id, name: p.name, fx: p.fx })), ...mine.map((m, i) => ({ id: 'meu:' + i, name: '⭐ ' + m.name, fx: m.fx }))]
+      .filter((it) => it.name.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').includes(q.normalize('NFD').replace(/[\u0300-\u036f]/g, '')));
+    const search = h('input', { type: 'search', class: 'fxq', placeholder: '🔎 Procurar efeito (ex.: rádio, eco, sonho)', value: fxUi.q, 'aria-label': 'Procurar efeito pronto',
+      oninput: (e) => { fxUi.q = e.target.value; const pos = e.target.selectionStart; draw(); const s = wrap.querySelector('.fxq'); s.focus(); s.setSelectionRange(pos, pos); } });
+    wrap.append(search,
+      q ? null : h('div', { class: 'fxcats', role: 'tablist' }, cats.map((ct) => h('button', { type: 'button', role: 'tab', class: 'fxcat' + (ct.id === fxUi.cat ? ' on' : ''), 'aria-selected': String(ct.id === fxUi.cat), onclick: () => { fxUi.cat = ct.id; draw(); } }, ct.t))),
+      // celular: lista compacta no lugar dos botões (sobra espaço para os efeitos)
+      q ? null : h('select', { class: 'fxcatsel', 'aria-label': 'Grupo de efeitos', onchange: (e) => { fxUi.cat = e.target.value; draw(); } }, cats.map((ct) => h('option', { value: ct.id, selected: ct.id === fxUi.cat }, ct.t))),
+      items.length ? h('div', { class: 'fxpgrid' }, items.map((it) => {
+        const [ic, ...rest] = it.name.split(' ');
+        const hasIc = /\p{Extended_Pictographic}/u.test(ic);
+        const btn = h('button', { type: 'button', class: 'fxp' + (it.id === cur ? ' on' : ''), title: it.name, onclick: () => onPick(it.id, it.fx, it.name) },
+          h('span', { class: 'fxpi', 'aria-hidden': 'true' }, hasIc ? ic : '🎛️'), h('span', { class: 'fxpn' }, hasIc ? rest.join(' ') : it.name));
+        if (it.id.startsWith('meu:') && !opts.noDelete) btn.append(h('span', { class: 'fxpdel', role: 'button', title: 'Apagar dos meus efeitos', 'aria-label': 'Apagar ' + it.name,
+          onclick: (e) => { e.stopPropagation(); const m = fxMine(); m.splice(+it.id.slice(4), 1); localStorage.setItem(FX_MINE_KEY, JSON.stringify(m)); if (!m.length) fxUi.cat = 'all'; draw(); toast('Apagado dos seus efeitos'); } }, '✕'));
+        return btn;
+      })) : h('p', { class: 'hint' }, 'Nenhum efeito com esse nome. Tente outra palavra.'));
+  };
+  draw();
+  return wrap;
+}
+
+function fxTab(c, ch) {
+  const tl = tlState();
+  const fx = () => ({ ...CLIP_FX_DEF, ...(c.fx || {}) });
+  const isAudio = c.kind === 'audio';
+  const secs = [{ id: 'presets', icon: '✨', group: 'Prontos' }, ...(isAudio ? [{ id: 'voz', icon: '🗣️', group: 'Voz' }] : []), ...CLIP_FX_SECTIONS];
+  if (!secs.some((s) => s.id === fxUi.sec)) fxUi.sec = 'presets';
+  const set = (k, v) => {
+    const o = { ...(c.fx || {}), [k]: v };
+    if (PULSE_KEYS.includes(k) || k === 'pulseDiv') o.bpm = tl.bpm || 90; // o pulso segue a batida do projeto
+    c.fx = cleanFx(o) || null;
+    if (c.fxp && k !== 'pan') delete c.fxp; // mexeu à mão: deixa de ser "o pronto"
+  };
+  const live = () => { paintOn(); ch(); };
+  const onRow = h('div', { class: 'fxon', 'aria-live': 'polite' });
+  const secBar = h('div', { class: 'fxsecs', role: 'tablist' });
+  const body = h('div', { class: 'fxsecbody' });
+  function paintOn() {
+    const act = activeFx(c.fx), v = voiceOn(c.fx);
+    onRow.innerHTML = '';
+    if (!act.length && !v) onRow.append(h('span', { class: 'hint' }, 'Nenhum efeito ligado. Escolha um pronto ou abra uma das partes abaixo.'));
+    else {
+      onRow.append(h('span', { class: 'lbl' }, 'Ligados'));
+      if (v) onRow.append(h('span', { class: 'fxonc' }, h('button', { type: 'button', onclick: () => { fxUi.sec = 'voz'; drawSec(); } }, '🗣️ Voz'),
+        h('button', { type: 'button', class: 'x', 'aria-label': 'Tirar a mudança de voz', onclick: () => { c.fx = cleanFx(withoutVoice(c.fx)) || null; ch(true); redraw(); } }, '✕')));
+      for (const k of act) onRow.append(h('span', { class: 'fxonc' },
+        h('button', { type: 'button', title: 'Ajustar', onclick: () => { fxUi.sec = FX_SECTION_OF[k]; drawSec(); } }, FX_LABELS[k]),
+        h('button', { type: 'button', class: 'x', 'aria-label': 'Desligar ' + FX_LABELS[k], title: 'Desligar', onclick: () => { set(k, CLIP_FX_DEF[k]); ch(true); redraw(); } }, '✕')));
+    }
+    const on = new Set(act.map((k) => FX_SECTION_OF[k]));
+    if (v) on.add('voz');
+    if (c.fxp) on.add('presets');
+    for (const b of secBar.children) b.classList.toggle('has', on.has(b.dataset.sec));
+  }
+  function drawSec() {
+    secBar.innerHTML = '';
+    for (const s of secs) secBar.append(h('button', { type: 'button', role: 'tab', class: 'fxsec' + (s.id === fxUi.sec ? ' on' : ''), 'data-sec': s.id, 'aria-selected': String(s.id === fxUi.sec), onclick: () => { fxUi.sec = s.id; drawSec(); } },
+      h('span', { class: 'fxsi', 'aria-hidden': 'true' }, s.icon), h('span', {}, s.group)));
+    body.innerHTML = '';
+    const f = fx(), S = secs.find((s) => s.id === fxUi.sec);
+    if (S.id === 'presets') {
+      const cur = c.fxp?.id || null;
+      body.append(...[
+        h('p', { class: 'hint' }, 'Toque num efeito pronto para ouvir no bloco; depois ajuste a força ou mexa nas outras partes.'),
+        presetGrid(cur, (id, pfx, name) => {
+          const k = c.fxp?.k ?? 1;
+          const base = id.startsWith('meu:') ? { ...pfx } : presetFx(id, k);
+          const o = { ...base, pan: f.pan, ...voicePart(c.fx) };
+          if (PULSE_KEYS.some((x) => o[x] > 0)) o.bpm = tl.bpm || 90;
+          c.fx = cleanFx(o) || null; c.fxp = { id, k: id.startsWith('meu:') ? 1 : k };
+          ch(true); redraw(); toast('Efeito: ' + name);
+        }),
+        c.fxp && !c.fxp.id.startsWith('meu:') ? h('div', { class: 'fxamt' }, slider('Força do efeito "' + CLIP_FX_PRESETS[c.fxp.id]?.name + '"', c.fxp.k, 0.2, 1.5, 0.05, (v) => {
+          const o = { ...presetFx(c.fxp.id, v), pan: fx().pan, ...voicePart(c.fx) };
+          if (PULSE_KEYS.some((x) => o[x] > 0)) o.bpm = tl.bpm || 90;
+          c.fx = cleanFx(o) || null; c.fxp = { id: c.fxp.id, k: v }; live();
+        }, (v) => Math.round(v * 100) + '%')) : null,
+        h('div', { class: 'row fxmore' },
+          h('button', { type: 'button', class: 'btn small', title: 'Sorteia uma combinação de efeitos', onclick: () => { const r = randomFx(); const o = { ...r.fx, pan: fx().pan, ...voicePart(c.fx) }; if (PULSE_KEYS.some((x) => o[x] > 0)) o.bpm = tl.bpm || 90; c.fx = cleanFx(o) || null; delete c.fxp; ch(true); redraw(); toast('🎲 ' + r.names.join(' + ')); } }, '🎲 Surpreenda-me'),
+          activeFx(c.fx).length ? h('button', { type: 'button', class: 'btn small', title: 'Guardar esta combinação para usar em outros blocos e projetos', onclick: () => {
+            const name = (prompt('Nome do seu efeito:', c.fxp?.id && CLIP_FX_PRESETS[c.fxp.id] ? CLIP_FX_PRESETS[c.fxp.id].name.replace(/^\S+\s/, '') + ' (meu)' : 'Meu efeito') || '').trim();
+            if (!name) return;
+            const m = fxMine(); const o = { ...(cleanFx(c.fx) || {}) }; delete o.pan;
+            m.unshift({ name: name.slice(0, 40), fx: o }); localStorage.setItem(FX_MINE_KEY, JSON.stringify(m.slice(0, 40)));
+            fxUi.cat = 'meus'; fxUi.q = ''; redraw(); toast('⭐ Guardado em "Meus efeitos"');
+          } }, '⭐ Guardar como meu efeito') : null)].filter(Boolean));
+    } else if (S.id === 'voz') {
+      body.append(voiceBox(c, (re) => { paintOn(); ch(re); if (re) redraw(); }));
+    } else {
+      const curve = S.id === 'eq' ? eqCurve(f) : null;
+      body.append(h('p', { class: 'hint' }, S.tip)); if (curve) body.append(curve);
+      const grid = h('div', { class: 'grid2' });
+      for (const k of S.items) {
+        if (k.type === 'bool') grid.append(toggle(k.label, !!f[k.key], (v) => { set(k.key, v); live(); }));
+        else if (k.type === 'sel') grid.append(select(k.label, k.opts, f[k.key], (v) => { set(k.key, isNaN(+v) ? v : +v); live(); }));
+        else grid.append(slider(k.label, f[k.key], k.min, k.max, k.step, (v) => { set(k.key, v); if (curve) { Object.assign(f, { [k.key]: v }); curve.redraw(); } live(); }, FXFMT[k.fmt]));
+        if (k.beat) grid.append(h('div', { class: 'ctl beatrow' }, h('span', { class: 'lbl' }, 'Eco na batida (' + (tl.bpm || 90) + ' BPM)'),
+          h('div', { class: 'chips small' }, [[1, '1 batida'], [0.75, '¾ (pontuado)'], [0.5, '½'], [0.25, '¼'], [2, '2 batidas']].map(([b, t]) =>
+            h('button', { type: 'button', class: 'chip' + (Math.abs(f.echoTime - beatEcho(tl.bpm, b)) < 0.003 ? ' on' : ''), onclick: () => { if (!(fx().echo > 0)) set('echo', 0.35); set('echoTime', beatEcho(tl.bpm, b)); ch(true); redraw(); } }, t)))));
+      }
+      body.append(grid);
+      if (S.id === 'pulse') body.append(h('p', { class: 'hint' }, `Segue o andamento do projeto: ${tl.bpm || 90} BPM. Mudou o BPM? Mexa de novo num ajuste daqui para acompanhar.`));
+      const keys = S.items.map((k) => k.key).filter((k) => k !== 'pan');
+      if (keys.some((k) => (f[k] ?? CLIP_FX_DEF[k]) !== CLIP_FX_DEF[k])) body.append(h('button', { type: 'button', class: 'btn small ghost', onclick: () => { const o = { ...(c.fx || {}) }; for (const k of keys) delete o[k]; c.fx = cleanFx(o) || null; delete c.fxp; ch(true); redraw(); } }, '↺ Zerar ' + S.group.toLowerCase()));
+    }
+    paintOn();
+  }
+  // redesenha tudo (quando o pai não redesenha, como na janela de efeitos)
+  const root = h('div', { class: 'fxpanel' });
+  function redraw() { if (root.isConnected) drawSec(); }
+  const cp = fxCopied();
+  const foot = h('div', { class: 'row fxfoot' },
+    h('button', { class: 'btn ghost small', type: 'button', onclick: () => auditionToggle(c) }, '🎧 Ouvir'),
+    abBtn(c),
+    h('button', { class: 'btn ghost small', type: 'button', title: 'Copiar os efeitos deste bloco para colar em outros', onclick: () => { copyFx(c); } }, '📋 Copiar'),
+    cp ? h('button', { class: 'btn ghost small', type: 'button', title: 'Colar os efeitos copiados de "' + cp.from + '"', onclick: () => { pasteFx([c]); ch(true); redraw(); toast('Efeitos de "' + cp.from + '" colados'); } }, '📥 Colar') : null,
+    fxOn(withoutVoice(c.fx)) || voiceOn(c.fx) ? h('button', { class: 'btn ghost small', type: 'button', onclick: () => { const p = fx().pan; c.fx = p ? { pan: p } : null; delete c.fxp; ch(true); redraw(); toast('Efeitos tirados (↶ desfaz)'); } }, '↺ Tirar todos') : null);
+  root.append(onRow, secBar, body, foot);
+  drawSec();
+  return [root];
+}
+
+/** Botão de comparar: alterna entre ouvir o bloco com e sem os efeitos. */
+function abBtn(c) {
+  const b = h('button', { type: 'button', class: 'btn ghost small abbtn' + (timeline.bypassFx ? ' on' : ''), title: 'Comparar: ouvir sem os efeitos e voltar',
+    'aria-pressed': String(!!timeline.bypassFx), onclick: () => {
+      timeline.bypassFx = !timeline.bypassFx; timeline.bypassClip = c.id;
+      b.classList.toggle('on', timeline.bypassFx); b.setAttribute('aria-pressed', String(timeline.bypassFx));
+      b.textContent = timeline.bypassFx ? '🅱 Ouvindo SEM efeitos' : '🅰🅱 Comparar';
+      if (timeline.playing) tlPlay(timeline.position() ?? playhead);
+      else timeline.audition(c).catch(() => {});
+      toast(timeline.bypassFx ? 'Ouvindo sem efeitos. Toque de novo para voltar.' : 'Ouvindo com os efeitos');
+    } }, timeline.bypassFx ? '🅱 Ouvindo SEM efeitos' : '🅰🅱 Comparar');
+  return b;
+}
+/** Sai do modo "sem efeitos" (ao fechar o painel ou trocar de bloco). */
+function endBypass() { if (!timeline.bypassFx) return; timeline.bypassFx = false; replaySoon(50); }
 
 function soundTab(c, ch) {
   const els = [];
@@ -6364,6 +6567,8 @@ function onKey(e) {
   }
   if (currentTab !== 'editor') return;
   if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); selectAllClips(); return; }
+  if (mod && e.shiftKey && e.key.toLowerCase() === 'c' && selClip()) { e.preventDefault(); copyFx(selClip()); return; }
+  if (mod && e.shiftKey && e.key.toLowerCase() === 'v') { const l = multiOn() ? selClips() : selClip() ? [selClip()] : []; if (l.length && pasteFx(l)) { e.preventDefault(); batchDone('Efeitos colados em ' + nBlocos(l.length)); } return; }
   if (mod && e.key.toLowerCase() === 'g') { e.preventDefault(); if (!multiOn()) { const s1 = selClip(); if (s1 && grpOf(s1).length && e.shiftKey) { delete s1.grp; tlChanged(); } return; } e.shiftKey ? ungroupSel() : groupSel(); return; }
   if (multiOn()) {
     const k = e.key;

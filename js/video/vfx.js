@@ -3,6 +3,7 @@
 // tempo dentro do loop (ciclos inteiros), então o vídeo continua fechando o loop.
 import { rng } from '../audio/dsp.js';
 import { gradeFast } from './gl-grade.js';
+import { installCaleido } from './vfx-caleido.js';
 
 const TAU = Math.PI * 2;
 
@@ -1271,6 +1272,9 @@ FX.espelho = function (ctx, W, H, t, L, fd, o) {
   }
   ctx.restore();
 };
+
+// v1.76: caleidoscópio com mais ajustes, caleidoscópio em tela cheia, imagem vira mandala, inverter/virar (vfx-caleido.js)
+installCaleido(VFX_TYPES, FX, { snapshot, canvasFor, redraw, qL, canFilter });
 
 // efeitos que só mudam a cor de cada pixel (sem tempo, som nem vizinhos): podem virar uma tabela de cores
 const COLOR_ONLY = new Set(['filtro', 'ajustes', 'curvas', 'lut', 'duotone', 'corSeletiva', 'negativo', 'termico', 'infravermelho', 'posterizar', 'mapaCor', 'canais', 'console4']);

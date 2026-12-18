@@ -3,6 +3,7 @@
 // vídeo fecha o loop perfeitamente.
 import { rng } from '../audio/dsp.js';
 import { applyVfx } from './vfx.js';
+import { SOM_TYPES, SOM_DRAW } from './viz-som.js';
 import { TEXT_DEF, SHAPE_DEF, IMAGE_DEF, drawText, drawShape, drawImageEl, wrapLayer, timing } from './elements.js';
 
 const TAU = Math.PI * 2;
@@ -548,7 +549,7 @@ function reactFd(fd, re) {
   const g = re.gain ?? 1, sc = (arr) => { const o = new Float32Array(arr.length); for (let i = 0; i < arr.length; i++) o[i] = Math.min(1.2, arr[i] * g); return o; };
   const level = Math.min(1, fd.level * g);
   const bass = re.band === 'tudo' ? Math.min(1, Math.max(fd.bass * 0.4, level * 2.2) * g) : Math.min(1, fd.bass * g);
-  return { ...fd, bands: sc(fd.bands), peaks: sc(fd.peaks), wave: fd.wave.map((v) => v * g), level, bass };
+  return { ...fd, g, bands: sc(fd.bands), peaks: sc(fd.peaks), wave: fd.wave.map((v) => v * g), level, bass };
 }
 
 /**
@@ -682,7 +683,9 @@ const vcommon = (o) => common({ speed: 1, palette: 'duas', ...o });
 
 export const LAYER_GROUPS = [
   ['📊 Espectro e ondas', ['barras', 'classico', 'onda', 'circulo', 'montanhas', 'ondas3d', 'espiralSom', 'gradeRetro']],
-  ['🌧️ Chuva e água', ['chuva3d', 'gotasTela', 'ondasAgua', 'chuva']],
+  ['✏️ Linhas que seguem o som', ['linhaSom']],
+  ['🌧️ Chuva e água', ['aguaSuperficie', 'chuva3d', 'gotasTela', 'ondasAgua', 'chuva']],
+  ['🏜️ Terra e chão', ['chaoTerra']],
   ['🏵️ Mandalas e geometria', ['mandala', 'mandalaLotus', 'mandalaFlor', 'mandalaGeo', 'yantra', 'mandalaPontos', 'mandalaSom', 'espirografo']],
   ['🔮 Caleidoscópios e túneis', ['caleido', 'caleidoCores', 'tunelVideo', 'tunelLuz']],
   ['🌌 Luz e cosmos', ['orbe', 'galaxia', 'auroraSom', 'hiperespaco', 'raiosSol', 'pulso', 'formas']],
@@ -1185,6 +1188,10 @@ Object.assign(DRAW, {
     ctx.restore();
   },
 });
+
+// v1.76: linha que desenha com o som, superfície de água e chão de terra com poeira (js/video/viz-som.js)
+Object.assign(LAYER_TYPES, SOM_TYPES);
+Object.assign(DRAW, SOM_DRAW);
 
 /** Desenha só uma camada (miniaturas do painel Visualizador). S pode ser forçado para linhas visíveis em tela pequena. */
 export function drawLayer(ctx, W, H, t, L, fd, o, Sover) {

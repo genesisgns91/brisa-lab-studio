@@ -751,7 +751,7 @@ function renderVideo() {
   const amix = vid.asel === 'mix' && videoSource() === 'timeline' && tlState().clips.some((c) => c.kind !== 'proj');
   const ac = amix ? { mix: true } : vid.asel ? tlState().clips.find((c) => c.id === vid.asel) || null : null;
   if (!ac) vid.asel = null;
-  if ((vid.sel?.id || null) !== (vid.lastSel || null)) { vid.lastSel = vid.sel?.id || null; if (vid.sel) { vid.sec = null; vid.panel = true; } }
+  if ((vid.sel?.id || null) !== (vid.lastSel || null)) { vid.lastSel = vid.sel?.id || null; if (vid.sel) { vid.sec = vid.secNext || null; vid.secNext = null; vid.panel = true; } }
   if ((vid.asel || null) !== (vid.lastAsel || null)) { vid.lastAsel = vid.asel || null; if (vid.asel) vid.panel = true; }
   loadOverlays();
   const wide = innerWidth >= 1200; vid.wide = wide;
@@ -780,6 +780,7 @@ function renderVideo() {
       ...(wide ? [] : [top]),
       ...(vid.big ? [h('button', { type: 'button', class: 'chip small', onclick: () => setBig(false) }, '✕ Fechar')] : [])));
   const it = selItem();
+  if (vid.cat !== 'efeitos' || it || ac) vid.fxFor = null;
   const editing = !!(it || ac);
   const catName = (VCATS.find((x) => x[0] === vid.cat) || [, '🧰', 'Ferramentas']).slice(1).join(' ');
   const itemCard = () => (it ? vInspector(it) : ac?.mix ? projSoundCard() : ac ? audioClipCard(ac) : null);
@@ -915,9 +916,30 @@ function dupSel(it) {
   const arr = selArr(it), c = { ...JSON.parse(JSON.stringify(it.o)), id: uid7() };
   (c.fx || []).forEach((f) => { f.id = uid7(); });
   if ('x' in c && !c.kf?.length) { c.x = Math.min(0.95, (c.x ?? 0.5) + 0.04); c.y = Math.min(0.95, (c.y ?? 0.5) + 0.04); }
-  arr.splice(arr.indexOf(it.o) + 1, 0, c); placeAfter(it.o, c); vid.sel = { k: it.k, id: c.id }; vchanged(); renderVideo(); toast('Duplicado');
+  arr.splice(arr.indexOf(it.o) + 1, 0, c); placeAfter(it.o, c);
+  if (it.k === 'layer') for (const f of fxOf(it.o.id)) state.scene.fx.push({ ...JSON.parse(JSON.stringify(f)), id: uid7(), only: c.id });
+  vid.sel = { k: it.k, id: c.id }; vchanged(); renderVideo(); toast('Duplicado');
 }
-function delSel(it) { const arr = selArr(it); const name = elName(it.k, it.o); arr.splice(arr.indexOf(it.o), 1); vid.sel = null; vchanged(); renderVideo(); pushHistory(); toastAct('Excluído: ' + name, 'Desfazer', () => undo()); }
+/** v1.72: efeitos de vídeo presos a um item (fx.only = id do item, ou BG_ID para o fundo). */
+function onlyTarget(id) { const sc = state.scene; return id === BG_ID ? sc.bg : sc.layers.find((l) => l.id === id) || null; }
+function onlyName(id) { const o = onlyTarget(id); return !o ? '(item apagado)' : id === BG_ID ? 'no fundo' : 'em ' + elName('layer', o); }
+function fxOf(id) { return state.scene.fx.filter((f) => f.only === id); }
+/** Abre a lista de efeitos para pôr efeitos só neste item. */
+function addFxFor(id) { vid.fxFor = id; vid.sel = null; vid.asel = null; vid.cat = 'efeitos'; vid.fxQuery = ''; vid.panel = true; renderVideo(); }
+function ownFxBox(id) {
+  const list = fxOf(id), o = onlyTarget(id);
+  return h('div', { class: 'pgroup ownfx' },
+    h('span', { class: 'wgroup' }, id === BG_ID ? '✨ Efeitos só no fundo' : '✨ Efeitos só neste item'),
+    h('p', { class: 'hint' }, id === BG_ID ? 'Valem só para a imagem ou vídeo de fundo. Textos, imagens e formas por cima não mudam.' : 'Valem só para ' + (o ? elName('layer', o) : 'este item') + '. O fundo e os outros elementos não mudam. Cada imagem pode ter efeitos diferentes.'),
+    list.length ? h('div', { class: 'ellist2' }, list.map((f) => h('div', { class: 'elrow2' + (f.on ? '' : ' off') },
+      h('button', { type: 'button', class: 'eleye', 'aria-label': f.on ? 'Desligar' : 'Ligar', onclick: () => { f.on = !f.on; vchanged(); renderVideo(); } }, f.on ? '👁' : '◌'),
+      h('button', { type: 'button', class: 'elopen', title: 'Ajustar este efeito', onclick: () => { vid.sel = { k: 'fx', id: f.id }; vid.sec = 'ajustes'; renderVideo(); } },
+        h('span', { class: 'elic' }, VFX_TYPES[f.type]?.icon || '✨'), h('span', { class: 'eltx' }, h('b', {}, VFX_TYPES[f.type]?.name || f.type)), h('span', { class: 'elgo' }, 'Ajustar ›')),
+      h('button', { type: 'button', class: 'eldel', 'aria-label': 'Excluir efeito', title: 'Excluir este efeito', onclick: () => delSel({ k: 'fx', o: f }) }, '🗑')))) : null,
+    h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn primary small ownadd', onclick: () => addFxFor(id) }, list.length ? '＋ Mais efeitos só aqui' : '＋ Escolher efeitos só aqui')));
+}
+function delSel(it) { const arr = selArr(it); const name = elName(it.k, it.o); arr.splice(arr.indexOf(it.o), 1);
+  if (it.k === 'layer') state.scene.fx = state.scene.fx.filter((f) => f.only !== it.o.id); vid.sel = null; vchanged(); renderVideo(); pushHistory(); toastAct('Excluído: ' + name, 'Desfazer', () => undo()); }
 /** PC: barrinha em cima do item escolhido na prévia, com o nome e as ações dele (como nos editores de imagem). */
 function selBar(it) {
   return h('div', { class: 'vselbar', id: 'vSelBar', role: 'toolbar', 'aria-label': 'Ações do item escolhido' },
@@ -1034,7 +1056,7 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vid.big 
 const uid7 = () => Math.random().toString(36).slice(2, 9);
 function elName(k, o) {
   if (k === 'bg') return 'Fundo' + (isSeq() ? ' · sequência' : background.kind !== 'none' ? ' · ' + (background.name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 20) : ' · degradê');
-  if (k === 'fx') { const d = VFX_TYPES[o.type]; return d.name + (o.type === 'filtro' ? ' · ' + filterName(o.preset) : ''); }
+  if (k === 'fx') { const d = VFX_TYPES[o.type]; return d.name + (o.type === 'filtro' ? ' · ' + filterName(o.preset) : '') + (o.only ? ' → só ' + onlyName(o.only) : ''); }
   if (o.type === 'texto') return '“' + (o.text || '').replace(/\n/g, ' ').slice(0, 24) + '”';
   if (o.type === 'forma') return (SHAPES[o.shape]?.name || 'Forma');
   if (o.type === 'imagem') return o.name || (OVERLAY_BGS.get(o.id)?.bg?.kind === 'video' ? 'Vídeo por cima' : 'Imagem');
@@ -1587,7 +1609,10 @@ function vInspector(it) {
   if (sec === 'ajustes' && it.k === 'fx') {
     const d = VFX_TYPES[o.type];
     const ctrls = d.controls.some((c) => c.key === 'amount') ? d.controls : [{ key: 'amount', label: 'Intensidade', min: 0, max: 1, step: 0.01 }, ...d.controls];
-    body.push(h('div', { class: 'grid2' }, ctrls.map((c) => ctrlFor(c, o))),
+    const targets = [{ v: '', t: 'Tudo que está abaixo dele' }, { v: BG_ID, t: '🌄 Só no fundo' }, ...sc.layers.map((l) => ({ v: l.id, t: elIcon('layer', l) + ' Só em ' + elName('layer', l) }))];
+    if (o.only && !targets.some((x) => x.v === o.only)) targets.push({ v: o.only, t: '(item apagado)' });
+    body.push(h('div', { class: 'grid2 onlyrow' }, select('Onde este efeito vale', targets, o.only || '', (v) => { if (v) o.only = v; else delete o.only; vchanged(); renderVideo(); })),
+      h('div', { class: 'grid2' }, ctrls.map((c) => ctrlFor(c, o))),
       h('div', { class: 'row fxreset' },
         h('button', { type: 'button', class: 'btn ghost small', title: 'Volta todos os controles deste efeito ao padrão', onclick: () => { Object.assign(o, JSON.parse(JSON.stringify(d.def))); rr(); } }, '↺ Voltar ao padrão'),
         h('button', { type: 'button', class: 'btn ghost small', title: 'Mostra o efeito na metade, mais forte ou no máximo', onclick: () => { const st = [0.25, 0.5, 0.75, 1]; o.amount = st.find((x) => x > (o.amount ?? 0) + 0.01) ?? 0.25; rr(); toast('Intensidade: ' + Math.round(o.amount * 100) + '%'); } }, '◐ Intensidade ' + Math.round((o.amount ?? 1) * 100) + '%')));
@@ -1645,7 +1670,7 @@ function vInspector(it) {
   } else if (sec === 'ordem') {
     body.push(orderBox(it));
   } else if (sec === 'efeitos') {
-    body.push(elFxEditor(o));
+    body.push(ownFxBox(o.id), h('span', { class: 'wgroup' }, '🎞️ Animações do próprio item (pulsar, brilho, tremer…)'), elFxEditor(o));
   } else if (sec === 'anim') {
     body.push(h('div', { class: 'grid2' }, TIME_GROUP[1].map((c) => ctrlFor(c, o))));
     if (pvCanEdit(o)) body.push(kfBlock(o, L));
@@ -2081,11 +2106,13 @@ function fxThumbCanvas(key, list) {
 function addFxType(type) {
   const sc = state.scene, n = newVfx(type);
   if (vid.fxAt === 'cursor') { const T = previewLen() || 30, t0 = Math.round(previewTime() * 10) / 10; n.t0 = t0; n.t1 = Math.min(T, t0 + FX_DROP_LEN) >= T - 0.05 ? null : t0 + FX_DROP_LEN; }
+  if (vid.fxFor && vid.cat === 'efeitos' && onlyTarget(vid.fxFor)) { n.only = vid.fxFor; delete n.t0; delete n.t1; }
   sc.fx.push(n); vid.sel = { k: 'fx', id: n.id }; fxRemember(type); return n;
 }
 function removeFxType(type) {
   const sc = state.scene, old = sc.fx.slice(), d = VFX_TYPES[type];
-  sc.fx = sc.fx.filter((x) => x.type !== type || x.look); if (vid.sel?.k === 'fx' && !sc.fx.some((x) => x.id === vid.sel.id)) vid.sel = null;
+  const forId = vid.fxFor || null;
+  sc.fx = sc.fx.filter((x) => x.type !== type || x.look || (x.only || null) !== forId); if (vid.sel?.k === 'fx' && !sc.fx.some((x) => x.id === vid.sel.id)) vid.sel = null;
   syncOrder(); vchanged(); renderVideo();
   toastAct(`${d?.name || 'Efeito'}: tirado.`, 'Desfazer', () => { sc.fx = old; syncOrder(); vchanged(); renderVideo(); });
 }
@@ -2118,10 +2145,16 @@ function applyLook(lk) {
 function fxLibrary(sc) {
   // v1.72: sem "Looks" (pacotes de vários efeitos): cada efeito é avulso, a pedido da Gênesis
   const groups = ['Todos', ...VFX_GROUPS];
+  // modo "efeitos só neste item": o que for tocado entra preso à imagem/texto/forma (ou ao fundo)
+  if (vid.fxFor && !onlyTarget(vid.fxFor)) vid.fxFor = null;
+  const forId = vid.fxFor || null;
+  const doneFor = () => { const id = vid.fxFor; vid.fxFor = null; if (id === BG_ID) { openBgPanel(); return; } vid.sel = { k: 'layer', id }; vid.secNext = 'efeitos'; renderVideo(); };
+  const forBanner = forId ? h('div', { class: 'forbanner' }, h('span', {}, '🎯 Efeitos só ', h('b', {}, onlyName(forId)), h('small', {}, ' · o resto do vídeo não muda')),
+    h('button', { type: 'button', class: 'btn small primary', onclick: doneFor }, '✓ Pronto')) : null;
   if (!groups.includes(vid.fxGroup)) vid.fxGroup = 'Todos';
   thumbBase();
   const tileOf = ([type, d]) => {
-    const has = sc.fx.find((x) => x.type === type && !x.look);
+    const has = sc.fx.find((x) => x.type === type && !x.look && (x.only || null) === (forId || null));
     const tile = h('button', { type: 'button', class: 'vfxtile fxtile' + (has ? ' on' : ''), 'aria-pressed': String(!!has), 'data-n': fold(d.name + ' ' + d.group + ' ' + type + ' ' + (FX_WORDS[type] || '')), title: has ? 'Toque para tirar este efeito' : 'Toque para testar (aplica e mostra a prévia) · arraste até a linha do tempo para pôr num ponto exato', onclick: () => {
       if (has) { removeFxType(type); return; }
       const n = addFxType(type); vid.sel = null; vchanged(); renderVideo(); demoPreview(d.name, n);
@@ -2155,7 +2188,7 @@ function fxLibrary(sc) {
   const groupSel = h('div', { class: 'fxchips', role: 'group', 'aria-label': 'Tipo de efeito' },
     groups.map((g) => h('button', { type: 'button', class: 'chip small' + (vid.fxGroup === g ? ' on' : ''), 'aria-pressed': String(vid.fxGroup === g), 'data-g': g, onclick: () => { vid.fxGroup = g; vid.fxQuery = ''; renderVideo(); } },
       g === 'Todos' ? `✨ Todos` : `${VFX_GROUP_ICONS[g] || ''} ${g}`)));
-  return card('Efeitos de vídeo',
+  return card('Efeitos de vídeo', forBanner,
     h('div', { class: 'fxhead' }, search,
       h('div', { class: 'fxrow' }, groupSel,
         h('div', { class: 'fxat seg', role: 'group', 'aria-label': 'Onde o efeito novo entra', title: 'Ao tocar num efeito, ele vale no vídeo todo ou só a partir do cursor (5 s)' }, [['todo', '🎬 Todo'], ['cursor', `📍 Cursor`]].map(([v, t]) => h('button', { type: 'button', class: (vid.fxAt || 'todo') === v ? 'on' : '', 'aria-pressed': String((vid.fxAt || 'todo') === v), title: v === 'todo' ? 'O efeito novo vale no vídeo todo' : `O efeito novo entra no cursor e dura ${FX_DROP_LEN} s`, onclick: () => { vid.fxAt = v; renderVideo(); } }, t))))),
@@ -2416,7 +2449,7 @@ function bgCard() {
   return card('Fundo: imagens, GIFs e vídeos',
     h('div', { class: 'fundohint' }, h('span', {}, 'O fundo ocupa a tela toda. Para pôr fotos, PNG, JPG, GIF ou vídeo por cima, do tamanho que quiser:'),
       h('button', { class: 'btn small', type: 'button', onclick: () => { vid.sel = null; vid.panel = true; vid.cat = 'imagens'; renderVideo(); } }, '🖼️ Inserir imagens por cima')),
-    bgLayerBox(),
+    bgLayerBox(), ownFxBox(BG_ID),
     hasMedia ? h('div', { class: 'srcgrid' },
       h('button', { type: 'button', class: 'srcopt' + (!vid.addMode ? ' on' : ''), onclick: () => { vid.addMode = false; renderVideo(); } }, h('b', {}, '🔄 Trocar'), h('small', {}, seq ? 'Troca a mídia escolhida na linha do tempo' : 'A nova mídia substitui a atual')),
       h('button', { type: 'button', class: 'srcopt' + (vid.addMode ? ' on' : ''), onclick: () => { vid.addMode = true; renderVideo(); } }, h('b', {}, '➕ Adicionar depois'), h('small', {}, 'Monta uma sequência: uma mídia depois da outra'))) : null,
@@ -2496,7 +2529,7 @@ function mediaEditCard() {
   ] : [];
   const seq = isSeq(), cl = seq ? base.clips : null, ci = seq ? cl.indexOf(selBgClip()) : 0;
   return card(seq ? `Editar a mídia ${ci + 1} de ${cl.length}` : 'Editar a mídia',
-    bgLayerBox(),
+    bgLayerBox(), ownFxBox(BG_ID),
     seq ? h('div', { class: 'chips' }, cl.map((c, i) => h('button', { type: 'button', class: 'chip small' + (i === ci ? ' on' : ''), onclick: () => { vid.clip = c.id; renderVideo(); } }, `${i + 1}. ${(bgSeq.items.get(c.id)?.name || 'mídia').slice(0, 14)}`))) : null,
     seq ? select('Transição ao entrar nesta mídia', [{ v: 'padrao', t: 'Igual às outras' }, ...TRANSITIONS], cl[ci].tr || 'padrao', (v) => { if (v === 'padrao') delete cl[ci].tr; else cl[ci].tr = v; vchanged(); }) : null,
     seq ? h('div', { class: 'row tstyle' },

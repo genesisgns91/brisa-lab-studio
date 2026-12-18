@@ -608,21 +608,50 @@ export function drawScene(ctx, W, H, t, L, fd, scene, bgLayers) {
   // efeitos seguidos são aplicados juntos (os de cor vão de uma vez pela placa de vídeo)
   let list = [];
   const flush = () => { if (list.length) applyVfx(ctx, W, H, t, L, fd, list, fd.f || Math.floor(t * 30)); list = []; };
+  // v1.72: efeito "só neste item" (fx.only = id de uma imagem, texto, forma, visualizador ou do fundo):
+  // o item é desenhado sozinho, recebe os efeitos dele e só então entra no vídeo. Não mexe em mais nada.
+  const ids = new Set(stack.filter((e) => e[0] !== 'fx').map((e) => (e[0] === 'bg' ? BG_ID : e[1].id)));
+  const own = new Map();
+  for (const [k, o] of stack) if (k === 'fx' && o.only && ids.has(o.only)) { const x = fxNow(o, t, L); if (x) { if (!own.has(o.only)) own.set(o.only, []); own.get(o.only).push(x); } }
+  const frame = fd.f || Math.floor(t * 30);
   if (lastL < 0) drawPost(ctx, W, H, scene.bg, fd.f);
   stack.forEach(([k, o], i) => {
-    if (k === 'fx') { const x = fxNow(o, t, L); if (x) list.push(x); return; }
+    // efeito preso a um item (ou a um item que já não existe) não vale para o resto do vídeo
+    if (k === 'fx') { if (o.only) return; const x = fxNow(o, t, L); if (x) list.push(x); return; }
     flush();
-    if (k === 'bg') { drawBgAt(ctx, W, H, t, L, fd, o, bgLayers); if (i === lastL) drawPost(ctx, W, H, scene.bg, fd.f); return; }
+    const mine = own.get(k === 'bg' ? BG_ID : o.id);
+    if (k === 'bg') {
+      if (mine && !o.hide) drawIsolated(ctx, W, H, t, L, fd, mine, frame, null, (c) => drawBgAt(c, W, H, t, L, fd, o, bgLayers));
+      else drawBgAt(ctx, W, H, t, L, fd, o, bgLayers);
+      if (i === lastL) drawPost(ctx, W, H, scene.bg, fd.f); return;
+    }
     if (o.on && DRAW[o.type]) {
-      ctx.save();
-      if (o.type === 'texto' || o.type === 'forma' || o.type === 'imagem') DRAW[o.type](ctx, W, H, t, L, fd, o, S);
-      else wrapLayer(ctx, W, H, t, L, fd, o, S, () => DRAW[o.type](ctx, W, H, t, L, fd, o, S));
-      ctx.restore();
+      const draw = (c) => {
+        c.save();
+        if (o.type === 'texto' || o.type === 'forma' || o.type === 'imagem') DRAW[o.type](c, W, H, t, L, fd, o, S);
+        else wrapLayer(c, W, H, t, L, fd, o, S, () => DRAW[o.type](c, W, H, t, L, fd, o, S));
+        c.restore();
+      };
+      if (mine) drawIsolated(ctx, W, H, t, L, fd, mine, frame, o.blend, draw); else draw(ctx);
     }
     if (i === lastL) drawPost(ctx, W, H, scene.bg, fd.f);
   });
   ctx.restore();
   flush();
+}
+
+/** Desenha um item sozinho numa tela à parte, aplica os efeitos dele e recorta pelo formato do próprio item. */
+function drawIsolated(ctx, W, H, t, L, fd, list, frame, blend, draw) {
+  const a = vcanvas('iso', W, H), m = vcanvas('isoMask', W, H);
+  const ac = a.getContext('2d'), mc = m.getContext('2d');
+  ac.setTransform(1, 0, 0, 1, 0, 0); ac.globalAlpha = 1; ac.globalCompositeOperation = 'source-over'; ac.filter = 'none'; ac.clearRect(0, 0, W, H);
+  draw(ac);
+  mc.setTransform(1, 0, 0, 1, 0, 0); mc.globalCompositeOperation = 'source-over'; mc.clearRect(0, 0, W, H); mc.drawImage(a, 0, 0);
+  applyVfx(ac, W, H, t, L, fd, list, frame);
+  ac.save(); ac.setTransform(1, 0, 0, 1, 0, 0); ac.globalAlpha = 1; ac.filter = 'none'; ac.globalCompositeOperation = 'destination-in'; ac.drawImage(m, 0, 0); ac.restore();
+  ctx.save(); ctx.globalAlpha = 1; ctx.filter = 'none';
+  if (blend && blend !== 'normal') { try { ctx.globalCompositeOperation = blend; } catch {} }
+  ctx.drawImage(a, 0, 0); ctx.restore();
 }
 
 // ================================================================== v1.71: visualizadores novos (chuva com profundidade,

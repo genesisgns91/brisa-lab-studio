@@ -2086,3 +2086,9 @@ ul.mixai { padding-left: 28px; }
 .ved-pan > .card > h3:first-child { display: none; }
 .ved-pan > .card { padding-top: 12px; }
 .fxchips .chip { min-height: 28px; padding: 3px 10px; font-size: 12.5px; }
+/* v1.72: efeitos só num item */
+.forbanner { position: sticky; top: 0; z-index: 3; display: flex; align-items: center; gap: 8px; padding: 10px 12px; margin: 0 0 10px; border-radius: 12px; background: #2a2650; border: 1px solid rgba(157, 140, 255, 0.7); }
+.forbanner > span { flex: 1; min-width: 0; font-size: 13.5px; }
+.forbanner small { color: var(--mut); }
+.ownfx { border: 1px solid rgba(157, 140, 255, 0.45); border-radius: 12px; padding: 10px; margin-bottom: 12px; background: rgba(157, 140, 255, 0.07); }
+.onlyrow select { font-weight: 600; }

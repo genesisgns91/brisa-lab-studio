@@ -2112,3 +2112,36 @@ ul.mixai { padding-left: 28px; }
 .vaibox .vaires .fxsfoot { display: flex; flex-wrap: nowrap; gap: 8px; align-items: center; }
 .vaibox .vaires .fxsfoot .btn.primary { flex: 1; }
 .vaibox .vaires .fxsfoot .grow { display: none; }
+/* v1.77: cor e luz do vídeo (cada ajuste avulso) */
+.cpgroup { display: block; margin: 14px 0 2px; }
+.cpsec > summary { display: flex; align-items: center; gap: 8px; }
+.cpsec > summary > span { flex: 1; min-width: 0; }
+.cpsec.on { border-color: rgba(157, 140, 255, 0.6); }
+.cpon { font-style: normal; font-size: 11.5px; font-weight: 600; color: #b9f3c8; background: rgba(60, 180, 100, 0.18); padding: 2px 8px; border-radius: 99px; }
+/* v1.77: biblioteca (modelos, cenas, animações) */
+.libtabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 10px; }
+.libtabs button { flex: 1 1 auto; min-height: 36px; }
+.libsave { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 8px 0; }
+.libsave .libname { flex: 1 1 180px; min-width: 0; margin: 0; }
+.libgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px; margin: 10px 0; }
+.libgrid.anims { grid-template-columns: 1fr; }
+.libtile { display: grid; grid-template-columns: 84px 1fr; gap: 6px 10px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: 12px; background: rgba(0, 0, 0, 0.16); }
+.libgrid.anims .libtile { grid-template-columns: 1fr; }
+.libgrid.anims .libtile > .libnothumb, .libgrid.anims .libtile > img { display: none; }
+.libtile > img, .libnothumb { width: 84px; aspect-ratio: 16 / 9; object-fit: cover; border-radius: 8px; background: #0c1020; display: grid; place-items: center; font-style: normal; }
+.libinfo { min-width: 0; display: grid; }
+.libinfo b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.libinfo small { color: var(--mut); font-size: 12px; }
+.libbtns { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 6px; }
+.libbtns .btn { min-height: 34px; }
+.libpick { display: grid; gap: 4px; max-height: 240px; overflow: auto; margin: 4px 0 8px; }
+.libchk { display: flex; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 1px solid var(--line); min-height: 40px; }
+.libchk span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.libchk small { color: var(--mut); }
+.libchk input { width: 20px; height: 20px; }
+.animlib .chips { flex-wrap: wrap; }
+/* v1.77: prévia — qualidade e velocidade */
+.pvfps { font-size: 11.5px; color: #b9f3c8; background: rgba(60, 180, 100, 0.16); padding: 2px 8px; border-radius: 99px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.pvfps.slow { color: #ffd59a; background: rgba(220, 150, 40, 0.18); }
+.pvqsel { max-width: 150px; min-height: 32px; font-size: 12.5px; padding: 4px 6px; border-radius: 10px; border: 1px solid var(--line2); background: rgba(0, 0, 0, 0.25); color: var(--txt); }
+@media (max-width: 520px) { .pvqsel { max-width: 92px; } }

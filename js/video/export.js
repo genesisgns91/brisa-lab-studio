@@ -24,7 +24,7 @@ export const QUALITY = {
 const qOf = (q) => QUALITY[q] || QUALITY.equilibrada;
 export function bitrateFor(w, h, fps, q) {
   const px = w * h;
-  const base = px <= 921600 ? 6.5e6 : px <= 2073600 ? 10e6 : px <= 3686400 ? 18e6 : 42e6;
+  const base = px <= 409920 ? 3.5e6 : px <= 921600 ? 6.5e6 : px <= 2073600 ? 10e6 : px <= 3686400 ? 18e6 : 42e6;
   return Math.round(base * (fps > 30 ? 1.5 : 1) * qOf(q).k);
 }
 /** Tamanho máximo esperado em MB (vídeo + áudio). */
@@ -40,18 +40,28 @@ function avcCodecs(w, h, fps) {
   return fps > 30 ? ['avc1.640034', 'avc1.640033'] : ['avc1.640033', 'avc1.640034'];
 }
 
-export async function pickVideoConfig(w, h, fps, q, bitrateOverride) {
+// v1.77: codec escolhido pela pessoa. H.264 abre em tudo; HEVC e AV1 dão o mesmo visual com arquivo menor,
+// mas nem todo aparelho grava (aí cai para o H.264 sozinho). O YouTube aceita os três dentro do MP4.
+export const CODECS = { avc: 'H.264 (abre em qualquer lugar)', hevc: 'H.265 / HEVC (arquivo ~40% menor)', av1: 'AV1 (arquivo ~50% menor, mais lento)' };
+const hevcCodecs = (w, h, fps) => (w * h > 2228224 ? ['hvc1.1.6.L153.B0', 'hvc1.1.6.L156.B0'] : fps > 30 ? ['hvc1.1.6.L123.B0', 'hvc1.1.6.L150.B0'] : ['hvc1.1.6.L120.B0', 'hvc1.1.6.L123.B0']);
+export async function pickVideoConfig(w, h, fps, q, bitrateOverride, prefer = 'avc') {
   const bitrate = bitrateOverride || bitrateFor(w, h, fps, q);
+  const av1 = { mb: 'av1', codec: w * h > 2228224 ? 'av01.0.12M.08' : 'av01.0.08M.08' };
+  const hevc = hevcCodecs(w, h, fps).map((codec) => ({ mb: 'hevc', codec, hevc: { format: 'hevc' } }));
   const tries = [
+    ...(prefer === 'hevc' ? hevc : prefer === 'av1' ? [av1] : []),
     ...avcCodecs(w, h, fps).map((codec) => ({ mb: 'avc', codec, avc: { format: 'avc' } })),
     { mb: 'vp9', codec: w * h > 2228224 ? 'vp09.00.51.08' : 'vp09.00.41.08' },
-    { mb: 'av1', codec: w * h > 2228224 ? 'av01.0.12M.08' : 'av01.0.08M.08' },
+    av1,
   ];
   if (!('VideoEncoder' in globalThis)) throw new Error('Este navegador não tem WebCodecs. Use Chrome, Edge ou Safari recentes.');
   for (const tr of tries) {
     for (const hw of ['prefer-hardware', 'no-preference', 'prefer-software']) {
-      const config = { codec: tr.codec, width: w, height: h, bitrate, framerate: fps, bitrateMode: 'variable', latencyMode: 'quality', hardwareAcceleration: hw };
+      // HEVC/AV1 chegam na mesma qualidade com menos bits (se a pessoa não fixou a taxa)
+      const k = bitrateOverride ? 1 : tr.mb === 'hevc' ? 0.6 : tr.mb === 'av1' && prefer === 'av1' ? 0.5 : 1;
+      const config = { codec: tr.codec, width: w, height: h, bitrate: Math.round(bitrate * k), framerate: fps, bitrateMode: 'variable', latencyMode: 'quality', hardwareAcceleration: hw };
       if (tr.avc) config.avc = tr.avc;
+      if (tr.hevc) config.hevc = tr.hevc;
       try {
         const sup = await VideoEncoder.isConfigSupported(config);
         if (sup.supported) return { mbCodec: tr.mb, config };
@@ -198,7 +208,7 @@ export async function exportMp4(blocks, opts) {
   const L = n / sr;
   const F = Math.max(1, Math.round(L * fps));
   const frameDur = L / F; // duração exata por quadro (o vídeo fecha com o áudio)
-  const vcfg = await pickVideoConfig(W, H, fps, opts.quality, opts.bitrate);
+  const vcfg = await pickVideoConfig(W, H, fps, opts.quality, opts.bitrate, opts.codec);
   const acfg = await pickAudioCodec(qOf(opts.quality).a);
   let audioErrRef = () => null;
   const check = () => { if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError'); const ae = audioErrRef(); if (ae) throw ae; };
@@ -282,15 +292,75 @@ export async function exportMp4(blocks, opts) {
     }
   };
 
+  const VL = K === 1 && opts.visualLoop > 0 ? opts.visualLoop : 0;
+  const Fv = VL ? Math.max(1, Math.round(VL * fps)) : 0, Lv = Fv / fps;
+  const loopMode = VL > 0 && Lv < L - 1 && (vcfg.config.bitrate / 8) * Lv < 600e6;
   const t0 = performance.now();
   let drawn = 0, tFrames = 0;
-  const totalWork = K * F + (totalBlocks - K) * (keep ? 0.02 : 1) * F;
+  const totalWork = loopMode ? Fv + (Math.round(L * fps) % Fv) + 0.02 * Math.round(L * fps) * repeats : K * F + (totalBlocks - K) * (keep ? 0.02 : 1) * F;
   let work = 0;
   const report = (phase) => {
     const pv = Math.min(1, work / totalWork);
     const p = Math.min(0.999, pa ? pv * 0.8 + pa.progress() * 0.2 : pv);
     const el = (performance.now() - t0) / 1000;
     onProgress({ p, phase, eta: p > 0.02 ? el / p - el : null });
+  };
+
+  // v1.77: "imagem em loop" para linhas do tempo longas. O som segue inteiro, mas a imagem é desenhada
+  // só por VL segundos (fechando o loop, como no modo de loop dos Sons) e os pacotes já codificados
+  // são repetidos. Um vídeo de 1 h com imagem de 1 min desenha 1.800 quadros em vez de 108.000.
+  const runVisualLoop = async () => {
+    const Ftot = Math.max(1, Math.round(L * fps)), nv = Math.min(n, Math.round(Lv * sr));
+    const [la, ra] = blocks[0].audio;
+    report('Analisando o som do trecho da imagem…'); await yieldTask();
+    const an = analyze([la.subarray(0, nv), ra.subarray(0, nv)], sr, fps);
+    const drawRange = async (count, label) => {
+      const times = Array.from({ length: count }, (_, i) => i / fps);
+      const reader = await background.exportReader(MB, Lv, times, { w: W, h: H });
+      const ovr = opts.overlays ? await opts.overlays(MB, Lv, times, { w: W, h: H }) : null;
+      const store = [];
+      let nextBg = reader.next(0);
+      try {
+        for (let i = 0; i < count; i++) {
+          check(); if (encErr) throw encErr;
+          const t = times[i];
+          const bgLayers = await nextBg;
+          nextBg = i + 1 < count ? reader.next(i + 1) : null; nextBg?.catch(() => {});
+          if (ovr) await ovr.next(i);
+          drawScene(ctx, W, H, t, Lv, frameAt(an, t), scene, bgLayers);
+          const frame = new VideoFrame(canvas, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / fps) });
+          encoder.encode(frame, { keyFrame: i === 0 || i % Math.round(fps * 2) === 0 });
+          frame.close();
+          while (encoder.encodeQueueSize > 6) await waitDequeue(encoder);
+          if (pending.length) { for (const q of pending) store.push(q.pkt); pending = []; }
+          work++; drawn++;
+          if (i % 10 === 0) { report(label); if (i % 30 === 0) await yieldTask(); }
+        }
+      } finally { await nextBg?.catch(() => {}); reader.close(); ovr?.close(); }
+      await encoder.flush(); if (encErr) throw encErr;
+      for (const q of pending) store.push(q.pkt); pending = [];
+      return store;
+    };
+    const addCopy = async (store, off) => {
+      for (const pkt of store) { const meta = !sentMeta ? firstMeta : undefined; sentMeta = true; await vsrc.add(pkt.clone({ timestamp: pkt.timestamp + off }), meta); }
+    };
+    const full = Math.floor(Ftot / Fv), rem = Ftot - full * Fv;
+    let loopPk = null, remPk = null;
+    for (let rep = 0; rep < repeats; rep++) {
+      const base = rep * L;
+      for (let c = 0; c < full; c++) {
+        check();
+        if (!loopPk) { loopPk = await drawRange(Fv, `Desenhando a imagem (${Math.round(Lv)} s que se repetem)…`); tFrames = performance.now() - t0; }
+        await addCopy(loopPk, base + c * Lv);
+        if (pa) await pa.addUntil(asrc, Math.round((base + (c + 1) * Lv) * sr), check);
+        work += 0.02 * Fv; report(`Montando o vídeo (${Math.round(((rep * Ftot + (c + 1) * Fv) / (repeats * Ftot)) * 100)}%)…`);
+      }
+      if (rem > 0) {
+        if (!remPk) remPk = await drawRange(rem, 'Desenhando o final…');
+        await addCopy(remPk, base + full * Lv);
+      }
+      await addAudio(0, rep);
+    }
   };
 
   try {
@@ -332,6 +402,9 @@ export async function exportMp4(blocks, opts) {
       await addAudio(b, rep);
     };
 
+    if (loopMode) {
+      await runVisualLoop();
+    } else {
     // 1) Desenha e codifica cada bloco uma vez
     for (let b = 0; b < K; b++) { check(); await encodeBlock(b, 0); }
     tFrames = performance.now() - t0;
@@ -351,6 +424,7 @@ export async function exportMp4(blocks, opts) {
         }
       }
     }
+    }
     encoder.close();
     if (pa) { report('Terminando o áudio…'); await pa.addUntil(asrc, Infinity, check); }
     report('Finalizando o arquivo…');
@@ -365,7 +439,7 @@ export async function exportMp4(blocks, opts) {
   return {
     blob: useStream ? null : new Blob([target.buffer], { type: 'video/mp4' }),
     codec: vcfg.config.codec, audio: acfg.codec, duration: totalBlocks * L,
-    stats: { secs: (performance.now() - t0) / 1000, frames: drawn, msPerFrame: tFrames / (K * F), vbitrate: vcfg.config.bitrate, abitrate: acfg.bitrate, hw: vcfg.config.hardwareAcceleration },
+    stats: { secs: (performance.now() - t0) / 1000, frames: drawn, visualLoop: loopMode ? Lv : 0, msPerFrame: loopMode ? tFrames / Fv : tFrames / (K * F), vbitrate: vcfg.config.bitrate, abitrate: acfg.bitrate, hw: vcfg.config.hardwareAcceleration },
   };
 }
 

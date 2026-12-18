@@ -10,6 +10,8 @@ import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
 import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene, sceneStack, BG_ID, LAYER_GROUPS, drawLayer } from './video/visuals.js';
 import { VFX_TYPES, VFX_GROUPS, VFX_GROUP_ICONS, newVfx, applyVfx, LUTS, parseCube } from './video/vfx.js';
+import { CINE_WORDS } from './video/vfx-cine.js';
+import * as VLIB from './video/library.js';
 import { SHAPES, imageSize, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG, overlaySrc, FILL_MODES, LOOK_GROUPS, fillModeOf, drawText, drawShape } from './video/elements.js';
 import { Background, BgSeq } from './video/background.js';
 import { FORMATS } from './video/formats.js';
@@ -625,7 +627,7 @@ function renderMusic() {
 let previewCanvas, previewCtx, previewStart = performance.now();
 const vid = { cat: 'lista', fxGroup: 'Todos', sel: null };
 const VCATS = [['lista', '📋', 'No vídeo'], ['fundo', '🌄', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🖼️', 'Inserir imagem'],
-  ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos'], ['ajustes', '🎚️', 'Cor do vídeo'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados'], ['ia', '🪄', 'Assistente IA']];
+  ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos e cenas'], ['ajustes', '🎚️', 'Cor e luz'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados'], ['ia', '🪄', 'Assistente IA']];
 // v1.72: um painel só. A barra de ferramentas escolhe o que o painel mostra; um item escolhido (na prévia,
 // na linha do tempo ou na lista "No vídeo") sempre abre os controles dele nesse mesmo painel.
 const ADD_CATS = ['texto', 'formas', 'imagens', 'efeitos', 'filtros', 'reativos', 'modelos'];
@@ -783,7 +785,10 @@ function renderVideo() {
       h('button', { id: 'vidPlay', class: 'vplay', type: 'button', 'aria-label': 'Tocar', onclick: previewToggle }, '▶'),
       wide ? stepBtn(1) : null,
       timeBox(),
+      h('span', { id: 'pvFps', class: 'pvfps', hidden: true }),
       h('span', { class: 'grow' }),
+      h('select', { class: 'pvqsel', 'aria-label': 'Qualidade da prévia', title: 'Qualidade da prévia (o MP4 sai sempre no tamanho cheio)', onchange: (e) => { vid.pvq = e.target.value; try { localStorage.setItem('brisa-pvq', vid.pvq); } catch {} pvRes.s = vid.pvq === 'leve' ? 0.75 : 1; pvRes.n = 0; setPreviewAspect(); toast('Prévia: ' + PVQ[vid.pvq][0] + ' — ' + PVQ[vid.pvq][2]); } },
+        Object.entries(PVQ).map(([v, [t]]) => h('option', { value: v, selected: vid.pvq === v || null }, wide ? '👁 Prévia ' + t : '👁 ' + ({ auto: 'Auto', alta: 'Alta', leve: 'Leve' }[v])))),
       ...(wide ? [] : [top]),
       ...(vid.big ? [h('button', { type: 'button', class: 'chip small', onclick: () => setBig(false) }, '✕ Fechar')] : [])));
   const it = selItem();
@@ -827,6 +832,8 @@ function fitCanvas() {
   const ar = previewCanvas.width / previewCanvas.height;
   let w = bw, hh = w / ar; if (hh > bh) { hh = bh; w = hh * ar; }
   previewCanvas.style.width = Math.floor(w) + 'px'; previewCanvas.style.height = Math.floor(hh) + 'px';
+  // resolução interna acompanha o tamanho mostrado (só muda se a diferença for grande, para não piscar)
+  const [nw] = pvSize(); if (Math.abs(nw - previewCanvas.width) / previewCanvas.width > 0.12) setPreviewAspect();
 }
 new ResizeObserver(() => fitCanvas()).observe(document.documentElement);
 addEventListener('resize', () => { if (currentTab !== 'video') return; const w = innerWidth >= 1200; if (w !== vid.wide) renderVideo(); else fitVideo(); });
@@ -1682,6 +1689,7 @@ function vInspector(it) {
   } else if (sec === 'anim') {
     body.push(h('div', { class: 'grid2' }, TIME_GROUP[1].map((c) => ctrlFor(c, o))));
     if (pvCanEdit(o)) body.push(kfBlock(o, L));
+    body.push(animLibBox(o));
   } else if (sec === 'pos') {
     const T = previewTime(), kfOn = !!o.kf?.length;
     const proxy = kfOn ? { ...o, ...posed(o, T, L) } : o;
@@ -2063,6 +2071,7 @@ const fxRecent = () => { try { return JSON.parse(localStorage.getItem(FX_RECENT_
 function fxRemember(type) { try { const r = fxRecent().filter((t) => t !== type); r.unshift(type); localStorage.setItem(FX_RECENT_KEY, JSON.stringify(r.slice(0, 8))); } catch {} }
 const fold = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const FX_WORDS = { caleidoTela: 'caleidoscopio espelho mandala triangulo fundo', mandalaFoto: 'mandala polar caleidoscopio circulo flor fundo', inverter: 'virar espelhar girar cabeca baixo negativo', caleidoscopio: 'mandala espelho', neve: 'inverno frio', chuvaFx: 'agua tempestade', relampago: 'raio tempestade trovao', vhs: 'retro antigo fita', filmeAntigo: 'retro velho', granulado: 'grao ruido filme', glitch: 'erro digital', rgb: 'glitch erro', petalas: 'flores sakura romantico', coracoes: 'amor romantico', confete: 'festa aniversario', notas: 'musica', fumaca: 'incenso vapor', brasas: 'fogo faisca', vagalumes: 'luz noite', estrelas: 'brilho', bokeh: 'luz desfocada', lente: 'distorcer peixe bolha', redemoinho: 'girar espiral', tunel: 'zoom infinito', telaDividida: 'grade repetir dividir', rec: 'camera filmadora gravar', polaroid: 'foto moldura', cinema: 'barras filme', kenBurns: 'zoom', zoomRitmo: 'batida zoom', camMao: 'tremer camera', corSeletiva: 'vermelho cor', termico: 'calor', negativo: 'inverter', console4: 'game verde', bit8: 'game pixel', desenho: 'lapis esboco', aquarela: 'pintura arte', halftone: 'quadrinhos pontos', neonBorda: 'contorno brilho borda' };
+Object.assign(FX_WORDS, CINE_WORDS);
 const FX_FLICK = new Set(['relampago', 'cadentes', 'flash', 'glitch']);
 const thumbs = { sig: '', base: null, cache: new Map(), queue: [], busy: false, w: 0, h: 0, t: 0, L: 30 };
 const THUMB_FD = { f: 7, bands: new Float32Array(64).fill(0.5), peaks: new Float32Array(64).fill(0.6), wave: new Float32Array(256), level: 0.55, bass: 0.75 };
@@ -2213,13 +2222,7 @@ function catPanel(c = vid.cat) {
     h('span', { class: 'wgroup' }, '🎚️ Ajustar o vídeo'), h('div', { class: 'vmoregrid' }, VCATS.filter((x) => SET_CATS.includes(x[0])).map(tile)));
   if (c === 'lista') return projectCard();
   if (c === 'ia') return vaiPanel();
-  if (c === 'modelos') {
-    return card('Modelos prontos',
-      h('p', { class: 'hint' }, 'Um ponto de partida com fundo, camadas e efeitos combinando. Depois ajuste tudo como quiser (o arquivo de fundo é mantido).'),
-      h('div', { class: 'vfxgrid' }, Object.keys(VISUAL_THEMES).map((v) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
-        const th = VISUAL_THEMES[v](); state.scene = { bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}) }, layers: th.layers, fx: th.fx || [], react: sc.react }; vid.sel = null; save(); renderVideo(); toast('Modelo aplicado: ' + themeName(v));
-      } }, h('span', {}, THEME_ICONS[v] || '🎬'), h('small', {}, themeName(v))))));
-  }
+  if (c === 'modelos') return libraryPanel();
   if (c === 'fundo') return bgCard();
   if (c === 'editar') return mediaEditCard();
   if (c === 'movimento') return motionCard();
@@ -2300,18 +2303,7 @@ function catPanel(c = vid.cat) {
       h('div', { class: 'row' }, h('button', { class: 'btn ghost danger', type: 'button', onclick: resetVideo }, '↺ Recomeçar o vídeo do zero')),
       h('p', { class: 'hint' }, 'Recomeçar tira também os textos, formas, visualizadores e a imagem de fundo.'));
   }
-  if (c === 'ajustes') {
-    let a = sc.fx.find((x) => x.type === 'ajustes');
-    const ensure = () => { if (!a) { a = newVfx('ajustes'); sc.fx.unshift(a); } return a; };
-    const view = a || { ...VFX_TYPES.ajustes.def };
-    const bg = sc.bg;
-    return card('Ajustes de imagem',
-      h('div', { class: 'grid2' }, VFX_TYPES.ajustes.controls.map((cc) => ctrlFor(cc, view, () => { const t = ensure(); Object.assign(t, { ...view, id: t.id, type: 'ajustes', on: true }); vchanged(); }))),
-      h('div', { class: 'grid2' },
-        slider('Vinheta (bordas escuras)', bg.vignette, 0, 1, 0.01, (v) => { bg.vignette = v; vchanged(); }),
-        slider('Grão de filme', bg.grain, 0, 1, 0.01, (v) => { bg.grain = v; vchanged(); })),
-      a ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { sc.fx = sc.fx.filter((x) => x !== a); vchanged(); renderVideo(); } }, '↺ Zerar ajustes') : null);
-  }
+  if (c === 'ajustes') return colorPanel();
   // áudio
   const tl = tlState(), src = videoSource();
   const re = sc.react || (sc.react = { gain: 1, band: 'graves' });
@@ -2491,6 +2483,174 @@ function vaiPanel() {
 
 const THEME_ICONS = { chuva: '🌧️', calmo: '🌙', lofi: '📻', classico: '🎛️', meditacao: '🧘', fogo: '🔥', noite: '🌌', romantico: '🌹', moksha: '🪔' };
 
+// v1.77: Cor e luz do vídeo. Cada correção é uma peça avulsa (liga, desliga e ajusta sozinha),
+// na ordem em que um colorista trabalha: luz → branco → cor → estilo. Nenhuma junta vários efeitos.
+const COLOR_STEPS = [
+  ['Correção de cor', ['exposicao', 'balanco', 'vibracao', 'ajustes']],
+  ['Cor criativa', ['rodas', 'splitTone', 'hsl', 'curvas']],
+  ['Desfoque e nitidez', ['nitidez', 'desfoque', 'desfoqueFoco']],
+  ['Cinema e luz', ['halacao', 'brilhoLuzes', 'anamorfico', 'bleach', 'granulado', 'luzLateral', 'sombraFolhas']],
+];
+function colorPanel() {
+  const sc = state.scene, bg = sc.bg;
+  vid.cpOpen ??= 'exposicao';
+  const sect = (type) => {
+    const d = VFX_TYPES[type]; if (!d) return null;
+    const cur = sc.fx.find((x) => x.type === type && !x.only && !x.look);
+    // sem o efeito ainda: os controles mostram o padrão; o primeiro ajuste cria o efeito
+    const view = cur || { ...JSON.parse(JSON.stringify(d.def)), type };
+    let made = cur || null;
+    const ensure = () => { if (made) return made; made = { ...newVfx(type), ...view, type, on: true }; made.id = uid7(); sc.fx.push(made); syncOrder(); fxRemember(type);
+      const sm = document.querySelector(`.cpsec[data-t="${type}"] summary`); if (sm && !sm.querySelector('.cpon')) sm.append(h('em', { class: 'cpon' }, '✓ ligado')); return made; };
+    const onCh = () => { const t = ensure(); if (t !== view) Object.assign(t, view, { id: t.id, type, on: true }); vchanged(); };
+    const ctrls = d.controls.some((cc) => cc.key === 'amount') ? d.controls : [{ key: 'amount', label: 'Intensidade', min: 0, max: 1, step: 0.01 }, ...d.controls];
+    const open = vid.cpOpen === type;
+    return h('details', { class: 'pgroup pdet cpsec' + (cur?.on ? ' on' : ''), open: open || null, 'data-t': type, ontoggle: (e) => { if (e.target.open) { vid.cpOpen = type; document.querySelectorAll('.cpsec[open]').forEach((x) => { if (x !== e.target) x.open = false; }); } } },
+      h('summary', { class: 'wgroup' }, h('span', {}, d.icon + ' ' + d.name), cur ? h('em', { class: 'cpon' }, cur.on ? '✓ ligado' : '⏸ pausado') : null),
+      h('div', { class: 'grid2' }, ctrls.map((cc) => ctrlFor(cc, view, onCh))),
+      h('div', { class: 'row fxreset' },
+        cur ? h('button', { type: 'button', class: 'btn ghost small', onclick: () => { cur.on = !cur.on; vchanged(); renderVideo(); } }, cur.on ? '⏸ Pausar' : '▶ Ligar') : null,
+        cur ? h('button', { type: 'button', class: 'btn ghost small', title: 'Volta os controles ao padrão', onclick: () => { Object.assign(cur, JSON.parse(JSON.stringify(d.def))); vchanged(); renderVideo(); } }, '↺ Padrão') : null,
+        cur ? h('button', { type: 'button', class: 'btn ghost small', title: 'Ver na lista de efeitos (tempo, ordem, onde vale)', onclick: () => { vid.sel = { k: 'fx', id: cur.id }; vid.panel = true; renderVideo(); } }, '⚙ Mais opções') : null,
+        cur ? h('button', { type: 'button', class: 'btn ghost small danger', onclick: () => { const old = sc.fx.slice(); sc.fx = sc.fx.filter((x) => x !== cur); syncOrder(); vchanged(); renderVideo(); toastAct(d.name + ': tirado.', 'Desfazer', () => { sc.fx = old; syncOrder(); vchanged(); renderVideo(); }); } }, '🗑 Tirar') : h('small', { class: 'hint' }, 'Mexa num controle para ligar.')));
+  };
+  const on = sc.fx.filter((x) => COLOR_STEPS.some(([, ts]) => ts.includes(x.type)) && x.on).length;
+  return card('Cor e luz do vídeo',
+    h('p', { class: 'hint' }, 'Cada ajuste é separado: abra, mexa e ele liga sozinho. Use só os que quiser. Vale para o vídeo inteiro (para pôr só numa imagem, use Efeitos dentro dela).' + (on ? ` Ligados agora: ${on}.` : '')),
+    ...COLOR_STEPS.flatMap(([title, ts]) => [h('span', { class: 'wgroup cpgroup' }, title), ...ts.map(sect)]),
+    h('span', { class: 'wgroup cpgroup' }, 'Bordas e grão do fundo'),
+    h('div', { class: 'grid2' },
+      slider('Vinheta (bordas escuras)', bg.vignette, 0, 1, 0.01, (v) => { bg.vignette = v; vchanged(); }),
+      slider('Grão leve no fundo', bg.grain, 0, 1, 0.01, (v) => { bg.grain = v; vchanged(); })),
+    h('p', { class: 'hint' }, 'Dica: segure o botão "Comparar" na prévia para ver o antes e depois.'));
+}
+// ------------------------------------------------------------------ v1.77: biblioteca (modelos, cenas, animações)
+let vlib = null, vlibLoading = null;
+function libNow() {
+  if (vlib) return vlib;
+  vlibLoading ||= VLIB.loadLib(db).then((l) => { vlib = l; if (currentTab === 'video') renderVideo(); });
+  return null;
+}
+const libSave = () => VLIB.saveLib(db, vlib).catch((e) => toast('Não consegui guardar: ' + e.message));
+function libThumb() {
+  try {
+    if (!previewCanvas) return null;
+    const w = 192, k = previewCanvas.height / previewCanvas.width, c = document.createElement('canvas'); c.width = w; c.height = Math.round(w * k);
+    c.getContext('2d').drawImage(previewCanvas, 0, 0, c.width, c.height); return c.toDataURL('image/jpeg', 0.72);
+  } catch { return null; }
+}
+const libName = (cls, ph) => h('input', { type: 'text', class: 'title libname ' + cls, placeholder: ph, maxlength: 60 });
+const libGet = (cls, dflt) => (document.querySelector('.libname.' + cls)?.value || '').trim() || dflt;
+function libTile(it, kids) {
+  return h('div', { class: 'libtile' }, it.thumb ? h('img', { src: it.thumb, alt: '' }) : h('i', { class: 'libnothumb' }, '🎬'),
+    h('div', { class: 'libinfo' }, h('b', {}, it.name), h('small', {}, it.desc || new Date(it.when).toLocaleDateString('pt-BR'))), h('div', { class: 'libbtns' }, kids));
+}
+function libDel(kind, it) {
+  const i = vlib[kind].indexOf(it); if (i < 0) return;
+  vlib[kind].splice(i, 1); libSave(); renderVideo();
+  toastAct(`"${it.name}" apagado da biblioteca.`, 'Desfazer', () => { vlib[kind].splice(i, 0, it); libSave(); renderVideo(); });
+}
+async function useModel(m, keepBg) {
+  const sc = state.scene, old = JSON.parse(JSON.stringify(sc));
+  const bgSig = (x) => JSON.stringify([x?.bg?.mediaId, (x?.bg?.clips || []).map((c) => c.id + c.mediaId)]);
+  const before = bgSig(sc);
+  state.scene = VLIB.applyModel(m, sc, { keepBg });
+  if (m.aspect && !keepBg && m.aspect !== state.aspect) { state.aspect = m.aspect; setPreviewAspect(); }
+  vid.sel = null; syncOrder(); save();
+  if (bgSig(state.scene) !== before) await loadBg();
+  renderVideo();
+  const miss = [];
+  for (const id of VLIB.mediaIds(state.scene)) if (!(await db.get('media', id).catch(() => null))) miss.push(id);
+  toastAct(`Modelo "${m.name}" aplicado.` + (miss.length ? ` ${miss.length} imagem(ns)/vídeo(s) do modelo não estão neste aparelho.` : ''), 'Desfazer', async () => {
+    state.scene = old; syncOrder(); save(); await loadBg(); renderVideo();
+  });
+}
+function libraryPanel() {
+  const sc = state.scene, lib = libNow();
+  const builtIn = h('div', { class: 'vfxgrid' }, Object.keys(VISUAL_THEMES).map((v) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
+    const old = JSON.parse(JSON.stringify(sc));
+    const th = VISUAL_THEMES[v](); state.scene = { bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}) }, layers: th.layers, fx: th.fx || [], react: sc.react }; vid.sel = null; save(); renderVideo();
+    toastAct('Modelo aplicado: ' + themeName(v), 'Desfazer', () => { state.scene = old; syncOrder(); save(); renderVideo(); });
+  } }, h('span', {}, THEME_ICONS[v] || '🎬'), h('small', {}, themeName(v)))));
+  if (!lib) return card('Modelos e cenas', h('p', { class: 'hint' }, 'Abrindo a sua biblioteca…'), h('span', { class: 'wgroup' }, '🧩 Modelos prontos'), builtIn);
+  const it = selItem(), T = previewTime(), L = previewLen() || 30;
+  const tab = vid.libTab || 'modelos';
+  const tabs = h('div', { class: 'seg libtabs', role: 'tablist' }, [['modelos', `🧩 Modelos (${lib.models.length})`], ['cenas', `🎬 Cenas (${lib.scenes.length})`], ['anims', `🎞️ Animações (${lib.anims.length})`]].map(([v, t]) =>
+    h('button', { type: 'button', role: 'tab', class: tab === v ? 'on' : '', 'aria-selected': String(tab === v), onclick: () => { vid.libTab = v; renderVideo(); } }, t)));
+  let body = [];
+  if (tab === 'modelos') {
+    body = [
+      h('p', { class: 'hint' }, 'Um modelo guarda o visual inteiro deste vídeo (fundo, textos, formas, imagens, visualizadores e efeitos) para você começar outro vídeo igual e só trocar o que quiser.'),
+      h('div', { class: 'row libsave' }, libName('mod', 'Nome do modelo (ex.: Chuva na janela)'),
+        h('button', { type: 'button', class: 'btn primary', onclick: () => { const m = VLIB.makeModel(sc, { name: libGet('mod', state.presetName || 'Meu modelo'), aspect: state.aspect, thumb: libThumb() }); lib.models.unshift(m); libSave(); renderVideo(); toast(`Modelo "${m.name}" guardado ✓`); } }, '💾 Salvar este vídeo como modelo')),
+      lib.models.length ? h('div', { class: 'libgrid' }, lib.models.map((m) => libTile(m, [
+        h('button', { type: 'button', class: 'btn small primary', title: 'Troca o visual deste vídeo pelo do modelo (com Desfazer)', onclick: () => useModel(m, false) }, 'Usar'),
+        h('button', { type: 'button', class: 'btn small ghost', title: 'Usa o modelo mas mantém o fundo que você já escolheu', onclick: () => useModel(m, true) }, 'Usar com meu fundo'),
+        h('button', { type: 'button', class: 'btn small ghost danger', 'aria-label': 'Apagar modelo', onclick: () => libDel('models', m) }, '🗑')]))) : h('p', { class: 'hint libempty' }, 'Você ainda não salvou modelos.'),
+      h('span', { class: 'wgroup' }, '🧩 Modelos prontos do app'), builtIn];
+  } else if (tab === 'cenas') {
+    const layers = sc.layers.filter((l) => !l.cap);
+    vid.libPick ||= new Set(it?.k === 'layer' ? [it.o.id] : []);
+    for (const id of [...vid.libPick]) if (!layers.some((l) => l.id === id)) vid.libPick.delete(id);
+    body = [
+      h('p', { class: 'hint' }, 'Uma cena é um conjunto de elementos (textos, formas, imagens, visualizadores) com as animações, os efeitos presos a eles e os tempos. Guarde uma vez e ponha de novo em qualquer ponto, neste ou em outro vídeo.'),
+      layers.length ? h('details', { class: 'pgroup pdet', open: vid.libPickOpen || null, ontoggle: (e) => { vid.libPickOpen = e.target.open; } },
+        h('summary', { class: 'wgroup' }, `💾 Guardar elementos como cena (${vid.libPick.size} marcado${vid.libPick.size === 1 ? '' : 's'})`),
+        h('div', { class: 'libpick' }, layers.map((l) => h('label', { class: 'libchk' }, h('input', { type: 'checkbox', checked: vid.libPick.has(l.id) || null, onchange: (e) => { e.target.checked ? vid.libPick.add(l.id) : vid.libPick.delete(l.id); const s2 = e.target.closest('details').querySelector('summary'); s2.textContent = `💾 Guardar elementos como cena (${vid.libPick.size} marcado${vid.libPick.size === 1 ? '' : 's'})`; } }),
+          h('span', {}, elIcon('layer', l) + ' ' + elName('layer', l)), h('small', {}, fmtTime(l.t0 || 0) + '–' + (l.t1 == null ? 'fim' : fmtTime(l.t1)))))),
+        h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn small ghost', onclick: () => { layers.forEach((l) => vid.libPick.add(l.id)); renderVideo(); } }, 'Marcar todos'), h('button', { type: 'button', class: 'btn small ghost', onclick: () => { vid.libPick.clear(); renderVideo(); } }, 'Desmarcar')),
+        h('div', { class: 'row libsave' }, libName('cena', 'Nome da cena (ex.: Abertura com título)'),
+          h('button', { type: 'button', class: 'btn primary', onclick: () => {
+            if (!vid.libPick.size) { toast('Marque pelo menos um elemento.'); return; }
+            const n = VLIB.makeScene(sc, [...vid.libPick], { name: libGet('cena', 'Minha cena'), L, thumb: libThumb() });
+            n.desc = `${n.layers.length} elemento${n.layers.length > 1 ? 's' : ''} · ${fmtTime(n.dur)}`;
+            lib.scenes.unshift(n); libSave(); vid.libPickOpen = false; renderVideo(); toast(`Cena "${n.name}" guardada ✓`);
+          } }, '💾 Guardar cena'))) : h('p', { class: 'hint' }, 'Adicione textos, formas, imagens ou visualizadores para guardar como cena.'),
+      lib.scenes.length ? h('div', { class: 'libgrid' }, lib.scenes.map((n) => libTile(n, [
+        h('button', { type: 'button', class: 'btn small primary', title: 'Põe a cena começando no cursor', onclick: () => {
+          const at = Math.max(0, Math.min(L - 0.5, Math.round(previewTime() * 10) / 10)), added = VLIB.placeScene(sc, n, at, L);
+          for (const l of added.layers) for (const f of l.fx || []) f.id = uid7();
+          syncOrder(); vid.sel = added.layers[0] ? { k: 'layer', id: added.layers[0].id } : null; vchanged(); loadOverlays(); renderVideo();
+          const ids = new Set([...added.layers, ...added.fx].map((x) => x.id));
+          toastAct(`Cena "${n.name}" posta em ${fmtTime(at)}.`, 'Desfazer', () => { sc.layers = sc.layers.filter((x) => !ids.has(x.id)); sc.fx = sc.fx.filter((x) => !ids.has(x.id)); vid.sel = null; syncOrder(); vchanged(); renderVideo(); });
+        } }, `＋ Pôr em ${fmtTime(T)}`),
+        h('button', { type: 'button', class: 'btn small ghost danger', 'aria-label': 'Apagar cena', onclick: () => libDel('scenes', n) }, '🗑')]))) : h('p', { class: 'hint libempty' }, 'Nenhuma cena guardada ainda.')];
+  } else {
+    const tgt = it?.k === 'layer' ? it.o : null;
+    body = [
+      h('p', { class: 'hint' }, 'Uma animação guarda a entrada, a saída, o caminho por quadros-chave (◆) e as animações do próprio item (pulsar, brilho…). O caminho é guardado como movimento, então funciona em outro item, em qualquer lugar da tela.'),
+      tgt ? h('p', { class: 'hint libtarget' }, '🎯 Item escolhido: ', h('b', {}, elName('layer', tgt))) : h('p', { class: 'warn' }, 'Toque num texto, forma ou imagem do vídeo para aplicar ou guardar uma animação.'),
+      tgt && VLIB.hasAnim(tgt) ? h('div', { class: 'row libsave' }, libName('anim', 'Nome da animação (ex.: Sobe e brilha)'),
+        h('button', { type: 'button', class: 'btn primary', onclick: () => { const a = VLIB.makeAnim(tgt, { name: libGet('anim', 'Animação de ' + elName('layer', tgt)) }); lib.anims.unshift(a); libSave(); renderVideo(); toast(`Animação "${a.name}" guardada ✓`); } }, '💾 Guardar a animação dele')) : null,
+      lib.anims.length ? h('div', { class: 'libgrid anims' }, lib.anims.map((a) => libTile({ ...a, thumb: null }, [
+        h('button', { type: 'button', class: 'btn small primary', disabled: !tgt || null, title: tgt ? 'Aplica no item escolhido (com Desfazer)' : 'Escolha um item primeiro', onclick: () => applyAnimTo(tgt, a) }, 'Aplicar'),
+        h('button', { type: 'button', class: 'btn small ghost danger', 'aria-label': 'Apagar animação', onclick: () => libDel('anims', a) }, '🗑')]))) : h('p', { class: 'hint libempty' }, 'Nenhuma animação guardada ainda.')];
+  }
+  const fileIn = h('input', { type: 'file', accept: '.json,application/json', hidden: true, onchange: async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try { const n = VLIB.importJson(await f.text(), lib); await libSave(); renderVideo(); toast(n ? `${n} item(ns) novos na biblioteca ✓` : 'Nada novo nesse arquivo (já estava tudo aqui).'); } catch (err) { toast('Não consegui abrir: ' + err.message, 6000); }
+  } });
+  return card('Modelos e cenas', tabs, ...body,
+    h('details', { class: 'pgroup pdet' }, h('summary', { class: 'wgroup' }, '⇅ Levar a biblioteca para outro aparelho'),
+      h('p', { class: 'hint' }, 'Salva um arquivo com seus modelos, cenas e animações. No outro aparelho, abra aqui com "Abrir arquivo". Imagens e vídeos usados vão pela sincronização de projetos ou precisam ser importados lá também.'),
+      h('div', { class: 'row' }, h('button', { type: 'button', class: 'btn small', onclick: () => download(new Blob([VLIB.exportJson(lib)], { type: 'application/json' }), 'brisa-biblioteca-video.json') }, '⬇ Salvar arquivo'),
+        h('button', { type: 'button', class: 'btn small ghost', onclick: () => fileIn.click() }, '📂 Abrir arquivo'), fileIn)));
+}
+function applyAnimTo(o, a) {
+  const old = JSON.parse(JSON.stringify(o));
+  VLIB.applyAnim(o, a); vchanged(); renderVideo(); demoPreview(a.name, o);
+  toastAct(`Animação "${a.name}" aplicada em ${elName('layer', o)}.`, 'Desfazer', () => { for (const k of Object.keys(o)) delete o[k]; Object.assign(o, old); vchanged(); renderVideo(); });
+}
+/** Dentro da seção Animação do item: guardar a animação dele e aplicar uma guardada. */
+function animLibBox(o) {
+  const lib = libNow();
+  return h('details', { class: 'pgroup pdet animlib', open: vid.animLibOpen || null, ontoggle: (e) => { vid.animLibOpen = e.target.open; } },
+    h('summary', { class: 'wgroup' }, '🎞️ Minhas animações' + (lib ? ` (${lib.anims.length})` : '')),
+    !lib ? h('p', { class: 'hint' }, 'Abrindo…') : h('div', {},
+      VLIB.hasAnim(o) ? h('div', { class: 'row libsave' }, libName('anim2', 'Nome (ex.: Sobe e brilha)'),
+        h('button', { type: 'button', class: 'btn small primary', onclick: () => { const a = VLIB.makeAnim(o, { name: libGet('anim2', 'Animação de ' + elName('layer', o)) }); lib.anims.unshift(a); libSave(); renderVideo(); toast(`Animação "${a.name}" guardada ✓`); } }, '💾 Guardar esta animação')) : h('p', { class: 'hint' }, 'Dê uma entrada, saída, ◆ ou animação do item para poder guardar.'),
+      lib.anims.length ? h('div', { class: 'chips' }, lib.anims.slice(0, 24).map((a) => h('button', { type: 'button', class: 'chip small', title: a.desc || '', onclick: () => applyAnimTo(o, a) }, '▶ ' + a.name))) : null));
+}
 function filtersCard() {
   const sc = state.scene;
   const cur = sc.fx.find((x) => x.type === 'filtro');
@@ -2754,10 +2914,21 @@ function motionCard() {
 
 function themeName(v) { return { chuva: 'Chuva', calmo: 'Calmo', lofi: 'Lo-fi', classico: 'Clássico', meditacao: 'Meditação', fogo: 'Fogo', noite: 'Noite', romantico: 'Romântico', moksha: 'Moksha (dourado)' }[v] || v; }
 
+// v1.77: a prévia desenha no tamanho em que aparece na tela (× densidade da tela), em vez de sempre 960 px.
+// Tela grande/PC: fica nítida; celular: desenha menos pixels e fica mais leve. A pessoa escolhe o modo.
+const PVQ = { auto: ['Automática', 1280, 'Nítida e se ajusta ao aparelho'], alta: ['Alta', 1920, 'Sempre no tamanho cheio (pode pesar)'], leve: ['Leve', 640, 'Menos detalhe, mais fluida'] };
+vid.pvq = (() => { try { const v = localStorage.getItem('brisa-pvq'); return PVQ[v] ? v : 'auto'; } catch { return 'auto'; } })();
+function pvSize() {
+  const [aw, ah] = { '16:9': [16, 9], '9:16': [9, 16], '1:1': [1, 1] }[state.aspect || '16:9'];
+  const css = parseFloat(previewCanvas?.style.width || '0'), dpr = Math.min(2, globalThis.devicePixelRatio || 1);
+  const shown = css ? css * dpr * Math.max(1, ah / aw) : 960;
+  const long = Math.round(Math.max(480, Math.min(PVQ[vid.pvq]?.[1] || 1280, shown || 960)) / 16) * 16;
+  return aw >= ah ? [long, Math.round(long * ah / aw)] : [Math.round(long * aw / ah), long];
+}
 function setPreviewAspect() {
   if (!previewCanvas) return;
-  const [w, hgt] = { '16:9': [640, 360], '9:16': [360, 640], '1:1': [480, 480] }[state.aspect || '16:9'];
-  previewCanvas.width = w * 1.5; previewCanvas.height = hgt * 1.5;
+  const [w, hgt] = pvSize();
+  if (previewCanvas.width !== w || previewCanvas.height !== hgt) { previewCanvas.width = w; previewCanvas.height = hgt; pvLastKey = ''; pvDirty(); }
   previewCanvas.dataset.aspect = state.aspect;
 }
 
@@ -2776,6 +2947,15 @@ function pvAdapt(ms, sc) {
   const steps = [1, 0.75, 0.5], i = steps.indexOf(pvRes.s);
   if (pvRes.ms > 28 && i < steps.length - 1) { pvRes.s = steps[i + 1]; pvRes.n = 0; }
   else if (pvRes.ms * (steps[i - 1] / sc) ** 2 < 14 && i > 0) { pvRes.s = steps[i - 1]; pvRes.n = 0; }
+}
+// mostra quantos quadros por segundo a prévia consegue (só tocando), para a pessoa saber se está leve
+const pvFps = { n: 0, t: 0, ms: 0 };
+function pvStat(ms, sc) {
+  const now = performance.now(); pvFps.n++; pvFps.ms += ms;
+  if (now - pvFps.t < 1000) return;
+  const el = $('#pvFps'); const q = pvFps.t ? Math.round(pvFps.n * 1000 / (now - pvFps.t)) : 0;
+  if (el && q) { el.textContent = `${q} qps` + (sc < 1 ? ` · ${Math.round(sc * 100)}%` : ''); el.title = `Prévia: ${q} quadros por segundo, ${Math.round(pvFps.ms / pvFps.n)} ms por quadro` + (sc < 1 ? `, desenhando em ${Math.round(sc * 100)}% do tamanho para não engasgar (o MP4 sai sempre no tamanho cheio)` : ''); el.hidden = false; el.classList.toggle('slow', q < 20); }
+  pvFps.n = 0; pvFps.ms = 0; pvFps.t = now;
 }
 function drawPreview() {
   requestAnimationFrame(drawPreview);
@@ -2813,7 +2993,7 @@ function drawPreview() {
   const scn = vid.compare ? { ...state.scene, fx: [], layers: state.scene.layers.map((l) => (l.fx?.length ? { ...l, fx: [] } : l)) } : state.scene;
   // v1.73: tocando num aparelho que não dá conta, a prévia desenha menor (e amplia) para não engasgar.
   // Parada, desenha sempre no tamanho cheio (é quando a pessoa confere os detalhes). O MP4 não muda.
-  const moving = playing || !!demo, sc = moving ? pvRes.s : 1, PW = previewCanvas.width, PH = previewCanvas.height;
+  const moving = playing || !!demo, sc = moving ? (vid.pvq === 'alta' ? 1 : vid.pvq === 'leve' ? Math.min(pvRes.s, 0.75) : pvRes.s) : 1, PW = previewCanvas.width, PH = previewCanvas.height;
   const t0 = performance.now();
   if (sc < 1) {
     const w = Math.round(PW * sc), hh = Math.round(PH * sc);
@@ -2822,8 +3002,9 @@ function drawPreview() {
     drawScene(pvRes.c.getContext('2d', { alpha: false }), w, hh, td, L, fd, scn, bgSource().previewLayers(td, L));
     previewCtx.save(); previewCtx.imageSmoothingEnabled = true; previewCtx.imageSmoothingQuality = 'high'; previewCtx.drawImage(pvRes.c, 0, 0, PW, PH); previewCtx.restore();
   } else drawScene(previewCtx, PW, PH, td, L, fd, scn, bgSource().previewLayers(td, L));
-  if (moving) pvAdapt(performance.now() - t0, sc);
+  if (moving) { const dt = performance.now() - t0; if (vid.pvq !== 'alta') pvAdapt(dt, sc); pvStat(dt, sc); }
   drawPreview.t = t;
+  if (!moving) { const fe = $('#pvFps'); if (fe && !fe.hidden) { fe.hidden = true; pvFps.t = 0; } }
   drawPreviewOverlay(previewCtx);
   placeSelBar();
   if (demo) {
@@ -6162,10 +6343,34 @@ function applyPlan(p, target) {
 }
 
 // ------------------------------------------------------------------ EXPORTAR
-const exp = { durMin: 60, variations: 1, loud: -16, fadeIn: 0, fadeOut: 0, bits: 24, afmt: 'm4a', quality: 'equilibrada', res: '1080p', fps: 30, direct: true };
+const exp = { durMin: 60, variations: 1, loud: -16, fadeIn: 0, fadeOut: 0, bits: 24, afmt: 'm4a', quality: 'equilibrada', res: '1080p', fps: 30, direct: true, codec: 'avc', mbps: 8, vloop: 0 };
 // tamanho do arquivo (mesma tabela de export.js, copiada para não carregar o módulo só para estimar)
 const VQ = { equilibrada: [0.5, 'Equilibrada'], leve: [0.28, 'Leve'], maxima: [1, 'Máxima'] };
-function estMB(W, H, fps, sec, q) { const px = W * H; const base = px <= 921600 ? 6.5e6 : px <= 2073600 ? 10e6 : px <= 3686400 ? 18e6 : 42e6; return ((base * (fps > 30 ? 1.5 : 1) * (VQ[q] || VQ.equilibrada)[0] + 320000) * sec) / 8 / 1048576; }
+const VCODECS = { avc: ['H.264', 1, 'abre em qualquer lugar'], hevc: ['H.265 (HEVC)', 0.6, 'arquivo ~40% menor, mesma qualidade'], av1: ['AV1', 0.5, 'arquivo ~50% menor, demora mais'] };
+/** Taxa de vídeo (bits/s) que a exportação vai usar. */
+function vBitrate(W, H, fps, q = exp.quality) {
+  if (q === 'personalizada') return Math.round(Math.max(0.5, Math.min(120, exp.mbps || 8)) * 1e6);
+  const px = W * H; const base = px <= 409920 ? 3.5e6 : px <= 921600 ? 6.5e6 : px <= 2073600 ? 10e6 : px <= 3686400 ? 18e6 : 42e6;
+  return base * (fps > 30 ? 1.5 : 1) * (VQ[q] || VQ.equilibrada)[0] * (VCODECS[exp.codec]?.[1] || 1);
+}
+function estMB(W, H, fps, sec, q) { return ((vBitrate(W, H, fps, q) + 320000) * sec) / 8 / 1048576; }
+/** Até que segundo o vídeo tem algo com tempo marcado (texto, efeito, ◆): a imagem em loop não pode cortar antes. */
+function visualEnd(sc = state.scene) {
+  let e = 0;
+  for (const o of [...sc.layers, ...(sc.fx || [])]) {
+    if (o.t1 != null) e = Math.max(e, o.t1); else if (o.t0) e = Math.max(e, o.t0 + 1);
+    for (const k of o.kf || []) e = Math.max(e, k.t);
+  }
+  return e;
+}
+/** Tempo estimado da exportação, pela última exportação feita neste aparelho. */
+function estExportSec(W, H, frames) {
+  try {
+    const st = JSON.parse(localStorage.getItem('brisa-ultima-exportacao') || 'null'); if (!st?.msPerFrame || !st.res) return null;
+    const m = /^(\d+)x(\d+)/.exec(st.res); if (!m) return null;
+    return (frames * st.msPerFrame * Math.max(0.3, (W * H) / (+m[1] * +m[2]))) / 1000 + 3;
+  } catch { return null; }
+}
 const fmtSize = (mb) => mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(mb)) + ' MB';
 let exporting = null;
 
@@ -6210,16 +6415,32 @@ function renderExport() {
 
   const sizes = Object.keys(fmtSel.sizes).map((v) => ({ v, t: `${v} (${fmtSel.sizes[v].join('×')})` }));
   const [vW, vH] = fmtSel.sizes[exp.res];
+  // imagem em loop (só para a linha do tempo longa): opções que não cortam nada marcado no tempo
+  const vEnd = visualEnd(), seq = (state.scene.bg.clips || []).length >= 2;
+  const vlOpts = fromTl && tlT > 60 && !seq ? [30, 60, 120, 300].filter((v) => v < tlT - 1 && v >= vEnd && (vBitrate(vW, vH, exp.fps) / 8) * v < 600e6) : [];
+  if (!vlOpts.includes(exp.vloop)) exp.vloop = 0;
+  const vl = exp.vloop, drawFrames = vl ? Math.round(vl * exp.fps) + (Math.round(block * exp.fps) % Math.round(vl * exp.fps)) : Math.round(block * exp.fps);
+  const eta = estExportSec(vW, vH, drawFrames);
+  const custom = exp.quality === 'personalizada';
   root.append(card('Vídeo MP4',
     h('p', { class: 'hint' }, `Formato ${state.aspect} — mude na aba Vídeo.`),
-    select('Resolução', sizes, exp.res, (v) => { exp.res = v; ch(); }),
-    select('Quadros por segundo', [{ v: 30, t: '30 fps (recomendado)' }, { v: 60, t: '60 fps (mais suave, mais lento)' }, { v: 24, t: '24 fps (cinema, mais rápido)' }], exp.fps, (v) => { exp.fps = +v; ch(); }),
-    select('Tamanho do arquivo', Object.entries(VQ).map(([v, [, t]]) => ({ v, t: `${t} · até ${fmtSize(estMB(vW, vH, exp.fps, total, v))}` })), VQ[exp.quality] ? exp.quality : 'equilibrada', (v) => { exp.quality = v; ch(); }),
-    h('p', { class: 'hint' }, 'Equilibrada é a recomendada. O YouTube recomprime todo vídeo enviado; em cenas calmas de loop, Equilibrada e Leve ficam iguais a olho e sobem bem mais rápido. Máxima segue a taxa recomendada pelo YouTube (arquivo grande).'),
+    h('div', { class: 'grid2' },
+      select('Resolução', sizes, exp.res, (v) => { exp.res = v; ch(); }),
+      select('Quadros por segundo', [{ v: 24, t: '24 fps (cinema)' }, { v: 25, t: '25 fps (padrão PAL)' }, { v: 30, t: '30 fps (recomendado)' }, { v: 50, t: '50 fps (suave)' }, { v: 60, t: '60 fps (mais suave, mais lento)' }], exp.fps, (v) => { exp.fps = +v; ch(); }),
+      select('Qualidade / tamanho do arquivo', [...Object.entries(VQ).map(([v, [, t]]) => ({ v, t: `${t} · até ${fmtSize(estMB(vW, vH, exp.fps, total, v))}` })), { v: 'personalizada', t: 'Personalizada (escolher a taxa)' }], VQ[exp.quality] || custom ? exp.quality : 'equilibrada', (v) => { exp.quality = v; ch(); }),
+      select('Formato do vídeo (codec)', Object.entries(VCODECS).map(([v, [t, , d]]) => ({ v, t: `${t} — ${d}` })), VCODECS[exp.codec] ? exp.codec : 'avc', (v) => { exp.codec = v; ch(); })),
+    custom ? h('div', { class: 'grid2' }, slider('Taxa do vídeo', exp.mbps || 8, 1, 80, 0.5, (v) => { exp.mbps = v; state.exp = { ...exp }; save(); const el = $('.mbpsinfo'); if (el) el.textContent = `Arquivo: até ${fmtSize(estMB(vW, vH, exp.fps, total))}.`; }, (v) => v.toFixed(1).replace('.', ',') + ' Mbps'),
+      h('p', { class: 'hint mbpsinfo' }, `Arquivo: até ${fmtSize(estMB(vW, vH, exp.fps, total))}.`)) : null,
+    h('p', { class: 'hint' }, custom ? 'Referência do YouTube (SDR): 1080p30 ≈ 8 Mbps, 1080p60 ≈ 12, 1440p ≈ 16–24, 4K ≈ 35–45. Cenas calmas ficam boas com bem menos.' : 'Equilibrada é a recomendada. O YouTube recomprime todo vídeo enviado; em cenas calmas de loop, Equilibrada e Leve ficam iguais a olho e sobem bem mais rápido. Máxima segue a taxa recomendada pelo YouTube (arquivo grande).'),
+    exp.codec !== 'avc' ? h('p', { class: 'hint' }, `${VCODECS[exp.codec][0]}: se este aparelho não conseguir gravar nesse formato, o app usa o H.264 sozinho e avisa no fim.`) : null,
+    vlOpts.length ? select('Imagem do vídeo (linha do tempo longa)', [{ v: 0, t: `Desenhar tudo (${fmtTime(block)} de imagem)` }, ...vlOpts.map((v) => ({ v, t: `Repetir a imagem a cada ${v < 60 ? v + ' s' : v / 60 + ' min'} (bem mais rápido)` }))], exp.vloop || 0, (v) => { exp.vloop = +v; ch(); }) : null,
+    vl ? h('p', { class: 'hint' }, `O som toca inteiro (${fmtTime(block)}). A imagem é desenhada por ${fmtTime(vl)} e se repete sem emenda: ${drawFrames.toLocaleString('pt-BR')} quadros em vez de ${Math.round(block * exp.fps).toLocaleString('pt-BR')}. Os visualizadores reagem ao som desse primeiro trecho.`) : null,
+    fromTl && tlT > 60 && !vlOpts.length && (seq || vEnd >= tlT - 1) ? h('p', { class: 'hint' }, seq ? 'Com vários fundos em sequência a imagem é desenhada inteira.' : 'Há textos ou efeitos marcados até o fim: a imagem é desenhada inteira.') : null,
+    eta ? h('p', { class: 'hint eta' }, `⏱ Tempo estimado: ~${fmtTime(Math.round(eta))} (pela última exportação neste aparelho).`) : null,
     'showSaveFilePicker' in window ? toggle('Salvar direto no disco (ideal para vídeos longos)', exp.direct, (v) => { exp.direct = v; ch(); }) : h('p', { class: 'hint' }, 'Neste navegador o vídeo fica na memória até baixar; para vídeos de horas use o Chrome/Edge no computador.'),
     h('input', { type: 'text', class: 'title', placeholder: 'Nome do arquivo', value: state.presetName || 'brisa-lab', id: 'vidName' }),
     h('button', { class: 'btn primary', type: 'button', onclick: () => doMp4(repeats, K, prog) }, '🎬 Exportar MP4'),
-    h('p', { class: 'hint' }, fromTl ? `Desenha ${Math.round(block * exp.fps)} quadros (a linha do tempo inteira${repeats > 1 ? `, depois repete ${repeats}×` : ''}).` : `Desenha ${Math.round(block * exp.fps)} quadros uma vez e repete o bloco já codificado.`)));
+    h('p', { class: 'hint' }, vl ? `Desenha ${drawFrames.toLocaleString('pt-BR')} quadros e repete a imagem já codificada.` : fromTl ? `Desenha ${Math.round(block * exp.fps).toLocaleString('pt-BR')} quadros (a linha do tempo inteira${repeats > 1 ? `, depois repete ${repeats}×` : ''}).` : `Desenha ${Math.round(block * exp.fps).toLocaleString('pt-BR')} quadros uma vez e repete o bloco já codificado.`)));
   root.append(prog);
   root.append(card('Antes de publicar no YouTube', h('ul', { class: 'tips' },
     h('li', {}, 'Faça cada vídeo diferente: nova variação de música e de sons, outro fundo e outros efeitos.'),
@@ -6376,7 +6597,9 @@ async function doMp4(repeats, K, prog, fname) {
     await loadOverlays(); await loadLuts(); await ensureRmbg();
     const res = await exportMp4(blocks.map((audio) => ({ audio })), {
       width: W, height: H, fps: exp.fps, repeats, scene: state.scene, background: bgSource(), sr: SR, overlays: overlayReaders,
-      fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, onProgress: ui, signal, writable, title: state.presetName, quality: exp.quality,
+      fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, onProgress: ui, signal, writable, title: state.presetName, quality: exp.quality === 'personalizada' ? 'equilibrada' : exp.quality,
+      bitrate: exp.quality === 'personalizada' ? vBitrate(W, H, exp.fps) : undefined, codec: VCODECS[exp.codec] ? exp.codec : 'avc',
+      visualLoop: videoSource() === 'timeline' && exp.vloop ? exp.vloop : 0,
     });
     const file = res.blob || (tmp ? await tmp.file() : null);
     if (file) download(file, name);
@@ -6384,7 +6607,9 @@ async function doMp4(repeats, K, prog, fname) {
     lastExportStats = { ...st, total: (performance.now() - t0) / 1000, res: `${W}x${H}@${exp.fps}`, quality: exp.quality, size: file?.size || 0, dur: res.duration, when: new Date().toISOString() };
     try { localStorage.setItem('brisa-ultima-exportacao', JSON.stringify(lastExportStats)); } catch {}
     console.info('[exportação]', lastExportStats);
-    ui({ phase: `Vídeo pronto ✓ em ${fmtTime(lastExportStats.total)} (${res.codec.split('.')[0].toUpperCase()} + ${res.audio.toUpperCase()}, ${fmtTime(res.duration)}${file ? ', ' + fmtSize(file.size / 1048576) : ''})`, p: 1 });
+    const cname = { avc1: 'H.264', hvc1: 'H.265', av01: 'AV1', vp09: 'VP9' }[res.codec.split('.')[0]] || res.codec.split('.')[0].toUpperCase();
+    ui({ phase: `Vídeo pronto ✓ em ${fmtTime(lastExportStats.total)} (${cname} + ${res.audio.toUpperCase()}, ${fmtTime(res.duration)}${file ? ', ' + fmtSize(file.size / 1048576) : ''})`, p: 1 });
+    if (exp.codec && exp.codec !== 'avc' && !res.codec.startsWith(exp.codec === 'hevc' ? 'hvc1' : 'av01')) toast(`Este aparelho não grava ${VCODECS[exp.codec][0]}: o vídeo saiu em ${cname}.`, 7000);
     if (wasPlaying && !engine.playing) updatePlayer();
     exporting = null; return true;
   } catch (e) {

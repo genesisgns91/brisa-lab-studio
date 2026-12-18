@@ -738,3 +738,24 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - **Efeitos → Estilo**: **💠 Caleidoscópio em tela cheia (espelhos)** (peças triangulares sem emenda por toda a tela), **🪷 Imagem vira mandala** (pétalas, espelhar, torção, abertura no centro, giro), **🔃 Inverter / virar a imagem** (espelhar, de cabeça para baixo, 180°, negativo). O **🔮 Caleidoscópio** ganhou espelhos, zoom, centro, movimento e pulso nos graves. Para valer **só no fundo**: Fundo → "Efeitos só no fundo", ou "Onde este efeito vale".
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
+
+## Versão 1.77 (🎬 revisão do editor de vídeo)
+Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de pacotes que juntam vários efeitos).
+- **Cor e luz do vídeo** (antes "Cor do vídeo"): um painel com os ajustes na ordem de um colorista. Abra um, mexa, e ele liga sozinho.
+  - Correção: **Exposição e tons** (exposição, contraste, realces, sombras, brancos, pretos), **Balanço de branco** (temperatura e tom verde↔magenta), **Vibração e saturação**, Ajustes de imagem.
+  - Cor criativa: **Rodas de cor** (sombras, meios-tons e luzes), **Tonalização dividida**, **Ajustar uma cor** (escolhe uma cor e muda matiz, saturação e luz só dela), Curvas.
+  - **Desfoque e nitidez**: Desfoque, **Foco num ponto** (círculo ou faixa nítida, o resto desfocado), **Nitidez** (pela placa de vídeo).
+  - **Cinema e luz**: **Halação** (brilho avermelhado do filme), **Brilho nas luzes (bloom)**, **Flare anamórfico** (risco de luz horizontal), **Bleach bypass**, **Luz direcional**, **Sombra de folhas / janela / persiana**, Granulado.
+  - **Granulado** ganhou grão colorido e "movimento do grão": parado ou lento deixam o MP4 bem menor (o grão que muda a cada quadro é o que mais gasta arquivo).
+  - Filtro de cor ganhou 8 estilos de cinema (Noir, Nórdico, Deserto, Verde digital, Âmbar na noite, Anos 70, Cromo, Prata) — continua sendo um filtro só, com uma intensidade.
+  - Na biblioteca de efeitos: grupos novos **Cinema** e **Desfoque** (os desfoques que já existiam foram juntados lá).
+  - Efeitos só de cor passam pela placa de vídeo (tabela de cores), como os antigos; desfoques e brilhos usam os filtros acelerados do navegador.
+- **Modelos e cenas** (antes "Modelos"): biblioteca sua, guardada no aparelho.
+  - **Modelos**: "Salvar este vídeo como modelo" guarda o visual inteiro (com miniatura). "Usar" troca o visual; "Usar com meu fundo" mantém o fundo atual. Sempre com Desfazer.
+  - **Cenas**: marque alguns elementos (textos, formas, imagens, visualizadores) e guarde. Depois "＋ Pôr em 0:10" põe a cena no cursor, com os tempos, animações e efeitos presos a eles.
+  - **Animações**: guarde a entrada/saída, os quadros-chave (◆) e as animações de um item e aplique em outro. O caminho vira movimento: funciona em qualquer lugar da tela e no tempo do outro item. Também aparece em Animação → "Minhas animações".
+  - "Levar a biblioteca para outro aparelho": salva/abre um arquivo .json.
+- **Prévia**: desenha no tamanho em que aparece na tela (nítida no PC e na tela grande; menos pixels no celular). Escolha **👁 Automática / Alta / Leve**. Tocando, mostra quantos **qps** (quadros por segundo) a prévia consegue.
+- **Exportação MP4**: 480p a 4K também em 9:16 e 1:1; **24, 25, 30, 50 ou 60 fps**; qualidade **Personalizada** (taxa em Mbps); **formato H.264, H.265 (HEVC) ou AV1** (se o aparelho não gravar o escolhido, sai em H.264 e avisa); **tempo estimado** pela última exportação do aparelho.
+- **Vídeos longos**: com a linha do tempo do Editor longa, "Imagem do vídeo → Repetir a imagem a cada 30 s/1/2/5 min": o som toca inteiro e a imagem fecha o loop e se repete (1 h com imagem de 1 min desenha 1.800 quadros em vez de 108.000). Só aparece quando nada marcado no tempo seria cortado. A análise do som para os visualizadores usa bem menos memória (forma de onda em 8 bits).
+- Teste: `tests/t90-fx.mjs`, `t90-ui.mjs` (W=390|1280), `t90-export.mjs`.

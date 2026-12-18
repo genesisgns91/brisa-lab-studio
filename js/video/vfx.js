@@ -4,6 +4,7 @@
 import { rng } from '../audio/dsp.js';
 import { gradeFast } from './gl-grade.js';
 import { installCaleido } from './vfx-caleido.js';
+import { installCine } from './vfx-cine.js';
 
 const TAU = Math.PI * 2;
 
@@ -750,8 +751,16 @@ function noise() {
   for (let i = 0; i < d.data.length; i += 4) { const v = 128 + (r() - 0.5) * 255; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; }
   g.putImageData(d, 0, 0); return noiseTile;
 }
-function grain(ctx, W, H, a, scale, frame) {
-  const n = noise(), r = rng(frame * 7 + 1), pat = ctx.createPattern(n, 'repeat'); if (!pat) return;
+let noiseTileC = null;
+function noiseColor() {
+  if (noiseTileC) return noiseTileC;
+  noiseTileC = document.createElement('canvas'); noiseTileC.width = noiseTileC.height = 256;
+  const g = noiseTileC.getContext('2d'), d = g.createImageData(256, 256), r = rng(4242);
+  for (let i = 0; i < d.data.length; i += 4) { d.data[i] = 128 + (r() - 0.5) * 255; d.data[i + 1] = 128 + (r() - 0.5) * 255; d.data[i + 2] = 128 + (r() - 0.5) * 255; d.data[i + 3] = 255; }
+  g.putImageData(d, 0, 0); return noiseTileC;
+}
+function grain(ctx, W, H, a, scale, frame, color = false) {
+  const n = color ? noiseColor() : noise(), r = rng(frame * 7 + 1), pat = ctx.createPattern(n, 'repeat'); if (!pat) return;
   ctx.save(); ctx.globalCompositeOperation = 'overlay'; ctx.globalAlpha = Math.min(1, a);
   ctx.scale(scale, scale); const ox = Math.floor(r() * 256), oy = Math.floor(r() * 256);
   ctx.translate(-ox, -oy); ctx.fillStyle = pat; ctx.fillRect(ox, oy, W / scale + 1, H / scale + 1); ctx.restore();
@@ -1184,7 +1193,13 @@ Object.assign(FX, {
     ctx.save(); ctx.fillStyle = `rgba(255,255,255,${0.08 * o.amount})`; ctx.fillRect(0, 0, W, H); ctx.restore();
     grain(ctx, W, H, 0.5 * o.amount, Math.max(1, S), 3);
   },
-  granulado(ctx, W, H, t, L, fd, o, S, frame) { grain(ctx, W, H, o.amount, Math.max(0.5, (0.6 + o.size * 2.5) * S), frame); },
+  granulado(ctx, W, H, t, L, fd, o, S, frame) {
+    // v1.77: grão parado ou lento gasta bem menos bits no MP4; grão colorido por cima do cinza
+    const seed = o.mov === 'parado' ? 1 : o.mov === 'lento' ? Math.floor(t * 6) + 3 : frame;
+    const sc = Math.max(0.5, (0.6 + o.size * 2.5) * S);
+    grain(ctx, W, H, o.amount * (1 - (o.cor || 0) * 0.5), sc, seed);
+    if (o.cor > 0) grain(ctx, W, H, o.amount * o.cor * 0.8, sc, seed + 7919, true);
+  },
   lomo(ctx, W, H, t, L, fd, o, S) {
     if (canFilter(ctx)) redraw(ctx, snapshot(ctx, W, H), W, H, o.amount, 'contrast(1.3) saturate(1.45)');
     ctx.save(); ctx.globalCompositeOperation = 'soft-light'; ctx.fillStyle = rgba('#ffe066', 0.3 * o.amount); ctx.fillRect(0, 0, W, H);
@@ -1278,6 +1293,7 @@ installCaleido(VFX_TYPES, FX, { snapshot, canvasFor, redraw, qL, canFilter });
 
 // efeitos que só mudam a cor de cada pixel (sem tempo, som nem vizinhos): podem virar uma tabela de cores
 const COLOR_ONLY = new Set(['filtro', 'ajustes', 'curvas', 'lut', 'duotone', 'corSeletiva', 'negativo', 'termico', 'infravermelho', 'posterizar', 'mapaCor', 'canais', 'console4']);
+installCine({ VFX_TYPES, FX, COLOR_ONLY, VFX_GROUPS, VFX_GROUP_ICONS, PRESET_FILTERS });
 const colorKey = (o) => JSON.stringify(o, (k, v) => (k === 'on' || k === 't0' || k === 't1' || k === 'anIn' || k === 'anOut' || k === 'anDur' ? undefined : v));
 const runColor = (g, w, h, o) => FX[o.type](g, w, h, 0, 1, null, o, 1, 0);
 

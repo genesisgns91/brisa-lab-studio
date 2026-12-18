@@ -102,20 +102,26 @@ export function analyze([l, r], sr, fps) {
       if (pass) peaks[f * BANDS + b] = p;
     }
   }
+  // v1.77: forma de onda e picos guardados em 8 bits (¼ da memória): 1 h a 30 qps cai de ~140 MB para ~55 MB.
+  // A diferença (1/255) não aparece nos visualizadores. frameAt devolve números normais (0–1 / −1–1).
+  // As bandas continuam em Float32 (outros efeitos leem a tabela inteira direto).
+  const q8 = (arr) => { const o = new Uint8Array(arr.length); for (let i = 0; i < arr.length; i++) o[i] = Math.round(Math.max(0, Math.min(1, arr[i])) * 255); return o; };
+  const w8 = new Int8Array(wave.length); for (let i = 0; i < wave.length; i++) w8[i] = Math.round(Math.max(-1, Math.min(1, wave[i])) * 127);
   return {
     frames, fps, L, BANDS, WAVE,
-    bands: sb, peaks, wave, level: smooth(level, 1, dec), bass: smooth(bass, 1, Math.pow(0.5, 30 / fps / 3)),
+    bands: sb, peaks: q8(peaks), wave: w8, level: smooth(level, 1, dec), bass: smooth(bass, 1, Math.pow(0.5, 30 / fps / 3)),
   };
 }
+const toF = (src, a, n, k) => { const o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = src[a + i] * k; return o; };
 
 /** Dados do quadro para o tempo t (segundos, já dentro do loop). */
 export function frameAt(an, t) {
   const f = ((Math.floor((t / an.L) * an.frames) % an.frames) + an.frames) % an.frames;
   return {
     f, an,
-    bands: an.bands.subarray(f * an.BANDS, (f + 1) * an.BANDS),
-    peaks: an.peaks.subarray(f * an.BANDS, (f + 1) * an.BANDS),
-    wave: an.wave.subarray(f * an.WAVE, (f + 1) * an.WAVE),
+    bands: an.bands instanceof Float32Array ? an.bands.subarray(f * an.BANDS, (f + 1) * an.BANDS) : toF(an.bands, f * an.BANDS, an.BANDS, 1 / 255),
+    peaks: an.peaks instanceof Float32Array ? an.peaks.subarray(f * an.BANDS, (f + 1) * an.BANDS) : toF(an.peaks, f * an.BANDS, an.BANDS, 1 / 255),
+    wave: an.wave instanceof Float32Array ? an.wave.subarray(f * an.WAVE, (f + 1) * an.WAVE) : toF(an.wave, f * an.WAVE, an.WAVE, 1 / 127),
     level: an.level[f], bass: an.bass[f],
   };
 }

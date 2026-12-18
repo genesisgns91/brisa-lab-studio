@@ -19,24 +19,65 @@ export const WORKERS = [
 
 export const VISUAL_IDS = ['chuva', 'calmo', 'lofi', 'classico', 'meditacao', 'fogo', 'noite', 'romantico', 'moksha'];
 
-/** Envia o prompt tentando os Workers em ordem aleatória até um responder. */
-export async function ask(prompt, { signal, timeout = 40000 } = {}) {
+// v1.74: pedidos mais rápidos e com menos erro.
+//  • começa pelo Worker que respondeu bem por último (antes a ordem era sorteada a cada pedido);
+//  • quem falhou vai para o fim da fila por 10 min;
+//  • resposta sem JSON válido não vira erro na tela: pede de novo (a outro Worker) lembrando do formato;
+//  • um prazo total (não 40 s por Worker × 9 Workers = até 6 min esperando);
+//  • cache: true reaproveita a mesma pergunta por 5 min (desligado por padrão: "tentar de novo" deve trazer outra resposta).
+const AI_OK = 'brisa-ai-ok', AI_BAD = 'brisa-ai-bad';
+const memo = new Map(); // prompt -> { t, txt }
+const lsGet = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+/** Ordem de tentativa: o último que funcionou, depois os outros sorteados, e os que falharam há pouco no fim. */
+export function workerOrder(now = Date.now()) {
+  const ok = lsGet(AI_OK, null), bad = lsGet(AI_BAD, {});
+  const recent = (u) => now - (bad[u] || 0) < 600000;
+  const rest = WORKERS.filter((u) => u !== ok).sort(() => Math.random() - 0.5);
+  const list = [...(WORKERS.includes(ok) ? [ok] : []), ...rest];
+  return [...list.filter((u) => !recent(u)), ...list.filter(recent)];
+}
+/** true se o texto tem um objeto JSON que dá para ler (todas as funções do app pedem JSON). */
+export function hasJson(text) {
+  const a = text.indexOf('{'), b = text.lastIndexOf('}');
+  if (a < 0 || b <= a) return false;
+  try { JSON.parse(text.slice(a, b + 1)); return true; } catch { return false; }
+}
+const JSON_AGAIN = '\n\nIMPORTANTE: a resposta anterior veio fora do formato. Responda SOMENTE com o JSON válido pedido acima, sem texto antes ou depois, sem comentários e sem vírgula sobrando.';
+
+/** Envia o prompt aos Workers até um responder com JSON válido (json: false aceita qualquer texto). */
+export async function ask(prompt, { signal, timeout = 40000, json = true, total = Math.max(60000, timeout * 1.6), cache = false } = {}) {
   if (!navigator.onLine) throw new Error('Sem internet: o assistente precisa estar online (o resto do app funciona offline).');
-  const list = [...WORKERS].sort(() => Math.random() - 0.5);
-  let lastErr;
+  const hit = cache && memo.get(prompt);
+  if (hit && Date.now() - hit.t < 300000) return hit.txt;
+  const list = workerOrder(), end = performance.now() + total;
+  let lastErr, p = prompt, formatErr = 0;
   for (const url of list) {
+    const left = end - performance.now();
+    if (left < 3000) break;
     const ctl = new AbortController();
-    const tm = setTimeout(() => ctl.abort(), timeout);
+    const tm = setTimeout(() => ctl.abort(), Math.min(timeout, left));
     const onAbort = () => ctl.abort();
     signal?.addEventListener('abort', onAbort);
     try {
-      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt }), signal: ctl.signal });
+      const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ prompt: p }), signal: ctl.signal });
       const j = await r.json().catch(() => ({}));
-      if (r.ok && typeof j.resposta === 'string' && j.resposta.trim()) return j.resposta;
+      if (r.ok && typeof j.resposta === 'string' && j.resposta.trim()) {
+        if (!json || hasJson(j.resposta)) {
+          lsSet(AI_OK, url); const bad = lsGet(AI_BAD, {}); if (bad[url]) { delete bad[url]; lsSet(AI_BAD, bad); }
+          if (cache) { memo.set(prompt, { t: Date.now(), txt: j.resposta }); if (memo.size > 30) memo.delete(memo.keys().next().value); }
+          return j.resposta;
+        }
+        // respondeu, mas fora do formato: tenta de novo (outro Worker) lembrando do formato; não marca como ruim
+        formatErr++; p = prompt + JSON_AGAIN; lastErr = new Error('resposta fora do formato');
+        if (formatErr >= 3) break;
+        continue;
+      }
       lastErr = new Error(j.error || 'HTTP ' + r.status);
+      lsSet(AI_BAD, { ...lsGet(AI_BAD, {}), [url]: Date.now() });
     } catch (e) {
       if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
-      lastErr = e;
+      lastErr = e; lsSet(AI_BAD, { ...lsGet(AI_BAD, {}), [url]: Date.now() });
     } finally { clearTimeout(tm); signal?.removeEventListener('abort', onAbort); }
   }
   throw new Error('Nenhum assistente respondeu agora (' + (lastErr?.message || 'erro') + '). Tente de novo em instantes.');

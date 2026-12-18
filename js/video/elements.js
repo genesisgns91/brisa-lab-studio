@@ -31,11 +31,15 @@ export const SHAPES = {
 // estilo comum de texto e formas
 const STYLE = { blend: 'normal', lock: false, rot: 0, flipH: false, flipV: false, stroke: 0, strokeColor: '#000000', shadow: 0.55, shadowColor: '#000000', shadowBlur: 0.45, shadowX: 0, shadowY: 0,
   grad: false, t0: 0, t1: null, anIn: 'nenhuma', anOut: 'nenhuma', anDur: 0.8, fx: [] };
-export const TEXT_DEF = { ...STYLE, text: 'Brisa Lab', font: 'serif', bold: false, italic: false, align: 'center', spacing: 0, lineH: 1.2, upper: false, box: 0, boxColor: '#000000', boxRadius: 0.3 };
+// v1.71: estilos extras de texto e forma (preenchimento com imagem/vídeo, contorno duplo, brilho, sombra longa, 3D, reflexo)
+const LOOK = { fillMode: 'cor', gradDir: 'diagonal', use3: false, color3: '#ff7ad9', gradMove: 0, fillImg: null, imgZoom: 1, imgX: 0, imgY: 0, imgMove: 'parado',
+  knockColor: '#000000', knockA: 1, stroke2: 0, stroke2Color: '#ffffff', glow: 0, glowColor: '#7fe3ff', longSh: 0, longAng: 45,
+  depth: 0, d3Ang: 45, d3Color: '#6b4a2b', tiltX: 0, tiltY: 0, refl: 0, reflGap: 0, shine: 0 };
+export const TEXT_DEF = { ...STYLE, ...LOOK, text: 'Brisa Lab', font: 'serif', bold: false, italic: false, align: 'center', spacing: 0, lineH: 1.2, upper: false, box: 0, boxColor: '#000000', boxRadius: 0.3 };
 export const IMAGE_DEF = { ...STYLE, mediaId: null, radius: 0, shadow: 0.35, stroke: 0, strokeColor: '#ffffff', mask: 'nenhuma', cropL: 0, cropR: 0, cropT: 0, cropB: 0,
   bright: 1, contrast: 1, sat: 1, ck: false, ckColor: '#00ff00', ckTol: 0.35, ckSoft: 0.15, rmbg: false, rbCut: 0.5, rbSoft: 0.15, vstart: 0, vend: 0, vspeed: 1, vloop: 'normal', mute: true };
 export const MASKS = [{ v: 'nenhuma', t: 'Sem máscara' }, { v: 'circulo', t: 'Círculo' }, { v: 'elipse', t: 'Oval' }, { v: 'coracao', t: 'Coração' }, { v: 'estrela', t: 'Estrela' }, { v: 'hexagono', t: 'Hexágono' }, { v: 'losango', t: 'Losango' }, { v: 'triangulo', t: 'Triângulo' }];
-export const SHAPE_DEF = { ...STYLE, shape: 'circulo', w: 0.35, h: 0.35, fill: true, radius: 0, ring: 0.25, shadow: 0.3 };
+export const SHAPE_DEF = { ...STYLE, ...LOOK, shape: 'circulo', w: 0.35, h: 0.35, fill: true, radius: 0, ring: 0.25, shadow: 0.3 };
 
 export const BLENDS = [{ v: 'normal', t: 'Normal' }, { v: 'screen', t: 'Clarear (tela)' }, { v: 'lighter', t: 'Somar luz' }, { v: 'multiply', t: 'Escurecer (multiplicar)' },
   { v: 'overlay', t: 'Sobrepor' }, { v: 'soft-light', t: 'Luz suave' }, { v: 'difference', t: 'Diferença' }, { v: 'color-dodge', t: 'Brilho forte' }];
@@ -96,6 +100,24 @@ export const STYLE_GROUPS = [
     { key: 'size', label: 'Tamanho', min: 0.05, max: 2, step: 0.01 }, { key: 'rot', label: 'Girar (graus)', min: -180, max: 180, step: 1 },
     { key: 'flipH', label: 'Espelhar na horizontal', type: 'check' }, { key: 'flipV', label: 'Virar de cabeça para baixo', type: 'check' }]],
 ];
+export const FILL_MODES = [{ v: 'cor', t: '🎨 Cor', d: 'Uma cor só' }, { v: 'degrade', t: '🌈 Degradê', d: 'Duas ou três cores' }, { v: 'imagem', t: '🖼️ Imagem dentro', d: 'Uma foto só dentro das letras/forma' },
+  { v: 'video', t: '🎬 Vídeo dentro (vazado)', d: 'A tela fica coberta e o vídeo aparece só pelas letras/forma' }, { v: 'nenhum', t: '◌ Só contorno', d: 'Sem preenchimento' }];
+export const fillModeOf = (o) => o.fillMode && o.fillMode !== 'cor' ? o.fillMode : (o.grad ? 'degrade' : 'cor');
+export const LOOK_GROUPS = {
+  degrade: [{ key: 'color', label: 'Cor 1', type: 'color' }, { key: 'color2', label: 'Cor 2', type: 'color' }, { key: 'use3', label: 'Usar uma 3ª cor no meio', type: 'check' }, { key: 'color3', label: 'Cor 3', type: 'color' },
+    { key: 'gradDir', label: 'Direção', type: 'select', options: [{ v: 'diagonal', t: '↘ Diagonal' }, { v: 'vertical', t: '↓ De cima para baixo' }, { v: 'horizontal', t: '→ De um lado ao outro' }, { v: 'radial', t: '◎ Do centro para fora' }, { v: 'arco', t: '🌈 Arco-íris' }] },
+    { key: 'gradMove', label: 'Cores andando', min: 0, max: 1, step: 0.01 }],
+  imagem: [{ key: 'imgZoom', label: 'Zoom da imagem', min: 0.3, max: 4, step: 0.01 }, { key: 'imgX', label: 'Mover imagem ↔', min: -1, max: 1, step: 0.01 }, { key: 'imgY', label: 'Mover imagem ↕', min: -1, max: 1, step: 0.01 },
+    { key: 'imgMove', label: 'Animação da imagem', type: 'select', options: [{ v: 'parado', t: 'Parada' }, { v: 'deslizar', t: 'Deslizando' }, { v: 'zoom', t: 'Zoom lento' }, { v: 'girar', t: 'Girando' }] }],
+  video: [{ key: 'knockColor', label: 'Cor que cobre a tela', type: 'color' }, { key: 'knockA', label: 'Quanto cobre', min: 0, max: 1, step: 0.01 }],
+  contorno: [{ key: 'stroke', label: 'Contorno', min: 0, max: 1, step: 0.01 }, { key: 'strokeColor', label: 'Cor do contorno', type: 'color' },
+    { key: 'stroke2', label: 'Segundo contorno (duplo)', min: 0, max: 1, step: 0.01 }, { key: 'stroke2Color', label: 'Cor do 2º contorno', type: 'color' }],
+  brilho: [{ key: 'glow', label: 'Brilho (neon)', min: 0, max: 1, step: 0.01 }, { key: 'glowColor', label: 'Cor do brilho', type: 'color' }, { key: 'shine', label: 'Reflexo de luz passando', min: 0, max: 1, step: 0.01 }],
+  sombraLonga: [{ key: 'longSh', label: 'Sombra longa', min: 0, max: 1, step: 0.01 }, { key: 'longAng', label: 'Direção da sombra longa', min: 0, max: 360, step: 5, unit: '°' }],
+  d3: [{ key: 'depth', label: 'Profundidade 3D', min: 0, max: 1, step: 0.01 }, { key: 'd3Ang', label: 'Direção do 3D', min: 0, max: 360, step: 5, unit: '°' }, { key: 'd3Color', label: 'Cor da lateral 3D', type: 'color' },
+    { key: 'tiltY', label: 'Inclinar para os lados', min: -60, max: 60, step: 1, unit: '°' }, { key: 'tiltX', label: 'Inclinar para trás', min: -60, max: 60, step: 1, unit: '°' }],
+  reflexo: [{ key: 'refl', label: 'Reflexo embaixo (espelho d\'água)', min: 0, max: 1, step: 0.01 }, { key: 'reflGap', label: 'Distância do reflexo', min: 0, max: 1, step: 0.01 }],
+};
 export const BOX_GROUP = ['Fundo do texto', [{ key: 'box', label: 'Fundo atrás do texto', min: 0, max: 1, step: 0.01 }, { key: 'boxColor', label: 'Cor do fundo', type: 'color' }, { key: 'boxRadius', label: 'Cantos do fundo', min: 0, max: 1, step: 0.01 }]];
 
 // ------------------------------------------------------------------ tempo e animação de entrada/saída
@@ -281,11 +303,112 @@ function setShadow(ctx, o, S, st, M) {
   ctx.shadowOffsetX = ((o.shadowX || 0) + st.fs.shX) * M * 0.03;
   ctx.shadowOffsetY = ((o.shadowY || 0) + st.fs.shY) * M * 0.03;
 }
-function paint(ctx, o, x0, y0, x1, y1) {
-  if (!o.grad) return o.color || '#ffffff';
-  const g = ctx.createLinearGradient(x0, y0, x1, y1);
-  g.addColorStop(0, o.color || '#ffffff'); g.addColorStop(1, o.color2 || '#9fd8ff');
+const cycU = (t, L, f) => (((Math.max(1, Math.round(f * L)) * t) / L) % 1 + 1) % 1;
+function hexMix(a, b, k) {
+  const pa = parseInt(String(a || '#ffffff').slice(1), 16), pb = parseInt(String(b || '#000000').slice(1), 16);
+  const m = (sh) => Math.round(((pa >> sh) & 255) * (1 - k) + ((pb >> sh) & 255) * k);
+  return `rgb(${m(16)},${m(8)},${m(0)})`;
+}
+/** Imagem só dentro do texto/forma: padrão repetido, ajustado para cobrir a caixa (com zoom, posição e animação). */
+function imagePaint(ctx, o, x0, y0, x1, y1, t, L) {
+  const img = OVERLAY_IMAGES.get(o.fillImg); if (!img) return null;
+  const iw = img.width, ih = img.height; if (!iw || !ih) return null;
+  const pat = ctx.createPattern(img, 'repeat'); if (!pat?.setTransform || typeof DOMMatrix === 'undefined') return pat;
+  const w = Math.max(1, x1 - x0), h = Math.max(1, y1 - y0), p = L ? cycU(t, L, 0.04) : 0;
+  let s = Math.max(w / iw, h / ih) * (o.imgZoom || 1), rot = 0, dx = 0;
+  if (o.imgMove === 'zoom') s *= 1 + 0.18 * (0.5 - 0.5 * Math.cos(TAU * p));
+  if (o.imgMove === 'girar') rot = 360 * p;
+  if (o.imgMove === 'deslizar') dx = p * iw;
+  const cx = (x0 + x1) / 2 + (o.imgX || 0) * w * 0.5, cy = (y0 + y1) / 2 + (o.imgY || 0) * h * 0.5;
+  pat.setTransform(new DOMMatrix().translate(cx, cy).rotate(rot).scale(s).translate(-iw / 2 + dx, -ih / 2));
+  return pat;
+}
+function paint(ctx, o, x0, y0, x1, y1, t = 0, L = 0) {
+  const mode = fillModeOf(o);
+  if (mode === 'imagem') return imagePaint(ctx, o, x0, y0, x1, y1, t, L) || o.color || '#ffffff';
+  if (mode !== 'degrade') return o.color || '#ffffff';
+  const w = x1 - x0, h = y1 - y0, dir = o.gradDir || 'diagonal', mv = o.gradMove > 0.001 && L ? cycU(t, L, 0.03 + o.gradMove * 0.3) : 0;
+  const cs = dir === 'arco' ? ['#ff4d4d', '#ffb84d', '#fff35c', '#5cff8a', '#4dd2ff', '#7a5cff', '#ff5ce1'] : (o.use3 ? [o.color, o.color3 || '#ff7ad9', o.color2] : [o.color, o.color2]).map((c) => c || '#ffffff');
+  let g;
+  if (dir === 'radial') {
+    const R = Math.max(w, h) * 0.6;
+    g = ctx.createRadialGradient((x0 + x1) / 2, (y0 + y1) / 2, 0, (x0 + x1) / 2, (y0 + y1) / 2, R);
+    if (mv) { const seq = [...cs, ...cs.slice(0, -1).reverse()]; const n = seq.length - 1; for (let i = 0; i <= 2 * n; i++) { const u = (i / n - mv * 2) / 2; if (u >= -0.5 && u <= 1.5) g.addColorStop(Math.max(0, Math.min(1, u)), seq[i % n === 0 ? (Math.floor(i / n) % 2 ? n : 0) : i % n]); } return g; }
+  } else {
+    const [ax, ay, bx, by] = dir === 'vertical' ? [0, y0, 0, y1] : dir === 'horizontal' || dir === 'arco' ? [x0, 0, x1, 0] : [x0, y0, x1, y1];
+    if (mv) { // as cores andam: degradê de ida e volta com 2 períodos, deslocado (fecha o loop)
+      const dx = bx - ax, dy = by - ay, sx = ax - 2 * dx * mv, sy = ay - 2 * dy * mv;
+      g = ctx.createLinearGradient(sx, sy, sx + 4 * dx, sy + 4 * dy);
+      const seq = [...cs, ...cs.slice(1, -1).reverse()], n = seq.length;
+      for (let i = 0; i <= 2 * n; i++) g.addColorStop(i / (2 * n), seq[i % n]);
+      return g;
+    }
+    g = ctx.createLinearGradient(ax, ay, bx, by);
+  }
+  cs.forEach((c, i) => g.addColorStop(i / (cs.length - 1), c));
   return g;
+}
+const knockCv = { c: null };
+/**
+ * Desenha o elemento com todas as camadas de estilo. glyph(c, estilo) preenche o desenho no contexto c;
+ * outline(c, largura, estilo) faz o contorno; prep(c) copia a fonte etc. para outra tela; box = caixa do desenho; unit = 1 de contorno.
+ */
+function renderStyled(ctx, o, S, st, M, t, L, box, unit, glyph, outline, prep, strokeOver = false) {
+  const [x0, y0, x1, y1] = box, h = y1 - y0, mode = fillModeOf(o);
+  if (o.tiltX || o.tiltY) { const ax = (o.tiltX || 0) * Math.PI / 180, ay = (o.tiltY || 0) * Math.PI / 180; ctx.transform(Math.cos(ay), Math.sin(ay) * 0.3, -Math.sin(ax) * 0.3, Math.cos(ax), 0, 0); }
+  const noSh = () => { ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0; };
+  let shPending = true;
+  const sh = () => { if (shPending) { setShadow(ctx, o, S, st, M); shPending = false; } else noSh(); };
+  // reflexo (espelho d'água): cópia de cabeça para baixo que some aos poucos
+  if (o.refl > 0.01) {
+    ctx.save(); noSh(); const gap = h * (o.reflGap || 0) * 0.8;
+    ctx.translate(0, 2 * y1 + gap); ctx.scale(1, -1);
+    const g = ctx.createLinearGradient(0, y1, 0, y0 + h * 0.25); g.addColorStop(0, rgba(o.color, Math.min(1, o.refl * 0.6))); g.addColorStop(1, rgba(o.color, 0));
+    glyph(ctx, mode === 'imagem' ? (paint(ctx, o, x0, y0, x1, y1, t, L)) : g); ctx.restore();
+  }
+  // sombra longa: muitas cópias em diagonal
+  if (o.longSh > 0.01) {
+    const len = o.longSh * M * 0.18, n = Math.min(90, Math.max(3, Math.ceil(len / Math.max(0.8, 1.2 * S)))), a = (o.longAng ?? 45) * Math.PI / 180;
+    ctx.save(); noSh();
+    for (let i = n; i >= 1; i--) { ctx.save(); ctx.translate(Math.cos(a) * len * i / n, Math.sin(a) * len * i / n); glyph(ctx, rgba(o.shadowColor || '#000000', 0.9 * (1 - (i - 1) / n) * Math.max(0.35, o.shadow || 0.6))); ctx.restore(); }
+    ctx.restore();
+  }
+  // 3D: camadas empilhadas, mais escuras ao fundo
+  if (o.depth > 0.01) {
+    const len = o.depth * M * 0.06, n = Math.min(60, Math.max(2, Math.ceil(len / Math.max(0.7, S)))), a = (o.d3Ang ?? 45) * Math.PI / 180;
+    for (let i = n; i >= 1; i--) { ctx.save(); if (i === n) sh(); else noSh(); ctx.translate(Math.cos(a) * len * i / n, Math.sin(a) * len * i / n); glyph(ctx, hexMix(o.d3Color || '#6b4a2b', '#000000', 0.15 + 0.55 * (i / n))); ctx.restore(); }
+  }
+  // vídeo dentro (vazado): cobre a tela com uma cor e abre as letras/forma
+  if (mode === 'video') {
+    const cv = ctx.canvas, W = cv.width, H = cv.height;
+    if (!knockCv.c) knockCv.c = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : document.createElement('canvas');
+    const k = knockCv.c; if (k.width !== W || k.height !== H) { k.width = W; k.height = H; }
+    const g = k.getContext('2d');
+    g.setTransform(1, 0, 0, 1, 0, 0); g.globalCompositeOperation = 'source-over'; g.globalAlpha = 1; g.filter = 'none'; g.clearRect(0, 0, W, H);
+    g.fillStyle = rgba(o.knockColor || '#000000', o.knockA ?? 1); g.fillRect(0, 0, W, H);
+    g.setTransform(ctx.getTransform()); prep?.(g); g.globalCompositeOperation = 'destination-out'; glyph(g, '#000');
+    ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); noSh(); ctx.drawImage(k, 0, 0); ctx.restore();
+  }
+  // brilho (neon)
+  if (o.glow > 0.01) {
+    ctx.save(); ctx.shadowColor = rgba(o.glowColor || '#7fe3ff', 1); ctx.shadowBlur = (6 + o.glow * 46) * S; ctx.shadowOffsetX = 0; ctx.shadowOffsetY = 0;
+    const gs = rgba(o.glowColor || '#7fe3ff', mode === 'video' ? 0 : 1);
+    for (let i = 0; i < (o.glow > 0.55 ? 2 : 1); i++) { if (mode === 'video' || mode === 'nenhum') outline(ctx, Math.max(1, unit * 0.25), rgba(o.glowColor || '#7fe3ff', 1)); else glyph(ctx, gs); }
+    ctx.restore(); shPending = false;
+  }
+  if (o.stroke2 > 0.01) { sh(); outline(ctx, unit * ((o.stroke || 0) + o.stroke2) * 2, o.stroke2Color || '#ffffff'); }
+  if (o.stroke > 0.01 && mode !== 'nenhum' && !strokeOver) { sh(); outline(ctx, unit * o.stroke, o.strokeColor || '#000000'); }
+  if (mode !== 'nenhum' && mode !== 'video') { sh(); glyph(ctx, paint(ctx, o, x0, y0, x1, y1, t, L)); }
+  if (o.stroke > 0.01 && mode !== 'nenhum' && mode !== 'video' && strokeOver) { noSh(); outline(ctx, unit * o.stroke, o.strokeColor || '#000000'); }
+  if (mode === 'nenhum' || (mode === 'video' && o.stroke > 0.01)) { sh(); outline(ctx, unit * Math.max(0.2, o.stroke || 0) * (mode === 'nenhum' ? 1 : 0.5), mode === 'nenhum' ? paint(ctx, { ...o, fillMode: o.grad ? 'degrade' : 'cor' }, x0, y0, x1, y1, t, L) : (o.strokeColor || '#000000')); }
+  // reflexo de luz passando por cima
+  if (o.shine > 0.01) {
+    noSh(); const w = x1 - x0, p = L ? cycU(t, L, 0.12) : 0.5, c = x0 - w * 0.6 + p * w * 2.2;
+    const g = ctx.createLinearGradient(c - w * 0.18, y0, c + w * 0.18, y1);
+    g.addColorStop(0, 'rgba(255,255,255,0)'); g.addColorStop(0.5, `rgba(255,255,255,${Math.min(0.9, o.shine * 0.85)})`); g.addColorStop(1, 'rgba(255,255,255,0)');
+    glyph(ctx, g);
+  }
+  noSh();
 }
 
 // ------------------------------------------------------------------ texto
@@ -315,16 +438,10 @@ export function drawText(ctx, W, H, t, L, fd, o, S) {
     ctx.save(); ctx.globalAlpha *= o.box; ctx.fillStyle = o.boxColor || '#000000';
     rrect(ctx, ax - pad, top - lh / 2 - pad * 0.6, maxW + pad * 2, lh * lines.length + pad * 1.2, r); ctx.fill(); ctx.restore();
   }
-  ctx.fillStyle = paint(ctx, o, ax, top - lh / 2, ax + maxW, top + lh * lines.length);
-  setShadow(ctx, o, S, st, M);
-  lines.forEach((ln, i) => ctx.fillText(ln, lx, top + i * lh));
-  if (o.stroke > 0.01) {
-    ctx.shadowColor = 'transparent'; ctx.lineJoin = 'round';
-    ctx.lineWidth = o.stroke * px * 0.12; ctx.strokeStyle = o.strokeColor || '#000000';
-    lines.forEach((ln, i) => ctx.strokeText(ln, lx, top + i * lh));
-    ctx.fillStyle = paint(ctx, o, ax, top - lh / 2, ax + maxW, top + lh * lines.length);
-    lines.forEach((ln, i) => ctx.fillText(ln, lx, top + i * lh));
-  }
+  const glyph = (c, style) => { c.fillStyle = style; lines.forEach((ln, i) => c.fillText(ln, lx, top + i * lh)); };
+  const outline = (c, w, style) => { c.lineJoin = 'round'; c.miterLimit = 2; c.lineWidth = w; c.strokeStyle = style; lines.forEach((ln, i) => c.strokeText(ln, lx, top + i * lh)); };
+  const prep = (c) => { c.font = ctx.font; c.textAlign = ctx.textAlign; c.textBaseline = ctx.textBaseline; if ('letterSpacing' in c) c.letterSpacing = ctx.letterSpacing; };
+  renderStyled(ctx, o, S, st, M, t, L, [ax, top - lh / 2, ax + maxW, top + lh * (lines.length - 0.5)], px * 0.12, glyph, outline, prep);
 }
 function rrect(ctx, x, y, w, h, r) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -374,17 +491,12 @@ export function drawShape(ctx, W, H, t, L, fd, o, S) {
   const { M } = st;
   const k = M * (o.size ?? 1) * (1 + (fd?.bass ?? 0) * (o.intensity || 0) * 0.15);
   const w = (o.w ?? 0.35) * k, h = (o.h ?? 0.35) * k;
-  shapePath(ctx, o, w, h);
-  setShadow(ctx, o, S, st, M);
-  const filled = o.fill !== false || o.shape === 'linha' || o.shape === 'anel';
-  if (filled) { ctx.fillStyle = paint(ctx, o, -w / 2, -h / 2, w / 2, h / 2); ctx.fill('evenodd'); }
-  if (o.stroke > 0.01 || !filled) {
-    if (filled) ctx.shadowColor = 'transparent';
-    ctx.lineJoin = 'round';
-    ctx.lineWidth = Math.max(1, (o.stroke > 0.01 ? o.stroke : 0.2) * M * 0.03);
-    ctx.strokeStyle = filled ? (o.strokeColor || '#000000') : paint(ctx, o, -w / 2, -h / 2, w / 2, h / 2);
-    ctx.stroke();
-  }
+  if (o.fill === false) o = { ...o, fillMode: 'nenhum' };
+  const line = o.shape === 'linha' || o.shape === 'anel';
+  const glyph = (c, style) => { shapePath(c, o, w, h); c.fillStyle = style; c.fill('evenodd'); };
+  const outline = (c, lw, style) => { shapePath(c, o, w, h); c.lineJoin = 'round'; c.lineWidth = Math.max(1, lw); c.strokeStyle = style; c.stroke(); };
+  if (line && fillModeOf(o) === 'nenhum') o = { ...o, fillMode: o.grad ? 'degrade' : 'cor' };
+  renderStyled(ctx, o, S, st, M, t, L, [-w / 2, -h / 2, w / 2, h / 2], M * 0.03, glyph, outline, null, true);
 }
 
 export function overlaySrc(o) { return OVERLAY_FRAMES.get(o.id) || OVERLAY_IMAGES.get(o.mediaId) || null; }

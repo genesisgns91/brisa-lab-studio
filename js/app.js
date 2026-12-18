@@ -8,9 +8,9 @@ import { KIT_COLORS } from './audio/lofi.js';
 import { PACKS } from './audio/packs.js';
 import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
-import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene, sceneStack, BG_ID } from './video/visuals.js';
+import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene, sceneStack, BG_ID, LAYER_GROUPS, drawLayer } from './video/visuals.js';
 import { VFX_TYPES, VFX_GROUPS, VFX_GROUP_ICONS, newVfx, applyVfx, LUTS, parseCube } from './video/vfx.js';
-import { SHAPES, imageSize, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG, overlaySrc } from './video/elements.js';
+import { SHAPES, imageSize, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG, overlaySrc, FILL_MODES, LOOK_GROUPS, fillModeOf, drawText, drawShape } from './video/elements.js';
 import { Background, BgSeq } from './video/background.js';
 import { FORMATS } from './video/formats.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
@@ -624,7 +624,8 @@ const VCATS = [['fundo', '🌄', 'Fundo'], ['editar', '✂️', 'Editar mídia']
 // ADICIONAR (coisas novas no vídeo) abre à esquerda; AJUSTAR (o vídeo como um todo) e o item escolhido abrem à direita.
 const ADD_CATS = ['texto', 'formas', 'imagens', 'efeitos', 'filtros', 'reativos', 'modelos'];
 const SET_CATS = ['fundo', 'editar', 'movimento', 'ajustes', 'audio', 'usados'];
-const LAYER_ICONS = { imagem: '🖼️', forma: '🔷', barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌧️', texto: '🔤' };
+const LAYER_ICONS = { imagem: '🖼️', forma: '🔷', barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌦️', texto: '🔤' };
+for (const [k, d] of Object.entries(LAYER_TYPES)) if (d.icon && !LAYER_ICONS[k]) LAYER_ICONS[k] = d.icon;
 const TEXT_STYLES = [
   { t: 'Título elegante', o: { font: 'serif', italic: true, y: 0.16, size: 0.55, color: '#ffffff', color2: '#ffd9a8' } },
   { t: 'Moderno no centro', o: { font: 'sans', bold: true, y: 0.5, size: 0.7, color: '#ffffff', color2: '#9fd8ff' } },
@@ -649,6 +650,17 @@ const TEXT_STYLES = [
   { t: 'Rodopio', o: { font: 'sans', bold: true, y: 0.5, size: 0.7, color: '#ffd6a5', anIn: 'rodopio', anOut: 'rodopio', anDur: 1.1, shadow: 0.5 } },
   { t: 'Batimento', o: { text: '♥ Brisa Lab', font: 'serif', italic: true, y: 0.5, size: 0.6, color: '#ff8fab', fx: [{ id: 'k1', type: 'batimento', on: true, amount: 0.6, speed: 1, react: 0 }, { id: 'k2', type: 'brilho', on: true, amount: 0.4, speed: 1, react: 0.2, color: '#ff4f86' }], shadow: 0 } },
   { t: 'Sobe de fora da tela', o: { font: 'impact', y: 0.75, size: 0.7, color: '#ffffff', upper: true, anIn: 'subirForte', anOut: 'descerForte', anDur: 0.9, shadow: 0.5 } },
+  { t: 'Neon rosa', o: { font: 'round', bold: true, y: 0.5, size: 0.65, color: '#ffe3f1', glow: 0.85, glowColor: '#ff3fa4', shadow: 0 } },
+  { t: '3D clássico', o: { font: 'impact', y: 0.45, size: 0.8, color: '#ffd166', upper: true, depth: 0.6, d3Ang: 45, d3Color: '#7a3b10', stroke: 0.15, strokeColor: '#4a2208', shadow: 0.5 } },
+  { t: 'Sombra longa', o: { font: 'impact', y: 0.45, size: 0.8, color: '#ffffff', upper: true, longSh: 0.7, longAng: 45, shadowColor: '#000000', shadow: 0.7 } },
+  { t: 'Contorno duplo', o: { font: 'round', bold: true, y: 0.45, size: 0.75, color: '#1b1b1b', stroke: 0.35, strokeColor: '#ffffff', stroke2: 0.35, stroke2Color: '#ff4d8d', shadow: 0.3 } },
+  { t: 'Dourado brilhante', o: { font: 'classic', bold: true, y: 0.4, size: 0.7, fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#fff6c9', color3: '#d4a017', color2: '#8a5a00', shine: 0.6, stroke: 0.1, strokeColor: '#4a3000', shadow: 0.6 } },
+  { t: 'Cromado', o: { font: 'impact', y: 0.45, size: 0.8, upper: true, fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#ffffff', color3: '#7d8ca3', color2: '#eef2f8', shine: 0.7, stroke: 0.12, strokeColor: '#2b3440', shadow: 0.5 } },
+  { t: 'Fogo', o: { font: 'impact', y: 0.45, size: 0.8, upper: true, fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#fff3a0', color3: '#ff8a00', color2: '#d7263d', gradMove: 0.4, glow: 0.5, glowColor: '#ff5a00', shadow: 0 } },
+  { t: 'Arco-íris andando', o: { font: 'round', bold: true, y: 0.45, size: 0.75, fillMode: 'degrade', grad: true, gradDir: 'arco', gradMove: 0.5, stroke: 0.2, strokeColor: '#1a1030', shadow: 0.3 } },
+  { t: 'Vídeo dentro do texto', o: { font: 'impact', y: 0.5, size: 1.1, upper: true, fillMode: 'video', knockColor: '#000000', knockA: 1, shadow: 0 } },
+  { t: 'Reflexo na água', o: { font: 'serif', italic: true, y: 0.4, size: 0.6, color: '#ffffff', refl: 0.6, reflGap: 0.1, shadow: 0.3 } },
+  { t: 'Retrô anos 80', o: { font: 'impact', y: 0.4, size: 0.8, upper: true, color: '#ffef5a', depth: 0.45, d3Ang: 135, d3Color: '#ff2f92', stroke: 0.2, strokeColor: '#2b0a3d', shadow: 0.4 } },
   { t: 'Calmo flutuando', o: { font: 'hand', y: 0.5, size: 0.6, color: '#ffffff', anIn: 'fade', anOut: 'fade', anDur: 2.5, fx: [{ id: 'f1', type: 'respirar', on: true, amount: 0.25, speed: 0.4, react: 0 }, { id: 'f2', type: 'balancar', on: true, amount: 0.2, speed: 0.4, react: 0 }] } },
 ];
 const SHAPE_STYLES = { cheia: { t: 'Cheia', o: { fill: true, stroke: 0 } }, contorno: { t: 'Só contorno', o: { fill: false, stroke: 0.25 } }, degrade: { t: 'Degradê', o: { fill: true, grad: true } }, vidro: { t: 'Vidro', o: { fill: true, color: '#ffffff', opacity: 0.18, stroke: 0.12, strokeColor: '#ffffff', shadow: 0 } } };
@@ -667,6 +679,7 @@ function previewPlaying() { return videoSource() === 'timeline' ? timeline.playi
 function previewPos() { return videoSource() === 'timeline' ? timeline.position() : engine.position(); }
 /** Toca a partir do cursor (linha rosa), como no Editor. */
 async function previewPlayFrom(t) {
+  vid.demo = null;
   const L = previewLen() || 30; if (!(t >= 0) || t >= L - 0.15) t = 0;
   if (videoSource() === 'timeline') { if (engine.playing) { engine.stop(); updatePlayer(); } await tlPlay(t); }
   else { if (timeline.playing) tlStop(); if (!engine.playing) { engine.pausedAt = t; await togglePlay(); } }
@@ -687,7 +700,7 @@ const FRAME = 1 / 30;
 function seekTo(t) {
   const L = previewLen() || 30; t = Math.max(0, Math.min(L - 0.01, t));
   if (previewPlaying()) { previewPlayFrom(t); return; }
-  vid.scrub = t; cursorUI(t, L);
+  vid.demo = null; vid.scrub = t; cursorUI(t, L);
 }
 function stepCursor(d) { seekTo((previewPlaying() ? previewTime() : vid.scrub ?? previewTime()) + d); }
 /** Atualiza a linha rosa, a alça com o tempo e os relógios. */
@@ -1598,9 +1611,8 @@ function vInspector(it) {
       groupBox('🧍 Remover fundo sem tela verde (pessoas)', [{ key: 'rmbg', label: 'Tirar o fundo atrás da pessoa', type: 'check' }, { key: 'rbCut', label: 'Quanto recortar', min: 0.1, max: 0.9, step: 0.01 }, { key: 'rbSoft', label: 'Suavizar a borda', min: 0.02, max: 0.4, step: 0.01 }], o, !!o.rmbg),
       h('p', { class: 'hint' }, 'A IA reconhece pessoas (rosto, corpo, mãos) e apaga o resto. Roda no seu aparelho, grátis; na 1ª vez baixa uns 15 MB. Funciona melhor com uma pessoa bem iluminada; para objetos, use o fundo verde.'));
   } else if (sec === 'estilo') {
-    if (o.type !== 'imagem') { body.push(groupBox('🎨 Cores', STYLE_GROUPS[0][1], o, true)); body.push(groupBox('✏️ Contorno', STYLE_GROUPS[1][1], o)); }
-    else body.push(h('div', { class: 'grid2' }, ctrlFor({ key: 'opacity', label: 'Transparência', min: 0, max: 1, step: 0.01 }, o)));
-    body.push(groupBox('🌑 Sombra', STYLE_GROUPS[2][1], o, o.type === 'imagem'));
+    if (o.type !== 'imagem') body.push(...styleSection(o, rr));
+    else { body.push(h('div', { class: 'grid2' }, ctrlFor({ key: 'opacity', label: 'Transparência', min: 0, max: 1, step: 0.01 }, o))); body.push(groupBox('🌑 Sombra', STYLE_GROUPS[2][1], o, true)); }
     if (o.type === 'texto') body.push(groupBox('▭ ' + BOX_GROUP[0], BOX_GROUP[1], o));
     body.push(h('div', { class: 'grid2' }, ctrlFor({ key: 'blend', label: 'Mistura com o fundo', type: 'select', options: BLENDS }, o)));
   } else if (sec === 'ajustes') {
@@ -1885,6 +1897,95 @@ function fxTileDrag(tile, type) {
   tile.addEventListener('pointerup', fin); tile.addEventListener('pointercancel', fin);
   tile.addEventListener('click', (e) => { if (tile.dataset.dragged) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 }
+// ---------- v1.71: estilos rápidos de texto/forma (tocar aplica, tocar de novo tira e volta ao que era)
+const TEXT_LOOKS = [
+  { id: 'neon', t: 'Neon azul', o: { fillMode: 'cor', grad: false, color: '#e9fdff', glow: 0.8, glowColor: '#4fd8ff', stroke: 0, shadow: 0 } },
+  { id: 'neonRosa', t: 'Neon rosa', o: { fillMode: 'cor', grad: false, color: '#ffe3f1', glow: 0.85, glowColor: '#ff3fa4', stroke: 0, shadow: 0 } },
+  { id: 'neonTubo', t: 'Neon de tubo', o: { fillMode: 'nenhum', grad: false, fill: false, color: '#7dfcff', stroke: 0.3, glow: 0.9, glowColor: '#00e5ff', shadow: 0 } },
+  { id: 'd3', t: '3D clássico', o: { fillMode: 'cor', grad: false, color: '#ffd166', depth: 0.6, d3Ang: 45, d3Color: '#7a3b10', stroke: 0.15, strokeColor: '#4a2208' } },
+  { id: 'd3bloco', t: '3D bloco', o: { fillMode: 'cor', grad: false, color: '#f1faee', depth: 0.95, d3Ang: 120, d3Color: '#1d3557', stroke: 0 } },
+  { id: 'd3incl', t: '3D inclinado', o: { fillMode: 'cor', grad: false, color: '#ffffff', depth: 0.5, d3Ang: 60, d3Color: '#5a4bff', tiltY: 28, tiltX: 10 } },
+  { id: 'longa', t: 'Sombra longa', o: { longSh: 0.7, longAng: 45, shadowColor: '#000000', shadow: 0.7 } },
+  { id: 'duplo', t: 'Contorno duplo', o: { color: '#1b1b1b', fillMode: 'cor', grad: false, stroke: 0.35, strokeColor: '#ffffff', stroke2: 0.35, stroke2Color: '#ff4d8d' } },
+  { id: 'vazado', t: 'Só contorno', o: { fillMode: 'nenhum', grad: false, fill: false, stroke: 0.3, color: '#ffffff', strokeColor: '#ffffff' } },
+  { id: 'ouro', t: 'Dourado', o: { fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#fff6c9', color3: '#d4a017', color2: '#8a5a00', shine: 0.6, stroke: 0.1, strokeColor: '#4a3000' } },
+  { id: 'cromo', t: 'Cromado', o: { fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#ffffff', color3: '#7d8ca3', color2: '#eef2f8', shine: 0.7, stroke: 0.12, strokeColor: '#2b3440' } },
+  { id: 'fogo', t: 'Fogo', o: { fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#fff3a0', color3: '#ff8a00', color2: '#d7263d', gradMove: 0.4, glow: 0.5, glowColor: '#ff5a00', shadow: 0 } },
+  { id: 'gelo', t: 'Gelo', o: { fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: false, color: '#ffffff', color2: '#7fd6ff', glow: 0.4, glowColor: '#bff3ff', stroke: 0.1, strokeColor: '#2a6f97' } },
+  { id: 'arco', t: 'Arco-íris', o: { fillMode: 'degrade', grad: true, gradDir: 'arco', gradMove: 0.5 } },
+  { id: 'por', t: 'Pôr do sol', o: { fillMode: 'degrade', grad: true, gradDir: 'vertical', use3: true, color: '#ffd36e', color3: '#ff6b6b', color2: '#7b2ff7', gradMove: 0 } },
+  { id: 'retro', t: 'Retrô 80', o: { fillMode: 'cor', grad: false, color: '#ffef5a', depth: 0.45, d3Ang: 135, d3Color: '#ff2f92', stroke: 0.2, strokeColor: '#2b0a3d' } },
+  { id: 'reflexo', t: 'Reflexo na água', o: { refl: 0.6, reflGap: 0.1 } },
+  { id: 'brilhoPassa', t: 'Luz passando', o: { shine: 0.8 } },
+  { id: 'videoDentro', t: 'Vídeo dentro', o: { fillMode: 'video', grad: false, knockColor: '#000000', knockA: 1, glow: 0, shadow: 0 } },
+  { id: 'imgDentro', t: 'Imagem dentro', o: { fillMode: 'imagem', grad: false, imgMove: 'zoom' } },
+];
+function toggleTextLook(o, lk) {
+  if (o.tlook) { const was = o.tlook; Object.assign(o, o.tlookPrev || {}); delete o.tlook; delete o.tlookPrev; if (was === lk.id) return false; }
+  o.tlookPrev = Object.fromEntries(Object.keys(lk.o).map((k) => [k, o[k] ?? null]));
+  Object.assign(o, JSON.parse(JSON.stringify(lk.o))); o.tlook = lk.id;
+  return true;
+}
+/** Miniatura de um estilo rápido: o texto/forma com o estilo, por cima do seu próprio vídeo. */
+function lookThumb(o, lk) {
+  const cv = h('canvas', { class: 'fxthumb ok', width: 168, height: 96, 'aria-hidden': 'true' });
+  try {
+    const g = cv.getContext('2d'); const base = thumbBase(); if (base) g.drawImage(base, 0, 0, 168, 96); else { g.fillStyle = '#223'; g.fillRect(0, 0, 168, 96); }
+    const el = { ...o, ...JSON.parse(JSON.stringify(lk.o)), x: 0.5, y: 0.5, t0: 0, t1: null, anIn: 'nenhuma', anOut: 'nenhuma', fx: [], kf: null, opacity: 1, rot: 0 };
+    if (o.type === 'texto') { el.text = (o.text || 'Aa').split('\n')[0].slice(0, 10) || 'Aa'; el.size = Math.min(4, 14 / Math.max(2, el.text.length)); }
+    else { el.size = 2; }
+    g.save(); (o.type === 'texto' ? drawText : drawShape)(g, 168, 96, 2.5, 10, THUMB_FD, el, 0.35); g.restore();
+  } catch (e) { console.warn('estilo', lk.id, e); }
+  return cv;
+}
+function pickFillImage(o, done) {
+  const file = h('input', { type: 'file', accept: 'image/png,image/jpeg,image/webp,image/gif,image/*', class: 'hidden', onchange: async (e) => {
+    const f = e.target.files[0]; file.remove(); if (!f) return;
+    if (f.size > 30 * 1024 * 1024) { toast('Imagem muito grande (máx. 30 MB).'); return; }
+    const id = 'm' + Date.now() + '_f'; await db.set('media', id, { name: f.name, type: f.type || 'image/png', blob: f, added: Date.now() });
+    o.fillImg = id; o.fillMode = 'imagem'; o.grad = false; if (o.type === 'forma') o.fill = true; await loadOverlays(); done();
+  } });
+  document.body.append(file); file.click();
+}
+function fillImgPicker(o, rr) {
+  const box = h('div', { class: 'medialib fillpick' },
+    h('button', { type: 'button', class: 'media addimg', title: 'Enviar uma foto do aparelho', onclick: () => pickFillImage(o, () => { rr(); demoPreview('Imagem dentro'); }) }, h('span', {}, '＋'), h('small', {}, 'Enviar foto')));
+  db.all('media').then((items) => { for (const [id, m] of items.filter(([, m]) => /^image\//.test(m.type || '')).sort((a, b) => b[1].added - a[1].added)) box.append(h('button', { type: 'button', class: 'media' + (o.fillImg === id ? ' on' : ''), title: m.name, onclick: async () => { o.fillImg = id; o.fillMode = 'imagem'; o.grad = false; if (o.type === 'forma') o.fill = true; await loadOverlays(); rr(); demoPreview('Imagem dentro'); } }, h('span', {}, '🖼️'), h('small', {}, m.name.slice(0, 18)))); });
+  return [h('span', { class: 'wgroup' }, 'Imagem que vai dentro'), box];
+}
+/** Aba Estilo de textos e formas: estilos rápidos, preenchimento (cor, degradê, imagem, vídeo), contorno, brilho, sombra, 3D e reflexo. */
+function styleSection(o, rr) {
+  const mode = fillModeOf(o), op = { key: 'opacity', label: 'Transparência', min: 0, max: 1, step: 0.01 };
+  const setMode = (v) => { o.fillMode = v; o.grad = v === 'degrade'; if (o.type === 'forma') o.fill = v !== 'nenhum'; delete o.tlook; delete o.tlookPrev; rr(); if (v === 'video' || v === 'imagem') demoPreview(FILL_MODES.find((m) => m.v === v).t.replace(/^\S+ /, '')); };
+  const looks = h('div', { class: 'vfxgrid fxgrid looksgrid' }, TEXT_LOOKS.map((lk) => h('button', { type: 'button', class: 'vfxtile fxtile' + (o.tlook === lk.id ? ' on' : ''), 'aria-pressed': String(o.tlook === lk.id),
+    title: o.tlook === lk.id ? 'Toque para tirar e voltar como estava' : 'Toque para testar', onclick: () => {
+      const on = toggleTextLook(o, lk); rr();
+      if (on) { demoPreview(lk.t); toast(`${lk.t}: aplicado. Toque de novo para tirar.`); if (lk.id === 'imgDentro' && !o.fillImg) toast('Agora escolha a imagem logo abaixo, em "Imagem que vai dentro".'); } else toast(`${lk.t}: tirado.`);
+    } }, h('i', { class: 'fxpic' }, lookThumb(o, lk), o.tlook === lk.id ? h('em', {}, '✓') : null), h('small', {}, lk.t))));
+  const modeBody = mode === 'degrade' ? [h('div', { class: 'grid2' }, [...LOOK_GROUPS.degrade, op].map((c) => ctrlFor(c, o)))]
+    : mode === 'imagem' ? [...fillImgPicker(o, rr), h('div', { class: 'grid2' }, [...LOOK_GROUPS.imagem, op].map((c) => ctrlFor(c, o)))]
+    : mode === 'video' ? [h('p', { class: 'hint' }, `A tela fica coberta e o seu vídeo (e o que estiver atrás) aparece só por dentro ${o.type === 'texto' ? 'das letras' : 'da forma'}. Deixe "Quanto cobre" menor para o vídeo aparecer fraquinho em volta.`), h('div', { class: 'grid2' }, [...LOOK_GROUPS.video, op].map((c) => ctrlFor(c, o)))]
+    : [h('div', { class: 'grid2' }, [{ key: 'color', label: mode === 'nenhum' ? 'Cor do contorno' : 'Cor', type: 'color' }, ...(mode === 'nenhum' ? [{ key: 'stroke', label: 'Espessura', min: 0, max: 1, step: 0.01 }] : []), op].map((c) => ctrlFor(c, o)))];
+  return [
+    h('span', { class: 'wgroup' }, '✨ Estilos rápidos: toque para testar, toque de novo para tirar'), looks,
+    h('span', { class: 'wgroup' }, '🎨 Preenchimento'),
+    h('div', { class: 'chips small fillmodes' }, FILL_MODES.map((m) => h('button', { type: 'button', class: 'chip' + (mode === m.v ? ' on' : ''), title: m.d, 'aria-pressed': String(mode === m.v), onclick: () => setMode(m.v) }, m.t))),
+    ...modeBody,
+    groupBox('✏️ Contorno (simples e duplo)', LOOK_GROUPS.contorno, o, o.stroke > 0.01 || o.stroke2 > 0.01),
+    groupBox('💡 Brilho e luz', LOOK_GROUPS.brilho, o, o.glow > 0.01 || o.shine > 0.01),
+    groupBox('🌑 Sombra', [...STYLE_GROUPS[2][1], ...LOOK_GROUPS.sombraLonga], o, o.longSh > 0.01),
+    groupBox('🧊 3D e inclinação', LOOK_GROUPS.d3, o, o.depth > 0.01 || !!o.tiltX || !!o.tiltY),
+    groupBox('🪞 Reflexo', LOOK_GROUPS.reflexo, o, o.refl > 0.01),
+  ];
+}
+// ---------- prévia ao testar: a imagem anda sozinha por alguns segundos (sem som), mostrando o efeito em movimento
+function demoPreview(name, it) {
+  if (previewPlaying()) return;
+  const L = previewLen() || 30; let a = vid.scrub ?? previewTime(), b = L;
+  if (it && (it.t0 || it.t1 != null)) { a = it.t0 || 0; b = it.t1 ?? L; }
+  if (b - a < 0.5) { a = 0; b = L; }
+  vid.demo = { a, b: Math.min(b, a + 6), start: performance.now(), dur: 5200, name };
+}
 // ---------- biblioteca de efeitos (v1.67): busca, miniaturas ao vivo, recentes e looks prontos
 const LOOKS = [
   { id: 'lofi', name: 'Sonho lo-fi', icon: '📻', fx: [['filtro', { preset: 'filme', amount: 0.6 }], ['granulado', { amount: 0.35 }], ['poeira', { amount: 0.45 }], ['vinhetaCor', { amount: 0.35, color: '#2a1840' }]] },
@@ -1904,7 +2005,7 @@ const LOOKS = [
   { id: 'musica', name: 'Música no ar', icon: '🎶', fx: [['notas', { count: 12 }], ['pulsoCor', { amount: 0.35, color: '#8a6bff' }], ['brilhoSuave', { amount: 0.35 }]] },
   { id: 'game', name: 'Videogame 8-bit', icon: '🕹️', fx: [['bit8', { size: 0.35 }], ['crt', { amount: 0.4 }]] },
 ];
-const lookFx = (lk) => lk.fx.filter(([t]) => VFX_TYPES[t]).map(([t, ov]) => Object.assign(newVfx(t), ov));
+const lookFx = (lk) => lk.fx.filter(([t]) => VFX_TYPES[t]).map(([t, ov]) => Object.assign(newVfx(t), ov, { look: lk.id }));
 const FX_RECENT_KEY = 'brisa-fx-recentes';
 const fxRecent = () => { try { return JSON.parse(localStorage.getItem(FX_RECENT_KEY) || '[]').filter((t) => VFX_TYPES[t]); } catch { return []; } };
 function fxRemember(type) { try { const r = fxRecent().filter((t) => t !== type); r.unshift(type); localStorage.setItem(FX_RECENT_KEY, JSON.stringify(r.slice(0, 8))); } catch {} }
@@ -1929,8 +2030,8 @@ function renderThumb(key, list) {
   if (thumbs.cache.has(key)) return thumbs.cache.get(key);
   const base = thumbs.base, w = thumbs.w, hh = thumbs.h;
   const c = document.createElement('canvas'); c.width = w; c.height = hh; const g = c.getContext('2d', { willReadFrequently: true });
-  const draw = (t) => { g.globalCompositeOperation = 'copy'; g.drawImage(base, 0, 0); g.globalCompositeOperation = 'source-over'; applyVfx(g, w, hh, t, thumbs.L, THUMB_FD, list, 7); };
-  const flick = list.some((o) => FX_FLICK.has(o.type));
+  const draw = (t) => { g.globalCompositeOperation = 'copy'; g.drawImage(base, 0, 0); g.globalCompositeOperation = 'source-over'; if (typeof list === 'function') list(g, w, hh, t, thumbs.L); else applyVfx(g, w, hh, t, thumbs.L, THUMB_FD, list, 7); };
+  const flick = Array.isArray(list) && list.some((o) => FX_FLICK.has(o.type));
   if (!flick) draw(thumbs.t);
   else { // efeitos que só aparecem de vez em quando: procura um instante em que apareçam
     const b = base.getContext('2d').getImageData(0, 0, w, hh).data; let best = -1, bt = thumbs.t;
@@ -1963,11 +2064,36 @@ function addFxType(type) {
   if (vid.fxAt === 'cursor') { const T = previewLen() || 30, t0 = Math.round(previewTime() * 10) / 10; n.t0 = t0; n.t1 = Math.min(T, t0 + FX_DROP_LEN) >= T - 0.05 ? null : t0 + FX_DROP_LEN; }
   sc.fx.push(n); vid.sel = { k: 'fx', id: n.id }; fxRemember(type); return n;
 }
+function removeFxType(type) {
+  const sc = state.scene, old = sc.fx.slice(), d = VFX_TYPES[type];
+  sc.fx = sc.fx.filter((x) => x.type !== type || x.look); if (vid.sel?.k === 'fx' && !sc.fx.some((x) => x.id === vid.sel.id)) vid.sel = null;
+  syncOrder(); vchanged(); renderVideo();
+  toastAct(`${d?.name || 'Efeito'}: tirado.`, 'Desfazer', () => { sc.fx = old; syncOrder(); vchanged(); renderVideo(); });
+}
+function toggleViz(type) {
+  const sc = state.scene, d = LAYER_TYPES[type], has = sc.layers.filter((l) => l.type === type);
+  if (has.length) {
+    const old = sc.layers.slice(); sc.layers = sc.layers.filter((l) => l.type !== type); if (vid.sel && has.some((l) => l.id === vid.sel.id)) vid.sel = null;
+    vchanged(); renderVideo(); toastAct(`${d.name}: tirado.`, 'Desfazer', () => { sc.layers = old; vchanged(); renderVideo(); }); return;
+  }
+  const n = newLayer(type); sc.layers.push(n); if (vid.wide) vid.sel = { k: 'layer', id: n.id };
+  vchanged(); renderVideo(); demoPreview(d.name);
+  toastAct(`${d.name}: aplicado. Toque de novo para tirar.`, 'Ajustar', () => { vid.sel = { k: 'layer', id: n.id }; vid.sec = 'ajustes'; vid.panel = true; renderVideo(); });
+}
+function vizThumbCanvas(type) {
+  const o = newLayer(type);
+  return fxThumbCanvas('viz:' + type, (g, w, hh, t, L) => drawLayer(g, w, hh, t, L, THUMB_FD, o, 0.32));
+}
 function applyLook(lk) {
-  const sc = state.scene, list = lookFx(lk), before = sc.fx.length;
+  const sc = state.scene;
+  if (sc.fx.some((x) => x.look === lk.id)) { // tocar de novo tira o look
+    const old = sc.fx.slice(); sc.fx = sc.fx.filter((x) => x.look !== lk.id); if (vid.sel?.k === 'fx' && !sc.fx.some((x) => x.id === vid.sel.id)) vid.sel = null; syncOrder(); vchanged(); renderVideo();
+    toastAct(`Look "${lk.name}" tirado.`, 'Desfazer', () => { sc.fx = old; syncOrder(); vchanged(); renderVideo(); }); return;
+  }
+  const list = lookFx(lk), before = sc.fx.length;
   if (vid.fxAt === 'cursor') { const T = previewLen() || 30, t0 = Math.round(previewTime() * 10) / 10; for (const n of list) { n.t0 = t0; n.t1 = Math.min(T, t0 + FX_DROP_LEN) >= T - 0.05 ? null : t0 + FX_DROP_LEN; } }
-  sc.fx.push(...list); syncOrder(); vid.sel = null; vchanged(); renderVideo();
-  toastAct(`Look "${lk.name}": ${list.length} efeitos adicionados. Ajuste cada um na linha do tempo.`, 'Desfazer', () => { const ids = new Set(list.map((x) => x.id)); sc.fx = sc.fx.filter((x) => !ids.has(x.id)); syncOrder(); vchanged(); renderVideo(); });
+  sc.fx.push(...list); syncOrder(); vid.sel = null; vchanged(); renderVideo(); demoPreview(lk.name, list[0]);
+  toastAct(`Look "${lk.name}": ${list.length} efeitos. Toque de novo no look para tirar.`, 'Desfazer', () => { const ids = new Set(list.map((x) => x.id)); sc.fx = sc.fx.filter((x) => !ids.has(x.id)); syncOrder(); vchanged(); renderVideo(); });
   return before;
 }
 function fxLibrary(sc) {
@@ -1975,27 +2101,27 @@ function fxLibrary(sc) {
   if (!groups.includes(vid.fxGroup)) vid.fxGroup = 'Todos';
   thumbBase();
   const tileOf = ([type, d]) => {
-    const has = sc.fx.find((x) => x.type === type);
-    const tile = h('button', { type: 'button', class: 'vfxtile fxtile' + (has?.on ? ' on' : ''), 'data-n': fold(d.name + ' ' + d.group + ' ' + type + ' ' + (FX_WORDS[type] || '')), title: has ? 'Toque para ajustar' : 'Toque para adicionar · arraste até a linha do tempo para pôr num ponto exato', onclick: () => {
-      if (!has) addFxType(type);
-      else if (vid.sel?.id === has.id) { has.on = !has.on; }
-      else { vid.sel = { k: 'fx', id: has.id }; has.on = true; }
-      vchanged(); renderVideo();
+    const has = sc.fx.find((x) => x.type === type && !x.look);
+    const tile = h('button', { type: 'button', class: 'vfxtile fxtile' + (has ? ' on' : ''), 'aria-pressed': String(!!has), 'data-n': fold(d.name + ' ' + d.group + ' ' + type + ' ' + (FX_WORDS[type] || '')), title: has ? 'Toque para tirar este efeito' : 'Toque para testar (aplica e mostra a prévia) · arraste até a linha do tempo para pôr num ponto exato', onclick: () => {
+      if (has) { removeFxType(type); return; }
+      const n = addFxType(type); if (!vid.wide) vid.sel = null; vchanged(); renderVideo(); demoPreview(d.name, n);
+      toastAct(`${d.name}: aplicado. Toque de novo para tirar.`, 'Ajustar', () => { vid.sel = { k: 'fx', id: n.id }; vid.sec = 'ajustes'; vid.panel = true; renderVideo(); });
     } }, h('i', { class: 'fxpic' }, fxThumbCanvas(type, [newVfx(type)]), h('b', {}, d.icon), has ? h('em', {}, has.on ? '✓' : '⏸') : null), h('small', {}, d.name));
     fxTileDrag(tile, type);
     return tile;
   };
-  const lookTile = (lk) => h('button', { type: 'button', class: 'vfxtile fxtile look', 'data-n': fold('look ' + lk.name + ' ' + lk.fx.map(([t]) => VFX_TYPES[t]?.name || '').join(' ')), title: 'Adiciona ' + lk.fx.length + ' efeitos de uma vez', onclick: () => applyLook(lk) },
-    h('i', { class: 'fxpic' }, fxThumbCanvas("look:" + lk.id, lookFx(lk)), h('b', {}, lk.icon)), h('small', {}, lk.name), h('span', { class: 'fxn' }, lk.fx.length + ' efeitos'));
+  const lookTile = (lk) => h('button', { type: 'button', class: 'vfxtile fxtile look' + (sc.fx.some((x) => x.look === lk.id) ? ' on' : ''), 'data-n': fold('look ' + lk.name + ' ' + lk.fx.map(([t]) => VFX_TYPES[t]?.name || '').join(' ')), title: sc.fx.some((x) => x.look === lk.id) ? 'Toque para tirar este look' : 'Põe ' + lk.fx.length + ' efeitos de uma vez', onclick: () => applyLook(lk) },
+    h('i', { class: 'fxpic' }, fxThumbCanvas("look:" + lk.id, lookFx(lk)), h('b', {}, lk.icon), sc.fx.some((x) => x.look === lk.id) ? h('em', {}, '✓') : null), h('small', {}, lk.name), h('span', { class: 'fxn' }, lk.fx.length + ' efeitos'));
   const ofGroup = (g) => Object.entries(VFX_TYPES).filter(([t, d]) => d.group === g && t !== 'lut' && t !== 'filtro');
   const total = Object.keys(VFX_TYPES).length - 2;
   const sect = (title, tiles, cls = '') => tiles.length ? [h('span', { class: 'wgroup fxsec' }, title), h('div', { class: 'vfxgrid fxgrid ' + cls }, tiles)] : [];
   const rec = fxRecent();
   let body;
-  if (vid.fxGroup === 'Todos') body = [...sect('🕘 Usados há pouco', rec.map((t) => tileOf([t, VFX_TYPES[t]]))), ...sect('⚡ Looks prontos (vários efeitos de uma vez)', LOOKS.slice(0, 6).map(lookTile), 'looks'),
+  if (vid.fxGroup === 'Todos') body = [...sect('🕘 Usados há pouco', rec.map((t) => tileOf([t, VFX_TYPES[t]]))),
     ...VFX_GROUPS.flatMap((g) => sect(`${VFX_GROUP_ICONS[g] || ''} ${g}`, ofGroup(g).map(tileOf)))];
   else if (vid.fxGroup === 'Looks') body = sect('⚡ Looks prontos: um toque põe vários efeitos combinando', LOOKS.map(lookTile), 'looks');
   else body = sect(`${VFX_GROUP_ICONS[vid.fxGroup] || ''} ${vid.fxGroup}`, ofGroup(vid.fxGroup).map(tileOf));
+  if (vid.fxGroup === 'Todos') body.push(h('button', { type: 'button', class: 'btn ghost small looksbtn', onclick: () => { vid.fxGroup = 'Looks'; renderVideo(); } }, `⚡ Também há ${LOOKS.length} looks (pacotes com vários efeitos juntos)`));
   const list = h('div', { class: 'fxlist' }, ...body, h('p', { class: 'hint fxnone', hidden: true }, 'Nenhum efeito com esse nome. Tente outra palavra (ex.: luz, zoom, retrô, flores).'));
   const filter = (q) => {
     const f = fold(q).trim(); vid.fxQuery = q;
@@ -2007,13 +2133,13 @@ function fxLibrary(sc) {
     oninput: (e) => { if (e.target.value && vid.fxGroup !== 'Todos') { vid.fxGroup = 'Todos'; renderVideo(); setTimeout(() => { const s = $('.fxsearch'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 0); return; } filter(e.target.value); } });
   if (vid.fxQuery) setTimeout(() => filter(vid.fxQuery), 0);
   const groupSel = h('select', { class: 'fxgsel', 'aria-label': 'Tipo de efeito', onchange: (e) => { vid.fxGroup = e.target.value; vid.fxQuery = ''; renderVideo(); } },
-    groups.map((g) => h('option', { value: g, selected: vid.fxGroup === g }, g === 'Todos' ? `✨ Todos (${total})` : g === 'Looks' ? `⚡ Looks prontos (${LOOKS.length})` : `${VFX_GROUP_ICONS[g] || ''} ${g} (${ofGroup(g).length})`)));
+    groups.map((g) => h('option', { value: g, selected: vid.fxGroup === g }, g === 'Todos' ? `✨ Todos (${total})` : g === 'Looks' ? `⚡ Looks: pacotes de efeitos (${LOOKS.length})` : `${VFX_GROUP_ICONS[g] || ''} ${g} (${ofGroup(g).length})`)));
   return card('Efeitos de vídeo',
     h('div', { class: 'fxhead' }, search,
       h('div', { class: 'fxrow' }, groupSel,
         h('div', { class: 'fxat seg', role: 'group', 'aria-label': 'Onde o efeito novo entra', title: 'Ao tocar num efeito, ele vale no vídeo todo ou só a partir do cursor (5 s)' }, [['todo', '🎬 Todo'], ['cursor', `📍 Cursor`]].map(([v, t]) => h('button', { type: 'button', class: (vid.fxAt || 'todo') === v ? 'on' : '', 'aria-pressed': String((vid.fxAt || 'todo') === v), title: v === 'todo' ? 'O efeito novo vale no vídeo todo' : `O efeito novo entra no cursor e dura ${FX_DROP_LEN} s`, onclick: () => { vid.fxAt = v; renderVideo(); } }, t))))),
     list,
-    h('p', { class: 'hint' }, 'As miniaturas mostram o efeito no seu próprio vídeo. Toque para adicionar; toque de novo para ajustar. No celular, segure e arraste até a linha do tempo para pôr num momento exato.'),
+    h('p', { class: 'hint' }, 'As miniaturas mostram o efeito no seu próprio vídeo. Toque para testar: o efeito entra e a prévia anda sozinha por alguns segundos. Toque de novo para tirar. Para ajustar, toque em "Ajustar" no aviso ou no efeito na linha do tempo. No celular, segure e arraste até a linha do tempo para pôr num momento exato.'),
     countEffects() ? h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { vid.panel = true; vid.cat = 'usados'; renderVideo(); } }, `🧾 Efeitos usados (${countEffects()})`), h('button', { class: 'btn ghost danger', type: 'button', onclick: removeAllEffects }, '🧹 Remover todos')) : null);
 }
 function catPanel(c = vid.cat) {
@@ -2035,11 +2161,17 @@ function catPanel(c = vid.cat) {
   if (c === 'filtros') return filtersCard();
   if (c === 'efeitos') return fxLibrary(sc);
   if (c === 'reativos') {
-    return card('Visualizadores que reagem ao som',
-      h('div', { class: 'vfxgrid' }, Object.entries(LAYER_TYPES).filter(([t]) => t !== 'texto' && t !== 'forma' && t !== 'imagem').map(([type, d]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
-        const n = newLayer(type); sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; vchanged(); renderVideo(); toast('Adicionado: ' + d.name);
-      } }, h('span', {}, LAYER_ICONS[type] || '◆'), h('small', {}, d.name)))),
-      h('p', { class: 'hint' }, 'Toque para adicionar uma camada nova. Combine quantas quiser e arraste na prévia para posicionar.'));
+    thumbBase();
+    const tile = (type) => {
+      const d = LAYER_TYPES[type], n = sc.layers.filter((l) => l.type === type).length;
+      return h('button', { type: 'button', class: 'vfxtile fxtile' + (n ? ' on' : ''), 'aria-pressed': String(!!n), 'data-n': fold(d.name + ' ' + (d.group || '')), title: n ? 'Toque para tirar' : 'Toque para testar (aplica e mostra a prévia)', onclick: () => toggleViz(type) },
+        h('i', { class: 'fxpic' }, vizThumbCanvas(type), h('b', {}, LAYER_ICONS[type] || '◆'), n ? h('em', {}, n > 1 ? '✓' + n : '✓') : null), h('small', {}, d.name));
+    };
+    const total = LAYER_GROUPS.reduce((a, [, ks]) => a + ks.filter((k) => LAYER_TYPES[k]).length, 0);
+    return card(`Visualizadores que reagem ao som (${total})`,
+      h('p', { class: 'hint' }, 'Toque para testar: entra no vídeo e a prévia anda sozinha por alguns segundos. Toque de novo para tirar. Para ajustar cores, quantidade e reação ao som, toque em "Ajustar" no aviso ou na camada.'),
+      h('div', { class: 'fxlist' }, ...LAYER_GROUPS.flatMap(([g, ks]) => { const tiles = ks.filter((k) => LAYER_TYPES[k]).map(tile); return tiles.length ? [h('span', { class: 'wgroup fxsec' }, g), h('div', { class: 'vfxgrid fxgrid' }, tiles)] : []; })),
+      h('p', { class: 'hint' }, 'Combine quantos quiser e arraste na prévia para posicionar. Para ter dois iguais, use Duplicar na camada.'));
   }
   if (c === 'texto') {
     const texts = sc.layers.filter((l) => l.type === 'texto');
@@ -2426,12 +2558,22 @@ function drawPreview() {
     if (playing && (vid.tz || 1) > 1 && !window.__vtPinch) { const sc = ph.parentElement.parentElement, x = ph.offsetLeft, lw = ph.parentElement.firstChild.firstChild.offsetWidth;
       if (x > sc.scrollLeft + sc.clientWidth - 24 || x < sc.scrollLeft + lw) sc.scrollLeft = x - lw - 16; }
   }
-  const fd = previewAn && Math.abs(previewAn.L - Math.min(Lsrc, PREVIEW_MAX)) < 0.05 ? frameAt(previewAn, t) : EMPTY_FD;
-  if (!exporting) updateOverlayFrames(t, L);
+  // testando um efeito: a imagem anda sozinha uns segundos (sem som) e depois volta ao ponto do cursor
+  let td = t, demo = !playing && vid.demo;
+  if (playing && vid.demo) vid.demo = null;
+  if (demo) { const el = (performance.now() - demo.start) / 1000, span = Math.max(0.5, Math.min(L, demo.b) - demo.a); if (el * 1000 > demo.dur) { vid.demo = demo = null; } else td = Math.min(L - 0.001, demo.a + (el % span)); }
+  const fd = previewAn && Math.abs(previewAn.L - Math.min(Lsrc, PREVIEW_MAX)) < 0.05 ? frameAt(previewAn, td) : EMPTY_FD;
+  if (!exporting) updateOverlayFrames(td, L);
   const scn = vid.compare ? { ...state.scene, fx: [], layers: state.scene.layers.map((l) => (l.fx?.length ? { ...l, fx: [] } : l)) } : state.scene;
-  drawScene(previewCtx, previewCanvas.width, previewCanvas.height, t, L, fd, scn, bgSource().previewLayers(t, L));
+  drawScene(previewCtx, previewCanvas.width, previewCanvas.height, td, L, fd, scn, bgSource().previewLayers(td, L));
   drawPreview.t = t;
   drawPreviewOverlay(previewCtx);
+  if (demo) {
+    const c = previewCtx, k = previewCanvas.width / 960, txt = '▶ Prévia: ' + (demo.name || 'efeito');
+    c.save(); c.font = `600 ${Math.round(15 * k)}px system-ui, sans-serif`; const w = c.measureText(txt).width + 22 * k;
+    c.fillStyle = 'rgba(10,14,28,0.62)'; c.beginPath(); c.roundRect ? c.roundRect(10 * k, 10 * k, w, 28 * k, 14 * k) : c.rect(10 * k, 10 * k, w, 28 * k); c.fill();
+    c.fillStyle = '#fff'; c.textBaseline = 'middle'; c.fillText(txt, 21 * k, 24 * k); c.restore();
+  }
   if (playing !== drawPreview.was) { drawPreview.was = playing; updateVidPlay(); }
 }
 function previewTime() { return drawPreview.t || 0; }
@@ -2533,6 +2675,11 @@ async function loadOverlays() {
     if (OVERLAY_IMAGES.has(id)) continue;
     OVERLAY_IMAGES.set(id, null);
     try { const f = await mediaFile(id); if (f) { OVERLAY_IMAGES.set(id, await createImageBitmap(f)); changed = true; } } catch (e) { console.warn('imagem sobreposta', e); OVERLAY_IMAGES.delete(id); }
+  }
+  // v1.71: imagens que vão dentro de textos e formas
+  for (const l of state.scene.layers) {
+    const id = (l.type === 'texto' || l.type === 'forma') && l.fillImg; if (!id || OVERLAY_IMAGES.get(id)) continue;
+    try { const f = await mediaFile(id); if (f) { OVERLAY_IMAGES.set(id, await createImageBitmap(f)); changed = true; } } catch (e) { console.warn('imagem dentro do texto', e); }
   }
   for (const [lid, e] of OVERLAY_BGS) if (!live.has(lid)) { e.bg.dispose(); OVERLAY_BGS.delete(lid); OVERLAY_FRAMES.delete(lid); }
   for (const [id, b] of OVERLAY_IMAGES) if (!b) OVERLAY_IMAGES.delete(id);

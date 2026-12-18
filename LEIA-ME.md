@@ -730,6 +730,15 @@ Ainda não tem: legendas automáticas e remover fundo sem tela verde (precisam d
 - **"Vai e volta" mais nítido na prévia**: os quadros guardados agora têm o tamanho da prévia sempre que cabem na memória (ex.: clipe de 6 s: 690 px em vez de 480). Parado, mostra a qualidade original. O MP4 sempre usou o vídeo original.
 - Teste: `tests/t88-loop.mjs` (usa `ramp.mp4`, escuro→claro, em `__teste/` na pasta do app; ROOT=pasta antiga compara).
 
+## Versão 1.76 (✏️ linha que desenha com o som, água, terra com poeira, caleidoscópio e mandala)
+Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote).
+- **Visualizador → ✏️ Linha que desenha com o som**: uma ponta que segue o som e vai desenhando na tela. Ajustes separados: **formato** (desenho livre, flor, infinito, espiral, estrela, coração, círculo que pulsa, vai e vem), **comprimento** (0 = vira só um ponto), **rastro que vai sumindo** (0 = sem rastro, até 20 s), **quantidade de linhas** (1 a 12) e **como ficam** (girando em volta do centro, espelhadas, cada uma no seu caminho, lado a lado), **grossura**, **desfoque**, **nitidez**, **brilho**, **aparência** (lisa, pincel, pontilhada, tracejada), **ponto na ponta** e o tamanho dele, cores (cor → cor 2 ou arco-íris) e velocidade. Os graves, médios e agudos mudam o tamanho e as voltas do desenho; o rastro usa o som de cada instante passado, então a prévia e o MP4 são iguais.
+- **Visualizador → 🌊 Superfície de água**: **lago com reflexo** (a imagem de cima reflete na água, com ondas em perspectiva) ou **vista de cima** (a imagem ondula como fundo de piscina, com luz dançando). Ajustes: altura da água, ondulação, reflexo, cor da água, brilhos, luz no fundo, perspectiva, velocidade; as ondas crescem com os graves.
+- **Visualizador → 🏜️ Chão de terra com poeira**: chão de terra com pedrinhas em perspectiva (pode desligar o chão e deixar só a poeira em cima da sua imagem) e nuvens de poeira que levantam **nas batidas**, **o tempo todo (vento)** ou os dois. Ajustes: altura do chão, textura, quantidade de poeira, altura que sobe, vento ← →, grãos pulando.
+- **Efeitos → Estilo**: **💠 Caleidoscópio em tela cheia (espelhos)** (peças triangulares sem emenda por toda a tela), **🪷 Imagem vira mandala** (pétalas, espelhar, torção, abertura no centro, giro), **🔃 Inverter / virar a imagem** (espelhar, de cabeça para baixo, 180°, negativo). O **🔮 Caleidoscópio** ganhou espelhos, zoom, centro, movimento e pulso nos graves. Para valer **só no fundo**: Fundo → "Efeitos só no fundo", ou "Onde este efeito vale".
+- Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
+- Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
+
 ## Versão 1.77 (🎬 revisão do editor de vídeo)
 Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de pacotes que juntam vários efeitos).
 - **Cor e luz do vídeo** (antes "Cor do vídeo"): um painel com os ajustes na ordem de um colorista. Abra um, mexa, e ele liga sozinho.
@@ -749,4 +758,4 @@ Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de 
 - **Prévia**: desenha no tamanho em que aparece na tela (nítida no PC e na tela grande; menos pixels no celular). Escolha **👁 Automática / Alta / Leve**. Tocando, mostra quantos **qps** (quadros por segundo) a prévia consegue.
 - **Exportação MP4**: 480p a 4K também em 9:16 e 1:1; **24, 25, 30, 50 ou 60 fps**; qualidade **Personalizada** (taxa em Mbps); **formato H.264, H.265 (HEVC) ou AV1** (se o aparelho não gravar o escolhido, sai em H.264 e avisa); **tempo estimado** pela última exportação do aparelho.
 - **Vídeos longos**: com a linha do tempo do Editor longa, "Imagem do vídeo → Repetir a imagem a cada 30 s/1/2/5 min": o som toca inteiro e a imagem fecha o loop e se repete (1 h com imagem de 1 min desenha 1.800 quadros em vez de 108.000). Só aparece quando nada marcado no tempo seria cortado. A análise do som para os visualizadores usa bem menos memória (forma de onda em 8 bits).
-- Teste: `tests/t89-fx.mjs`, `t89-ui.mjs` (W=390|1280), `t89-export.mjs`.
+- Teste: `tests/t90-fx.mjs`, `t90-ui.mjs` (W=390|1280), `t90-export.mjs`.

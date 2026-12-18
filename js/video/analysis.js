@@ -118,7 +118,7 @@ const toF = (src, a, n, k) => { const o = new Float32Array(n); for (let i = 0; i
 export function frameAt(an, t) {
   const f = ((Math.floor((t / an.L) * an.frames) % an.frames) + an.frames) % an.frames;
   return {
-    f,
+    f, an,
     bands: an.bands instanceof Float32Array ? an.bands.subarray(f * an.BANDS, (f + 1) * an.BANDS) : toF(an.bands, f * an.BANDS, an.BANDS, 1 / 255),
     peaks: an.peaks instanceof Float32Array ? an.peaks.subarray(f * an.BANDS, (f + 1) * an.BANDS) : toF(an.peaks, f * an.BANDS, an.BANDS, 1 / 255),
     wave: an.wave instanceof Float32Array ? an.wave.subarray(f * an.WAVE, (f + 1) * an.WAVE) : toF(an.wave, f * an.WAVE, an.WAVE, 1 / 127),

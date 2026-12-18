@@ -690,3 +690,7 @@ Ainda não tem: legendas automáticas e remover fundo sem tela verde (precisam d
 - **Preenchimento**: Cor, Degradê (2 ou 3 cores, 5 direções, arco-íris, cores andando), **Imagem dentro** do texto ou da forma (zoom, posição, animação), **Vídeo dentro** (tela coberta, o vídeo aparece só pelas letras/forma) e Só contorno. Também: contorno duplo, brilho neon, reflexo de luz passando, sombra longa, profundidade 3D com direção e cor, inclinação 3D e reflexo embaixo.
 - 11 modelos novos em Texto (Neon rosa, 3D clássico, Sombra longa, Contorno duplo, Dourado brilhante, Cromado, Fogo, Arco-íris andando, Vídeo dentro do texto, Reflexo na água, Retrô anos 80).
 - Testes: `tests/t85-viz-texto.mjs` (W=390|1280) e `tests/t85-export.mjs` (MP4 com os novos).
+
+## Versão 1.71.1 (texto: efeitos avulsos em vez de estilos prontos)
+- A pedido da Gênesis, a aba **Estilo** de textos e formas não tem mais estilos prontos que juntam várias coisas. No lugar, **16 efeitos avulsos**, cada um faz uma coisa só: Contorno, Segundo contorno, Sombra, Sombra longa, Brilho (neon), Luz passando, 3D, Inclinar em 3D, Reflexo, Fundo atrás (texto), Degradê, Arco-íris, Cores andando, Imagem dentro, Vídeo dentro e Só contorno. Toque liga (com prévia), toque de novo desliga só aquele; dá para juntar quantos quiser e ajustar cada um logo abaixo. A cor do texto continua a sua.
+- Saíram os 11 modelos combinados de texto que entraram na v1.71 e o botão que levava aos Looks de vídeo.

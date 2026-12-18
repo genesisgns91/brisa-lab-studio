@@ -3,59 +3,197 @@
 // então o clipe continua repetindo sem corte. Roda no worker para não travar a tela.
 import { biquadCoefs, reverb } from './dsp.js';
 import { VOICE_DEF, voiceOn, voiceShift } from './voice.js';
+import { MORE_DEF, cleanMore, stageMore, eqMore, saturate, exciter, crush, pingPong, PULSE_DIVS, DRIVE_TYPES } from './fxmore.js';
 
 export const CLIP_FX_DEF = {
   pan: 0, width: 1, low: 0, mid: 0, high: 0, hp: 0, lp: 1,
   echo: 0, echoTime: 0.375, echoFb: 0.35, rev: 0, revSize: 0.7, drive: 0, reverse: false,
   phase: false, // inverte o lado direito (corrige estéreo em fase invertida, que some em som mono)
   ...VOICE_DEF, // voz: tom, timbre e entonação (voice.js)
+  ...MORE_DEF, // v1.68: dinâmica, movimento, ritmo, lo-fi, espaço e cor (fxmore.js)
 };
 
 /** Só a parte da voz de um fx (para manter ao trocar de efeito pronto). */
 export const voicePart = (fx) => { const o = {}; for (const k of Object.keys(VOICE_DEF)) if (fx && fx[k] !== undefined) o[k] = fx[k]; return o; };
 export const withoutVoice = (fx) => { const o = { ...(fx || {}) }; for (const k of Object.keys(VOICE_DEF)) delete o[k]; return o; };
 
-/** Controles mostrados no painel "Efeitos" do clipe. */
-export const CLIP_FX_CONTROLS = [
-  { group: 'Equalizador', items: [
+/**
+ * Seções do painel "Efeitos" do bloco (v1.68). Cada item: slider (padrão), 'bool' (liga/desliga) ou 'sel' (lista).
+ * `group` fica para quem ainda usa o formato antigo (lista simples).
+ */
+export const CLIP_FX_SECTIONS = [
+  { id: 'eq', icon: '🎚️', group: 'Equalizar', tip: 'Graves, médios e agudos. Pequenas mudanças (±3 dB) já fazem diferença.', items: [
+    { key: 'sub', label: 'Sub-graves (55 Hz)', min: -12, max: 12, step: 0.5, fmt: 'db' },
     { key: 'low', label: 'Graves', min: -12, max: 12, step: 0.5, fmt: 'db' },
     { key: 'mid', label: 'Médios', min: -12, max: 12, step: 0.5, fmt: 'db' },
+    { key: 'pres', label: 'Presença (3 kHz, voz à frente)', min: -12, max: 12, step: 0.5, fmt: 'db' },
     { key: 'high', label: 'Agudos', min: -12, max: 12, step: 0.5, fmt: 'db' },
-  ] },
-  { group: 'Filtros', items: [
+    { key: 'air', label: 'Ar (brilho bem alto)', min: -12, max: 12, step: 0.5, fmt: 'db' },
     { key: 'lp', label: 'Abafar (corta agudos)', min: 0, max: 1, step: 0.01, fmt: 'lp' },
     { key: 'hp', label: 'Afinar (corta graves)', min: 0, max: 1, step: 0.01, fmt: 'hp' },
+    { key: 'monoLow', type: 'bool', label: '📱 Graves no centro (firme no celular, carro e TV)' },
   ] },
-  { group: 'Espaço', items: [
+  { id: 'space', icon: '🌌', group: 'Espaço', tip: 'Coloca o som num lugar: sala, templo, montanha, céu.', items: [
     { key: 'rev', label: 'Reverb', min: 0, max: 1, step: 0.01, fmt: 'pct' },
     { key: 'revSize', label: 'Tamanho da sala', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'shimmer', label: '✨ Shimmer (reverb brilhante, oitava acima)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'swell', label: '🌫️ Reverb ao contrário (som que cresce)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
     { key: 'echo', label: 'Eco', min: 0, max: 1, step: 0.01, fmt: 'pct' },
-    { key: 'echoTime', label: 'Tempo do eco', min: 0.05, max: 1.5, step: 0.005, fmt: 's' },
+    { key: 'echoTime', label: 'Tempo do eco', min: 0.05, max: 1.5, step: 0.005, fmt: 's', beat: true },
     { key: 'echoFb', label: 'Repetições do eco', min: 0, max: 0.85, step: 0.01, fmt: 'pct' },
+    { key: 'pingpong', type: 'bool', label: '↔️ Eco pingue-pongue (pula de um lado para o outro)' },
   ] },
-  { group: 'Cor e estéreo', items: [
+  { id: 'mod', icon: '🌀', group: 'Movimento', tip: 'Efeitos que ondulam: deixam o som mais vivo, largo ou girando.', items: [
+    { key: 'chorus', label: 'Chorus (mais cheio, como várias vozes)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'flanger', label: 'Flanger (avião passando)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'phaser', label: 'Phaser (som girando)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'sweep', label: 'Filtro que anda (wah)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'vib', label: 'Vibrato (tom ondulando)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'modRate', label: 'Velocidade do movimento', min: 0.05, max: 4, step: 0.05, fmt: 'rate' },
+  ] },
+  { id: 'pulse', icon: '🥁', group: 'Ritmo', tip: 'Segue a batida do projeto (BPM): volume pulsando, som indo de um lado ao outro, cortes no ritmo.', items: [
+    { key: 'trem', label: 'Tremolo (volume pulsando)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'apan', label: 'Vai e vem (esquerda ↔ direita)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'stutter', label: 'Corte rítmico (liga/desliga na batida)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'pulseDiv', type: 'sel', label: 'Velocidade do pulso', opts: PULSE_DIVS },
+  ] },
+  { id: 'lofi', icon: '📼', group: 'Lo-fi e retrô', tip: 'Textura de fita, vinil e aparelhos antigos.', items: [
+    { key: 'vinyl', label: 'Disco de vinil (chiado e estalos)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'wow', label: 'Fita gasta (tom balançando)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'crush', label: 'Menos bits (som de videogame)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
     { key: 'drive', label: 'Saturação (calor)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'driveType', type: 'sel', label: 'Tipo de saturação', opts: DRIVE_TYPES },
+  ] },
+  { id: 'dyn', icon: '💪', group: 'Volume e força', tip: 'Deixa o volume mais constante, tira ruído entre as frases e ajusta o volume final.', items: [
+    { key: 'comp', label: 'Compressor (volume mais constante)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'gate', label: 'Tirar ruído entre as frases', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'gain', label: 'Ganho (volume do efeito)', min: -12, max: 12, step: 0.5, fmt: 'db' },
+  ] },
+  { id: 'color', icon: '🔥', group: 'Cor e estéreo', tip: 'Brilho, largura e lado do som.', items: [
+    { key: 'exc', label: 'Brilho (exciter, mais nítido)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
     { key: 'width', label: 'Largura estéreo', min: 0, max: 2, step: 0.01, fmt: 'pct' },
     { key: 'pan', label: 'Pan (esquerda ↔ direita)', min: -1, max: 1, step: 0.01, fmt: 'pan' },
+    { key: 'reverse', type: 'bool', label: '⏪ Tocar ao contrário (reverso)' },
   ] },
+];
+/** Formato antigo (lista de grupos só com sliders), usado por quem não conhece as seções. */
+export const CLIP_FX_CONTROLS = CLIP_FX_SECTIONS.map((s) => ({ group: s.group, items: s.items.filter((k) => !k.type) }));
+/** Nome curto de cada chave (para a lista "Ligados"). */
+export const FX_LABELS = Object.fromEntries(CLIP_FX_SECTIONS.flatMap((s) => s.items.map((k) => [k.key, k.label.replace(/\s*\(.*\)$/, '').replace(/^\S+\s(?=[A-ZÀ-Ú])/u, '')])));
+export const FX_SECTION_OF = Object.fromEntries(CLIP_FX_SECTIONS.flatMap((s) => s.items.map((k) => [k.key, s.id])));
+/** Ajustes que não são "o efeito em si" (não contam como efeito ligado sozinhos). */
+export const FX_AUX = new Set(['revSize', 'echoTime', 'echoFb', 'modRate', 'pulseDiv', 'bpm', 'driveType', 'pingpong']);
+
+export const FX_CATS = [
+  { id: 'all', t: '✨ Todos' }, { id: 'med', t: '🧘 Meditação e sono' }, { id: 'esp', t: '⛪ Espaços' }, { id: 'lofi', t: '📼 Lo-fi e retrô' },
+  { id: 'voz', t: '🎙️ Voz' }, { id: 'mov', t: '🌀 Movimento e ritmo' }, { id: 'mix', t: '🎚️ Mixagem rápida' }, { id: 'cri', t: '🪄 Criativos' },
 ];
 
 export const CLIP_FX_PRESETS = {
-  limpo: { name: 'Sem efeito', fx: {} },
-  catedral: { name: '⛪ Catedral', fx: { rev: 0.75, revSize: 0.95, high: -2 } },
-  sala: { name: '🏠 Sala', fx: { rev: 0.3, revSize: 0.4 } },
-  distante: { name: '🌫️ Distante', fx: { lp: 0.55, rev: 0.6, revSize: 0.8, low: -3 } },
-  montanha: { name: '⛰️ Eco de montanha', fx: { echo: 0.45, echoTime: 0.6, echoFb: 0.45, rev: 0.25 } },
-  sonho: { name: '💭 Sonho', fx: { echo: 0.35, echoTime: 0.5, echoFb: 0.55, rev: 0.55, revSize: 0.9, high: 2, width: 1.5 } },
-  agua: { name: '🌊 Debaixo d\'água', fx: { lp: 0.32, rev: 0.4, low: 3 } },
-  radio: { name: '📻 Rádio antigo', fx: { hp: 0.42, lp: 0.62, drive: 0.45, mid: 4, width: 0 } },
-  telefone: { name: '☎️ Telefone', fx: { hp: 0.55, lp: 0.55, drive: 0.6, width: 0 } },
-  quente: { name: '🔥 Fita quente', fx: { drive: 0.35, low: 2, high: -3 } },
-  brilho: { name: '✨ Brilhante', fx: { high: 5, mid: -1, width: 1.3 } },
-  grave: { name: '🔊 Mais grave', fx: { low: 6, high: -1 } },
-  largo: { name: '↔️ Estéreo largo', fx: { width: 1.8 } },
-  reverso: { name: '⏪ Ao contrário', fx: { reverse: true, rev: 0.3 } },
+  limpo: { name: 'Sem efeito', cat: 'all', fx: {} },
+  // espaços
+  catedral: { name: '⛪ Catedral', cat: 'esp', fx: { rev: 0.75, revSize: 0.95, high: -2 } },
+  sala: { name: '🏠 Sala', cat: 'esp', fx: { rev: 0.3, revSize: 0.4 } },
+  estudio: { name: '🎙️ Estúdio pequeno', cat: 'esp', fx: { rev: 0.18, revSize: 0.2, pres: 1 } },
+  templo: { name: '🛕 Templo de pedra', cat: 'esp', fx: { rev: 0.65, revSize: 0.85, echo: 0.15, echoTime: 0.42, echoFb: 0.3, low: 1 } },
+  caverna: { name: '🕳️ Caverna', cat: 'esp', fx: { rev: 0.7, revSize: 0.9, echo: 0.3, echoTime: 0.28, echoFb: 0.5, lp: 0.75 } },
+  distante: { name: '🌫️ Distante', cat: 'esp', fx: { lp: 0.55, rev: 0.6, revSize: 0.8, low: -3 } },
+  montanha: { name: '⛰️ Eco de montanha', cat: 'esp', fx: { echo: 0.45, echoTime: 0.6, echoFb: 0.45, rev: 0.25 } },
+  ceuaberto: { name: '🌄 Céu aberto', cat: 'esp', fx: { rev: 0.35, revSize: 0.75, echo: 0.2, echoTime: 0.75, echoFb: 0.3, pingpong: true, width: 1.3 } },
+  banheiro: { name: '🚿 Banheiro', cat: 'esp', fx: { rev: 0.45, revSize: 0.3, pres: 2, low: -2 } },
+  // meditação e sono
+  sonho: { name: '💭 Sonho', cat: 'med', fx: { echo: 0.35, echoTime: 0.5, echoFb: 0.55, rev: 0.55, revSize: 0.9, high: 2, width: 1.5 } },
+  cristal: { name: '💎 Céu de cristal', cat: 'med', fx: { shimmer: 0.6, rev: 0.4, revSize: 0.9, air: 2, width: 1.4 } },
+  nevoa: { name: '☁️ Névoa', cat: 'med', fx: { swell: 0.6, rev: 0.4, revSize: 0.85, lp: 0.7, width: 1.3 } },
+  respirar: { name: '🫁 Respiração (onda lenta)', cat: 'med', fx: { trem: 0.45, pulseDiv: 16, rev: 0.35, revSize: 0.8 } },
+  flutuar: { name: '🪶 Flutuar', cat: 'med', fx: { chorus: 0.45, modRate: 0.15, rev: 0.45, revSize: 0.85, width: 1.5, high: -1 } },
+  tigela: { name: '🥣 Tigela infinita', cat: 'med', fx: { rev: 0.8, revSize: 1, echo: 0.25, echoTime: 1.1, echoFb: 0.55, shimmer: 0.25 } },
+  oceano: { name: '🌊 Ondas do mar', cat: 'med', fx: { apan: 0.45, pulseDiv: 16, trem: 0.25, rev: 0.3, revSize: 0.7, lp: 0.85 } },
+  sono: { name: '😴 Sono profundo', cat: 'med', fx: { lp: 0.6, high: -4, air: -6, rev: 0.4, revSize: 0.9, comp: 0.25, width: 1.2 } },
+  // lo-fi e retrô
+  lofi: { name: '☕ Lo-fi clássico', cat: 'lofi', fx: { crush: 0.18, vinyl: 0.35, wow: 0.35, lp: 0.72, drive: 0.2, low: 1.5, comp: 0.3 } },
+  vinil: { name: '💿 Vinil antigo', cat: 'lofi', fx: { vinyl: 0.6, lp: 0.78, hp: 0.2, drive: 0.15 } },
+  cassete: { name: '📼 Cassete', cat: 'lofi', fx: { wow: 0.55, drive: 0.3, high: -3, air: -4, hp: 0.15 } },
+  quente: { name: '🔥 Fita quente', cat: 'lofi', fx: { drive: 0.35, low: 2, high: -3 } },
+  radio: { name: '📻 Rádio antigo', cat: 'lofi', fx: { hp: 0.42, lp: 0.62, drive: 0.45, mid: 4, width: 0 } },
+  gramofone: { name: '🎺 Gramofone', cat: 'lofi', fx: { hp: 0.5, lp: 0.5, vinyl: 0.75, drive: 0.3, driveType: 'valvula', width: 0, mid: 3 } },
+  bits8: { name: '👾 Videogame 8 bits', cat: 'lofi', fx: { crush: 0.8, hp: 0.15 } },
+  telefone: { name: '☎️ Telefone', cat: 'lofi', fx: { hp: 0.55, lp: 0.55, drive: 0.6, width: 0 } },
+  // voz
+  vozclara: { name: '🗣️ Voz clara', cat: 'voz', fx: { hp: 0.25, pres: 3, comp: 0.4, gate: 0.2, air: 1.5 } },
+  vozfm: { name: '📡 Voz de rádio FM', cat: 'voz', fx: { comp: 0.65, low: 2, pres: 2, air: 2, hp: 0.2, exc: 0.2 } },
+  podcast: { name: '🎧 Podcast', cat: 'voz', fx: { gate: 0.35, comp: 0.5, hp: 0.3, pres: 2, rev: 0.08, revSize: 0.2 } },
+  asmr: { name: '🤫 Sussurro ASMR', cat: 'voz', fx: { air: 4, comp: 0.5, width: 0.7, rev: 0.12, revSize: 0.25 } },
+  coral: { name: '👥 Coral', cat: 'voz', fx: { chorus: 0.7, modRate: 0.3, rev: 0.45, revSize: 0.75, width: 1.5 } },
+  megafone: { name: '📢 Megafone', cat: 'voz', fx: { hp: 0.62, lp: 0.5, drive: 0.7, driveType: 'fuzz', mid: 5, width: 0 } },
+  alem: { name: '👻 Voz do além', cat: 'voz', fx: { swell: 0.7, rev: 0.5, revSize: 0.9, lp: 0.7, chorus: 0.3, modRate: 0.1 } },
+  robo: { name: '🤖 Metálico', cat: 'voz', fx: { flanger: 0.85, modRate: 3, comp: 0.3, mid: 2 } },
+  // movimento e ritmo
+  chorusS: { name: '🌀 Chorus suave', cat: 'mov', fx: { chorus: 0.45, modRate: 0.4, width: 1.3 } },
+  jato: { name: '✈️ Jato (flanger)', cat: 'mov', fx: { flanger: 0.7, modRate: 0.15 } },
+  girar: { name: '💫 Girando (phaser)', cat: 'mov', fx: { phaser: 0.7, modRate: 0.35 } },
+  wah: { name: '🎸 Wah que anda', cat: 'mov', fx: { sweep: 0.7, modRate: 0.6 } },
+  tremolo: { name: '〰️ Tremolo na batida', cat: 'mov', fx: { trem: 0.6, pulseDiv: 0.5 } },
+  vaivem: { name: '↔️ Vai e vem', cat: 'mov', fx: { apan: 0.8, pulseDiv: 4 } },
+  corte: { name: '✂️ Corte rítmico', cat: 'mov', fx: { stutter: 0.85, pulseDiv: 0.5 } },
+  gagueira: { name: '⚡ Gagueira rápida', cat: 'mov', fx: { stutter: 0.9, pulseDiv: 0.25, hp: 0.15 } },
+  vibrato: { name: '🎻 Vibrato', cat: 'mov', fx: { vib: 0.5, modRate: 0.6 } },
+  // mixagem rápida
+  grave: { name: '🔊 Mais grave', cat: 'mix', fx: { low: 6, high: -1 } },
+  brilho: { name: '✨ Brilhante', cat: 'mix', fx: { high: 5, mid: -1, width: 1.3 } },
+  largo: { name: '↔️ Estéreo largo', cat: 'mix', fx: { width: 1.8 } },
+  centro: { name: '📱 Graves no centro', cat: 'mix', fx: { monoLow: true, sub: 1 } },
+  presenca: { name: '🎯 Mais à frente', cat: 'mix', fx: { pres: 3, comp: 0.3, exc: 0.25 } },
+  encorpado: { name: '🧱 Mais encorpado', cat: 'mix', fx: { comp: 0.5, low: 2.5, mid: 1, drive: 0.12 } },
+  suave: { name: '🪷 Suavizar agudos', cat: 'mix', fx: { high: -4, air: -4, pres: -1.5 } },
+  limpar: { name: '🧹 Limpar graves embolados', cat: 'mix', fx: { hp: 0.3, low: -1.5, monoLow: true } },
+  semruido: { name: '🔕 Tirar ruído de fundo', cat: 'mix', fx: { gate: 0.5, hp: 0.15 } },
+  alto: { name: '📣 Mais alto e firme', cat: 'mix', fx: { comp: 0.6, gain: 2 } },
+  // criativos
+  reverso: { name: '⏪ Ao contrário', cat: 'cri', fx: { reverse: true, rev: 0.3 } },
+  agua: { name: '🌊 Debaixo d\'água', cat: 'cri', fx: { lp: 0.32, rev: 0.4, low: 3, wow: 0.3 } },
+  sideral: { name: '🚀 Espaço sideral', cat: 'cri', fx: { shimmer: 0.5, phaser: 0.35, modRate: 0.1, echo: 0.3, echoTime: 0.6, echoFb: 0.5, pingpong: true, width: 1.6 } },
+  caixa: { name: '📦 Dentro da caixa', cat: 'cri', fx: { hp: 0.45, lp: 0.6, rev: 0.25, revSize: 0.15, mid: 3 } },
+  sonhoinv: { name: '🔮 Sonho invertido', cat: 'cri', fx: { reverse: true, swell: 0.5, rev: 0.5, revSize: 0.9 } },
+  pingue: { name: '🏓 Eco pingue-pongue', cat: 'cri', fx: { echo: 0.45, echoTime: 0.33, echoFb: 0.5, pingpong: true } },
+  distorcao: { name: '🤘 Distorção', cat: 'cri', fx: { drive: 0.75, driveType: 'fuzz', mid: 2, hp: 0.2 } },
 };
+
+/** Chaves que não escalam com a "Intensidade" (tempos, tamanhos e escolhas). */
+const NO_SCALE = new Set(['echoTime', 'revSize', 'modRate', 'pulseDiv', 'bpm', 'driveType', 'echoFb']);
+/** Efeito pronto com intensidade k (0..1,5): cada ajuste vai do padrão até o valor do pronto × k. */
+export function presetFx(id, k = 1) {
+  const p = CLIP_FX_PRESETS[id]; if (!p) return {};
+  const out = {};
+  for (const [key, v] of Object.entries(p.fx)) {
+    const d = CLIP_FX_DEF[key];
+    if (typeof v !== 'number' || NO_SCALE.has(key)) { out[key] = v; continue; }
+    let x = d + (v - d) * k;
+    if (key === 'lp' || key === 'hp' || key === 'rev' || key === 'echo') x = Math.max(0, Math.min(1, x));
+    else if (key === 'width') x = Math.max(0, Math.min(2, x));
+    else if (d === 0 && v > 0 && v <= 1 && key !== 'gain') x = Math.max(0, Math.min(1, x));
+    out[key] = Math.round(x * 1000) / 1000;
+  }
+  return out;
+}
+
+/** "Surpreenda-me": sorteia um pronto e mexe um pouco nos ajustes. */
+export function randomFx(seed = Math.random()) {
+  const ids = Object.keys(CLIP_FX_PRESETS).filter((k) => k !== 'limpo');
+  let s = Math.floor(seed * 1e9) || 1;
+  const r = () => ((s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const a = ids[Math.floor(r() * ids.length)];
+  let b = ids[Math.floor(r() * ids.length)];
+  if (b === a) b = 'sala';
+  const fx = { ...presetFx(b, 0.4 + r() * 0.3), ...presetFx(a, 0.7 + r() * 0.5) };
+  return { fx, names: [CLIP_FX_PRESETS[a].name, CLIP_FX_PRESETS[b].name] };
+}
+
+/** Lista das chaves que estão ligadas (para os chips "Ligados"). */
+export function activeFx(fx) {
+  const c = cleanFx(fx) || {};
+  return Object.keys(c).filter((k) => !FX_AUX.has(k) && k in FX_LABELS && k !== 'phase');
+}
 
 export const lpHz = (v) => 120 * Math.pow(2, v * 7.35); // 1 → ~19 kHz (desligado)
 export const hpHz = (v) => 20 * Math.pow(2, v * 7.3); // 0 → 20 Hz (desligado)
@@ -68,6 +206,8 @@ export function cleanFx(fx) {
   // eco/reverb desligados não precisam dos ajustes deles
   if (!(out.echo > 0)) { delete out.echoTime; delete out.echoFb; }
   if (!(out.rev > 0)) delete out.revSize;
+  if (!(out.echo > 0)) delete out.pingpong;
+  cleanMore(out);
   return Object.keys(out).length ? out : null;
 }
 export const fxOn = (fx) => !!cleanFx(fx);
@@ -101,30 +241,35 @@ export function applyClipFx(l, r, fx0, sr) {
   if (voiceOn(fx)) [a, b] = voiceShift([a, b], sr, fx); // antes de tudo: precisa da voz "limpa"
   if (fx.reverse) { a = a.slice().reverse(); b = b.slice().reverse(); }
   if (fx.phase) b = b.map((x) => -x);
+  [a, b] = stageMore('pre', a, b, fx, sr); // portão de ruído: antes de tudo
   const chain = (x) => {
     if (fx.hp > 0.001) x = biq(x, 'hp', hpHz(fx.hp), 0.707, sr);
     if (fx.lp < 0.999) x = biq(x, 'lp', Math.min(sr * 0.45, lpHz(fx.lp)), 0.707, sr);
     if (fx.low) x = biq(x, 'ls', 180, 0.707, sr, fx.low);
     if (fx.mid) x = biq(x, 'peak', 1100, 0.8, sr, fx.mid);
     if (fx.high) x = biq(x, 'hs', 5200, 0.707, sr, fx.high);
-    if (fx.drive > 0) {
-      const k = 1 + fx.drive * 5, norm = 1 / Math.tanh(k);
-      const y = new Float32Array(n);
-      for (let i = 0; i < n; i++) y[i] = Math.tanh(x[i] * k) * norm * (1 - fx.drive * 0.35);
-      x = y;
-    }
+    x = eqMore(x, fx, sr);
+    if (fx.drive > 0) x = saturate(x, fx.drive, fx.driveType);
+    if (fx.exc > 0) x = exciter(x, fx.exc, sr);
+    if (fx.crush > 0) x = crush(x, fx.crush);
     return x;
   };
   a = chain(a); b = chain(b);
+  [a, b] = stageMore('dyn', a, b, fx, sr);
+  [a, b] = stageMore('mod', a, b, fx, sr);
   if (fx.echo > 0) {
-    const d = Math.max(1, Math.min(n - 1, Math.round(fx.echoTime * sr)));
-    const d2 = Math.max(1, Math.min(n - 1, Math.round(fx.echoTime * sr * 1.03))); // leve abertura estéreo
-    a = echoCirc(a, d, fx.echoFb, fx.echo, n); b = echoCirc(b, d2, fx.echoFb, fx.echo, n);
+    if (fx.pingpong) [a, b] = pingPong(a, b, fx.echo, fx.echoTime, fx.echoFb, sr);
+    else {
+      const d = Math.max(1, Math.min(n - 1, Math.round(fx.echoTime * sr)));
+      const d2 = Math.max(1, Math.min(n - 1, Math.round(fx.echoTime * sr * 1.03))); // leve abertura estéreo
+      a = echoCirc(a, d, fx.echoFb, fx.echo, n); b = echoCirc(b, d2, fx.echoFb, fx.echo, n);
+    }
   }
   if (fx.rev > 0) {
     const opt = { size: 0.5 + fx.revSize * 0.48, damp: 0.45 - fx.revSize * 0.2, mix: Math.min(0.85, fx.rev * 0.7) };
     a = reverb(a, sr, opt); b = reverb(b, sr, { ...opt, seedOffset: 23 });
   }
+  [a, b] = stageMore('space', a, b, fx, sr);
   if (fx.width !== 1 || fx.pan) {
     const w = fx.width, pl = fx.pan > 0 ? 1 - fx.pan : 1, pr = fx.pan < 0 ? 1 + fx.pan : 1;
     const oa = new Float32Array(n), ob = new Float32Array(n);
@@ -134,6 +279,7 @@ export function applyClipFx(l, r, fx0, sr) {
     }
     a = oa; b = ob;
   }
+  [a, b] = stageMore('post', a, b, fx, sr); // ritmo, graves no centro, vinil e ganho
   if (a === l) a = l.slice();
   if (b === r) b = r.slice();
   return [a, b];

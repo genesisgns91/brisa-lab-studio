@@ -649,3 +649,19 @@ Ainda não tem: legendas automáticas e remover fundo sem tela verde (precisam d
 - **Efeitos novos**: Luzes desfocadas (bokeh), Neve, Chuva na tela, Poeira dourada, Aurora boreal, TV antiga, Vinheta colorida e Luz respirando (grupo novo "Clima").
 - Atalhos no PC (aba Vídeo): Delete exclui, Ctrl+D duplica, setas movem (Shift = mais), Esc tira a seleção.
 - Testes: `tests/t47.mjs` (mob|pc largura), `tests/t48.mjs` (exporta com ◆, imagem e efeitos novos).
+
+## Versão 1.68 (🎛️ muito mais efeitos e ferramentas na edição de música)
+- **25 efeitos de som novos** por bloco no Editor, todos feitos no aparelho (sem internet, sem conta) e sem emenda no loop:
+  - **Equalizar**: sub-graves, presença (voz à frente) e ar (brilho bem alto), além de graves/médios/agudos, e **📱 graves no centro** (som firme no celular, carro e TV). Uma **curva** mostra o que está sendo mudado.
+  - **Espaço**: **✨ shimmer** (reverb brilhante, uma oitava acima, muito usado em meditação), **🌫️ reverb ao contrário** (o som cresce antes de cada nota) e **↔️ eco pingue-pongue**. O eco ganhou botões para **cair na batida** (1, ¾, ½, ¼ de batida).
+  - **Movimento**: chorus, flanger, phaser, filtro que anda (wah) e vibrato, com velocidade ajustável.
+  - **Ritmo** (segue o BPM do projeto): tremolo, vai e vem (esquerda ↔ direita) e corte rítmico, de ¼ de batida até ondas lentas de 4 compassos.
+  - **Lo-fi e retrô**: disco de vinil (chiado e estalos), fita gasta (tom balançando), menos bits (videogame) e 3 tipos de saturação (fita, válvula, fuzz).
+  - **Volume e força**: compressor, tirar ruído entre as frases e ganho.
+  - **Cor**: brilho (exciter) e largura estéreo.
+- **59 efeitos prontos** (eram 14) em 7 grupos: 🧘 Meditação e sono, ⛪ Espaços, 📼 Lo-fi e retrô, 🎙️ Voz, 🌀 Movimento e ritmo, 🎚️ Mixagem rápida e 🪄 Criativos, com **busca** por nome e **força do efeito** (20% a 150%).
+- **Painel de efeitos novo**: em vez de uma lista comprida, partes com ícone (Prontos, Voz, Equalizar, Espaço, Movimento, Ritmo, Lo-fi, Volume, Cor); um pontinho mostra onde há algo ligado e a linha **Ligados** lista tudo o que está no bloco, com ✕ para desligar cada um.
+- **🅰🅱 Comparar**: ouve o bloco sem os efeitos e volta, para saber se o efeito ajudou.
+- **📋 Copiar / 📥 Colar efeitos** entre blocos (também no menu do bloco, em vários blocos marcados e com Ctrl+Shift+C / Ctrl+Shift+V).
+- **⭐ Meus efeitos**: guarde uma combinação com nome para usar em outros blocos e projetos. **🎲 Surpreenda-me** sorteia uma combinação.
+- Vários blocos marcados: a mesma grade de efeitos prontos, colar efeitos e "Efeitos…" no menu.

@@ -1949,3 +1949,51 @@ ul.mixai { padding-left: 28px; }
 .fxrow { display: flex; gap: 8px; align-items: stretch; }
 .fxrow .fxgsel { flex: 1 1 auto; min-width: 0; min-height: 40px; padding: 6px 10px; font-size: 13.5px; }
 .fxrow .seg { flex: 0 0 auto; }
+
+/* ---------- v1.68: painel de efeitos de som em seções */
+.fxpanel { display: flex; flex-direction: column; gap: 10px; }
+.fxon { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; min-height: 34px; }
+.fxon .lbl { font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--mut); margin-right: 2px; }
+.fxonc { display: inline-flex; align-items: stretch; border-radius: 999px; background: var(--grad-soft); border: 1px solid rgba(110, 231, 210, 0.45); overflow: hidden; }
+.fxonc button { border: 0; background: none; color: #effffb; padding: 5px 4px 5px 11px; font-size: 13px; cursor: pointer; min-height: 32px; }
+.fxonc button.x { padding: 5px 10px 5px 6px; color: var(--mut); }
+.fxonc button.x:hover { color: #ffb4b4; }
+.fxsecs { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
+.fxsec { position: relative; display: flex; align-items: center; gap: 6px; min-height: 42px; padding: 6px 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: #d5dbe8; font-size: 13px; cursor: pointer; text-align: left; line-height: 1.15; }
+.fxsec .fxsi { font-size: 17px; flex: 0 0 auto; }
+.fxsec.on { background: var(--grad-soft); border-color: rgba(110, 231, 210, 0.6); color: #fff; box-shadow: inset 0 0 0 1px rgba(110, 231, 210, 0.25); }
+.fxsec.has::after { content: ''; position: absolute; top: 6px; right: 6px; width: 7px; height: 7px; border-radius: 50%; background: var(--acc); box-shadow: 0 0 8px var(--acc); }
+.fxsecbody { display: flex; flex-direction: column; gap: 10px; padding: 12px; border-radius: 14px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.14); }
+.fxsecbody > .hint { margin: 0; }
+.fxpick { display: flex; flex-direction: column; gap: 8px; }
+.fxq { width: 100%; min-height: 42px; padding: 8px 12px; border-radius: 12px; border: 1px solid var(--line2); background: rgba(0, 0, 0, 0.25); }
+.fxcats { display: flex; flex-wrap: wrap; gap: 6px; }
+.fxcat { border: 1px solid var(--line); background: var(--card); border-radius: 999px; padding: 6px 11px; min-height: 34px; font-size: 12.5px; color: #d5dbe8; cursor: pointer; }
+.fxcat.on { background: rgba(157, 140, 255, 0.22); border-color: var(--acc2); color: #fff; }
+.fxpgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; }
+.fxp { position: relative; display: flex; align-items: center; gap: 7px; min-height: 48px; padding: 7px 9px; border-radius: 12px; border: 1px solid var(--line); background: var(--card); color: #e6eaf3; font-size: 12.5px; line-height: 1.2; text-align: left; cursor: pointer; transition: background 0.15s, border-color 0.15s, transform 0.1s; }
+.fxp:hover { background: var(--card2); border-color: var(--line2); }
+.fxp:active { transform: scale(0.97); }
+.fxp .fxpi { font-size: 20px; flex: 0 0 auto; }
+.fxp .fxpn { min-width: 0; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.fxp.on { background: var(--grad-soft); border-color: var(--acc); box-shadow: 0 0 0 1px var(--acc) inset; }
+.fxp .fxpdel { position: absolute; top: 2px; right: 4px; font-size: 11px; color: var(--mut); padding: 2px 4px; }
+.fxamt { padding: 2px 2px 0; }
+.fxmore, .fxfoot { gap: 6px; flex-wrap: wrap; }
+.fxfoot { padding-top: 2px; }
+.abbtn.on { background: rgba(247, 168, 200, 0.22); border-color: var(--acc3); color: #fff; }
+.eqcurve { width: 100%; height: 96px; display: block; border-radius: 10px; background: linear-gradient(180deg, rgba(110, 231, 210, 0.05), rgba(0, 0, 0, 0.2)); border: 1px solid var(--line); }
+.beatrow .chips { gap: 5px; }
+.beatrow .chip { min-height: 32px; padding: 4px 10px; font-size: 12.5px; }
+.fxsecbody .fxgroup.voicebox { margin: 0; border: 0; padding: 0; background: none; }
+.bsec .fxpick { margin: 6px 0; }
+@media (max-width: 480px) {
+  .fxsecs { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
+  .fxsec { font-size: 12px; padding: 5px 7px; min-height: 40px; gap: 4px; }
+  .fxsec .fxsi { font-size: 15px; }
+  .fxpgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .fxsecbody { padding: 10px; }
+}
+.fxcatsel { display: none; width: 100%; min-height: 42px; padding: 6px 10px; border-radius: 12px; font-size: 14px; }
+@media (min-width: 900px) { .fxsecs { grid-template-columns: repeat(auto-fill, minmax(84px, 1fr)); } .fxsec { font-size: 12.5px; padding: 6px 7px; } }
+@media (max-width: 480px) { .fxcats { display: none; } .fxcatsel { display: block; } }

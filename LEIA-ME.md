@@ -694,3 +694,13 @@ Ainda não tem: legendas automáticas e remover fundo sem tela verde (precisam d
 ## Versão 1.71.1 (texto: efeitos avulsos em vez de estilos prontos)
 - A pedido da Gênesis, a aba **Estilo** de textos e formas não tem mais estilos prontos que juntam várias coisas. No lugar, **16 efeitos avulsos**, cada um faz uma coisa só: Contorno, Segundo contorno, Sombra, Sombra longa, Brilho (neon), Luz passando, 3D, Inclinar em 3D, Reflexo, Fundo atrás (texto), Degradê, Arco-íris, Cores andando, Imagem dentro, Vídeo dentro e Só contorno. Toque liga (com prévia), toque de novo desliga só aquele; dá para juntar quantos quiser e ajustar cada um logo abaixo. A cor do texto continua a sua.
 - Saíram os 11 modelos combinados de texto que entraram na v1.71 e o botão que levava aos Looks de vídeo.
+
+## Versão 1.72 (🧭 tela Vídeo com um painel só)
+- **PC: um painel só**, ao lado da barra de ferramentas. A barra escolhe o que aparece nele (No vídeo, Texto, Efeitos, Fundo…). Quando você escolhe um item (na prévia, na linha do tempo ou na lista), **os controles dele aparecem nesse mesmo painel**, com o nome do item, o selo "EDITANDO" e **← Voltar** para a ferramenta que estava aberta. Acabou o "às vezes na direita, às vezes na esquerda".
+- **📋 No vídeo** (primeiro botão da barra): lista de tudo que está no vídeo, da frente para trás. Cada linha tem 👁 (esconder), **Editar ›** (abre só aquele item) e **🗑** (exclui só aquele item).
+- **Barrinha em cima do item escolhido na prévia** (PC): nome, ⧉ Duplicar, ✂️ Dividir, 🗑 Excluir e ✕.
+- **Excluir tem Desfazer** no aviso que aparece (também pelo Delete do teclado).
+- Efeitos e visualizadores: tocar **testa** e a lista **continua aberta** também no PC (para ajustar, toque no item ou em "Ajustar" no aviso). Os tipos de efeito viraram **botões à vista** (Cor, Luz, Clima…) em vez de uma lista que abria. **Sem pacotes (Looks)**: cada efeito é avulso.
+- Teste: `tests/t84-cursor-paineis.mjs` atualizado (W=390|1280); `tests/t81-efeitos.mjs` ajustado (sem looks, grupos como botões).
+- **Efeitos separados para cada imagem**: escolha a imagem → aba **✨ Efeitos** → **＋ Escolher efeitos só aqui**. A lista de efeitos abre com o aviso "🎯 Efeitos só em …"; tudo que você tocar vale **só para aquela imagem** (o fundo e as outras imagens não mudam). Cada imagem pode ter efeitos diferentes. Vale também para textos, formas e visualizadores, e para o **fundo** (Fundo → "Efeitos só no fundo"). Em qualquer efeito, "Onde este efeito vale" troca o alvo. Excluir a imagem leva junto os efeitos dela; duplicar copia. Sai igual no MP4.
+- Teste: `tests/t86-efeito-por-imagem.mjs` (W=390|1280; usa red.png e blue.png).

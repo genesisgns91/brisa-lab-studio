@@ -112,7 +112,7 @@ export function analyze([l, r], sr, fps) {
 export function frameAt(an, t) {
   const f = ((Math.floor((t / an.L) * an.frames) % an.frames) + an.frames) % an.frames;
   return {
-    f,
+    f, an,
     bands: an.bands.subarray(f * an.BANDS, (f + 1) * an.BANDS),
     peaks: an.peaks.subarray(f * an.BANDS, (f + 1) * an.BANDS),
     wave: an.wave.subarray(f * an.WAVE, (f + 1) * an.WAVE),

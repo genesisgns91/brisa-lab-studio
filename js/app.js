@@ -10,7 +10,7 @@ import { makeWav } from './audio/wav.js';
 import { analyze, frameAt } from './video/analysis.js';
 import { LAYER_TYPES, COMMON_CONTROLS, BG_DEFAULTS, MEDIA_EDIT_KEYS, MOTIONS, newLayer, drawScene, sceneStack, BG_ID } from './video/visuals.js';
 import { VFX_TYPES, VFX_GROUPS, VFX_GROUP_ICONS, newVfx, applyVfx, LUTS, parseCube } from './video/vfx.js';
-import { SHAPES, imageSize, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG } from './video/elements.js';
+import { SHAPES, imageSize, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG, overlaySrc } from './video/elements.js';
 import { Background, BgSeq } from './video/background.js';
 import { FORMATS } from './video/formats.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
@@ -1358,6 +1358,59 @@ function pickOverlayFiles() {
   document.body.append(file); file.click();
 }
 
+// v1.69: igualar a luz das imagens (brilho, contraste e cor viva) usando a média de todas ou uma imagem de referência
+function imageLightStats(o) {
+  const img = overlaySrc(o); if (!img) return null;
+  const IW = img.videoWidth || img.displayWidth || img.width, IH = img.videoHeight || img.displayHeight || img.height; if (!IW || !IH) return null;
+  const sx = (o.cropL || 0) * IW, sy = (o.cropT || 0) * IH, sw = Math.max(1, (1 - (o.cropL || 0) - (o.cropR || 0)) * IW), sh = Math.max(1, (1 - (o.cropT || 0) - (o.cropB || 0)) * IH);
+  const k = Math.min(1, 128 / Math.max(sw, sh)), w = Math.max(1, Math.round(sw * k)), hh = Math.max(1, Math.round(sh * k));
+  const cv = document.createElement('canvas'); cv.width = w; cv.height = hh;
+  const g = cv.getContext('2d', { willReadFrequently: true }); g.drawImage(img, sx, sy, sw, sh, 0, 0, w, hh);
+  let px; try { px = g.getImageData(0, 0, w, hh).data; } catch { return null; }
+  let n = 0, sum = 0, sum2 = 0, chroma = 0;
+  for (let i = 0; i < px.length; i += 4) {
+    const a = px[i + 3] / 255; if (a < 0.5) continue; // partes transparentes não contam
+    const r = px[i] / 255, gg = px[i + 1] / 255, b = px[i + 2] / 255, y = 0.2126 * r + 0.7152 * gg + 0.0722 * b;
+    n++; sum += y; sum2 += y * y; chroma += Math.max(r, gg, b) - Math.min(r, gg, b);
+  }
+  if (n < 16) return null;
+  const m = sum / n; return { m, s: Math.sqrt(Math.max(1e-6, sum2 / n - m * m)), c: chroma / n };
+}
+function equalizeImageLight(ref = null) {
+  const sc = state.scene, list = sc.layers.filter((l) => l.type === 'imagem');
+  const st = list.map((o) => [o, imageLightStats(o)]).filter(([, x]) => x);
+  if (st.length < (ref ? 1 : 2)) { toast(ref ? 'Não deu para ler esta imagem.' : 'Coloque pelo menos 2 imagens no vídeo para igualar a luz.'); return; }
+  const r0 = ref && st.find(([o]) => o.id === ref.id);
+  const avg = (f) => st.reduce((a, [, x]) => a + f(x), 0) / st.length;
+  // alvo = a referência como ela aparece agora (com seus ajustes) ou a média de todas
+  const look = (o, x) => { const b = o.bright ?? 1, c = o.contrast ?? 1; return { m: (x.m * b - 0.5) * c + 0.5, s: x.s * b * c, c: x.c * b * c * (o.sat ?? 1) }; };
+  const T = r0 ? look(r0[0], r0[1]) : { m: avg((x) => x.m), s: avg((x) => x.s), c: avg((x) => x.c) };
+  const cl = (v, a, b) => Math.round(Math.min(b, Math.max(a, v)) * 100) / 100;
+  const before = list.map((o) => [o, o.bright, o.contrast, o.sat]);
+  let n = 0;
+  for (const [o, x] of st) {
+    if (r0 && o === r0[0]) continue;
+    // CSS: brightness(b) e depois contrast(c): média (m·b − 0,5)·c + 0,5 e desvio s·b·c
+    const den = x.m * T.s - x.s * (T.m - 0.5);
+    let b = den > 0.01 ? (0.5 * T.s) / den : T.m / Math.max(0.02, x.m);
+    const bb = cl(b, 0.2, 3);
+    // se o brilho bateu no limite, o contraste ajuda a chegar na média (luz) em vez do desvio
+    let c = T.s / Math.max(0.005, x.s * bb);
+    if (bb !== Math.round(b * 100) / 100) { const d = x.m * bb - 0.5; if (Math.abs(d) > 0.02 && (T.m - 0.5) / d > 0) c = (T.m - 0.5) / d; }
+    b = bb; c = cl(c, 0.3, 2);
+    const sat = x.c * b * c > 0.02 && T.c > 0.02 ? cl(T.c / (x.c * b * c), 0, 2) : (o.sat ?? 1);
+    o.bright = b; o.contrast = c; o.sat = sat; n++;
+  }
+  vchanged(); renderVideo();
+  toastAct(r0 ? `Luz de ${n} imagem(ns) igualada à desta.` : `Luz de ${n} imagens igualada (média de todas).`, 'Desfazer', () => { for (const [o, b, c, s] of before) { o.bright = b; o.contrast = c; o.sat = s; } vchanged(); renderVideo(); });
+}
+function lightRow(o) {
+  const k = state.scene.layers.filter((l) => l.type === 'imagem').length;
+  if (k < 2) return null;
+  return h('div', { class: 'chips small imglight' },
+    h('button', { type: 'button', class: 'chip', title: 'Ajusta brilho, contraste e cor viva para todas as imagens ficarem com a mesma luz', onclick: () => equalizeImageLight() }, '☀️ Igualar luz de todas'),
+    o ? h('button', { type: 'button', class: 'chip', title: 'As outras imagens ficam com a mesma luz desta', onclick: () => equalizeImageLight(o) }, '🎯 Igualar à esta') : null);
+}
 function imgSizeRow(o, rr) {
   const set = (fit) => {
     const W = previewCanvas?.width || 1920, H = previewCanvas?.height || 1080, M = Math.min(W, H);
@@ -1455,13 +1508,14 @@ function vInspector(it) {
         { key: 'vloop', label: 'Repetição', type: 'select', options: [{ v: 'normal', t: 'Volta ao começo' }, { v: 'pingpong', t: 'Vai e volta (ping-pong)' }] },
         { key: 'vramp', label: 'Rampa de velocidade', type: 'select', options: RAMPS }, { key: 'vrampAmt', label: 'Força da rampa', min: 0.1, max: 0.9, step: 0.01 }], o, true));
     }
-    body.unshift(imgSizeRow(o, rr), h('div', { class: 'grid2' }, [IMG_SIZE, { key: 'radius', label: 'Cantos arredondados', min: 0, max: 1, step: 0.01 }, { key: 'stroke', label: 'Borda', min: 0, max: 1, step: 0.01 }, { key: 'strokeColor', label: 'Cor da borda', type: 'color' }].map((c) => ctrlFor(c, o))));
+    body.unshift(imgSizeRow(o, rr), lightRow(o), h('div', { class: 'grid2' }, [IMG_SIZE, { key: 'radius', label: 'Cantos arredondados', min: 0, max: 1, step: 0.01 }, { key: 'stroke', label: 'Borda', min: 0, max: 1, step: 0.01 }, { key: 'strokeColor', label: 'Cor da borda', type: 'color' }].map((c) => ctrlFor(c, o))));
     body.push(h('span', { class: 'wgroup' }, 'Trocar a imagem ou vídeo'), pick);
   } else if (sec === 'recorte') {
     body.push(h('span', { class: 'wgroup' }, 'Formato (máscara)'),
       h('div', { class: 'chips small' }, MASKS.map((m) => h('button', { type: 'button', class: 'chip' + ((o.mask || 'nenhuma') === m.v ? ' on' : ''), onclick: () => { o.mask = m.v; rr(); } }, m.t))),
       groupBox('✂️ Cortar as bordas', [{ key: 'cropL', label: 'Esquerda', min: 0, max: 0.45, step: 0.01 }, { key: 'cropR', label: 'Direita', min: 0, max: 0.45, step: 0.01 }, { key: 'cropT', label: 'Em cima', min: 0, max: 0.45, step: 0.01 }, { key: 'cropB', label: 'Embaixo', min: 0, max: 0.45, step: 0.01 }], o, true),
-      groupBox('🌈 Cor da imagem', [{ key: 'bright', label: 'Brilho', min: 0.3, max: 2, step: 0.01 }, { key: 'contrast', label: 'Contraste', min: 0.3, max: 2, step: 0.01 }, { key: 'sat', label: 'Saturação (cor viva)', min: 0, max: 2, step: 0.01 }], o),
+      groupBox('🌈 Cor da imagem', [{ key: 'bright', label: 'Brilho', min: 0.2, max: 3, step: 0.01 }, { key: 'contrast', label: 'Contraste', min: 0.3, max: 2, step: 0.01 }, { key: 'sat', label: 'Saturação (cor viva)', min: 0, max: 2, step: 0.01 }], o),
+      lightRow(o),
       groupBox('🟩 Tirar fundo verde (chroma key)', [{ key: 'ck', label: 'Deixar o fundo transparente', type: 'check' }, { key: 'ckColor', label: 'Cor do fundo a tirar', type: 'color' }, { key: 'ckTol', label: 'Quanto tirar', min: 0.05, max: 0.9, step: 0.01 }, { key: 'ckSoft', label: 'Suavizar a borda', min: 0, max: 0.6, step: 0.01 }], o, !!o.ck),
       h('p', { class: 'hint' }, 'Dica: grave com um pano verde (ou azul) atrás. Ligue o chroma key e aumente "Quanto tirar" até o fundo sumir.'),
       groupBox('🧍 Remover fundo sem tela verde (pessoas)', [{ key: 'rmbg', label: 'Tirar o fundo atrás da pessoa', type: 'check' }, { key: 'rbCut', label: 'Quanto recortar', min: 0.1, max: 0.9, step: 0.01 }, { key: 'rbSoft', label: 'Suavizar a borda', min: 0.02, max: 0.4, step: 0.01 }], o, !!o.rmbg),

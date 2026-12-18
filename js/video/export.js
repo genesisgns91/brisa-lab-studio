@@ -14,9 +14,11 @@ export { FORMATS };
 // Nos testes (v1.45), cenas de loop calmas ficaram iguais a olho com 1/2 e 1/4 disso:
 // o que mais gasta é o granulado (ruído novo a cada quadro), que o próprio YouTube
 // alisa ao recodificar. O codificador usa taxa variável: cenas simples gastam menos.
+// v1.73: o som sai sempre na melhor taxa que o aparelho aceitar (320k; no Windows o AAC vai até 192k),
+// em qualquer opção. A qualidade escolhida só muda o tamanho da imagem: o áudio é ~3 MB a mais em 3 min.
 export const QUALITY = {
-  equilibrada: { k: 0.5, a: 192000, t: 'Equilibrada (recomendado)' },
-  leve: { k: 0.28, a: 160000, t: 'Leve (arquivo pequeno)' },
+  equilibrada: { k: 0.5, a: 320000, t: 'Equilibrada (recomendado)' },
+  leve: { k: 0.28, a: 320000, t: 'Leve (arquivo pequeno)' },
   maxima: { k: 1, a: 320000, t: 'Máxima (arquivo grande)' },
 };
 const qOf = (q) => QUALITY[q] || QUALITY.equilibrada;
@@ -395,7 +397,7 @@ export async function tempWritable(name) {
 export async function exportAudio(blocks, opts) {
   const { sr, repeats = 1, onProgress = () => {}, signal } = opts;
   if (!('AudioEncoder' in globalThis)) throw new Error('Este navegador não consegue gerar M4A. Use o WAV.');
-  const acfg = await pickAudioCodec(opts.bitrate || 256000);
+  const acfg = await pickAudioCodec(opts.bitrate || 320000);
   const ext = acfg.codec === 'aac' ? 'm4a' : 'ogg';
   const target = opts.writable ? new MB.StreamTarget(opts.writable, { chunked: true }) : new MB.BufferTarget();
   const format = ext === 'm4a' ? new MB.Mp4OutputFormat({ fastStart: opts.writable ? false : 'in-memory' }) : new MB.OggOutputFormat();

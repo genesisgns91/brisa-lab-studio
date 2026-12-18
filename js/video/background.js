@@ -3,6 +3,8 @@
 const TAU = Math.PI * 2;
 
 export class Background {
+  static live = false; // a prévia está tocando? (a tela do Vídeo liga e desliga)
+  static all = new Set();
   constructor() { this.kind = 'none'; this.name = ''; }
 
   async load(file) {
@@ -83,10 +85,48 @@ export class Background {
     const xf = this.opts?.xf ?? 1.2;
     const F = this.kind === 'video' || this.kind === 'gif' ? Math.min(xf, Ds * 0.4) : 0;
     const Dc = Ds - F, k = Math.max(1, Math.round(L / Dc));
-    const u = this.warp((((t / L) * k * Dc) % Dc + Dc) % Dc, Dc);
-    if (u < F) return { a: s0 + u * sp, b: s0 + (Dc + u) * sp, w: Math.sin((u / F) * Math.PI / 2) ** 2 };
-    return { a: s0 + u * sp, b: null, w: 1 };
+    const x0 = (((t / L) * k * Dc) % Dc + Dc) % Dc;
+    const u = this.warp(x0, Dc);
+    // r = velocidade da mídia neste instante (segundos da mídia por segundo do loop), para tocar o vídeo original na prévia
+    const r = sp * (k * Dc / L) * this.warpRate(x0 / Dc);
+    if (u < F) return { a: s0 + u * sp, b: s0 + (Dc + u) * sp, w: Math.sin((u / F) * Math.PI / 2) ** 2, r };
+    return { a: s0 + u * sp, b: null, w: 1, r };
   }
+
+  /** Derivada da rampa de velocidade (1 = velocidade constante). */
+  warpRate(x) {
+    const kind = this.opts?.vramp; if (!kind || kind === 'nenhuma') return 1;
+    const a = Math.max(0, Math.min(0.92, this.opts.vrampAmt ?? 0.6));
+    if (kind === 'lentoMeio') return 1 + a * Math.cos(TAU * x);
+    if (kind === 'rapidoMeio') return 1 - a * Math.cos(TAU * x);
+    if (kind === 'acelerar') return (1 - a) + 2 * a * x;
+    if (kind === 'desacelerar') return (1 + a) - 2 * a * x;
+    if (kind === 'pulsos') return 1 + a * Math.cos(2 * TAU * x);
+    return 1;
+  }
+
+  /**
+   * v1.73: a prévia usa o próprio vídeo (qualidade original) em vez de quadros pequenos.
+   * Parado: vai até o quadro exato do cursor. Tocando: toca na velocidade certa e só corrige se escorregar.
+   */
+  syncVideo(target, playing, rate) {
+    const v = this.video; if (!v) return;
+    Background.all.add(this);
+    if (!v.__brisaSeek) { v.__brisaSeek = true; v.addEventListener('seeked', () => Background.onFrame?.()); }
+    if (v.loop) v.loop = false; // o loop é feito aqui (corte, velocidade e ciclos inteiros)
+    if (playing) {
+      const r = Math.max(0.0625, Math.min(16, rate || 1));
+      if (Math.abs(v.playbackRate - r) > 0.01) v.playbackRate = r;
+      if (v.paused) v.play().catch(() => {});
+      if (!v.seeking && Math.abs(v.currentTime - target) > 0.3 * Math.max(1, r)) v.currentTime = target;
+    } else {
+      if (!v.paused) v.pause();
+      if (!v.seeking && Math.abs(v.currentTime - target) > 0.015) v.currentTime = target;
+    }
+  }
+  /** Pausa o vídeo (quando ele não aparece na prévia), para não gastar bateria à toa. */
+  rest() { const v = this.video; if (v && !v.paused) v.pause(); }
+  static pauseAll() { for (const b of Background.all) b.rest(); }
 
   /** Rampa de velocidade: deforma o tempo dentro do ciclo (começa e termina no mesmo ponto, o loop continua fechando). */
   warp(u, Dc) {
@@ -221,21 +261,24 @@ export class Background {
   }
 
   /** Para a prévia: devolve [{img, a}] a desenhar. */
-  previewLayers(t, L) {
+  previewLayers(t, L, q) {
     if (this.kind === 'image') return [{ img: this.img, a: 1 }];
     if (this.kind === 'gif') {
       const m = this.mapTime(t, L);
       return m.b != null ? [{ img: this.gifFrameAt(m.b), a: 1 }, { img: this.gifFrameAt(m.a), a: m.w }] : [{ img: this.gifFrameAt(m.a), a: 1 }];
     }
     if (this.kind === 'video') {
-      if (this.edited) {
+      const m = this.mapTime(t, L), live = Background.live && !q?.still;
+      // só "ida e volta" tocando precisa dos quadros pequenos (o navegador não toca vídeo de trás para frente)
+      if (live && this.vo.pp) {
         const { s0, s1 } = this.vo;
         if (this.cache?.key !== s0.toFixed(2) + ':' + s1.toFixed(2)) this.buildCache();
-        const m = this.mapTime(t, L);
         const a = this.cacheFrame(m.a);
-        if (a) return m.b != null ? [{ img: this.cacheFrame(m.b), a: 1, st: this.stabAt(m.b) }, { img: a, a: m.w, st: this.stabAt(m.a) }] : [{ img: a, a: 1, st: this.stabAt(m.a) }];
+        if (a) { this.rest(); return [{ img: a, a: 1, st: this.stabAt(m.a) }]; }
       }
+      if (!q?.still) this.syncVideo(m.a, live, m.r);
       if (this.video?.readyState >= 2) return [{ img: this.video, a: 1, st: this.stabAt(this.video.currentTime) }];
+      const c = this.cacheFrame(m.a); if (c) return [{ img: c, a: 1, st: this.stabAt(m.a) }];
     }
     return [];
   }
@@ -276,6 +319,7 @@ export class Background {
   }
 
   dispose() {
+    Background.all.delete(this);
     if (this.video) { this.video.pause(); this.video.removeAttribute('src'); this.video.load(); }
     if (this.url) URL.revokeObjectURL(this.url);
     this.frames?.forEach((f) => f.close?.());
@@ -371,13 +415,16 @@ export class BgSeq {
       default: return [out(1), inn(e)];
     }
   }
-  previewLayers(t, L) {
-    const out = [];
+  previewLayers(t, L, q) {
+    const out = [], used = new Set();
     for (const p of this.plan(t, L)) {
       const it = this.items.get(p.seg.c.id); if (!it || it.kind === 'none') continue;
+      used.add(it);
       const o = it.opts;
-      for (const l of it.previewLayers(p.u, p.seg.len)) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o, tr: p.tr, st: l.st });
+      for (const l of it.previewLayers(p.u, p.seg.len, q)) if (l?.img) out.push({ img: l.img, a: l.a * p.a, o, tr: p.tr, st: l.st });
     }
+    // as mídias que não aparecem agora ficam paradas (menos trabalho para o aparelho)
+    if (!q?.still) for (const it of this.items.values()) if (!used.has(it)) it.rest();
     return out;
   }
   async exportReader(MB, L, frameTimes, size) {

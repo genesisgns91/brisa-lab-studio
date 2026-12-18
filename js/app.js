@@ -137,7 +137,7 @@ function fmtTime(s) {
 
 // ------------------------------------------------------------------ estado
 let saveT;
-function save() { pvDirty(); const pm = curMeta(); if (pm) pm.touched = 1; linkSync(); clearTimeout(saveT); saveT = setTimeout(() => { db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
+function save() { pvDirty(); const pm = curMeta(); if (pm) pm.touched = 1; linkSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
 
 // ---------- projeto único: Sons + Música ⇄ Editor (v1.43, js/project-link.js)
 let linkSig = null;
@@ -5643,14 +5643,25 @@ function drawWave(cv, c) {
   const W = Math.max(8, Math.min(4096, Math.ceil(dur * Z))), H = 64;
   if (cv.width !== W) cv.width = W;
   if (cv.height !== H) cv.height = H;
-  const g = cv.getContext('2d');
-  g.clearRect(0, 0, W, H);
   const data = timeline.peek(c);
   cv.parentElement?.classList.toggle('pending', !data);
-  if (!data) return;
-  const P = peaksOf(data), u = data[0].length / SR, n = P.pk.length;
   const tr = tl.tracks.find((t) => t.id === c.track);
   const gain = Math.min(1.25, c.vol * (tr?.vol ?? 1));
+  // v1.78: o Editor redesenha a tela inteira a cada mudança; a forma de onda que não mudou é reaproveitada
+  // (o mesmo desenho já pronto) em vez de ser calculada de novo para todos os blocos
+  const key = data && `${W}|${dur}|${gain}|${c.fadeIn}|${c.fadeOut}|${c.off || 0}`;
+  const hit = data && waveCache.get(c.id);
+  if (hit && hit.key === key && hit.data === data[0]) {
+    if (hit.cv === cv) return;
+    if (!hit.cv.isConnected && cv.parentElement) { hit.cv.className = cv.className; cv.replaceWith(hit.cv); return; }
+  }
+  if (!data && !cv._drawn) return; // tela nova ainda vazia: nada a limpar (evita criar o desenho à toa)
+  const g = cv.getContext('2d');
+  g.clearRect(0, 0, W, H);
+  if (!data) { cv._drawn = false; return; }
+  cv._drawn = true;
+  waveCache.set(c.id, { key, data: data[0], cv });
+  const P = peaksOf(data), u = data[0].length / SR, n = P.pk.length;
   const fi = c.fadeIn, fo = c.fadeOut, off = c.off || 0;
   g.fillStyle = 'rgba(8, 12, 24, 0.55)';
   const sp = dur / W;
@@ -5669,8 +5680,10 @@ function drawWave(cv, c) {
   }
 }
 const waveQ = { busy: false, list: [] };
+const waveCache = new Map();
 function queueWaves(tl) {
   timeline.prune(tl);
+  if (waveCache.size > tl.clips.length) { const ids = new Set(tl.clips.map((c) => c.id)); for (const k of waveCache.keys()) if (!ids.has(k)) waveCache.delete(k); }
   for (const c of tl.clips) if (!timeline.peek(c) && !waveQ.list.includes(c.id)) waveQ.list.push(c.id);
   pumpWaves();
 }
@@ -6440,6 +6453,8 @@ function renderExport() {
     'showSaveFilePicker' in window ? toggle('Salvar direto no disco (ideal para vídeos longos)', exp.direct, (v) => { exp.direct = v; ch(); }) : h('p', { class: 'hint' }, 'Neste navegador o vídeo fica na memória até baixar; para vídeos de horas use o Chrome/Edge no computador.'),
     h('input', { type: 'text', class: 'title', placeholder: 'Nome do arquivo', value: state.presetName || 'brisa-lab', id: 'vidName' }),
     h('button', { class: 'btn primary', type: 'button', onclick: () => doMp4(repeats, K, prog) }, '🎬 Exportar MP4'),
+    h('p', { class: 'hint' }, total >= JOB_MIN_SEC ? 'Pode trocar de aba ou minimizar: a exportação segue e o progresso aparece no título da aba. Se a página recarregar ou fechar, ao abrir de novo o app continua de onde parou.' : 'Pode trocar de aba ou minimizar: a exportação segue e o progresso aparece no título da aba.'),
+    globalThis.Notification && Notification.permission === 'default' ? h('button', { class: 'btn ghost', type: 'button', onclick: async () => { try { await Notification.requestPermission(); } catch {} renderExport(); } }, '🔔 Avisar quando terminar (notificação do sistema)') : null,
     h('p', { class: 'hint' }, vl ? `Desenha ${drawFrames.toLocaleString('pt-BR')} quadros e repete a imagem já codificada.` : fromTl ? `Desenha ${Math.round(block * exp.fps).toLocaleString('pt-BR')} quadros (a linha do tempo inteira${repeats > 1 ? `, depois repete ${repeats}×` : ''}).` : `Desenha ${Math.round(block * exp.fps).toLocaleString('pt-BR')} quadros uma vez e repete o bloco já codificado.`)));
   root.append(prog);
   root.append(card('Antes de publicar no YouTube', h('ul', { class: 'tips' },
@@ -6513,6 +6528,8 @@ function progUI(prog) {
   const bar = prog.querySelector('.pbar i'), txt = prog.querySelector('.ptext');
   return ({ p, phase, eta }) => {
     if (p !== undefined) bar.style.width = (p * 100).toFixed(1) + '%';
+    // v1.78: com a aba no fundo, o progresso aparece no título da aba
+    if (p !== undefined && p < 1) document.title = `${Math.floor(p * 100)}% · Exportando · Brisa Lab`;
     txt.textContent = phase + (eta ? ` · faltam ~${fmtTime(eta)}` : '');
   };
 }
@@ -6526,12 +6543,15 @@ function download(blob, name) {
 
 function safeName(s) { return (s || 'brisa-lab').normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9-_ ]/gi, '').trim().replace(/\s+/g, '-').toLowerCase() || 'brisa-lab'; }
 
-async function doWav(repeats, K, prog, fname) {
+async function doWav(repeats, K, prog, fname, resume = null) {
   if (exporting) return;
   const ui = progUI(prog);
   exporting = new AbortController();
-  await autoSnapshot('exportação do WAV');
-  try {
+  if (!resume) await autoSnapshot('exportação do WAV');
+  // v1.78: se a página recarregar no meio, o app refaz a música sozinho ao abrir (o som é rápido de refazer)
+  const job = resume || (exportPlan().total >= JOB_MIN_SEC ? { id: 'j' + Date.now(), kind: 'wav', name: fname || state.presetName, repeats, K, queueId: curQueueId, created: Date.now(), state: JSON.parse(JSON.stringify(state)), exp: { ...exp, direct: false } } : null);
+  if (job && !resume) await saveJob(job).catch(() => {});
+  try { return await withExportLock(async () => { try {
     const t0 = performance.now();
     const blocks = await buildBlocks(K, (phase) => ui({ phase, p: 0.1 }), exporting.signal);
     const base = safeName(fname || state.presetName);
@@ -6544,17 +6564,21 @@ async function doWav(repeats, K, prog, fname) {
       } catch (e) { await tmp?.discard(); throw e; }
       const file = res.blob || await tmp.file();
       download(file, base + '.' + res.ext);
+      if (job) await dropJob(job);
       ui({ phase: `Música pronta ✓ em ${fmtTime((performance.now() - t0) / 1000)} (${res.ext.toUpperCase()} ${Math.round(res.bitrate / 1000)} kbps, ${fmtSize(file.size / 1048576)})`, p: 1 });
+      exportDone('🎵 Música pronta', base + '.' + res.ext);
       exporting = null; return true;
     }
     ui({ phase: 'Gerando WAV…', p: 0.8 });
     await new Promise((r) => setTimeout(r, 0));
     const blob = makeWav(blocks, SR, { repeats, bits: exp.bits, fadeIn: exp.fadeIn, fadeOut: exp.fadeOut });
     download(blob, base + '.wav');
+    if (job) await dropJob(job);
     ui({ phase: `WAV pronto ✓ em ${fmtTime((performance.now() - t0) / 1000)} (${fmtSize(blob.size / 1048576)})`, p: 1 });
+    exportDone('🎵 Música pronta', base + '.wav');
     exporting = null; return true;
-  } catch (e) { if (e.name !== 'AbortError') { console.error(e); toast('Erro: ' + quotaMsg(e), 8000); } ui({ phase: e.name === 'AbortError' ? 'Cancelado' : 'Erro: ' + quotaMsg(e) }); }
-  exporting = null; return false;
+  } catch (e) { if (e.name !== 'AbortError') { console.error(e); toast('Erro: ' + quotaMsg(e), 8000); } ui({ phase: e.name === 'AbortError' ? 'Cancelado' : 'Erro: ' + quotaMsg(e) }); if (job) await dropJob(job); exportDone(null); }
+  exporting = null; return false; }); } finally { exporting = null; }
 }
 
 let lastExportStats = null;
@@ -6570,54 +6594,139 @@ async function tempTarget(tempWritable, name, bytes) {
   throw new Error(`falta espaço no aparelho para este arquivo (precisa de até ~${fmtSize(bytes / 1048576)}, há ~${fmtSize(free / 1048576)} livres para o app). Libere espaço, escolha "Leve" ou uma duração menor.`);
 }
 const quotaMsg = (e) => (e?.name === 'QuotaExceededError' || /quota/i.test(e?.message || '') ? 'falta espaço no aparelho para terminar o arquivo. Libere espaço, escolha "Leve" ou uma duração menor.' : e?.message);
-async function doMp4(repeats, K, prog, fname) {
+// v1.78: exportações longas viram um "trabalho" salvo: o vídeo é desenhado em pedaços guardados
+// no disco do app e, se a página recarregar ou fechar, o app continua do último pedaço ao abrir.
+const JOB_MIN_SEC = 90; // vídeos mais curtos que isso exportam do jeito direto (terminam em segundos)
+const saveJob = (job) => db.set('kv', 'exportJob', job);
+const dropJob = async (job) => { try { await db.del('kv', 'exportJob'); } catch {} try { const { clearJobFiles } = await import('./video/export-job.js'); await clearJobFiles(job?.id || null); } catch {} };
+let curQueueId = null;
+/** Segura uma "trava" do navegador durante a exportação: outra aba não continua o mesmo trabalho ao mesmo tempo. */
+function withExportLock(fn) { return navigator.locks?.request ? navigator.locks.request('brisa-exportando', fn) : fn(); }
+async function doMp4(repeats, K, prog, fname, resume = null) {
   if (exporting) return;
   const ui = progUI(prog);
   exporting = new AbortController();
-  await autoSnapshot('exportação do vídeo');
+  if (!resume) await autoSnapshot('exportação do vídeo');
   const signal = exporting.signal;
-  const name = safeName(fname || $('#vidName')?.value || state.presetName) + '.mp4';
-  let writable = null, tmp = null;
+  const name = resume?.name || safeName(fname || $('#vidName')?.value || state.presetName) + '.mp4';
+  let writable = null, tmp = null, handle = resume?.handle || null, job = resume;
   const t0 = performance.now();
   try {
-    if (exp.direct && 'showSaveFilePicker' in window) {
-      const handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Vídeo MP4', accept: { 'video/mp4': ['.mp4'] } }] });
-      writable = await handle.createWritable();
+    return await withExportLock(async () => {
+    const [W, H] = FORMATS[state.aspect || '16:9'].sizes[exp.res];
+    const plan = exportPlan();
+    const ex = await import('./video/export.js');
+    const ej = await import('./video/export-job.js');
+    // pedaços desenhados + arquivo final (se não for direto para o disco) precisam caber no espaço do app
+    const drawSec = plan.fromTl && exp.vloop ? exp.vloop : plan.block;
+    let useJob = !!resume;
+    if (!useJob && plan.total >= JOB_MIN_SEC && ej.jobSupported()) {
+      let free = Infinity;
+      try { const e = await navigator.storage?.estimate?.(); if (e?.quota) free = e.quota - (e.usage || 0); } catch {}
+      const need = estMB(W, H, exp.fps, drawSec, exp.quality) + (exp.direct ? 0 : estMB(W, H, exp.fps, plan.total, exp.quality));
+      useJob = free > need * 1048576 * 1.2;
     }
-    const { exportMp4, tempWritable } = await import('./video/export.js');
+    if (!resume && exp.direct && 'showSaveFilePicker' in window) {
+      handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Vídeo MP4', accept: { 'video/mp4': ['.mp4'] } }] });
+      if (!useJob) writable = await handle.createWritable();
+    }
+    if (useJob && !job) {
+      await dropJob(null); // sobras de trabalhos antigos
+      job = { id: 'j' + Date.now(), kind: 'mp4', name, repeats, K, handle, queueId: curQueueId, created: Date.now(), state: JSON.parse(JSON.stringify(state)), exp: { ...exp } };
+      await saveJob(job);
+    }
     // sem "salvar direto": grava num arquivo temporário do app (não enche a memória do celular)
-    if (!writable) {
-      const [W0, H0] = FORMATS[state.aspect || '16:9'].sizes[exp.res];
-      tmp = await tempTarget(tempWritable, name, estMB(W0, H0, exp.fps, exportPlan().total, exp.quality) * 1048576);
+    if (!useJob && !writable) {
+      tmp = await tempTarget(ex.tempWritable, name, estMB(W, H, exp.fps, plan.total, exp.quality) * 1048576);
       writable = tmp?.writable || null;
     }
     const blocks = await buildBlocks(K, (phase) => ui({ phase, p: 0 }), signal);
-    const [W, H] = FORMATS[state.aspect || '16:9'].sizes[exp.res];
     const wasPlaying = engine.playing;
     await loadOverlays(); await loadLuts(); await ensureRmbg();
-    const res = await exportMp4(blocks.map((audio) => ({ audio })), {
+    const opts = {
       width: W, height: H, fps: exp.fps, repeats, scene: state.scene, background: bgSource(), sr: SR, overlays: overlayReaders,
       fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, onProgress: ui, signal, writable, title: state.presetName, quality: exp.quality === 'personalizada' ? 'equilibrada' : exp.quality,
       bitrate: exp.quality === 'personalizada' ? vBitrate(W, H, exp.fps) : undefined, codec: VCODECS[exp.codec] ? exp.codec : 'avc',
       visualLoop: videoSource() === 'timeline' && exp.vloop ? exp.vloop : 0,
-    });
+    };
+    let toDownloads = false;
+    const res = useJob
+      ? await ej.exportMp4Job(blocks.map((audio) => ({ audio })), { ...opts, job, saveJob: () => saveJob(job),
+        finalWritable: async () => {
+          if (handle) {
+            try {
+              let perm = await handle.queryPermission?.({ mode: 'readwrite' });
+              if (perm !== 'granted' && navigator.userActivation?.isActive) perm = await handle.requestPermission?.({ mode: 'readwrite' });
+              if (perm === 'granted' || perm === undefined) return (writable = await handle.createWritable());
+            } catch (e) { console.warn('[exportação] arquivo escolhido indisponível', e); }
+            toDownloads = true;
+          }
+          tmp = await tempTarget(ex.tempWritable, name, estMB(W, H, exp.fps, plan.total, exp.quality) * 1048576);
+          return (writable = tmp?.writable || null);
+        } })
+      : await ex.exportMp4(blocks.map((audio) => ({ audio })), opts);
     const file = res.blob || (tmp ? await tmp.file() : null);
     if (file) download(file, name);
+    if (job) await dropJob(job);
     const st = res.stats;
     lastExportStats = { ...st, total: (performance.now() - t0) / 1000, res: `${W}x${H}@${exp.fps}`, quality: exp.quality, size: file?.size || 0, dur: res.duration, when: new Date().toISOString() };
-    try { localStorage.setItem('brisa-ultima-exportacao', JSON.stringify(lastExportStats)); } catch {}
+    if (!st.resumed) try { localStorage.setItem('brisa-ultima-exportacao', JSON.stringify(lastExportStats)); } catch {}
     console.info('[exportação]', lastExportStats);
     const cname = { avc1: 'H.264', hvc1: 'H.265', av01: 'AV1', vp09: 'VP9' }[res.codec.split('.')[0]] || res.codec.split('.')[0].toUpperCase();
-    ui({ phase: `Vídeo pronto ✓ em ${fmtTime(lastExportStats.total)} (${cname} + ${res.audio.toUpperCase()}, ${fmtTime(res.duration)}${file ? ', ' + fmtSize(file.size / 1048576) : ''})`, p: 1 });
+    ui({ phase: `Vídeo pronto ✓ em ${fmtTime(lastExportStats.total)}${st.resumed ? ' (continuado depois de recarregar)' : ''} (${cname} + ${res.audio.toUpperCase()}, ${fmtTime(res.duration)}${file ? ', ' + fmtSize(file.size / 1048576) : ''})`, p: 1 });
+    if (toDownloads) toast('O navegador não deixou gravar no arquivo escolhido depois de recarregar: o vídeo foi para a pasta Downloads.', 8000);
     if (exp.codec && exp.codec !== 'avc' && !res.codec.startsWith(exp.codec === 'hevc' ? 'hvc1' : 'av01')) toast(`Este aparelho não grava ${VCODECS[exp.codec][0]}: o vídeo saiu em ${cname}.`, 7000);
     if (wasPlaying && !engine.playing) updatePlayer();
+    exportDone('🎬 Vídeo pronto', name);
     exporting = null; return true;
+    });
   } catch (e) {
     if (e.name !== 'AbortError') { console.error(e); toast('Erro: ' + quotaMsg(e), 8000); }
     ui({ phase: e.name === 'AbortError' ? 'Cancelado' : 'Erro: ' + quotaMsg(e) });
     try { if (tmp) await tmp.discard(); else await writable?.abort?.(); } catch {}
+    if (job) await dropJob(job); // cancelado ou com erro: não tenta continuar sozinho depois
+    exportDone(null);
   }
   exporting = null; return false;
+}
+
+/** Fim da exportação: título da aba e aviso do sistema (se a pessoa permitiu), útil com a aba no fundo. */
+function exportDone(msg, name) {
+  if (!msg) { updProjBtn(); return; }
+  if (document.hidden) {
+    document.title = '✓ ' + msg.replace(/^\S+\s/, '') + ' · Brisa Lab';
+    document.addEventListener('visibilitychange', () => updProjBtn(), { once: true });
+    try { if (globalThis.Notification?.permission === 'granted') new Notification('Brisa Lab Studio', { body: `${msg}: ${name}`, icon: 'icons/icon-192.png' }); } catch {}
+  } else updProjBtn();
+}
+
+/** Ao abrir o app: se uma exportação foi interrompida (recarregou, fechou, o navegador fechou a aba), continua. */
+async function resumeExportJob() {
+  const job = await db.get('kv', 'exportJob').catch(() => null);
+  if (!job) { import('./video/export-job.js').then((m) => m.clearJobFiles(null)).catch(() => {}); return; }
+  if (navigator.locks?.query) { const q = await navigator.locks.query(); if (q.held?.some((l) => l.name === 'brisa-exportando')) return; } // outra aba está exportando
+  if (exporting || queueRunning) return;
+  job.tries = (job.tries || 0) + 1;
+  if (job.tries > 3) { await dropJob(job); toast('A exportação de "' + job.name + '" foi interrompida várias vezes e foi cancelada. Tente uma resolução menor ou "Leve".', 9000); return; }
+  await saveJob(job);
+  const orig = state, origExp = { ...exp };
+  const swap = JSON.stringify(state) !== JSON.stringify(job.state);
+  showTab('exportar');
+  toast(`Continuando a exportação de "${job.name}" de onde parou…`, 6000);
+  let ok = false;
+  try {
+    if (swap) state = migrate(JSON.parse(JSON.stringify(job.state)));
+    Object.assign(exp, job.exp, job.kind === 'mp4' ? {} : { direct: false });
+    if (swap) await loadBg();
+    if (!$('#tab-exportar .progress')) renderExport();
+    const prog = $('#tab-exportar .progress');
+    ok = job.kind === 'mp4' ? await doMp4(job.repeats, job.K, prog, job.name, job) : await doWav(job.repeats, job.K, prog, job.name, job);
+  } finally {
+    if (swap) { state = orig; await loadBg(); }
+    Object.assign(exp, origExp);
+  }
+  const it = job.queueId && queue.find((x) => x.id === job.queueId);
+  if (it) { it.status = ok ? 'pronto ✓' : 'erro'; saveQueue(); renderExportList(); if (queue.some((x) => x.status !== 'pronto ✓' && x.status !== 'erro')) runQueue(); }
 }
 
 
@@ -6823,7 +6932,9 @@ async function runQueue() {
       if (!it.exp.afmt) exp.afmt = 'wav'; // itens antigos da fila eram WAV
       await loadBg();
       const p = exportPlan();
+      curQueueId = it.id;
       const ok = it.kind === 'mp4' ? await doMp4(p.repeats, p.K, prog, it.name) : await doWav(p.repeats, p.K, prog, it.name);
+      curQueueId = null;
       it.status = ok ? 'pronto ✓' : 'erro'; saveQueue(); renderExportList();
     }
   } finally {
@@ -7480,6 +7591,11 @@ async function init() {
   requestAnimationFrame(drawPreview);
   requestAnimationFrame(tickTimeline);
   persist();
+  // v1.78: ao trocar de aba, minimizar ou fechar, grava na hora o que estava esperando para salvar
+  const flushNow = () => { if (saveT) { clearTimeout(saveT); saveT = null; db.set('kv', 'state', state).catch(() => {}); pushHistory(); } flushProject().catch(() => {}); };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
+  addEventListener('pagehide', flushNow);
+  setTimeout(() => resumeExportJob().catch((e) => console.warn('[exportação] não deu para continuar', e)), 1500);
   if ('mediaSession' in navigator) {
     navigator.mediaSession.setActionHandler('play', () => { if (!engine.playing) togglePlay(); });
     navigator.mediaSession.setActionHandler('pause', () => { if (engine.playing) togglePlay(); });
@@ -7499,7 +7615,7 @@ async function init() {
 init().catch((e) => { console.error(e); document.body.prepend(h('p', { class: 'warn' }, 'Erro ao iniciar: ' + e.message)); });
 
 // para testes automatizados
-globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, get lastExportStats() { return lastExportStats; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, renderVideo: () => renderVideo(), newVfx, newLayer, sceneStack, save: () => save(), hist };
+globalThis.__brisa = { renderEditor: () => renderEditor(), engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, get lastExportStats() { return lastExportStats; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, renderVideo: () => renderVideo(), newVfx, newLayer, sceneStack, save: () => save(), hist };
 globalThis.__brisaTest = {
   names: () => projIndex.map((p) => p.name),
   rename: async (n) => { const p = curMeta(); p.name = n; p.updated = Date.now(); p.touched = 1; await flushProject(); await saveIndex(); updProjBtn(); },

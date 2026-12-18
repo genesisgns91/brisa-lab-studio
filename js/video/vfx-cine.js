@@ -1,4 +1,4 @@
-// Brisa Lab Studio — v1.76: correção de cor, cinema, desfoque/nitidez e luz.
+// Brisa Lab Studio — v1.77: correção de cor, cinema, desfoque/nitidez e luz.
 // Cada efeito é AVULSO (uma peça só, com os próprios controles), para a pessoa montar
 // o próprio visual. Nada aqui junta vários efeitos num pacote.
 // - Efeitos só de cor (pixel a pixel) entram em COLOR_ONLY: a placa de vídeo aplica

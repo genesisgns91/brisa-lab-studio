@@ -1193,7 +1193,7 @@ Object.assign(FX, {
     grain(ctx, W, H, 0.5 * o.amount, Math.max(1, S), 3);
   },
   granulado(ctx, W, H, t, L, fd, o, S, frame) {
-    // v1.76: grão parado ou lento gasta bem menos bits no MP4; grão colorido por cima do cinza
+    // v1.77: grão parado ou lento gasta bem menos bits no MP4; grão colorido por cima do cinza
     const seed = o.mov === 'parado' ? 1 : o.mov === 'lento' ? Math.floor(t * 6) + 3 : frame;
     const sc = Math.max(0.5, (0.6 + o.size * 2.5) * S);
     grain(ctx, W, H, o.amount * (1 - (o.cor || 0) * 0.5), sc, seed);

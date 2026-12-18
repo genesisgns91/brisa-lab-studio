@@ -2483,7 +2483,7 @@ function vaiPanel() {
 
 const THEME_ICONS = { chuva: '🌧️', calmo: '🌙', lofi: '📻', classico: '🎛️', meditacao: '🧘', fogo: '🔥', noite: '🌌', romantico: '🌹', moksha: '🪔' };
 
-// v1.76: Cor e luz do vídeo. Cada correção é uma peça avulsa (liga, desliga e ajusta sozinha),
+// v1.77: Cor e luz do vídeo. Cada correção é uma peça avulsa (liga, desliga e ajusta sozinha),
 // na ordem em que um colorista trabalha: luz → branco → cor → estilo. Nenhuma junta vários efeitos.
 const COLOR_STEPS = [
   ['Correção de cor', ['exposicao', 'balanco', 'vibracao', 'ajustes']],
@@ -2524,7 +2524,7 @@ function colorPanel() {
       slider('Grão leve no fundo', bg.grain, 0, 1, 0.01, (v) => { bg.grain = v; vchanged(); })),
     h('p', { class: 'hint' }, 'Dica: segure o botão "Comparar" na prévia para ver o antes e depois.'));
 }
-// ------------------------------------------------------------------ v1.76: biblioteca (modelos, cenas, animações)
+// ------------------------------------------------------------------ v1.77: biblioteca (modelos, cenas, animações)
 let vlib = null, vlibLoading = null;
 function libNow() {
   if (vlib) return vlib;
@@ -2914,7 +2914,7 @@ function motionCard() {
 
 function themeName(v) { return { chuva: 'Chuva', calmo: 'Calmo', lofi: 'Lo-fi', classico: 'Clássico', meditacao: 'Meditação', fogo: 'Fogo', noite: 'Noite', romantico: 'Romântico', moksha: 'Moksha (dourado)' }[v] || v; }
 
-// v1.76: a prévia desenha no tamanho em que aparece na tela (× densidade da tela), em vez de sempre 960 px.
+// v1.77: a prévia desenha no tamanho em que aparece na tela (× densidade da tela), em vez de sempre 960 px.
 // Tela grande/PC: fica nítida; celular: desenha menos pixels e fica mais leve. A pessoa escolhe o modo.
 const PVQ = { auto: ['Automática', 1280, 'Nítida e se ajusta ao aparelho'], alta: ['Alta', 1920, 'Sempre no tamanho cheio (pode pesar)'], leve: ['Leve', 640, 'Menos detalhe, mais fluida'] };
 vid.pvq = (() => { try { const v = localStorage.getItem('brisa-pvq'); return PVQ[v] ? v : 'auto'; } catch { return 'auto'; } })();

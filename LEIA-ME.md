@@ -730,7 +730,7 @@ Ainda não tem: legendas automáticas e remover fundo sem tela verde (precisam d
 - **"Vai e volta" mais nítido na prévia**: os quadros guardados agora têm o tamanho da prévia sempre que cabem na memória (ex.: clipe de 6 s: 690 px em vez de 480). Parado, mostra a qualidade original. O MP4 sempre usou o vídeo original.
 - Teste: `tests/t88-loop.mjs` (usa `ramp.mp4`, escuro→claro, em `__teste/` na pasta do app; ROOT=pasta antiga compara).
 
-## Versão 1.76 (🎬 revisão do editor de vídeo)
+## Versão 1.77 (🎬 revisão do editor de vídeo)
 Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de pacotes que juntam vários efeitos).
 - **Cor e luz do vídeo** (antes "Cor do vídeo"): um painel com os ajustes na ordem de um colorista. Abra um, mexa, e ele liga sozinho.
   - Correção: **Exposição e tons** (exposição, contraste, realces, sombras, brancos, pretos), **Balanço de branco** (temperatura e tom verde↔magenta), **Vibração e saturação**, Ajustes de imagem.
@@ -748,5 +748,5 @@ Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de 
   - "Levar a biblioteca para outro aparelho": salva/abre um arquivo .json.
 - **Prévia**: desenha no tamanho em que aparece na tela (nítida no PC e na tela grande; menos pixels no celular). Escolha **👁 Automática / Alta / Leve**. Tocando, mostra quantos **qps** (quadros por segundo) a prévia consegue.
 - **Exportação MP4**: 480p a 4K também em 9:16 e 1:1; **24, 25, 30, 50 ou 60 fps**; qualidade **Personalizada** (taxa em Mbps); **formato H.264, H.265 (HEVC) ou AV1** (se o aparelho não gravar o escolhido, sai em H.264 e avisa); **tempo estimado** pela última exportação do aparelho.
-- **Vídeos longos**: com a linha do tempo do Editor longa, "Imagem do vídeo → Repetir a imagem a cada 30 s/1/2/5 min": o som toca inteiro e a imagem fecha o loop e se repete (1 h com imagem de 1 min desenha 1.800 quadros em vez de 108.000). Só aparece quando nada marcado no tempo seria cortado. A análise do som para os visualizadores usa ¼ da memória.
+- **Vídeos longos**: com a linha do tempo do Editor longa, "Imagem do vídeo → Repetir a imagem a cada 30 s/1/2/5 min": o som toca inteiro e a imagem fecha o loop e se repete (1 h com imagem de 1 min desenha 1.800 quadros em vez de 108.000). Só aparece quando nada marcado no tempo seria cortado. A análise do som para os visualizadores usa bem menos memória (forma de onda em 8 bits).
 - Teste: `tests/t89-fx.mjs`, `t89-ui.mjs` (W=390|1280), `t89-export.mjs`.

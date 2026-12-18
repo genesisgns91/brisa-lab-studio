@@ -1,4 +1,4 @@
-// Brisa Lab Studio — v1.76: biblioteca reutilizável do editor de vídeo.
+// Brisa Lab Studio — v1.77: biblioteca reutilizável do editor de vídeo.
 // Três tipos, guardados no aparelho (IndexedDB, chave 'vlib'):
 //  - modelos: o visual inteiro (fundo, elementos, efeitos), para começar outro vídeo igual;
 //  - cenas: alguns elementos (textos, formas, imagens, visualizadores) com os efeitos presos

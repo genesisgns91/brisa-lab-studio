@@ -40,7 +40,7 @@ function avcCodecs(w, h, fps) {
   return fps > 30 ? ['avc1.640034', 'avc1.640033'] : ['avc1.640033', 'avc1.640034'];
 }
 
-// v1.76: codec escolhido pela pessoa. H.264 abre em tudo; HEVC e AV1 dão o mesmo visual com arquivo menor,
+// v1.77: codec escolhido pela pessoa. H.264 abre em tudo; HEVC e AV1 dão o mesmo visual com arquivo menor,
 // mas nem todo aparelho grava (aí cai para o H.264 sozinho). O YouTube aceita os três dentro do MP4.
 export const CODECS = { avc: 'H.264 (abre em qualquer lugar)', hevc: 'H.265 / HEVC (arquivo ~40% menor)', av1: 'AV1 (arquivo ~50% menor, mais lento)' };
 const hevcCodecs = (w, h, fps) => (w * h > 2228224 ? ['hvc1.1.6.L153.B0', 'hvc1.1.6.L156.B0'] : fps > 30 ? ['hvc1.1.6.L123.B0', 'hvc1.1.6.L150.B0'] : ['hvc1.1.6.L120.B0', 'hvc1.1.6.L123.B0']);
@@ -306,7 +306,7 @@ export async function exportMp4(blocks, opts) {
     onProgress({ p, phase, eta: p > 0.02 ? el / p - el : null });
   };
 
-  // v1.76: "imagem em loop" para linhas do tempo longas. O som segue inteiro, mas a imagem é desenhada
+  // v1.77: "imagem em loop" para linhas do tempo longas. O som segue inteiro, mas a imagem é desenhada
   // só por VL segundos (fechando o loop, como no modo de loop dos Sons) e os pacotes já codificados
   // são repetidos. Um vídeo de 1 h com imagem de 1 min desenha 1.800 quadros em vez de 108.000.
   const runVisualLoop = async () => {

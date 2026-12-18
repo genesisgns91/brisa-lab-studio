@@ -102,13 +102,14 @@ export function analyze([l, r], sr, fps) {
       if (pass) peaks[f * BANDS + b] = p;
     }
   }
-  // v1.76: guardado em 8 bits (¼ da memória). 1 h a 30 qps caía de ~140 MB para ~35 MB; a diferença
-  // (1/255) não aparece nos visualizadores. frameAt devolve números normais (0–1 / −1–1).
+  // v1.77: forma de onda e picos guardados em 8 bits (¼ da memória): 1 h a 30 qps cai de ~140 MB para ~55 MB.
+  // A diferença (1/255) não aparece nos visualizadores. frameAt devolve números normais (0–1 / −1–1).
+  // As bandas continuam em Float32 (outros efeitos leem a tabela inteira direto).
   const q8 = (arr) => { const o = new Uint8Array(arr.length); for (let i = 0; i < arr.length; i++) o[i] = Math.round(Math.max(0, Math.min(1, arr[i])) * 255); return o; };
   const w8 = new Int8Array(wave.length); for (let i = 0; i < wave.length; i++) w8[i] = Math.round(Math.max(-1, Math.min(1, wave[i])) * 127);
   return {
     frames, fps, L, BANDS, WAVE,
-    bands: q8(sb), peaks: q8(peaks), wave: w8, level: smooth(level, 1, dec), bass: smooth(bass, 1, Math.pow(0.5, 30 / fps / 3)),
+    bands: sb, peaks: q8(peaks), wave: w8, level: smooth(level, 1, dec), bass: smooth(bass, 1, Math.pow(0.5, 30 / fps / 3)),
   };
 }
 const toF = (src, a, n, k) => { const o = new Float32Array(n); for (let i = 0; i < n; i++) o[i] = src[a + i] * k; return o; };

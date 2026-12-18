@@ -665,3 +665,9 @@ Ainda não tem: legendas automáticas e remover fundo sem tela verde (precisam d
 - **📋 Copiar / 📥 Colar efeitos** entre blocos (também no menu do bloco, em vários blocos marcados e com Ctrl+Shift+C / Ctrl+Shift+V).
 - **⭐ Meus efeitos**: guarde uma combinação com nome para usar em outros blocos e projetos. **🎲 Surpreenda-me** sorteia uma combinação.
 - Vários blocos marcados: a mesma grade de efeitos prontos, colar efeitos e "Efeitos…" no menu.
+
+## Versão 1.69 (🖼️ imagens sem fundo continuam transparentes + igualar luz)
+- **PNG sem fundo continua transparente no vídeo**: antes, com a sombra ligada (vem ligada em toda imagem nova), um retângulo preto era desenhado atrás da imagem. Agora a sombra e o brilho seguem o formato da própria imagem, também com cantos arredondados e máscaras.
+- **☀️ Igualar luz de todas**: ajusta brilho, contraste e cor viva de cada imagem para todas ficarem com a mesma luz (média de todas). **🎯 Igualar à esta** usa a imagem escolhida como referência. Partes transparentes não contam na conta. Tem **Desfazer**. Fica na aba Imagem e em Recorte → Cor da imagem (aparece com 2 imagens ou mais).
+- O controle de Brilho da imagem agora vai de 0,2 a 3.
+- Teste: `tests/t83-transparencia.mjs` (W=390|1280; usa sem-fundo.png, escura.png, clara.png).

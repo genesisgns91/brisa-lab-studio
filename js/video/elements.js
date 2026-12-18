@@ -463,6 +463,27 @@ function removeBg(img, o) {
   c.src = img; c.sig = sig; c.live = live;
   return c.cv;
 }
+// imagem já recortada no formato (máscara/cantos), para a sombra acompanhar o recorte
+const clipCache = new Map();
+function clippedImage(ctx, img, o, sx, sy, sw, sh, w, h, r) {
+  const tr = ctx.getTransform(), k = Math.max(0.05, Math.hypot(tr.a, tr.b));
+  const pw = Math.max(1, Math.min(2048, Math.ceil(w * k))), ph = Math.max(1, Math.min(2048, Math.ceil(h * k)));
+  const live = OVERLAY_FRAMES.has(o.id) || !!o.ck || !!o.rmbg;
+  const sig = [o.mask, r / Math.max(1, Math.min(w, h)), sx, sy, sw, sh, pw, ph].join('|');
+  let c = clipCache.get(o.id);
+  if (c && c.src === img && c.sig === sig && !live) return c.cv;
+  if (!c) { c = { cv: document.createElement('canvas') }; clipCache.set(o.id, c); }
+  if (c.cv.width !== pw || c.cv.height !== ph) { c.cv.width = pw; c.cv.height = ph; }
+  const g = c.cv.getContext('2d');
+  g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, pw, ph);
+  g.setTransform(pw / w, 0, 0, ph / h, pw / 2, ph / 2);
+  g.beginPath();
+  if (o.mask && o.mask !== 'nenhuma') shapePath(g, { shape: o.mask }, w, h); else rrect(g, -w / 2, -h / 2, w, h, r);
+  g.clip(); g.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  c.src = img; c.sig = sig;
+  return c.cv;
+}
 export function drawImageEl(ctx, W, H, t, L, fd, o, S) {
   o = posed(o, t, L);
   let [w0, h0, img] = imageSize(o, Math.min(W, H)); if (!img) return;
@@ -475,11 +496,14 @@ export function drawImageEl(ctx, W, H, t, L, fd, o, S) {
   const path = () => { if (o.mask && o.mask !== 'nenhuma') shapePath(ctx, { shape: o.mask }, w, h); else rrect(ctx, -w / 2, -h / 2, w, h, r); };
   const cf = (o.bright ?? 1) !== 1 || (o.contrast ?? 1) !== 1 || (o.sat ?? 1) !== 1 ? `brightness(${o.bright ?? 1}) contrast(${o.contrast ?? 1}) saturate(${o.sat ?? 1})` : '';
   setShadow(ctx, o, S, st, st.M);
-  if (!o.ck && !o.rmbg && (o.shadow > 0.01 || st.fs.glow > 0.01)) { ctx.fillStyle = '#000'; path(); ctx.fill(); ctx.shadowColor = 'transparent'; }
-  ctx.save(); path(); ctx.clip();
+  // v1.69: a sombra/brilho segue o formato da própria imagem (PNG sem fundo continua transparente; antes um retângulo preto ia por trás)
+  const shadowOn = (o.shadow || 0) > 0.01 || st.fs.glow > 0.01 || !!st.fs.shColor;
+  const needClip = (o.mask && o.mask !== 'nenhuma') || r > 0.5;
   if (cf) ctx.filter = (ctx.filter && ctx.filter !== 'none' ? ctx.filter + ' ' : '') + cf;
-  if ((o.ck || o.rmbg) && (o.shadow > 0.01 || st.fs.glow > 0.01)) { /* com fundo verde, a sombra acompanha o recorte */ } else { ctx.shadowColor = 'transparent'; }
-  ctx.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h); ctx.restore();
+  if (needClip && !shadowOn) { ctx.save(); ctx.shadowColor = 'transparent'; path(); ctx.clip(); ctx.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h); ctx.restore(); }
+  else if (needClip) { const c = clippedImage(ctx, img, o, sx, sy, sw, sh, w, h, r); ctx.drawImage(c, 0, 0, c.width, c.height, -w / 2, -h / 2, w, h); }
+  else ctx.drawImage(img, sx, sy, sw, sh, -w / 2, -h / 2, w, h);
+  ctx.shadowColor = 'transparent';
   if (o.stroke > 0.01) { ctx.shadowColor = 'transparent'; ctx.lineWidth = o.stroke * st.M * 0.02; ctx.strokeStyle = o.strokeColor || '#ffffff'; path(); ctx.stroke(); }
 }
 

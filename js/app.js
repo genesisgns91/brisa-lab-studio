@@ -617,11 +617,11 @@ function renderMusic() {
 
 // ------------------------------------------------------------------ VÍDEO (editor estilo app de vídeo)
 let previewCanvas, previewCtx, previewStart = performance.now();
-const vid = { cat: 'modelos', fxGroup: 'Todos', sel: null };
-const VCATS = [['fundo', '🌄', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🖼️', 'Inserir imagem'],
+const vid = { cat: 'lista', fxGroup: 'Todos', sel: null };
+const VCATS = [['lista', '📋', 'No vídeo'], ['fundo', '🌄', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🖼️', 'Inserir imagem'],
   ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos'], ['ajustes', '🎚️', 'Cor do vídeo'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados']];
-// v1.70: duas famílias de ferramentas, sempre no mesmo lugar.
-// ADICIONAR (coisas novas no vídeo) abre à esquerda; AJUSTAR (o vídeo como um todo) e o item escolhido abrem à direita.
+// v1.72: um painel só. A barra de ferramentas escolhe o que o painel mostra; um item escolhido (na prévia,
+// na linha do tempo ou na lista "No vídeo") sempre abre os controles dele nesse mesmo painel.
 const ADD_CATS = ['texto', 'formas', 'imagens', 'efeitos', 'filtros', 'reativos', 'modelos'];
 const SET_CATS = ['fundo', 'editar', 'movimento', 'ajustes', 'audio', 'usados'];
 const LAYER_ICONS = { imagem: '🖼️', forma: '🔷', barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌦️', texto: '🔤' };
@@ -751,7 +751,7 @@ function renderVideo() {
   const amix = vid.asel === 'mix' && videoSource() === 'timeline' && tlState().clips.some((c) => c.kind !== 'proj');
   const ac = amix ? { mix: true } : vid.asel ? tlState().clips.find((c) => c.id === vid.asel) || null : null;
   if (!ac) vid.asel = null;
-  if ((vid.sel?.id || null) !== (vid.lastSel || null)) { vid.lastSel = vid.sel?.id || null; if (vid.sel) { vid.sec = null; vid.panel = true; if (vid.wide && SET_CATS.includes(vid.cat)) vid.cat = vid.addCat || 'efeitos'; } }
+  if ((vid.sel?.id || null) !== (vid.lastSel || null)) { vid.lastSel = vid.sel?.id || null; if (vid.sel) { vid.sec = null; vid.panel = true; } }
   if ((vid.asel || null) !== (vid.lastAsel || null)) { vid.lastAsel = vid.asel || null; if (vid.asel) vid.panel = true; }
   loadOverlays();
   const wide = innerWidth >= 1200; vid.wide = wide;
@@ -769,7 +769,7 @@ function renderVideo() {
     h('button', { type: 'button', class: 'chip small' + (vid.guides ? ' on' : ''), title: 'Mostrar guias (terços e área segura)', 'aria-pressed': String(!!vid.guides), onclick: () => { vid.guides = !vid.guides; renderVideo(); } }, '⊞', h('span', { class: 'bbtxt' }, ' Guias')),
     h('button', { type: 'button', class: 'chip small bigbtn', title: vid.big ? 'Voltar (Esc)' : 'Ver a prévia em tela grande', 'aria-label': vid.big ? 'Sair da tela grande' : 'Tela grande', onclick: () => setBig(!vid.big) }, vid.big ? '✕' : '⛶', h('span', { class: 'bbtxt' }, vid.big ? ' Fechar' : ' Tela grande')));
   const stage = h('div', { class: 'ved-stage vstage' + (vid.big ? ' vbig' : '') },
-    h('div', { class: 'ved-canvas' }, previewCanvas, countEffects() ? compareBtn() : null),
+    h('div', { class: 'ved-canvas' }, previewCanvas, countEffects() ? compareBtn() : null, wide && selItem() && !vid.big ? selBar(selItem()) : null),
     h('div', { class: 'vtransport' },
       h('button', { type: 'button', class: 'icon-btn', title: 'Voltar ao começo (Home)', 'aria-label': 'Voltar ao começo', onclick: () => { if (previewPlaying()) previewPause(); seekTo(0); } }, '⏮'),
       wide ? stepBtn(-1) : null,
@@ -780,16 +780,20 @@ function renderVideo() {
       ...(wide ? [] : [top]),
       ...(vid.big ? [h('button', { type: 'button', class: 'chip small', onclick: () => setBig(false) }, '✕ Fechar')] : [])));
   const it = selItem();
-  if (ADD_CATS.includes(vid.cat)) vid.addCat = vid.cat;
-  // PC: esquerda = só "Adicionar"; direita = o que está sendo ajustado (item escolhido, ajuste do vídeo ou a lista do vídeo)
-  const setCat = wide && SET_CATS.includes(vid.cat) && !it && !ac ? vid.cat : null;
-  const lib = h('div', { class: 'ved-lib' }, wide ? [h('div', { class: 'vphead' }, '＋ Adicionar ao vídeo'), catPanel(wide && !ADD_CATS.includes(vid.cat) ? vid.addCat || 'efeitos' : vid.cat)] : catPanel());
-  const insp = h('div', { class: 'ved-insp' }, wide ? h('div', { class: 'vphead' }, it || ac ? '✏️ Editando o item escolhido' : setCat ? '🎚️ Ajustar o vídeo' : '✏️ Editar · escolha um item',
-    setCat ? h('button', { type: 'button', class: 'vphclose', title: 'Fechar e ver a lista do vídeo', 'aria-label': 'Fechar', onclick: () => { vid.cat = vid.addCat || 'efeitos'; renderVideo(); } }, '✕') : null) : null,
-  it ? vInspector(it) : ac?.mix ? projSoundCard() : ac ? audioClipCard(ac) : setCat ? catPanel(setCat) : projectCard());
-  if (wide) {
+  const editing = !!(it || ac);
+  const catName = (VCATS.find((x) => x[0] === vid.cat) || [, '🧰', 'Ferramentas']).slice(1).join(' ');
+  const itemCard = () => (it ? vInspector(it) : ac?.mix ? projSoundCard() : ac ? audioClipCard(ac) : null);
+  const lib = h('div', { class: 'ved-lib' }, catPanel());
+  const insp = h('div', { class: 'ved-insp' }, itemCard());
+  // PC: UM painel ao lado da barra de ferramentas. Com um item escolhido ele mostra só os controles desse item;
+  // "← Voltar" volta para a ferramenta que estava aberta.
+  const pan = wide ? h('div', { class: 'ved-pan' + (editing ? ' editing' : '') },
+    h('div', { class: 'vphead' },
+      editing ? h('button', { type: 'button', class: 'vpback', title: 'Voltar para ' + catName + ' (Esc)', onclick: () => { vid.sel = null; vid.asel = null; renderVideo(); } }, '← ', h('span', {}, catName)) : h('b', {}, catName),
+      editing ? h('span', { class: 'vpedit' }, 'editando') : null),
+    editing ? itemCard() : catPanel()) : null;  if (wide) {
     const rail = h('nav', { class: 'ved-rail', 'aria-label': 'Ferramentas do vídeo' }, ...railButtons(it, wide));
-    root.append(top, stage, vtimelineCard(), lib, insp, rail);
+    root.append(top, stage, vtimelineCard(), pan, rail);
   } else {
     // celular/tablet: prévia em cima, linha do tempo grande no meio e as ferramentas num painel que sobe de baixo
     const open = !!vid.panel;
@@ -836,10 +840,10 @@ function railButtons(it, wide) {
       h('button', { type: 'button', class: 'vrb', onclick: () => splitSel(it) }, h('span', {}, '✂️'), h('small', {}, 'Dividir')),
       h('button', { type: 'button', class: 'vrb danger', onclick: () => delSel(it) }, h('span', {}, '🗑'), h('small', {}, 'Excluir'))];
   }
-  const on = (v) => (wide ? (ADD_CATS.includes(v) ? (vid.addCat || vid.cat) === v : vid.cat === v && !it && !vid.asel) : vid.cat === v);
-  const btn = ([v, ic, t]) => h('button', { type: 'button', class: 'vrb vcat' + (on(v) ? ' on' : ''), 'aria-pressed': String(on(v)),
-    onclick: () => { vid.cat = v; if (!wide || SET_CATS.includes(v)) { vid.sel = null; vid.asel = null; } renderVideo(); } }, h('span', {}, ic), h('small', {}, t));
-  return [h('b', { class: 'vrhead' }, 'Adicionar'), ...VCATS.filter((x) => ADD_CATS.includes(x[0])).map(btn),
+  const on = (v) => vid.cat === v;
+  const btn = ([v, ic, t]) => h('button', { type: 'button', class: 'vrb vcat' + (on(v) ? ' on' : '') + (on(v) && (it || vid.asel) ? ' behind' : ''), 'aria-pressed': String(on(v)),
+    onclick: () => { vid.cat = v; vid.sel = null; vid.asel = null; renderVideo(); } }, h('span', {}, ic), h('small', {}, t));
+  return [btn(VCATS[0]), h('b', { class: 'vrhead' }, 'Adicionar'), ...VCATS.filter((x) => ADD_CATS.includes(x[0])).map(btn),
     h('b', { class: 'vrhead' }, 'Ajustar'), ...VCATS.filter((x) => SET_CATS.includes(x[0])).map(btn)];
 }
 /** Celular: painel que sobe de baixo com as ferramentas ou os ajustes do item escolhido. */
@@ -913,7 +917,28 @@ function dupSel(it) {
   if ('x' in c && !c.kf?.length) { c.x = Math.min(0.95, (c.x ?? 0.5) + 0.04); c.y = Math.min(0.95, (c.y ?? 0.5) + 0.04); }
   arr.splice(arr.indexOf(it.o) + 1, 0, c); placeAfter(it.o, c); vid.sel = { k: it.k, id: c.id }; vchanged(); renderVideo(); toast('Duplicado');
 }
-function delSel(it) { const arr = selArr(it); const name = elName(it.k, it.o); arr.splice(arr.indexOf(it.o), 1); vid.sel = null; vchanged(); renderVideo(); toast('Excluído: ' + name + ' (↶ desfaz)'); }
+function delSel(it) { const arr = selArr(it); const name = elName(it.k, it.o); arr.splice(arr.indexOf(it.o), 1); vid.sel = null; vchanged(); renderVideo(); pushHistory(); toastAct('Excluído: ' + name, 'Desfazer', () => undo()); }
+/** PC: barrinha em cima do item escolhido na prévia, com o nome e as ações dele (como nos editores de imagem). */
+function selBar(it) {
+  return h('div', { class: 'vselbar', id: 'vSelBar', role: 'toolbar', 'aria-label': 'Ações do item escolhido' },
+    h('span', { class: 'vsbname' }, elIcon(it.k, it.o) + ' ' + elName(it.k, it.o)),
+    h('button', { type: 'button', title: 'Duplicar (Ctrl+D)', 'aria-label': 'Duplicar', onclick: () => dupSel(it) }, '⧉'),
+    h('button', { type: 'button', title: 'Dividir no ponto da linha rosa', 'aria-label': 'Dividir', onclick: () => splitSel(it) }, '✂️'),
+    h('button', { type: 'button', class: 'del', title: 'Excluir (Delete)', 'aria-label': 'Excluir', onclick: () => delSel(it) }, '🗑'),
+    h('button', { type: 'button', title: 'Tirar a seleção (Esc)', 'aria-label': 'Tirar a seleção', onclick: () => { vid.sel = null; renderVideo(); } }, '✕'));
+}
+function placeSelBar() {
+  const bar = $('#vSelBar'); if (!bar || !previewCanvas) return;
+  const it = selItem(); if (!it) { bar.hidden = true; return; }
+  const cv = previewCanvas, k = pvScale(cv), ox = cv.offsetLeft, oy = cv.offsetTop, cw = cv.offsetWidth;
+  let x = ox + cw / 2, y = oy + 8, below = false;
+  if (it.k === 'layer' && pvCanEdit(it.o)) {
+    try { const bx = pvBox(it.o); x = ox + bx.cx / k; const hh = (Math.abs(bx.w * Math.sin(bx.rot || 0)) + Math.abs(bx.h * Math.cos(bx.rot || 0))) / 2; y = oy + (bx.cy - hh) / k - 48; if (y < oy + 4) { y = oy + (bx.cy + hh) / k + 12; below = true; } } catch {}
+  }
+  const bw = bar.offsetWidth, box = bar.parentElement.clientWidth, bh = bar.parentElement.clientHeight;
+  x = Math.max(bw / 2 + 4, Math.min(box - bw / 2 - 4, x)); y = Math.max(4, Math.min(bh - 40, y));
+  bar.style.transform = `translate(${Math.round(x - bw / 2)}px, ${Math.round(y)}px)`; bar.classList.toggle('below', below); bar.hidden = false;
+}
 /** Divide o elemento no ponto do cursor: a primeira parte termina ali e a cópia começa ali. */
 function splitSel(it) {
   const L = previewLen() || 30, t = Math.round(previewTime() * 10) / 10, [a, b] = elSpan(it.o, L);
@@ -977,13 +1002,24 @@ function audioRail(c) {
 /** Quando nada está escolhido: a lista de tudo que há no vídeo (como as camadas de um editor). */
 function projectCard() {
   const sc = state.scene, items = sceneStack(sc).reverse();
+  const L = previewLen() || 30;
+  const row = ([k, o]) => {
+    const isBg = k === 'bg', on = isBg ? !o.hide : o.on;
+    const open = () => { if (isBg) { openBgPanel(); return; } vid.sel = { k, id: o.id }; vid.sec = null; vid.asel = null; renderVideo(); };
+    const [a, b] = isBg ? [0, L] : elSpan(o, L);
+    return h('div', { class: 'elrow2' + (on ? '' : ' off'), 'data-sid': isBg ? BG_ID : o.id },
+      h('button', { type: 'button', class: 'eleye', 'aria-label': on ? 'Esconder' : 'Mostrar', title: on ? 'Esconder (continua no projeto)' : 'Mostrar', onclick: () => { if (isBg) o.hide = !o.hide; else o.on = !o.on; vchanged(); renderVideo(); } }, on ? '👁' : '◌'),
+      h('button', { type: 'button', class: 'elopen', title: 'Editar só este item', onclick: open },
+        h('span', { class: 'elic' }, elIcon(k, o)),
+        h('span', { class: 'eltx' }, h('b', {}, elName(k, o)), h('small', {}, (isBg ? 'fundo · ' : k === 'fx' ? 'efeito · ' : '') + (a > 0.05 || b < L - 0.05 ? fmtTime(a) + '–' + fmtTime(b) : 'o vídeo todo') + (o.fx?.length ? ' · ✨' + o.fx.length : '') + (o.lock ? ' · 🔒' : ''))),
+        h('span', { class: 'elgo' }, 'Editar ›')),
+      isBg ? null : h('button', { type: 'button', class: 'eldel', 'aria-label': 'Excluir ' + elName(k, o), title: 'Excluir', onclick: () => delSel({ k, o }) }, '🗑'));
+  };
   return card('No seu vídeo',
-    items.length > 1 ? h('p', { class: 'hint' }, 'Da frente para trás: o primeiro aparece na frente de todos. Um efeito ✨ muda só o que está abaixo dele.') : null,
-    items.length ? h('div', { class: 'ellist' }, items.map(([k, o]) => h('button', { type: 'button', class: 'elrow' + ((k === 'bg' ? !o.hide : o.on) ? '' : ' off'), onclick: () => { if (k === 'bg') { openBgPanel(); return; } vid.sel = { k, id: o.id }; vid.sec = null; renderVideo(); } },
-      h('span', {}, elIcon(k, o)), h('b', {}, elName(k, o)), h('small', {}, (o.fx?.length ? '✨' + o.fx.length + ' · ' : '') + (o.lock ? '🔒 · ' : '') + 'editar')))) : h('p', { class: 'hint' }, 'Ainda não há textos, formas, imagens ou efeitos.'),
-    h('p', { class: 'hint' }, 'Toque num item da prévia, da linha do tempo ou desta lista para editar. Atalhos no PC: Delete exclui, Ctrl+D duplica, setas movem, Esc tira a seleção.'),
-    h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => pickProjects('Juntar um projeto ao vídeo', (p, where) => { const c = addProjectClip(p, where); vid.asel = c.id; renderVideo(); schedulePreviewAnalysis(300); }) }, '📁 Juntar outro projeto')),
-    h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => { vid.panel = true; vid.cat = 'usados'; renderVideo(); } }, `🧾 Efeitos usados (${countEffects()})`),
+    h('p', { class: 'hint' }, items.length > 1 ? 'Tudo que está no vídeo, da frente para trás. Toque em um item para editar só ele; 🗑 exclui; 👁 esconde.' : 'Ainda não há textos, formas, imagens ou efeitos. Use a barra ao lado para adicionar.'),
+    items.length ? h('div', { class: 'ellist2' }, items.map(row)) : null,
+    h('p', { class: 'hint' }, 'Também dá para escolher tocando no item na prévia ou na linha do tempo. Atalhos no PC: Delete exclui, Ctrl+D duplica, Esc volta.'),
+    h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => pickProjects('Juntar um projeto ao vídeo', (p, where) => { const c = addProjectClip(p, where); vid.asel = c.id; renderVideo(); schedulePreviewAnalysis(300); }) }, '📁 Juntar outro projeto'),
       h('button', { class: 'btn ghost danger', type: 'button', onclick: resetVideo }, '↺ Recomeçar')));
 }
 
@@ -1349,10 +1385,7 @@ function vtimelineCard() {
       ...(vid.wide ? [] : [stepBtn(-1), stepBtn(1)]),
       h('span', { id: 'vtTime', class: 'vttime' }),
       h('span', { class: 'grow' }),
-      it && vid.wide ? h('span', { class: 'vtselname' }, elIcon(it.k, it.o) + ' ' + elName(it.k, it.o)) : null,
       it && vid.wide ? h('button', { class: 'chip small', type: 'button', title: 'Dividir o item escolhido no cursor', onclick: () => splitSel(it) }, '✂️', h('span', { class: 'bbtxt' }, ' Dividir')) : null,
-      it && vid.wide ? h('button', { class: 'chip small', type: 'button', title: 'Duplicar o item escolhido (Ctrl+D)', onclick: () => dupSel(it) }, '⧉', h('span', { class: 'bbtxt' }, ' Duplicar')) : null,
-      it && vid.wide ? h('button', { class: 'chip small danger vtdel', type: 'button', title: 'Excluir o item escolhido (Delete)', onclick: () => delSel(it) }, '🗑', h('span', { class: 'bbtxt' }, ' Excluir')) : null,
       it && vid.wide && it.k === 'layer' && pvCanEdit(it.o) ? h('button', { class: 'chip small', type: 'button', title: 'Marcar um quadro-chave (◆) neste ponto', onclick: () => { const t = previewTime(); keyAt(it.o, t, L); vid.scrub = t; vid.sec = 'anim'; vchanged(); renderVideo(); toast('◆ Quadro-chave em ' + fmtTime(t) + '. Mude posição/tamanho/giro em outro ponto e marque de novo.'); } }, '◆', h('span', { class: 'bbtxt' }, ' Marcar')) : null,
       h('button', { class: 'chip small addproj', type: 'button', title: 'Juntar outro projeto seu ao vídeo (o som dele entra como um bloco)', onclick: () => pickProjects('Juntar um projeto ao vídeo', (p, where) => { const c = addProjectClip(p, where); vid.asel = c.id; vid.sel = null; renderVideo(); schedulePreviewAnalysis(300); }) }, '📁', h('span', { class: 'bbtxt' }, ' ＋ Projeto')),
       h('div', { class: 'vzoom', role: 'group', 'aria-label': 'Zoom da linha do tempo' },
@@ -2062,7 +2095,7 @@ function toggleViz(type) {
     const old = sc.layers.slice(); sc.layers = sc.layers.filter((l) => l.type !== type); if (vid.sel && has.some((l) => l.id === vid.sel.id)) vid.sel = null;
     vchanged(); renderVideo(); toastAct(`${d.name}: tirado.`, 'Desfazer', () => { sc.layers = old; vchanged(); renderVideo(); }); return;
   }
-  const n = newLayer(type); sc.layers.push(n); if (vid.wide) vid.sel = { k: 'layer', id: n.id };
+  const n = newLayer(type); sc.layers.push(n);
   vchanged(); renderVideo(); demoPreview(d.name);
   toastAct(`${d.name}: aplicado. Toque de novo para tirar.`, 'Ajustar', () => { vid.sel = { k: 'layer', id: n.id }; vid.sec = 'ajustes'; vid.panel = true; renderVideo(); });
 }
@@ -2083,14 +2116,15 @@ function applyLook(lk) {
   return before;
 }
 function fxLibrary(sc) {
-  const groups = ['Todos', 'Looks', ...VFX_GROUPS];
+  // v1.72: sem "Looks" (pacotes de vários efeitos): cada efeito é avulso, a pedido da Gênesis
+  const groups = ['Todos', ...VFX_GROUPS];
   if (!groups.includes(vid.fxGroup)) vid.fxGroup = 'Todos';
   thumbBase();
   const tileOf = ([type, d]) => {
     const has = sc.fx.find((x) => x.type === type && !x.look);
     const tile = h('button', { type: 'button', class: 'vfxtile fxtile' + (has ? ' on' : ''), 'aria-pressed': String(!!has), 'data-n': fold(d.name + ' ' + d.group + ' ' + type + ' ' + (FX_WORDS[type] || '')), title: has ? 'Toque para tirar este efeito' : 'Toque para testar (aplica e mostra a prévia) · arraste até a linha do tempo para pôr num ponto exato', onclick: () => {
       if (has) { removeFxType(type); return; }
-      const n = addFxType(type); if (!vid.wide) vid.sel = null; vchanged(); renderVideo(); demoPreview(d.name, n);
+      const n = addFxType(type); vid.sel = null; vchanged(); renderVideo(); demoPreview(d.name, n);
       toastAct(`${d.name}: aplicado. Toque de novo para tirar.`, 'Ajustar', () => { vid.sel = { k: 'fx', id: n.id }; vid.sec = 'ajustes'; vid.panel = true; renderVideo(); });
     } }, h('i', { class: 'fxpic' }, fxThumbCanvas(type, [newVfx(type)]), h('b', {}, d.icon), has ? h('em', {}, has.on ? '✓' : '⏸') : null), h('small', {}, d.name));
     fxTileDrag(tile, type);
@@ -2114,11 +2148,13 @@ function fxLibrary(sc) {
     list.querySelectorAll('.fxsec').forEach((s) => { const g = s.nextElementSibling; s.hidden = g && ![...g.children].some((x) => !x.hidden); if (g) g.hidden = s.hidden; });
     list.querySelector('.fxnone').hidden = !!list.querySelector('.fxtile:not([hidden])');
   };
-  const search = h('input', { type: 'search', class: 'fxsearch', placeholder: `🔎 Buscar entre ${total} efeitos e ${LOOKS.length} looks`, value: vid.fxQuery || '', 'aria-label': 'Buscar efeito',
+  const search = h('input', { type: 'search', class: 'fxsearch', placeholder: `🔎 Buscar entre ${total} efeitos`, value: vid.fxQuery || '', 'aria-label': 'Buscar efeito',
     oninput: (e) => { if (e.target.value && vid.fxGroup !== 'Todos') { vid.fxGroup = 'Todos'; renderVideo(); setTimeout(() => { const s = $('.fxsearch'); if (s) { s.focus(); s.setSelectionRange(s.value.length, s.value.length); } }, 0); return; } filter(e.target.value); } });
   if (vid.fxQuery) setTimeout(() => filter(vid.fxQuery), 0);
-  const groupSel = h('select', { class: 'fxgsel', 'aria-label': 'Tipo de efeito', onchange: (e) => { vid.fxGroup = e.target.value; vid.fxQuery = ''; renderVideo(); } },
-    groups.map((g) => h('option', { value: g, selected: vid.fxGroup === g }, g === 'Todos' ? `✨ Todos (${total})` : g === 'Looks' ? `⚡ Looks: pacotes de efeitos (${LOOKS.length})` : `${VFX_GROUP_ICONS[g] || ''} ${g} (${ofGroup(g).length})`)));
+  // tipos de efeito como botões à vista (antes era uma lista que abria)
+  const groupSel = h('div', { class: 'fxchips', role: 'group', 'aria-label': 'Tipo de efeito' },
+    groups.map((g) => h('button', { type: 'button', class: 'chip small' + (vid.fxGroup === g ? ' on' : ''), 'aria-pressed': String(vid.fxGroup === g), 'data-g': g, onclick: () => { vid.fxGroup = g; vid.fxQuery = ''; renderVideo(); } },
+      g === 'Todos' ? `✨ Todos` : `${VFX_GROUP_ICONS[g] || ''} ${g}`)));
   return card('Efeitos de vídeo',
     h('div', { class: 'fxhead' }, search,
       h('div', { class: 'fxrow' }, groupSel,
@@ -2131,8 +2167,10 @@ function catPanel(c = vid.cat) {
   const sc = state.scene;
   const tile = ([v, ic, t]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => { vid.cat = v; vid.panel = true; renderVideo(); } }, h('span', {}, ic), h('small', {}, t));
   if (c === 'mais') return h('section', { class: 'card vmore' },
+    h('div', { class: 'vmoregrid' }, tile(VCATS[0])),
     h('span', { class: 'wgroup' }, '＋ Adicionar ao vídeo'), h('div', { class: 'vmoregrid' }, VCATS.filter((x) => ADD_CATS.includes(x[0])).map(tile)),
     h('span', { class: 'wgroup' }, '🎚️ Ajustar o vídeo'), h('div', { class: 'vmoregrid' }, VCATS.filter((x) => SET_CATS.includes(x[0])).map(tile)));
+  if (c === 'lista') return projectCard();
   if (c === 'modelos') {
     return card('Modelos prontos',
       h('p', { class: 'hint' }, 'Um ponto de partida com fundo, camadas e efeitos combinando. Depois ajuste tudo como quiser (o arquivo de fundo é mantido).'),
@@ -2553,6 +2591,7 @@ function drawPreview() {
   drawScene(previewCtx, previewCanvas.width, previewCanvas.height, td, L, fd, scn, bgSource().previewLayers(td, L));
   drawPreview.t = t;
   drawPreviewOverlay(previewCtx);
+  placeSelBar();
   if (demo) {
     const c = previewCtx, k = previewCanvas.width / 960, txt = '▶ Prévia: ' + (demo.name || 'efeito');
     c.save(); c.font = `600 ${Math.round(15 * k)}px system-ui, sans-serif`; const w = c.measureText(txt).width + 22 * k;
@@ -6830,7 +6869,7 @@ function onKey(e) {
     if (e.key === 'End') { e.preventDefault(); seekTo((previewLen() || 30) - 0.05); return; }
     if (!it || it.k === 'bg') return;
     const arr = it.k === 'fx' ? state.scene.fx : state.scene.layers;
-    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); arr.splice(arr.indexOf(it.o), 1); vid.sel = null; vchanged(); renderVideo(); toast('Excluído (↶ desfaz)'); }
+    if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delSel(it); }
     else if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); dupSel(it); }
     else if (mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const d = e.key === 'ArrowUp' ? (e.shiftKey ? 'top' : 1) : (e.shiftKey ? 'bottom' : -1); if (moveInStack(it.o, d)) { vchanged(); renderVideo(); } }
     else if (e.key.startsWith('Arrow') && 'x' in it.o) { e.preventDefault(); const st = e.shiftKey ? 0.05 : 0.01; if (e.key === 'ArrowLeft') it.o.x -= st; if (e.key === 'ArrowRight') it.o.x += st; if (e.key === 'ArrowUp') it.o.y -= st; if (e.key === 'ArrowDown') it.o.y += st; it.o.x = Math.round(it.o.x * 1000) / 1000; it.o.y = Math.round(it.o.y * 1000) / 1000; clearTimeout(onKey.t); onKey.t = setTimeout(vchanged, 400); }
@@ -6985,7 +7024,7 @@ async function init() {
 init().catch((e) => { console.error(e); document.body.prepend(h('p', { class: 'warn' }, 'Erro ao iniciar: ' + e.message)); });
 
 // para testes automatizados
-globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, get lastExportStats() { return lastExportStats; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, renderVideo: () => renderVideo(), newVfx, save: () => save() };
+globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, get lastExportStats() { return lastExportStats; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, renderVideo: () => renderVideo(), newVfx, save: () => save(), hist };
 globalThis.__brisaTest = {
   names: () => projIndex.map((p) => p.name),
   rename: async (n) => { const p = curMeta(); p.name = n; p.updated = Date.now(); p.touched = 1; await flushProject(); await saveIndex(); updProjBtn(); },

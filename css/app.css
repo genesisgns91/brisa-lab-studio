@@ -2039,3 +2039,50 @@ ul.mixai { padding-left: 28px; }
 .fillmodes { margin-bottom: 8px; }
 .fillpick .addimg { border-style: dashed; }
 .looksbtn { margin-top: 10px; width: 100%; }
+
+/* v1.72: um painel só no PC + lista "No vídeo" + barrinha de ações em cima do item escolhido */
+@media (min-width: 1200px) {
+  #tab-video.ved.active { grid-template-columns: 78px minmax(320px, 380px) minmax(0, 1fr); grid-template-areas: "rail pan top" "rail pan stage" "rail tl tl"; }
+  .ved-pan { grid-area: pan; min-height: 0; overflow-y: auto; overscroll-behavior: contain; border-radius: 16px; background: #141a2b; border: 1px solid var(--line); }
+  .ved-pan > .card { margin: 0; border: 0; border-radius: 0 0 16px 16px; background: transparent; }
+  .ved-pan.editing { border-color: rgba(157, 140, 255, 0.55); box-shadow: 0 0 0 1px rgba(157, 140, 255, 0.25); }
+  .ved-pan .vinsp .insphead .icon-btn { display: none; }
+  .ved-pan .vinsp .insptop { top: 44px; }
+}
+.ved-pan .vphead { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 6px 12px; background: #121827; border-bottom: 1px solid var(--line); border-radius: 16px 16px 0 0; font-size: 15px; text-transform: none; letter-spacing: 0; color: var(--txt); }
+.ved-pan .vphead > b { font-size: 15px; }
+.vpback { border: 1px solid var(--line2); background: rgba(255, 255, 255, 0.06); color: var(--txt); border-radius: 10px; padding: 6px 12px; font: inherit; font-size: 13.5px; cursor: pointer; }
+.vpback:hover { background: rgba(255, 255, 255, 0.12); }
+.vpedit { margin-left: auto; font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; color: #b9adff; }
+.vrb.behind { background: rgba(110, 231, 210, 0.07); }
+/* lista do que está no vídeo */
+.ellist2 { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.elrow2 { display: flex; align-items: stretch; gap: 4px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
+.elrow2.off { opacity: 0.55; }
+.elrow2 > button { border: 0; background: none; color: var(--txt); font: inherit; cursor: pointer; }
+.elrow2 .eleye, .elrow2 .eldel { flex: none; width: 40px; font-size: 15px; border-radius: 10px; }
+.elrow2 .eldel { color: #ffb4b4; }
+.elrow2 .eleye:hover, .elrow2 .eldel:hover { background: rgba(255, 255, 255, 0.08); }
+.elrow2 .eldel:hover { background: rgba(255, 90, 90, 0.18); }
+.elrow2 .elopen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; padding: 8px 4px; text-align: left; }
+.elrow2 .elopen:hover .elgo { color: var(--acc); }
+.elrow2 .elic { font-size: 20px; flex: none; }
+.elrow2 .eltx { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.elrow2 .eltx b { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.elrow2 .eltx small { font-size: 11.5px; color: var(--mut); }
+.elrow2 .elgo { flex: none; font-size: 12px; color: var(--mut); padding-right: 4px; }
+/* barrinha de ações em cima do item escolhido, na prévia */
+.ved-canvas { position: relative; }
+.vselbar { position: absolute; left: 0; top: 0; z-index: 6; display: flex; align-items: center; gap: 2px; padding: 3px; border-radius: 12px; background: rgba(16, 20, 34, 0.94); border: 1px solid rgba(157, 140, 255, 0.6); box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5); white-space: nowrap; }
+.vselbar .vsbname { font-size: 12.5px; padding: 0 8px; max-width: 180px; overflow: hidden; text-overflow: ellipsis; color: var(--txt); }
+.vselbar button { border: 0; background: none; color: var(--txt); width: 32px; height: 30px; border-radius: 8px; cursor: pointer; font-size: 15px; }
+.vselbar button:hover { background: rgba(255, 255, 255, 0.1); }
+.vselbar button.del { color: #ffb4b4; }
+.vselbar button.del:hover { background: rgba(255, 90, 90, 0.22); }
+/* tipos de efeito à vista */
+.fxrow { flex-wrap: wrap; }
+.fxchips { flex: 1 1 100%; display: flex; flex-wrap: wrap; gap: 6px; }
+.fxchips .chip { min-height: 32px; }
+.ved-pan > .card > h3:first-child { display: none; }
+.ved-pan > .card { padding-top: 12px; }
+.fxchips .chip { min-height: 28px; padding: 3px 10px; font-size: 12.5px; }

@@ -71,6 +71,12 @@ export const MOTIONS = {
   respirar: { name: 'Respirar (pulsar)', icon: '🫁' },
   tremer: { name: 'Tremer', icon: '📳' },
   terremoto: { name: 'Terremoto', icon: '💥' },
+  kenBurns: { name: 'Ken Burns ↘', icon: '🧭', oneWay: true },
+  mergulho: { name: 'Mergulho (zoom girando)', icon: '🌀', oneWay: true },
+  orbita: { name: 'Órbita', icon: '🪐' },
+  inclinar: { name: 'Inclinar ↺↻', icon: '📐' },
+  zoomPulso: { name: 'Zoom em pulsos', icon: '🥁' },
+  subirZoom: { name: 'Subir com zoom ↑', icon: '🚁', oneWay: true },
 };
 
 /** Posição da câmera do fundo no instante t (z = zoom, x/y em fração da tela, r = giro). */
@@ -98,6 +104,12 @@ function motionAt(type, A, p, q, L, sp) {
       const f1 = Math.max(1, Math.round(L * 7 * sp)), f2 = Math.max(1, Math.round(L * 11 * sp));
       return { z: 1 + A * 0.12, x: A * 0.04 * nz(f1, f2, 0), y: A * 0.04 * nz(f2, f1, 1.1), r: A * 0.012 * nz(f2, f1, 2.2) };
     }
+    case 'kenBurns': return { z: 1.05 + A * 0.25 * p, x: (0.5 - p) * A * 0.12, y: (0.5 - p) * A * 0.08, r: 0 };
+    case 'mergulho': return { z: 1.05 + A * 0.4 * p, x: 0, y: 0, r: A * 0.06 * (p - 0.5) };
+    case 'orbita': return { z: 1 + A * 0.22, x: Math.cos(TAU * p) * A * 0.08, y: Math.sin(TAU * p) * A * 0.05, r: Math.sin(TAU * p) * A * 0.02 };
+    case 'inclinar': return { z: 1 + A * 0.18, x: 0, y: 0, r: Math.sin(TAU * p) * A * 0.09 };
+    case 'zoomPulso': { const u = (p * 4) % 1; return { z: 1.02 + A * 0.12 * Math.exp(-u * 6), x: 0, y: 0, r: 0 }; }
+    case 'subirZoom': return { z: 1.1 + A * 0.3 * p, x: 0, y: (p - 0.5) * A * 0.14, r: 0 };
     default: return { z: 1, x: 0, y: 0, r: 0 };
   }
 }
@@ -170,6 +182,28 @@ function drawMedia(ctx, img, W, H, mode, bg, st) {
   ctx.restore();
 }
 
+/** Recorte das transições com forma (cortinas, losango, coração, relógio...). p: 0 = nada da mídia nova … 1 = tela toda. */
+function clipShape(ctx, W, H, c) {
+  const p = Math.max(0, Math.min(1, c.p)), D = Math.hypot(W, H);
+  ctx.beginPath();
+  switch (c.k) {
+    case 'wipe': if (c.dir === 'l') ctx.rect(W * (1 - p), 0, W * p, H); else if (c.dir === 'u') ctx.rect(0, H * (1 - p), W, H * p); else ctx.rect(0, 0, W, H * p); break;
+    case 'diag': { const d = p * (W + H); ctx.moveTo(0, 0); ctx.lineTo(d, 0); ctx.lineTo(0, d); ctx.closePath(); break; }
+    case 'abrir': ctx.rect(W / 2 * (1 - p), 0, W * p, H); break;
+    case 'box': ctx.rect(W / 2 * (1 - p), H / 2 * (1 - p), W * p, H * p); break;
+    case 'losango': ctx.moveTo(W / 2, H / 2 - p * H); ctx.lineTo(W / 2 + p * W, H / 2); ctx.lineTo(W / 2, H / 2 + p * H); ctx.lineTo(W / 2 - p * W, H / 2); ctx.closePath(); break;
+    case 'coracao': { const r = Math.max(0.5, p * D * 1.15); ctx.save(); ctx.translate(W / 2, H / 2 + r * 0.1); ctx.moveTo(0, r * 0.9); ctx.bezierCurveTo(-r * 1.3, 0, -r * 0.75, -r * 1.05, 0, -r * 0.4); ctx.bezierCurveTo(r * 0.75, -r * 1.05, r * 1.3, 0, 0, r * 0.9); ctx.restore(); break; }
+    case 'estrela': { const R = Math.max(0.5, p * D * 1.1); for (let i = 0; i < 10; i++) { const a = -Math.PI / 2 + i * Math.PI / 5, rr = i % 2 ? R * 0.5 : R; ctx.lineTo(W / 2 + Math.cos(a) * rr, H / 2 + Math.sin(a) * rr); } ctx.closePath(); break; }
+    case 'relogio': if (p > 0.001) { ctx.moveTo(W / 2, H / 2); ctx.arc(W / 2, H / 2, D, -Math.PI / 2, -Math.PI / 2 + p * TAU); ctx.closePath(); } break;
+    case 'persiana': { const n = 8; for (let i = 0; i < n; i++) ctx.rect(0, i * H / n, W, H / n * p); break; }
+    case 'listras': { const n = 10; for (let i = 0; i < n; i++) ctx.rect(i * W / n, i % 2 ? 0 : H * (1 - p), W / n + 1, H * p); break; }
+    case 'xadrez': { const nx = 8, ny = Math.max(2, Math.round(8 * H / W)), cw = W / nx, ch = H / ny;
+      for (let y = 0; y < ny; y++) for (let x = 0; x < nx; x++) { const r = (Math.sin((x * 12.9898 + y * 78.233) * 43.17) * 43758.5453) % 1, k = Math.max(0, Math.min(1, (p - Math.abs(r) * 0.6) / 0.4)); if (k > 0) ctx.rect(x * cw + cw * (1 - k) / 2, y * ch + ch * (1 - k) / 2, cw * k + 0.5, ch * k + 0.5); } break; }
+    default: ctx.rect(0, 0, W, H);
+  }
+  ctx.clip();
+}
+
 function drawBackground(ctx, W, H, t, L, fd, bg, bgLayers, frameIdx) {
   const ph = TAU * t / L;
   const S = Math.min(W, H) / 1080;
@@ -190,6 +224,7 @@ function drawBackground(ctx, W, H, t, L, fd, bg, bgLayers, frameIdx) {
         if (tr.dx || tr.dy) ctx.translate((tr.dx || 0) * W, (tr.dy || 0) * H);
         if (tr.sc || tr.rot) { ctx.translate(W / 2, H / 2); if (tr.rot) ctx.rotate(tr.rot); if (tr.sc) ctx.scale(tr.sc, tr.sc); ctx.translate(-W / 2, -H / 2); }
         if (tr.wipe != null) { ctx.beginPath(); ctx.rect(0, 0, W * tr.wipe, H); ctx.clip(); }
+        if (tr.clip) clipShape(ctx, W, H, tr.clip);
         if (tr.iris != null) { ctx.beginPath(); ctx.arc(W / 2, H / 2, Math.max(0.5, tr.iris * Math.hypot(W, H) / 2), 0, TAU); ctx.clip(); }
         if (tr.blur) ob.blur = Math.max(ob.blur || 0, tr.blur * 0.8);
         if (tr.fl) flash = tr.fl;

@@ -348,6 +348,26 @@ export class BgSeq {
       case 'cortina': return [out(1), inn(1, { wipe: e })];
       case 'circulo': return [out(1), inn(1, { iris: e })];
       case 'corte': return [p < 0.5 ? out(1) : inn(1)];
+      case 'cortinaEsq': return [out(1), inn(1, { clip: { k: 'wipe', p: e, dir: 'l' } })];
+      case 'cortinaCima': return [out(1), inn(1, { clip: { k: 'wipe', p: e, dir: 'u' } })];
+      case 'cortinaBaixo': return [out(1), inn(1, { clip: { k: 'wipe', p: e, dir: 'd' } })];
+      case 'diagonal': return [out(1), inn(1, { clip: { k: 'diag', p: e } })];
+      case 'abrir': return [out(1), inn(1, { clip: { k: 'abrir', p: e } })];
+      case 'quadrado': return [out(1), inn(1, { clip: { k: 'box', p: e } })];
+      case 'losango': return [out(1), inn(1, { clip: { k: 'losango', p: e } })];
+      case 'coracao': return [out(1), inn(1, { clip: { k: 'coracao', p: e } })];
+      case 'estrela': return [out(1), inn(1, { clip: { k: 'estrela', p: e } })];
+      case 'relogio': return [out(1), inn(1, { clip: { k: 'relogio', p: e } })];
+      case 'persiana': return [out(1), inn(1, { clip: { k: 'persiana', p: e } })];
+      case 'listras': return [out(1), inn(1, { clip: { k: 'listras', p: e } })];
+      case 'xadrez': return [out(1), inn(1, { clip: { k: 'xadrez', p } })];
+      case 'zoomOut': return [out(1, { sc: 1 - e * 0.35 }), inn(e, { sc: 0.6 + 0.4 * e })];
+      case 'chicote': return [out(1, { dx: -e * 1.2, blur: peak * 1.4 }), inn(1, { dx: 1.2 * (1 - e), blur: peak * 1.4 })];
+      case 'giro360': return [out(1, { rot: e * Math.PI, sc: 1 - e * 0.5 }), inn(e, { rot: -(1 - e) * Math.PI, sc: 0.5 + 0.5 * e })];
+      case 'zoomDesfoque': return [out(1, { sc: 1 + e * 0.8, blur: peak * 1.5 }), inn(e, { sc: 1.5 - 0.5 * e, blur: peak * 1.5 })];
+      case 'glitch': { const k = Math.floor(p * 14), j = Math.sin(k * 91.7) * 0.06 * peak; const fl = { c: k % 2 ? '#ff2a6d' : '#05d9e8', a: peak * 0.25 }; return [p < 0.5 ? out(1, { dx: j, fl }) : inn(1, { dx: -j, fl })]; }
+      case 'flashCor': { const fl = { c: '#ff9ad5', a: Math.sin(peak * Math.PI / 2) }; return [p < 0.5 ? out(1, { fl }) : inn(1, { fl })]; }
+      case 'queimar': { const fl = { c: '#ff8a2a', a: Math.sin(peak * Math.PI / 2) * 0.85 }; return [out(1, { fl, sc: 1 + e * 0.1 }), inn(e, { fl })]; }
       default: return [out(1), inn(e)];
     }
   }

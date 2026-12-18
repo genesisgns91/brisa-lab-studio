@@ -24,6 +24,8 @@ export const SHAPES = {
   pentagono: { name: 'Pentágono', icon: '⬟' }, hexagono: { name: 'Hexágono', icon: '⬢' }, octogono: { name: 'Octógono', icon: '🛑' },
   estrela: { name: 'Estrela', icon: '⭐' }, coracao: { name: 'Coração', icon: '❤️' }, anel: { name: 'Anel', icon: '⭕' },
   linha: { name: 'Linha', icon: '➖' }, seta: { name: 'Seta', icon: '➡️' }, lua: { name: 'Lua', icon: '🌙' },
+  balao: { name: 'Balão de fala', icon: '💬' }, nuvem: { name: 'Nuvem', icon: '☁️' }, gota: { name: 'Gota', icon: '💧' }, raio: { name: 'Raio', icon: '⚡' },
+  mais: { name: 'Mais (cruz)', icon: '➕' }, flor: { name: 'Flor', icon: '🌼' }, sol: { name: 'Sol', icon: '☀️' }, folha: { name: 'Folha', icon: '🍃' },
 };
 
 // estilo comum de texto e formas
@@ -99,7 +101,9 @@ export const BOX_GROUP = ['Fundo do texto', [{ key: 'box', label: 'Fundo atrás 
 // ------------------------------------------------------------------ tempo e animação de entrada/saída
 export const ANIMS = [{ v: 'nenhuma', t: 'Nenhuma' }, { v: 'fade', t: 'Aparecer suave' }, { v: 'zoom', t: 'Crescer' }, { v: 'subir', t: 'Subir' }, { v: 'descer', t: 'Descer' },
   { v: 'esquerda', t: 'Deslizar da esquerda' }, { v: 'direita', t: 'Deslizar da direita' }, { v: 'girar', t: 'Girando' }, { v: 'desfoque', t: 'Sair do desfoque' },
-  { v: 'pop', t: 'Pop (estoura)' }, { v: 'quicar', t: 'Quicar' }, { v: 'cair', t: 'Cair de cima' }, { v: 'esticar', t: 'Esticar' }, { v: 'balanco', t: 'Balançar' }];
+  { v: 'pop', t: 'Pop (estoura)' }, { v: 'quicar', t: 'Quicar' }, { v: 'cair', t: 'Cair de cima' }, { v: 'esticar', t: 'Esticar' }, { v: 'balanco', t: 'Balançar' },
+  { v: 'encolher', t: 'Encolher (vem de grande)' }, { v: 'elastico', t: 'Elástico' }, { v: 'virar', t: 'Virar (cartão)' }, { v: 'rodopio', t: 'Rodopio' }, { v: 'diagonal', t: 'Deslizar na diagonal' },
+  { v: 'piscarIn', t: 'Piscar (lâmpada)' }, { v: 'tremerIn', t: 'Tremendo' }, { v: 'desfoqueZoom', t: 'Desfoque com zoom' }, { v: 'subirForte', t: 'Subir de fora da tela' }, { v: 'descerForte', t: 'Descer de fora da tela' }];
 export const TIME_GROUP = ['Tempo no vídeo', [{ key: 't0', label: 'Aparece em', type: 'time' }, { key: 't1', label: 'Some em', type: 'time' },
   { key: 'anIn', label: 'Animação de entrada', type: 'select', options: ANIMS }, { key: 'anOut', label: 'Animação de saída', type: 'select', options: ANIMS },
   { key: 'anDur', label: 'Duração da animação', min: 0.1, max: 4, step: 0.1, unit: 's' }]];
@@ -132,6 +136,16 @@ export function timing(o, t, L) {
     else if (kind === 'quicar') { const x = Math.max(0, Math.min(1, k)); st.dy += 0.25 * Math.abs(Math.cos(x * Math.PI * 2.5)) * (1 - x); st.vis *= Math.min(1, x * 4); }
     else if (kind === 'cair') { const x = Math.max(0, Math.min(1, k)); const b = x < 0.6 ? 1 - (x / 0.6) ** 2 : 0.12 * Math.sin(((x - 0.6) / 0.4) * Math.PI) ; st.dy -= 0.45 * Math.max(0, b); st.vis *= Math.min(1, x * 3); }
     else if (kind === 'esticar') { st.sx *= e; st.vis *= Math.min(1, e * 2); }
+    else if (kind === 'encolher') { st.sc *= 1 + (1 - e) * 1.6; st.vis *= e; }
+    else if (kind === 'elastico') { const x = Math.max(0, Math.min(1, k)); st.sc *= x <= 0 ? 0.01 : 1 - Math.pow(2, -9 * x) * Math.cos(x * 10.5); st.vis *= Math.min(1, x * 4); }
+    else if (kind === 'virar') { st.sx *= Math.cos((1 - e) * Math.PI / 2) || 0.001; st.vis *= Math.min(1, e * 2); }
+    else if (kind === 'rodopio') { st.rot += (1 - e) * Math.PI * 4; st.sc *= 0.05 + 0.95 * e; st.vis *= Math.min(1, e * 2); }
+    else if (kind === 'diagonal') { st.dx -= (1 - e) * 0.3; st.dy += (1 - e) * 0.2; st.vis *= e; }
+    else if (kind === 'piscarIn') { const x = Math.max(0, Math.min(1, k)); st.vis *= x >= 0.8 ? 1 : (Math.floor(x * 12) % 2 ? 0.9 : 0.1); }
+    else if (kind === 'tremerIn') { const x = Math.max(0, Math.min(1, k)); st.dx += (1 - x) * 0.03 * Math.sin(x * 70); st.rot += (1 - x) * 0.08 * Math.sin(x * 53); st.vis *= Math.min(1, x * 3); }
+    else if (kind === 'desfoqueZoom') { st.blur += (1 - e) * 26; st.sc *= 1 + (1 - e) * 0.7; st.vis *= e; }
+    else if (kind === 'subirForte') { st.dy += (1 - e) * 0.75; }
+    else if (kind === 'descerForte') { st.dy -= (1 - e) * 0.75; }
     else if (kind === 'balanco') { const x = Math.max(0, Math.min(1, k)); st.rot += (1 - x) * 0.5 * Math.sin(x * Math.PI * 4); st.vis *= Math.min(1, x * 3); }
   };
   if (!full || o.anIn !== 'nenhuma' || o.anOut !== 'nenhuma') {
@@ -169,6 +183,13 @@ export const ELFX_TYPES = {
   negativo: { group: 'cor', name: 'Negativo', icon: '🎞️', def: { amount: 1, speed: 1, react: 0 }, controls: [A] },
   luzPulsa: { group: 'luz', name: 'Luz pulsando', icon: '💡', def: { amount: 0.5, speed: 0.8, react: 0.5 }, controls: [A, V, R] },
   vela: { group: 'luz', name: 'Tremeluzir (vela)', icon: '🕯️', def: { amount: 0.5, speed: 1, react: 0 }, controls: [A, V] },
+  orbitar: { group: 'mov', name: 'Orbitar (em círculo)', icon: '🪐', def: { amount: 0.5, speed: 0.5, react: 0 }, controls: [A, V] },
+  batimento: { group: 'mov', name: 'Batimento (coração)', icon: '❤️', def: { amount: 0.5, speed: 1, react: 0 }, controls: [A, V] },
+  gelatina: { group: 'mov', name: 'Gelatina (estica e encolhe)', icon: '🍮', def: { amount: 0.5, speed: 1, react: 0.4 }, controls: [A, V, R] },
+  ziguezague: { group: 'mov', name: 'Zigue-zague', icon: '〽️', def: { amount: 0.4, speed: 0.6, react: 0 }, controls: [A, V] },
+  holograma: { group: 'luz', name: 'Holograma', icon: '🛸', def: { amount: 0.7, speed: 1, react: 0 }, controls: [A, V] },
+  corBatida: { group: 'cor', name: 'Muda de cor na batida', icon: '🎨', def: { amount: 0.7, speed: 1, react: 1 }, controls: [A, R] },
+  sumirBatida: { group: 'luz', name: 'Aparece na batida', icon: '💥', def: { amount: 0.8, speed: 1, react: 1 }, controls: [A, R] },
   maquina: { group: 'mov', name: 'Letra por letra (texto)', icon: '⌨️', def: { amount: 1, speed: 1, react: 0 }, controls: [V], only: 'texto' },
 };
 export const ELFX_GROUPS = [['mov', '🎬 Movimento'], ['cor', '🎨 Cor'], ['luz', '💡 Luz e foco']];
@@ -177,7 +198,7 @@ export function newElFx(type) { return { id: Math.random().toString(36).slice(2,
 /** Calcula o efeito acumulado dos efeitos de um elemento no tempo t. */
 function fxState(list, t, L, fd) {
   const q = (f) => (Math.max(1, Math.round(f * L)) / L); // ciclos inteiros por loop
-  const s = { sc: 1, dx: 0, dy: 0, rot: 0, alpha: 1, glow: 0, glowColor: '#ffffff', hue: 0, blur: 0, shX: 0, shY: 0, shColor: null, type: 1, f: [] };
+  const s = { sc: 1, sx: 1, sy: 1, dx: 0, dy: 0, rot: 0, alpha: 1, glow: 0, glowColor: '#ffffff', hue: 0, blur: 0, shX: 0, shY: 0, shColor: null, type: 1, f: [] };
   for (const f of list || []) {
     if (!f.on) continue;
     const a = f.amount ?? 0.5, sp = f.speed ?? 1, re = f.react ?? 0;
@@ -207,6 +228,13 @@ function fxState(list, t, L, fd) {
       case 'negativo': s.f.push(`invert(${a.toFixed(2)})`); break;
       case 'luzPulsa': s.f.push(`brightness(${(1 + a * 0.5 * (0.5 + 0.5 * Math.sin(TAU * q(sp * 0.5) * t)) * (1 - re) + a * 0.8 * snd).toFixed(3)})`); break;
       case 'vela': { const n = 0.5 + 0.5 * Math.sin(t * 23.3 * sp) * Math.sin(t * 7.7 * sp + 1.3); s.f.push(`brightness(${(1 - a * 0.35 * n).toFixed(3)})`); s.alpha *= 1 - a * 0.15 * n; break; }
+      case 'orbitar': s.dx += a * 0.06 * Math.cos(TAU * q(sp * 0.3) * t); s.dy += a * 0.06 * Math.sin(TAU * q(sp * 0.3) * t); break;
+      case 'batimento': { const u = (q(sp) * t) % 1, g = (x) => Math.exp(-x * x); s.sc *= 1 + a * 0.14 * (g((u - 0.06) / 0.045) + 0.7 * g((u - 0.24) / 0.045)); break; }
+      case 'gelatina': { const w = a * (0.12 * Math.sin(TAU * q(sp) * t) * (1 - re) + 0.18 * snd); s.sx *= 1 + w; s.sy *= 1 - w; break; }
+      case 'ziguezague': { const u = (q(sp * 0.5) * t) % 1; s.dx += a * 0.06 * (u < 0.5 ? 4 * u - 1 : 3 - 4 * u); break; }
+      case 'holograma': { const k = Math.floor(t * 14 * sp), r1 = Math.abs(Math.sin(k * 12.9898) * 43758.5453 % 1); s.alpha *= 1 - a * (0.25 + (r1 > 0.85 ? 0.45 : 0)); s.f.push(`sepia(1) hue-rotate(150deg) saturate(${(1 + a * 3).toFixed(2)})`); s.glow = Math.max(s.glow, a * 0.6); s.glowColor = '#5ff2ff'; if (r1 > 0.9) s.dx += a * 0.01; break; }
+      case 'corBatida': s.hue += a * 300 * Math.min(1, (fd?.bass ?? 0) * (re || 1) * 1.3); break;
+      case 'sumirBatida': s.alpha *= 1 - a + a * Math.min(1, Math.max(0, ((fd?.bass ?? 0) - 0.25) / 0.5) * (re || 1)); break;
       case 'maquina': { const per = Math.max(2, L / Math.max(1, Math.round(sp * L / 8))); const ph = (t % per) / per; s.type = Math.min(1, ph / 0.6); break; }
     }
   }
@@ -234,7 +262,7 @@ export function beginElement(ctx, W, H, t, L, fd, o, S) {
   const rot = ((o.rot || 0) * Math.PI) / 180 + tm.rot + fs.rot;
   if (rot) ctx.rotate(rot);
   const sc = tm.sc * fs.sc;
-  ctx.scale(sc * (tm.sx ?? 1) * (o.flipH ? -1 : 1), sc * (o.flipV ? -1 : 1));
+  ctx.scale(sc * (tm.sx ?? 1) * fs.sx * (o.flipH ? -1 : 1), sc * fs.sy * (o.flipV ? -1 : 1));
   const filt = [];
   if (tm.blur + fs.blur > 0.2) filt.push(`blur(${((tm.blur + fs.blur) * S).toFixed(1)}px)`);
   if (fs.hue) filt.push(`hue-rotate(${Math.round(fs.hue % 360)}deg)`);
@@ -328,9 +356,18 @@ export function shapePath(ctx, o, w, h) {
     case 'linha': rrect(ctx, -rx, -Math.max(1, h * 0.04), w, Math.max(2, h * 0.08), Math.max(1, h * 0.04)); break;
     case 'seta': { const sh = ry * 0.38; ctx.beginPath(); ctx.moveTo(-rx, -sh); ctx.lineTo(rx * 0.25, -sh); ctx.lineTo(rx * 0.25, -ry); ctx.lineTo(rx, 0); ctx.lineTo(rx * 0.25, ry); ctx.lineTo(rx * 0.25, sh); ctx.lineTo(-rx, sh); ctx.closePath(); break; }
     case 'lua': { const r = Math.min(rx, ry); ctx.beginPath(); ctx.arc(0, 0, r, Math.PI * 0.35, Math.PI * 1.65); ctx.arc(r * 0.45, -r * 0.05, r * 0.82, Math.PI * 1.55, Math.PI * 0.45, true); ctx.closePath(); break; }
+    case 'balao': { ctx.beginPath(); const bh = ry * 1.5; rrectPath(ctx, -rx, -ry, w, bh, Math.min(w, bh) * 0.25); ctx.moveTo(-rx * 0.35, -ry + bh - 1); ctx.lineTo(-rx * 0.55, ry); ctx.lineTo(-rx * 0.05, -ry + bh - 1); ctx.closePath(); break; }
+    case 'nuvem': { ctx.beginPath(); for (const [x, y, r] of [[-0.55, 0.25, 0.42], [-0.15, -0.15, 0.55], [0.35, 0.05, 0.48], [0.62, 0.35, 0.36], [0.05, 0.4, 0.45]]) { ctx.moveTo(x * rx + r * rx, y * ry); ctx.ellipse(x * rx, y * ry, r * rx, r * ry * 1.1, 0, 0, TAU); } break; }
+    case 'gota': { ctx.beginPath(); ctx.moveTo(0, -ry); ctx.bezierCurveTo(rx * 0.25, -ry * 0.45, rx, ry * 0.05, rx, ry * 0.35); ctx.arc(0, ry * 0.35, rx, 0, Math.PI); ctx.bezierCurveTo(-rx, ry * 0.05, -rx * 0.25, -ry * 0.45, 0, -ry); ctx.closePath(); break; }
+    case 'raio': { ctx.beginPath(); const p = [[0.15, -1], [-0.55, 0.12], [-0.05, 0.12], [-0.2, 1], [0.55, -0.15], [0.05, -0.15], [0.3, -1]]; p.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x * rx, y * ry)); ctx.closePath(); break; }
+    case 'mais': { const a = 0.32; ctx.beginPath(); const p = [[-a, -1], [a, -1], [a, -a], [1, -a], [1, a], [a, a], [a, 1], [-a, 1], [-a, a], [-1, a], [-1, -a], [-a, -a]]; p.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x * rx, y * ry)); ctx.closePath(); break; }
+    case 'flor': { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * TAU / 6, cx = Math.cos(a) * rx * 0.5, cy = Math.sin(a) * ry * 0.5; ctx.moveTo(cx + rx * 0.42, cy); ctx.ellipse(cx, cy, rx * 0.42, ry * 0.42, 0, 0, TAU); } ctx.moveTo(rx * 0.3, 0); ctx.ellipse(0, 0, rx * 0.3, ry * 0.3, 0, 0, TAU); break; }
+    case 'sol': { ctx.beginPath(); for (let i = 0; i < 24; i++) { const a = -Math.PI / 2 + i * TAU / 24, k = i % 2 ? 0.7 : 1; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rx * k, Math.sin(a) * ry * k); } ctx.closePath(); break; }
+    case 'folha': { ctx.beginPath(); ctx.moveTo(0, ry); ctx.bezierCurveTo(-rx * 1.1, ry * 0.2, -rx * 0.6, -ry * 0.8, 0, -ry); ctx.bezierCurveTo(rx * 0.6, -ry * 0.8, rx * 1.1, ry * 0.2, 0, ry); ctx.closePath(); break; }
     default: ctx.beginPath(); ctx.arc(0, 0, Math.min(rx, ry), 0, TAU);
   }
 }
+function rrectPath(ctx, x, y, w, h, r) { ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r); ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath(); }
 export function drawShape(ctx, W, H, t, L, fd, o, S) {
   o = posed(o, t, L);
   const st = beginElement(ctx, W, H, t, L, fd, o, S); if (!st) return;

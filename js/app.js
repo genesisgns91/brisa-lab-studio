@@ -13,6 +13,7 @@ import { VFX_TYPES, VFX_GROUPS, VFX_GROUP_ICONS, newVfx, applyVfx, LUTS, parseCu
 import { SHAPES, imageSize, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG, overlaySrc, FILL_MODES, LOOK_GROUPS, fillModeOf, drawText, drawShape } from './video/elements.js';
 import { Background, BgSeq } from './video/background.js';
 import { FORMATS } from './video/formats.js';
+import { describe, buildVideoPrompt, parseVideoAi, parseLocal, actionLabel, applyActions, organizePlan, measurable, without, sampleTimes, lightPlan } from './video/assist.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
 import { masterBlocks, MASTER_DEFAULTS, TARGETS } from './audio/master.js';
 import { db, persist } from './db.js';
@@ -624,7 +625,7 @@ function renderMusic() {
 let previewCanvas, previewCtx, previewStart = performance.now();
 const vid = { cat: 'lista', fxGroup: 'Todos', sel: null };
 const VCATS = [['lista', '📋', 'No vídeo'], ['fundo', '🌄', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🖼️', 'Inserir imagem'],
-  ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos'], ['ajustes', '🎚️', 'Cor do vídeo'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados']];
+  ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos'], ['ajustes', '🎚️', 'Cor do vídeo'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados'], ['ia', '🪄', 'Assistente IA']];
 // v1.72: um painel só. A barra de ferramentas escolhe o que o painel mostra; um item escolhido (na prévia,
 // na linha do tempo ou na lista "No vídeo") sempre abre os controles dele nesse mesmo painel.
 const ADD_CATS = ['texto', 'formas', 'imagens', 'efeitos', 'filtros', 'reativos', 'modelos'];
@@ -850,7 +851,7 @@ function railButtons(it, wide) {
   const on = (v) => vid.cat === v;
   const btn = ([v, ic, t]) => h('button', { type: 'button', class: 'vrb vcat' + (on(v) ? ' on' : '') + (on(v) && (it || vid.asel) ? ' behind' : ''), 'aria-pressed': String(on(v)),
     onclick: () => { vid.cat = v; vid.sel = null; vid.asel = null; renderVideo(); } }, h('span', {}, ic), h('small', {}, t));
-  return [btn(VCATS[0]), h('b', { class: 'vrhead' }, 'Adicionar'), ...VCATS.filter((x) => ADD_CATS.includes(x[0])).map(btn),
+  return [btn(VCATS[0]), btn(VCATS.find((x) => x[0] === 'ia')), h('b', { class: 'vrhead' }, 'Adicionar'), ...VCATS.filter((x) => ADD_CATS.includes(x[0])).map(btn),
     h('b', { class: 'vrhead' }, 'Ajustar'), ...VCATS.filter((x) => SET_CATS.includes(x[0])).map(btn)];
 }
 /** Celular: painel que sobe de baixo com as ferramentas ou os ajustes do item escolhido. */
@@ -868,7 +869,7 @@ function vSheet(it, ac, content) {
       h('button', { type: 'button', class: 'vsbtn', 'aria-label': 'Fechar o painel', title: 'Fechar o painel', onclick: () => { vid.panel = false; vid.panelBig = false; renderVideo(); } }, '✕')),
     content);
 }
-const MRAIL = ['fundo', 'imagens', 'texto', 'efeitos', 'filtros', 'audio'];
+const MRAIL = ['fundo', 'imagens', 'texto', 'efeitos', 'filtros', 'audio', 'ia'];
 /** Celular: barra de baixo. Sem nada escolhido = ferramentas; com um item = ações dele. */
 function mobileRail(it, ac) {
   const b = (ic, t, fn, cls = '', extra = {}) => h('button', { type: 'button', class: 'vrb ' + cls, onclick: fn, ...extra }, h('span', { 'aria-hidden': 'true' }, ic), h('small', {}, t));
@@ -885,7 +886,7 @@ function mobileRail(it, ac) {
     b('⧉', 'Duplicar', () => dupAudioClip(ac)), b('🗑', 'Excluir', () => delAudioClip(ac), 'danger')];
   const inMain = MRAIL.includes(vid.cat);
   return [...MRAIL.map((v) => { const [, ic, t] = VCATS.find((x) => x[0] === v); const on = vid.panel && vid.cat === v;
-    return b(ic, v === 'imagens' ? 'Imagem' : t, () => { if (on) { vid.panel = false; vid.panelBig = false; } else { vid.cat = v; vid.panel = true; } renderVideo(); }, 'vcat' + (on ? ' on' : ''), { 'aria-pressed': String(on) }); }),
+    return b(ic, v === 'imagens' ? 'Imagem' : v === 'ia' ? 'IA' : t, () => { if (on) { vid.panel = false; vid.panelBig = false; } else { vid.cat = v; vid.panel = true; } renderVideo(); }, 'vcat' + (on ? ' on' : ''), { 'aria-pressed': String(on) }); }),
   b('▦', 'Mais', () => { const on = vid.panel && !inMain; if (on && vid.cat === 'mais') { vid.panel = false; vid.panelBig = false; } else { vid.cat = 'mais'; vid.panel = true; } renderVideo(); }, 'vcat' + (vid.panel && !inMain ? ' on' : ''), { 'aria-pressed': String(vid.panel && !inMain) })];
 }
 function selArr(it) { return it.k === 'fx' ? state.scene.fx : state.scene.layers; }
@@ -2207,10 +2208,11 @@ function catPanel(c = vid.cat) {
   const sc = state.scene;
   const tile = ([v, ic, t]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => { vid.cat = v; vid.panel = true; renderVideo(); } }, h('span', {}, ic), h('small', {}, t));
   if (c === 'mais') return h('section', { class: 'card vmore' },
-    h('div', { class: 'vmoregrid' }, tile(VCATS[0])),
+    h('div', { class: 'vmoregrid' }, tile(VCATS[0]), tile(VCATS.find((x) => x[0] === 'ia'))),
     h('span', { class: 'wgroup' }, '＋ Adicionar ao vídeo'), h('div', { class: 'vmoregrid' }, VCATS.filter((x) => ADD_CATS.includes(x[0])).map(tile)),
     h('span', { class: 'wgroup' }, '🎚️ Ajustar o vídeo'), h('div', { class: 'vmoregrid' }, VCATS.filter((x) => SET_CATS.includes(x[0])).map(tile)));
   if (c === 'lista') return projectCard();
+  if (c === 'ia') return vaiPanel();
   if (c === 'modelos') {
     return card('Modelos prontos',
       h('p', { class: 'hint' }, 'Um ponto de partida com fundo, camadas e efeitos combinando. Depois ajuste tudo como quiser (o arquivo de fundo é mantido).'),
@@ -2331,6 +2333,162 @@ function catPanel(c = vid.cat) {
       h('button', { class: 'btn ghost', type: 'button', onclick: () => showTab('editor') }, '🎚️ Abrir o Editor'),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => showTab('exportar') }, '⬇️ Exportar o vídeo')));
 }
+// ------------------------------------------------------------------ v1.74: assistente (IA) da tela Vídeo
+// Pedido em texto → mudanças; "Deixar leve" mede no aparelho o peso de cada item; "Organizar" arruma a edição.
+// Nada muda antes de a pessoa conferir a lista e tocar em Aplicar; o Desfazer volta tudo de uma vez.
+const vai = { q: '', busy: null, plan: null, last: null };
+const VAI_EXAMPLES = ['Coloque o título "Chuva para dormir" no começo', 'Deixe as cores mais quentes e suaves', 'Tire o que deixa o vídeo pesado', 'Organize a edição'];
+function vaiItems() { return describe(state.scene, previewLen() || 30, elName); }
+/** Caixa de um elemento na tela (0..1), já contando o giro. */
+function vaiBox(o) {
+  const W = previewCanvas?.width || 1920, H = previewCanvas?.height || 1080, ctx = previewCtx || document.createElement('canvas').getContext('2d');
+  const b = elementBox(ctx, W, H, posed(o, previewTime(), previewLen() || 30));
+  const c = Math.abs(Math.cos(b.rot)), s = Math.abs(Math.sin(b.rot)), hw = (b.w * c + b.h * s) / 2, hh = (b.w * s + b.h * c) / 2;
+  return { x0: (b.cx - hw) / W, x1: (b.cx + hw) / W, y0: (b.cy - hh) / H, y1: (b.cy + hh) / H };
+}
+function vaiDraw(show = false) {
+  if (currentTab !== 'video' || vid.cat !== 'ia' || selItem()) return;
+  // no celular o resultado abre o painel grande (senão a lista fica escondida embaixo)
+  if (show && !vid.wide) { vid.panel = true; vid.panelBig = true; }
+  renderVideo();
+  if (show) requestAnimationFrame(() => $('.vaibox .vaires, .vaibox .mixprog')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
+}
+function vaiCancel() { vai.busy?.ctl.abort(); vai.busy = null; }
+async function vaiAsk(q) {
+  q = String(q || '').trim(); if (!q) { toast('Escreva o que quer mudar no vídeo.'); return; }
+  vai.q = q; vaiCancel();
+  const ctl = new AbortController(); vai.busy = { ctl, msg: 'Entendendo o pedido…', p: 0.3 }; vai.plan = null; vaiDraw(true);
+  const L = previewLen() || 30, items = vaiItems();
+  let r = null, note = '';
+  if (navigator.onLine) {
+    try {
+      const { ask } = await import('./ai.js');
+      const txt = await ask(buildVideoPrompt(q, items, L, state.aspect || '16:9'), { signal: ctl.signal, timeout: 25000 });
+      r = parseVideoAi(txt, items, L);
+      if (!r.acoes.length) { const loc = parseLocal(q, items, L); if (loc.acoes.length) r = { ...loc, resposta: r.resposta }; }
+    } catch (e) {
+      if (ctl.signal.aborted) return;
+      console.warn('assistente do vídeo', e); note = 'A IA online não respondeu agora; usei o assistente do aparelho.';
+    }
+  } else note = 'Sem internet: usei o assistente do aparelho, que entende pedidos simples.';
+  if (vai.busy?.ctl !== ctl) return;
+  if (!r) r = parseLocal(q, items, L);
+  vai.busy = null;
+  const meta = r.acoes.filter((a) => a.tipo === 'leve' || a.tipo === 'organizar');
+  const acts = r.acoes.filter((a) => !meta.includes(a));
+  // pedido só de "deixar leve"/"organizar": vai direto para essa ferramenta
+  if (!acts.length && meta.length) { if (meta.some((a) => a.tipo === 'leve')) return vaiLight(); return vaiOrganize(); }
+  vai.plan = { kind: 'pedido', resposta: r.resposta, note, meta: meta.map((a) => a.tipo),
+    items: acts.map((a, i) => ({ key: 'a' + i, title: actionLabel(a, items), why: '', on: true, acts: [a] })) };
+  vaiDraw(true);
+}
+function vaiOrganize() {
+  const items = vaiItems(), L = previewLen() || 30;
+  const list = organizePlan(state.scene, items, { L, boxOf: vaiBox });
+  vai.plan = { kind: 'organizar', items: list, resposta: list.length ? '' : 'Está tudo em ordem: nada escondido, cortado ou sobreposto.' };
+  vaiDraw(true);
+}
+const vaiWait = () => new Promise((r) => setTimeout(r, 0));
+/** Mede no próprio aparelho quanto cada item custa para desenhar um quadro (no tamanho do MP4). */
+async function vaiLight() {
+  vaiCancel(); if (previewPlaying()) previewPause();
+  const ctl = new AbortController(); vai.busy = { ctl, msg: 'Medindo quanto cada item pesa…', p: 0 }; vai.plan = null; vaiDraw(true);
+  try {
+    const sc = state.scene, L = previewLen() || 30, fmt = FORMATS[state.aspect || '16:9'];
+    const [W, H] = fmt.sizes[exp.res] || fmt.sizes['1080p'];
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+    const ctx = cv.getContext('2d', { alpha: false });
+    const src = bgSource(), fdAt = (t) => (previewAn ? frameAt(previewAn, Math.min(t, previewAn.L - 0.01)) : EMPTY_FD);
+    let times = sampleTimes(sc, L, 6);
+    const bgl = new Map(times.map((t) => [t, src.previewLayers(t, L)]));
+    // getImageData força o desenho a terminar (senão mediria só o pedido, não o trabalho da placa de vídeo)
+    const run = (scene, ts = times) => { let tot = 0; for (const t of ts) { const a = performance.now(); drawScene(ctx, W, H, t, L, fdAt(t), scene, bgl.get(t)); ctx.getImageData(0, 0, 1, 1); tot += performance.now() - a; } return tot / ts.length; };
+    run(sc, times.slice(0, 2)); await vaiWait();
+    let base = Math.min(run(sc), run(sc));
+    if (base > 60) times = times.slice(0, 4);
+    const list = measurable(sc), costs = [];
+    for (let i = 0; i < list.length; i++) {
+      if (ctl.signal.aborted) return;
+      vai.busy.p = (i + 1) / (list.length + 1); vai.busy.msg = `Medindo ${i + 1} de ${list.length}…`; vaiProg();
+      await vaiWait();
+      const v = without(sc, list[i]);
+      costs.push({ ...list[i], ms: Math.max(0, base - Math.min(run(v), run(v))) });
+    }
+    base = Math.min(base, run(sc)); // de novo no fim (o aparelho pode ter aquecido)
+    if (vai.busy?.ctl !== ctl) return;
+    const P = exportPlan(), frames = Math.round(P.block * exp.fps);
+    const items = vaiItems();
+    const prev = vai.last;
+    vai.last = { base, W, H };
+    vai.busy = null;
+    vai.plan = { kind: 'leve', items: lightPlan(sc, items, { base, costs, exp: { fps: exp.fps, res: exp.res, quality: exp.quality } }), base, prev: prev && prev.W === W ? prev.base : null,
+      frames, drawMin: (frames * base) / 60000, mb: estMB(W, H, exp.fps, P.total, exp.quality), total: P.total, W, H, top: costs.filter((c) => c.ms > 0.3).sort((a, b) => b.ms - a.ms).slice(0, 5) };
+    vaiDraw(true);
+  } catch (e) { if (!ctl.signal.aborted) { console.warn(e); vai.busy = null; toast('Não consegui medir agora: ' + (e.message || e)); vaiDraw(); } }
+}
+function vaiProg() { const p = $('.vaibox .mixprog'); if (!p || !vai.busy) return; p.querySelector('i').style.width = Math.round(vai.busy.p * 100) + '%'; p.querySelector('.hint').textContent = vai.busy.msg; }
+function vaiApply() {
+  const pl = vai.plan; if (!pl) return;
+  const chosen = pl.items.filter((it) => it.on && it.acts.length); if (!chosen.length) { toast('Marque pelo menos uma mudança.'); return; }
+  const old = JSON.stringify({ scene: state.scene, aspect: state.aspect, exp: { fps: exp.fps, res: exp.res, quality: exp.quality } });
+  syncOrder();
+  const out = applyActions(state.scene, chosen.flatMap((it) => it.acts), { L: previewLen() || 30 });
+  if (out.aspect && out.aspect !== state.aspect) { state.aspect = out.aspect; setPreviewAspect(); }
+  if (Object.keys(out.exp).length) { Object.assign(exp, out.exp); state.exp = { ...(state.exp || {}), ...out.exp }; }
+  syncOrder(); vchanged();
+  const kind = pl.kind, n = chosen.length;
+  vai.plan = null;
+  if (out.added.length === 1 && kind === 'pedido' && n === 1) { const id = out.added[0]; vid.sel = state.scene.layers.some((l) => l.id === id) ? { k: 'layer', id } : { k: 'fx', id }; }
+  renderVideo();
+  toastAct(`${n} mudança${n > 1 ? 's' : ''} aplicada${n > 1 ? 's' : ''}.`, 'Desfazer', () => {
+    const o = JSON.parse(old); state.scene = o.scene; state.aspect = o.aspect; Object.assign(exp, o.exp); state.exp = { ...(state.exp || {}), ...o.exp };
+    vid.sel = null; setPreviewAspect(); vchanged(); renderVideo();
+  });
+  if (kind === 'leve' && vai.last) setTimeout(() => toastAct(`${n} mudança${n > 1 ? 's' : ''} aplicada${n > 1 ? 's' : ''}.`, 'Medir de novo', () => { vid.cat = 'ia'; vid.panel = true; vid.sel = null; vaiLight(); }), 8200);
+  // pedido que também falou em "leve"/"organizar": abre a ferramenta em seguida
+  if (pl.meta?.includes('leve')) setTimeout(vaiLight, 300); else if (pl.meta?.includes('organizar')) setTimeout(vaiOrganize, 300);
+}
+const msTxt = (ms) => (ms >= 10 ? Math.round(ms) : ms.toFixed(1).replace('.', ',')) + ' ms';
+function vaiPanel() {
+  const ta = h('textarea', { class: 'vaiq', rows: 2, maxlength: 600, placeholder: 'Ex.: coloque o título "Sons da floresta" em cima nos primeiros 10 s e deixe as cores mais quentes', value: vai.q,
+    oninput: (e) => { vai.q = e.target.value; }, onkeydown: (e) => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); vaiAsk(ta.value); } } });
+  const kids = [
+    h('p', { class: 'hint' }, 'Peça em palavras o que quer mudar no vídeo. Eu mostro a lista de mudanças antes; nada muda até você tocar em Aplicar, e dá para desfazer.'),
+    h('div', { class: 'vaiask' }, ta, h('button', { class: 'btn primary', type: 'button', disabled: !!vai.busy, onclick: () => vaiAsk(ta.value) }, '🪄 Ver mudanças')),
+    h('div', { class: 'chips small vaiex' }, VAI_EXAMPLES.map((x) => h('button', { class: 'chip small', type: 'button', onclick: () => { vai.q = x; vaiAsk(x); } }, x))),
+    h('div', { class: 'vaitools' },
+      h('button', { class: 'btn', type: 'button', disabled: !!vai.busy, onclick: vaiLight }, h('b', {}, '⚡ Deixar leve'), h('small', {}, 'Mede o que pesa na prévia e na exportação')),
+      h('button', { class: 'btn', type: 'button', disabled: !!vai.busy, onclick: vaiOrganize }, h('b', {}, '🧹 Organizar'), h('small', {}, 'Ordem, textos cortados ou sobrepostos, sobras'))),
+  ];
+  if (vai.busy) kids.push(h('div', { class: 'sepprog mixprog' }, h('div', { class: 'sepbar' }, h('i', { style: `width:${Math.round(vai.busy.p * 100)}%` })), h('p', { class: 'hint sepmsg' }, vai.busy.msg)),
+    h('button', { class: 'btn ghost danger small', type: 'button', onclick: () => { vaiCancel(); vaiDraw(); } }, '■ Cancelar'));
+  const pl = vai.plan;
+  if (pl && !vai.busy) {
+    const res = [h('h4', {}, pl.kind === 'leve' ? '⚡ Peso do vídeo' : pl.kind === 'organizar' ? '🧹 Organizar' : '🪄 Mudanças sugeridas')];
+    if (pl.kind === 'leve') {
+      const fps = Math.min(60, Math.floor(1000 / Math.max(1, pl.base)));
+      res.push(h('div', { class: 'mixsum' },
+        h('p', {}, h('b', {}, `Cada quadro leva ${msTxt(pl.base)} para desenhar`), ` (${pl.W}×${pl.H}, neste aparelho)` + (pl.prev ? `; antes eram ${msTxt(pl.prev)}.` : '.')),
+        h('p', { class: 'hint' }, `${fps >= 30 ? '✓ A prévia consegue tocar lisa.' : `A prévia toca a uns ${fps} quadros/s; abaixo de 30 ela reduz a imagem enquanto toca para não engasgar.`} Exportar: desenhar ${pl.frames.toLocaleString('pt-BR')} quadros deve levar ${pl.drawMin < 1 ? 'menos de 1 min' : 'cerca de ' + Math.round(pl.drawMin) + ' min'}, mais a gravação. Arquivo de ${Math.round(pl.total / 60) || 1} min: até ${fmtSize(pl.mb)}.`),
+        pl.top.length ? h('p', { class: 'hint small' }, 'O que mais pesa: ' + pl.top.map((c) => `${c.k === 'bg' ? 'fundo' : c.k === 'elfx' ? 'efeito em ' + (vaiItems().find((x) => x.id === c.of)?.name || 'item') : vaiItems().find((x) => x.id === c.id)?.name || 'item'} ${Math.round((100 * c.ms) / Math.max(0.01, pl.base))}%`).join(' · ')) : null));
+    }
+    if (pl.resposta) res.push(h('p', { class: 'mixai' }, '🤖 ' + pl.resposta));
+    if (pl.note) res.push(h('p', { class: 'hint small' }, pl.note));
+    const real = pl.items.filter((it) => it.acts.length);
+    if (!pl.items.length) res.push(h('p', { class: 'mixok' }, pl.kind === 'leve' ? '✓ Nada pesa demais. O vídeo já está leve.' : pl.kind === 'organizar' ? '✓ ' + (pl.resposta || 'Tudo em ordem.') : 'Não entendi o pedido. Tente com outras palavras, por exemplo: "coloque neve", "tire o texto X", "deixe mais frio".'));
+    for (const it of pl.items) res.push(h('div', { class: 'mixit' + (it.on ? ' on' : '') + (it.info ? ' info' : '') },
+      it.acts.length ? h('label', { class: 'mixchk' }, h('input', { type: 'checkbox', checked: it.on, onchange: (e) => { it.on = e.target.checked; vaiDraw(); } }), h('span', {}, h('b', {}, it.title), it.why ? h('small', {}, it.why) : null))
+        : h('div', { class: 'mixchk' }, h('span', {}, h('b', {}, 'ℹ️ ' + it.title), it.why ? h('small', {}, it.why) : null))));
+    const n = real.filter((it) => it.on).length;
+    res.push(h('div', { class: 'row fxsfoot' },
+      real.length ? h('button', { class: 'btn primary', type: 'button', disabled: !n, onclick: vaiApply }, n ? `Aplicar ${n}` : 'Marque o que quer') : null,
+      h('span', { class: 'grow' }),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { vai.plan = null; vaiDraw(); } }, real.length ? 'Cancelar' : 'Fechar')));
+    kids.push(h('section', { class: 'vaires' }, res));
+  }
+  return h('section', { class: 'card vaibox' }, h('h3', {}, '🪄 Assistente do vídeo'), ...kids);
+}
+
 const THEME_ICONS = { chuva: '🌧️', calmo: '🌙', lofi: '📻', classico: '🎛️', meditacao: '🧘', fogo: '🔥', noite: '🌌', romantico: '🌹', moksha: '🪔' };
 
 function filtersCard() {
@@ -7116,7 +7274,7 @@ async function init() {
 init().catch((e) => { console.error(e); document.body.prepend(h('p', { class: 'warn' }, 'Erro ao iniciar: ' + e.message)); });
 
 // para testes automatizados
-globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, get lastExportStats() { return lastExportStats; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, renderVideo: () => renderVideo(), newVfx, save: () => save(), hist };
+globalThis.__brisa = { engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, get lastExportStats() { return lastExportStats; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, renderVideo: () => renderVideo(), newVfx, newLayer, sceneStack, save: () => save(), hist };
 globalThis.__brisaTest = {
   names: () => projIndex.map((p) => p.name),
   rename: async (n) => { const p = curMeta(); p.name = n; p.updated = Date.now(); p.touched = 1; await flushProject(); await saveIndex(); updProjBtn(); },

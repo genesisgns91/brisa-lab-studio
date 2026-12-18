@@ -109,9 +109,8 @@ export class Background {
    * v1.73: a prévia usa o próprio vídeo (qualidade original) em vez de quadros pequenos.
    * Parado: vai até o quadro exato do cursor. Tocando: toca na velocidade certa e só corrige se escorregar.
    */
-  syncVideo(target, playing, rate) {
-    const v = this.video; if (!v) return;
-    Background.all.add(this);
+  syncEl(v, target, playing, rate) {
+    if (!v) return;
     if (!v.__brisaSeek) { v.__brisaSeek = true; v.addEventListener('seeked', () => Background.onFrame?.()); }
     if (v.loop) v.loop = false; // o loop é feito aqui (corte, velocidade e ciclos inteiros)
     if (playing) {
@@ -124,8 +123,31 @@ export class Background {
       if (!v.seeking && Math.abs(v.currentTime - target) > 0.015) v.currentTime = target;
     }
   }
+  /**
+   * v1.75: dois tocadores do mesmo vídeo, para o loop não piscar. No fim de cada volta, um continua até o
+   * fim (some aos poucos) enquanto o outro, já esperando no começo, entra por cima. Ninguém precisa
+   * "pular" de volta para o começo (o pulo é que fazia a imagem travar/piscar ao reiniciar).
+   */
+  syncPair(m, playing) {
+    Background.all.add(this);
+    if (!this.video2 && this.url) {
+      const v = document.createElement('video');
+      v.src = this.url; v.muted = true; v.playsInline = true; v.preload = 'auto';
+      this.video2 = v;
+    }
+    const vs = [this.video, this.video2].filter(Boolean);
+    let ia = 0;
+    if (vs.length > 1 && Math.abs(vs[1].currentTime - m.a) < Math.abs(vs[0].currentTime - m.a)) ia = 1;
+    const ea = vs[ia], eb = vs[1 - ia] || null;
+    this.syncEl(ea, m.a, playing, m.r);
+    if (eb) {
+      if (m.b != null) this.syncEl(eb, m.b, playing, m.r);
+      else this.syncEl(eb, this.vo.s0, false); // espera parado no começo da próxima volta
+    }
+    return { ea, eb: m.b != null ? eb : null };
+  }
   /** Pausa o vídeo (quando ele não aparece na prévia), para não gastar bateria à toa. */
-  rest() { const v = this.video; if (v && !v.paused) v.pause(); }
+  rest() { for (const v of [this.video, this.video2]) if (v && !v.paused) v.pause(); }
   static pauseAll() { for (const b of Background.all) b.rest(); }
 
   /** Rampa de velocidade: deforma o tempo dentro do ciclo (começa e termina no mesmo ponto, o loop continua fechando). */
@@ -243,9 +265,12 @@ export class Background {
       const MB = await import('../../vendor/mediabunny.min.mjs');
       const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
       const track = await input.getPrimaryVideoTrack();
-      const sc = Math.min(1, (this.forceCache ? 400 : 480) / Math.max(this.w, this.h));
-      const sink = new MB.CanvasSink(track, { width: Math.round(this.w * sc), height: Math.round(this.h * sc), fit: 'fill', poolSize: 0 });
-      const fps = Math.max(4, Math.min(24, (this.forceCache ? 240 : 360) / (s1 - s0)));
+      // v1.75: quadros do tamanho da prévia sempre que couber na memória (~190 MB; metade para vídeos por cima
+      // e mídias da sequência). Antes eram 480 px fixos, e o "vai e volta" ficava borrado.
+      const fps = Math.max(8, Math.min(30, 240 / (s1 - s0)));
+      const n = Math.max(1, Math.ceil((s1 - s0) * fps)), budget = (this.forceCache ? 24e6 : 48e6) / n;
+      const sc = Math.min(1, 960 / Math.max(this.w, this.h), Math.sqrt(budget / (this.w * this.h)));
+      const sink = new MB.CanvasSink(track, { width: Math.max(2, Math.round(this.w * sc)), height: Math.max(2, Math.round(this.h * sc)), fit: 'fill', poolSize: 0 });
       const first = (await track.getFirstTimestamp?.()) || 0;
       const ts = []; for (let x = s0; x < s1; x += 1 / fps) ts.push(first + Math.min(x, this.D - 0.001));
       const frames = [];
@@ -276,7 +301,12 @@ export class Background {
         const a = this.cacheFrame(m.a);
         if (a) { this.rest(); return [{ img: a, a: 1, st: this.stabAt(m.a) }]; }
       }
-      if (!q?.still) this.syncVideo(m.a, live, m.r);
+      if (!q?.still) {
+        const { ea, eb } = this.syncPair(m, live);
+        const A = ea?.readyState >= 2 ? ea : null, B = eb?.readyState >= 2 ? eb : null;
+        if (A && B) return [{ img: B, a: 1, st: this.stabAt(m.b) }, { img: A, a: m.w, st: this.stabAt(m.a) }];
+        if (A || B) return [{ img: A || B, a: 1, st: this.stabAt(m.a) }];
+      }
       if (this.video?.readyState >= 2) return [{ img: this.video, a: 1, st: this.stabAt(this.video.currentTime) }];
       const c = this.cacheFrame(m.a); if (c) return [{ img: c, a: 1, st: this.stabAt(m.a) }];
     }
@@ -320,11 +350,11 @@ export class Background {
 
   dispose() {
     Background.all.delete(this);
-    if (this.video) { this.video.pause(); this.video.removeAttribute('src'); this.video.load(); }
+    for (const v of [this.video, this.video2]) if (v) { v.pause(); v.removeAttribute('src'); v.load(); }
     if (this.url) URL.revokeObjectURL(this.url);
     this.frames?.forEach((f) => f.close?.());
     this.img?.close?.();
-    Object.assign(this, { kind: 'none', video: null, url: null, frames: null, img: null, D: 0, cache: null, building: null, file: null, stab: null });
+    Object.assign(this, { kind: 'none', video: null, video2: null, url: null, frames: null, img: null, D: 0, cache: null, building: null, file: null, stab: null });
   }
 }
 

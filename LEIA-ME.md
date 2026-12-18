@@ -721,3 +721,11 @@ Ainda não tem: legendas automáticas e remover fundo sem tela verde (precisam d
 - **IA mais rápida e com menos erro em todo o app**: o pedido começa pelo Worker que respondeu bem por último, e quem falhou vai para o fim da fila por 10 minutos. Uma resposta fora do formato é pedida de novo a outro Worker, lembrando do formato, em vez de aparecer como erro. Há um prazo total de cerca de 1 minuto, em vez de até 6 minutos esperando Worker por Worker.
 - Código: `js/video/assist.js` (lógica pura: describe, buildVideoPrompt/parseVideoAi, parseLocal, applyActions, organizePlan, measurable/without/lightPlan) e `vaiPanel`/`vaiAsk`/`vaiLight`/`vaiOrganize`/`vaiApply` em `js/app.js`.
 - Teste: `tests/t88-ia-video.mjs` (W=320|390|1280; IA falsa via page.route, inclusive resposta fora do formato).
+
+## Versão 1.75 (♾️ loop sem emenda nos vídeos)
+- **O vídeo não "pisca" mais quando o loop reinicia.** No fim de cada volta, o final do vídeo vai sumindo aos poucos enquanto o começo entra por cima (dissolve), dando a impressão de movimento contínuo.
+  - **Vídeos/GIFs por cima** (Inserir imagens): antes só um dos dois aparecia e a imagem pulava do fim para o começo, tanto na prévia quanto no MP4. Agora os dois são misturados. Nova opção **"Emenda suave do loop (segundos)"** na aba do vídeo (padrão 1 s; 0 = corte seco).
+  - **Fundo de vídeo na prévia**: usa dois tocadores do mesmo vídeo; um termina a volta enquanto o outro já espera no começo, então nada precisa "pular" de volta. O MP4 do fundo já fazia a mistura. O controle do fundo chama "Emenda suave do loop".
+  - Medido com um vídeo que vai do escuro ao claro: no MP4 com vídeo por cima, o maior salto entre quadros caiu de 241 para 11; na prévia do fundo, de 203 para 14.
+- **"Vai e volta" mais nítido na prévia**: os quadros guardados agora têm o tamanho da prévia sempre que cabem na memória (ex.: clipe de 6 s: 690 px em vez de 480). Parado, mostra a qualidade original. O MP4 sempre usou o vídeo original.
+- Teste: `tests/t88-loop.mjs` (usa `ramp.mp4`, escuro→claro, em `__teste/` na pasta do app; ROOT=pasta antiga compara).

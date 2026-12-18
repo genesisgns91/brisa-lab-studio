@@ -1650,6 +1650,7 @@ function vInspector(it) {
         { key: 'vstart', label: 'Começa em (s)', min: 0, max: D, step: 0.1, unit: 's' }, { key: 'vend', label: 'Termina em (s, 0 = fim)', min: 0, max: D, step: 0.1, unit: 's' },
         { key: 'vspeed', label: 'Velocidade', min: 0.25, max: 3, step: 0.05, unit: '×' },
         { key: 'vloop', label: 'Repetição', type: 'select', options: [{ v: 'normal', t: 'Volta ao começo' }, { v: 'pingpong', t: 'Vai e volta (ping-pong)' }] },
+        { key: 'loopXf', label: 'Emenda suave do loop (segundos)', min: 0, max: 3, step: 0.1 },
         { key: 'vramp', label: 'Rampa de velocidade', type: 'select', options: RAMPS }, { key: 'vrampAmt', label: 'Força da rampa', min: 0.1, max: 0.9, step: 0.01 }], o, true));
     }
     body.unshift(imgSizeRow(o, rr), lightRow(o), h('div', { class: 'grid2' }, [IMG_SIZE, { key: 'radius', label: 'Cantos arredondados', min: 0, max: 1, step: 0.01 }, { key: 'stroke', label: 'Borda', min: 0, max: 1, step: 0.01 }, { key: 'strokeColor', label: 'Cor da borda', type: 'color' }].map((c) => ctrlFor(c, o))));
@@ -2623,7 +2624,7 @@ function bgCard() {
     lib,
     seq ? h('span', { class: 'wgroup' }, 'Transição entre as mídias') : null,
     seq ? trGrid(bg.tr || 'suave', (v) => { bg.tr = v; for (const c of bg.clips) delete c.tr; vchanged(); renderVideo(); toast('Transição de todas as mídias: ' + (TRANSITIONS.find((x) => x.v === v)?.t || v)); }) : null,
-    hasMedia ? h('div', { class: 'grid2' }, slider(seq ? 'Duração da transição' : 'Transição suave', bg.xf ?? 1.2, 0, 4, 0.1, (v) => { bg.xf = v; vchanged(); }, (v) => (v < 0.05 ? 'sem' : v.toFixed(1).replace('.', ',') + ' s'))) : null,
+    hasMedia ? h('div', { class: 'grid2' }, slider(seq ? 'Duração da transição' : 'Emenda suave do loop', bg.xf ?? 1.2, 0, 4, 0.1, (v) => { bg.xf = v; vchanged(); }, (v) => (v < 0.05 ? 'sem' : v.toFixed(1).replace('.', ',') + ' s'))) : null,
     hasMedia ? h('p', { class: 'hint' }, seq ? 'Mistura o fim de uma mídia com o começo da próxima, e a última com a primeira: o loop fecha sem emenda.' : 'Nos vídeos e GIFs, mistura o fim com o começo para o loop fechar sem emenda.') : null,
     h('p', { class: 'hint' }, 'Use só imagens/clipes seus ou de licença livre (CC0). GIFs e clipes são ajustados para fechar o loop.'),
     hasMedia ? select('Enquadramento' + (seq ? ' (mídia escolhida)' : ''), [{ v: 'cover', t: 'Preencher' }, { v: 'contain', t: 'Caber inteiro' }, { v: 'contain-blur', t: 'Caber + fundo desfocado' }], editBg().fit, (v) => { editBg().fit = v; vchanged(); }) : null,
@@ -2923,7 +2924,7 @@ async function loadOverlays() {
       cur?.bg.dispose();
       const bg = new Background(); bg.forceCache = true;
       const lid = l.id;
-      Object.defineProperty(bg, 'opts', { configurable: true, get: () => ({ ...(state.scene.layers.find((x) => x.id === lid) || {}), xf: 0.3 }) });
+      Object.defineProperty(bg, 'opts', { configurable: true, get: () => { const l = state.scene.layers.find((x) => x.id === lid) || {}; return { ...l, xf: l.loopXf ?? 1 }; } });
       OVERLAY_BGS.set(lid, { bg, mediaId: id }); live.add(lid);
       try { await bg.load(await mediaFile(id)); changed = true; } catch (e) { console.warn('vídeo por cima', e); }
       if (bg.kind === 'image') { OVERLAY_IMAGES.set(id, bg.img); bg.img = null; bg.dispose(); OVERLAY_BGS.delete(lid); live.delete(lid); }
@@ -2944,13 +2945,29 @@ async function loadOverlays() {
 }
 /** Quadro atual de cada vídeo/GIF por cima, no tempo t do loop (dentro do tempo da camada). */
 function overlayLocal(l, t, L) { const [a, b] = elSpan(l, L); const len = Math.max(0.2, b - a); return { u: Math.max(0, Math.min(len - 0.001, t - a)), len }; }
-const bestLayer = (ls) => ls.reduce((m, x) => (x?.img && (!m || x.a >= m.a) ? x : m), null);
+// v1.75: no fim de cada volta do vídeo/GIF por cima, o fim e o começo aparecem misturados (o fim some aos
+// poucos), como já acontecia no fundo. Antes só um dos dois era mostrado e a imagem "pulava" ao reiniciar.
+const OVERLAY_MIX = new Map();
+function overlayImg(lid, ls) {
+  ls = ls.filter((x) => x?.img);
+  if (!ls.length) return null;
+  if (ls.length === 1 || ls[ls.length - 1].a >= 0.999) return ls[ls.length - 1].img;
+  const top = ls[ls.length - 1].img, w = top.videoWidth || top.width, hh = top.videoHeight || top.height;
+  if (!w || !hh) return top;
+  let c = OVERLAY_MIX.get(lid);
+  if (!c) { c = document.createElement('canvas'); OVERLAY_MIX.set(lid, c); }
+  if (c.width !== w || c.height !== hh) { c.width = w; c.height = hh; }
+  const g = c.getContext('2d'); g.clearRect(0, 0, w, hh);
+  for (const x of ls) { g.globalAlpha = Math.max(0, Math.min(1, x.a)); g.drawImage(x.img, 0, 0, w, hh); }
+  g.globalAlpha = 1;
+  return c;
+}
 function updateOverlayFrames(t, L) {
   for (const [lid, e] of OVERLAY_BGS) {
     const l = state.scene.layers.find((x) => x.id === lid); if (!l) continue;
     const { u, len } = overlayLocal(l, t, L);
-    const b = bestLayer(e.bg.previewLayers(u, len));
-    if (b) OVERLAY_FRAMES.set(lid, b.img); else OVERLAY_FRAMES.delete(lid);
+    const img = overlayImg(lid, e.bg.previewLayers(u, len));
+    if (img) OVERLAY_FRAMES.set(lid, img); else OVERLAY_FRAMES.delete(lid);
   }
 }
 /** Para exportar: lê os quadros dos vídeos por cima junto com os quadros do vídeo final. */
@@ -2963,8 +2980,8 @@ async function overlayReaders(MB, L, times, size) {
     rs.push({ lid, r: await e.bg.exportReader(MB, len, times.map((t) => overlayLocal(l, t, L).u), sz) });
   }
   return {
-    next: async (i) => { for (const { lid, r } of rs) { const b = bestLayer(await r.next(i)); if (b) OVERLAY_FRAMES.set(lid, b.img); } },
-    close() { for (const { r } of rs) r.close(); OVERLAY_FRAMES.clear(); },
+    next: async (i) => { for (const { lid, r } of rs) { const img = overlayImg('exp:' + lid, await r.next(i)); if (img) OVERLAY_FRAMES.set(lid, img); } },
+    close() { for (const { r } of rs) r.close(); OVERLAY_FRAMES.clear(); for (const k of [...OVERLAY_MIX.keys()]) if (k.startsWith('exp:')) OVERLAY_MIX.delete(k); },
   };
 }
 /** Imagem/vídeo importado: deste aparelho ou, se ainda não chegou, da conta sincronizada. */

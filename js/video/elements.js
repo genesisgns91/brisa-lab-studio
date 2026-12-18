@@ -37,7 +37,7 @@ const LOOK = { fillMode: 'cor', gradDir: 'diagonal', use3: false, color3: '#ff7a
   depth: 0, d3Ang: 45, d3Color: '#6b4a2b', tiltX: 0, tiltY: 0, refl: 0, reflGap: 0, shine: 0 };
 export const TEXT_DEF = { ...STYLE, ...LOOK, text: 'Brisa Lab', font: 'serif', bold: false, italic: false, align: 'center', spacing: 0, lineH: 1.2, upper: false, box: 0, boxColor: '#000000', boxRadius: 0.3 };
 export const IMAGE_DEF = { ...STYLE, mediaId: null, radius: 0, shadow: 0.35, stroke: 0, strokeColor: '#ffffff', mask: 'nenhuma', cropL: 0, cropR: 0, cropT: 0, cropB: 0,
-  bright: 1, contrast: 1, sat: 1, ck: false, ckColor: '#00ff00', ckTol: 0.35, ckSoft: 0.15, rmbg: false, rbCut: 0.5, rbSoft: 0.15, vstart: 0, vend: 0, vspeed: 1, vloop: 'normal', mute: true };
+  bright: 1, contrast: 1, sat: 1, ck: false, ckColor: '#00ff00', ckTol: 0.35, ckSoft: 0.15, rmbg: false, rbCut: 0.5, rbSoft: 0.15, vstart: 0, vend: 0, vspeed: 1, vloop: 'normal', loopXf: 1, mute: true };
 export const MASKS = [{ v: 'nenhuma', t: 'Sem máscara' }, { v: 'circulo', t: 'Círculo' }, { v: 'elipse', t: 'Oval' }, { v: 'coracao', t: 'Coração' }, { v: 'estrela', t: 'Estrela' }, { v: 'hexagono', t: 'Hexágono' }, { v: 'losango', t: 'Losango' }, { v: 'triangulo', t: 'Triângulo' }];
 export const SHAPE_DEF = { ...STYLE, ...LOOK, shape: 'circulo', w: 0.35, h: 0.35, fill: true, radius: 0, ring: 0.25, shadow: 0.3 };
 

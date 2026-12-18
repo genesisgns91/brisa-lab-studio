@@ -124,7 +124,7 @@ export class Background {
     }
   }
   /**
-   * v1.74: dois tocadores do mesmo vídeo, para o loop não piscar. No fim de cada volta, um continua até o
+   * v1.75: dois tocadores do mesmo vídeo, para o loop não piscar. No fim de cada volta, um continua até o
    * fim (some aos poucos) enquanto o outro, já esperando no começo, entra por cima. Ninguém precisa
    * "pular" de volta para o começo (o pulo é que fazia a imagem travar/piscar ao reiniciar).
    */
@@ -265,7 +265,7 @@ export class Background {
       const MB = await import('../../vendor/mediabunny.min.mjs');
       const input = new MB.Input({ source: new MB.BlobSource(file), formats: MB.ALL_FORMATS });
       const track = await input.getPrimaryVideoTrack();
-      // v1.74: quadros do tamanho da prévia sempre que couber na memória (~190 MB; metade para vídeos por cima
+      // v1.75: quadros do tamanho da prévia sempre que couber na memória (~190 MB; metade para vídeos por cima
       // e mídias da sequência). Antes eram 480 px fixos, e o "vai e volta" ficava borrado.
       const fps = Math.max(8, Math.min(30, 240 / (s1 - s0)));
       const n = Math.max(1, Math.ceil((s1 - s0) * fps)), budget = (this.forceCache ? 24e6 : 48e6) / n;

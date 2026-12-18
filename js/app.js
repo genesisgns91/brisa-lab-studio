@@ -2787,7 +2787,7 @@ async function loadOverlays() {
 }
 /** Quadro atual de cada vídeo/GIF por cima, no tempo t do loop (dentro do tempo da camada). */
 function overlayLocal(l, t, L) { const [a, b] = elSpan(l, L); const len = Math.max(0.2, b - a); return { u: Math.max(0, Math.min(len - 0.001, t - a)), len }; }
-// v1.74: no fim de cada volta do vídeo/GIF por cima, o fim e o começo aparecem misturados (o fim some aos
+// v1.75: no fim de cada volta do vídeo/GIF por cima, o fim e o começo aparecem misturados (o fim some aos
 // poucos), como já acontecia no fundo. Antes só um dos dois era mostrado e a imagem "pulava" ao reiniciar.
 const OVERLAY_MIX = new Map();
 function overlayImg(lid, ls) {

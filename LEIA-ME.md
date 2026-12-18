@@ -713,7 +713,7 @@ Ainda não tem: legendas automáticas e remover fundo sem tela verde (precisam d
 - **Som sempre na melhor taxa**: o áudio do MP4 sai a 320 kbps (ou o máximo que o aparelho aceitar: 256 kbps no Linux, 192 kbps no Windows) em qualquer opção de tamanho; o M4A também. A opção de tamanho do arquivo só muda a imagem.
 - Teste: `tests/t87-fluidez.mjs` (ROOT=pasta antiga compara com a versão anterior; NOEXP=1 pula o MP4; usa `__teste/big.mp4` servido pela pasta do app, gerado com ffmpeg testsrc2 1280×720).
 
-## Versão 1.74 (♾️ loop sem emenda nos vídeos)
+## Versão 1.75 (♾️ loop sem emenda nos vídeos)
 - **O vídeo não "pisca" mais quando o loop reinicia.** No fim de cada volta, o final do vídeo vai sumindo aos poucos enquanto o começo entra por cima (dissolve), dando a impressão de movimento contínuo.
   - **Vídeos/GIFs por cima** (Inserir imagens): antes só um dos dois aparecia e a imagem pulava do fim para o começo, tanto na prévia quanto no MP4. Agora os dois são misturados. Nova opção **"Emenda suave do loop (segundos)"** na aba do vídeo (padrão 1 s; 0 = corte seco).
   - **Fundo de vídeo na prévia**: usa dois tocadores do mesmo vídeo; um termina a volta enquanto o outro já espera no começo, então nada precisa "pular" de volta. O MP4 do fundo já fazia a mistura. O controle do fundo chama "Emenda suave do loop".

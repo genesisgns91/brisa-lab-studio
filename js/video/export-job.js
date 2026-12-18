@@ -7,7 +7,7 @@
 import * as MB from '../../vendor/mediabunny.min.mjs';
 import { analyze, frameAt } from './analysis.js';
 import { drawScene } from './visuals.js';
-import { pickVideoConfig, pickAudioCodec, parallelAudio, waitDequeue, yieldTask, qOf } from './export.js';
+import { pickVideoConfig, pickAudioCodec, parallelAudio, waitDequeue, yieldTask, qOf, detailText } from './export.js';
 
 const ROOT = 'brisa-jobs';
 const UNIT_SEC = globalThis.__brisaUnitSec || 60; // tamanho de cada pedaço: no pior caso, recarregar perde ~1 min de desenho
@@ -82,12 +82,18 @@ export async function exportMp4Job(blocks, opts) {
   const drawStart = drawDone;
   let drawn = 0, tFrames = 0, mergeP = 0;
   let pa = null;
+  // v1.79: onde o tempo de cada quadro vai (vídeo de fundo, desenho da cena, codificador)
+  const prof = { bg: 0, draw: 0, enc: 0, n: 0, merge: 0, audioWait: 0 };
+  const profOut = () => (prof.n ? { fundo: +(prof.bg / prof.n).toFixed(1), desenho: +(prof.draw / prof.n).toFixed(1), codificador: +(prof.enc / prof.n).toFixed(1), juntar: Math.round(prof.merge / 1000), esperaSom: Math.round(prof.audioWait / 1000) } : null);
+  let lastDet = 0;
   const report = (phase) => {
     const pd = drawDone / drawTotal;
     const pAud = job.audioDone ? 1 : pa ? pa.progress() : 0;
     const p = Math.min(0.999, pd * 0.82 + pAud * 0.08 + mergeP * 0.1);
     const el = (performance.now() - t0) / 1000, part = drawDone - drawStart;
-    onProgress({ p, phase, eta: part > fps * 3 && mergeP === 0 ? (el / part) * (drawTotal - drawDone) + 5 : null });
+    const now = performance.now();
+    const detail = prof.n > 30 && now - lastDet > 2000 ? ((lastDet = now), detailText(profOut(), W, H, fps, vcfg.config)) : undefined;
+    onProgress({ p, phase, eta: part > fps * 3 && mergeP === 0 ? (el / part) * (drawTotal - drawDone) + 5 : null, detail });
   };
 
   // ---- som: arquivo próprio, codificado em paralelo enquanto os quadros são desenhados
@@ -145,15 +151,19 @@ export async function exportMp4Job(blocks, opts) {
       for (let j = 0; j < times.length; j++) {
         audioCheck(); if (encErr) throw encErr;
         const t = times[j];
+        let q0 = performance.now();
         const bgLayers = await nextBg;
         nextBg = j + 1 < times.length ? reader.next(j + 1) : null; nextBg?.catch(() => {});
         if (ovr) await ovr.next(j);
+        let q1 = performance.now(); prof.bg += q1 - q0;
         drawScene(ctx, W, H, t, Lu, frameAt(an, t), scene, bgLayers);
+        q0 = performance.now(); prof.draw += q0 - q1;
         const frame = new VideoFrame(canvas, { timestamp: Math.round((t - t0u) * 1e6), duration: Math.round(dt * 1e6) });
         encoder.encode(frame, { keyFrame: j === 0 || j % Math.round(fps * 2) === 0 });
         frame.close();
         while (encoder.encodeQueueSize > 6) await waitDequeue(encoder);
         if (pending.length > 30 && firstMeta) await flush();
+        prof.enc += performance.now() - q0; prof.n++;
         drawDone++; drawn++;
         if (j % 10 === 0) { report(label); if (j % 30 === 0) await yieldTask(); }
       }
@@ -180,12 +190,16 @@ export async function exportMp4Job(blocks, opts) {
       if (job.done.includes(k)) continue;
       check();
       await encodeUnit(k);
+      const a0 = performance.now();
       await feedAudio(drawDone / drawTotal);
+      prof.audioWait += performance.now() - a0;
     }
     tFrames = performance.now() - t0;
     if (pa) {
       report('Terminando o som…');
+      const a0 = performance.now();
       await pa.addUntil(asrc, Infinity, audioCheck);
+      prof.audioWait += performance.now() - a0;
       await aOut.finalize(); aOut = null;
       job.audioDone = true; await saveJob();
     }
@@ -198,6 +212,7 @@ export async function exportMp4Job(blocks, opts) {
 
   // ---- junção: copia os pacotes dos pedaços para o MP4 final, intercalando o som
   report('Juntando o vídeo…');
+  const m0 = performance.now();
   const writable = await opts.finalWritable();
   const useStream = !!writable;
   const target = useStream ? new MB.StreamTarget(writable, { chunked: true }) : new MB.BufferTarget();
@@ -259,11 +274,12 @@ export async function exportMp4Job(blocks, opts) {
     try { await writable?.abort?.(); } catch {}
     throw e;
   } finally { for (const i of inputs) i.dispose?.(); }
+  prof.merge = performance.now() - m0;
   onProgress({ p: 1, phase: 'Pronto!' });
   await clearJobFiles(job.id);
   return {
     blob: useStream ? null : new Blob([target.buffer], { type: 'video/mp4' }),
     codec: vcfg.config.codec, audio: acfg.codec, duration: repeats * K * L,
-    stats: { secs: (performance.now() - t0) / 1000, frames: drawn, resumed: drawStart > 0, visualLoop: loopMode ? Lv : 0, msPerFrame: drawn ? tFrames / drawn : 0, vbitrate: vcfg.config.bitrate, abitrate: acfg.bitrate, hw: vcfg.config.hardwareAcceleration, job: true },
+    stats: { secs: (performance.now() - t0) / 1000, frames: drawn, resumed: drawStart > 0, visualLoop: loopMode ? Lv : 0, msPerFrame: drawn ? tFrames / drawn : 0, vbitrate: vcfg.config.bitrate, abitrate: acfg.bitrate, hw: vcfg.config.hardwareAcceleration, job: true, parts: profOut() },
   };
 }

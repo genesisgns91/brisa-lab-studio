@@ -739,6 +739,11 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.79 (⏳ andamento da exportação sempre visível)
+- **Correção**: ao tocar em "🔔 Avisar quando terminar" (ou sair e voltar para Exportar) durante a exportação, a barra de progresso e o Cancelar sumiam. Agora a barra é sempre a mesma e continua lá.
+- **Selo no topo da tela** com a porcentagem e o tempo que falta, em qualquer tela do app. Toque nele para abrir Exportar; ✕ cancela.
+- **Onde a exportação gasta tempo**: durante e no fim, a barra mostra quantos milissegundos cada quadro leva e quanto disso é desenho da cena (camadas e efeitos), leitura do vídeo de fundo e codificador, além do tempo para preparar o som. Assim dá para ver o que deixa o vídeo lento.
+
 ## Versão 1.78 (⏳ exportar em segundo plano e continuar depois de recarregar)
 - **Exportação que não se perde**: vídeos a partir de 1,5 min são desenhados em pedaços de ~1 min guardados no disco do app. Se a página recarregar, fechar, o navegador fechar a aba ou o PC reiniciar, ao abrir o app de novo ele **continua sozinho de onde parou** (perde no máximo o pedaço que estava sendo feito) e baixa o arquivo no fim. No fim os pedaços são juntados no MP4 sem recodificar: a qualidade é a mesma da exportação normal.
   - Com "Salvar direto no disco", o arquivo vai para o lugar escolhido; se a página recarregou e o navegador não deixar mais gravar lá, ele vai para a pasta Downloads (e o app avisa).

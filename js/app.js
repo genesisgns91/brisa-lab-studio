@@ -6415,7 +6415,8 @@ function renderExport() {
     !fromTl && state.music.on && K === 1 && total > 600 ? h('p', { class: 'warn' }, 'Dica para o YouTube: em vídeos longos use 4 ou mais variações para o áudio não ficar repetitivo.') : null,
     select('Entrada e saída suave (fade)', [{ v: '0/0', t: 'Sem fade (loop perfeito)' }, { v: '3/8', t: 'Entrada 3 s / saída 8 s' }, { v: '5/30', t: 'Entrada 5 s / saída 30 s' }], `${exp.fadeIn}/${exp.fadeOut}`, (v) => { const [a, b] = v.split('/').map(Number); exp.fadeIn = a; exp.fadeOut = b; ch(); })));
 
-  const prog = h('div', { class: 'progress hidden' }, h('div', { class: 'pbar' }, h('i')), h('div', { class: 'ptext' }), h('button', { class: 'btn ghost', type: 'button', onclick: () => exporting?.abort() }, 'Cancelar'));
+  // v1.79: a barra de progresso é sempre a mesma (redesenhar a tela durante a exportação não a apaga mais)
+  const prog = expProg ||= h('div', { class: 'progress hidden' }, h('div', { class: 'pbar' }, h('i')), h('div', { class: 'ptext' }), h('div', { class: 'pdet hint' }), h('button', { class: 'btn ghost pcancel', type: 'button', onclick: () => exporting?.abort() }, 'Cancelar'));
   const afmt = exp.afmt === 'wav' ? 'wav' + exp.bits : 'm4a';
   const audMB = { m4a: total * 256000 / 8 / 1048576, wav24: total * SR * 6 / 1048576, wav16: total * SR * 4 / 1048576 };
   root.append(card('Música (só o som)',
@@ -6523,14 +6524,37 @@ async function buildBlocks(K, onPhase, signal) {
   return blocks;
 }
 
+let expProg = null, expPill = null, pillT = null;
+/** Selo fixo com o andamento da exportação, visível em qualquer tela (toque abre Exportar; ✕ cancela). */
+function pillUI(p, txt, done) {
+  if (!expPill) {
+    expPill = h('div', { class: 'exppill hidden', role: 'status' },
+      h('button', { type: 'button', class: 'eptxt', onclick: () => showTab('exportar') }),
+      h('button', { type: 'button', class: 'epx', 'aria-label': 'Cancelar exportação', title: 'Cancelar exportação', onclick: () => exporting?.abort() }, '✕'));
+    document.body.append(expPill);
+  }
+  clearTimeout(pillT);
+  expPill.querySelector('.eptxt').textContent = done ? txt : `⏳ ${Math.floor((p || 0) * 100)}% · ${txt}`;
+  expPill.querySelector('.epx').hidden = !!done;
+  expPill.classList.toggle('hidden', currentTab === 'exportar' && !document.hidden);
+  if (done) pillT = setTimeout(() => expPill.classList.add('hidden'), 8000);
+}
 function progUI(prog) {
+  prog = expProg || prog;
   prog.classList.remove('hidden');
-  const bar = prog.querySelector('.pbar i'), txt = prog.querySelector('.ptext');
-  return ({ p, phase, eta }) => {
-    if (p !== undefined) bar.style.width = (p * 100).toFixed(1) + '%';
+  const bar = prog.querySelector('.pbar i'), txt = prog.querySelector('.ptext'), det = prog.querySelector('.pdet');
+  if (det) det.textContent = '';
+  const cancel = prog.querySelector('.pcancel'); if (cancel) cancel.hidden = false;
+  let lastP = 0;
+  return ({ p, phase, eta, detail }) => {
+    if (p !== undefined) { bar.style.width = (p * 100).toFixed(1) + '%'; lastP = p; }
     // v1.78: com a aba no fundo, o progresso aparece no título da aba
     if (p !== undefined && p < 1) document.title = `${Math.floor(p * 100)}% · Exportando · Brisa Lab`;
     txt.textContent = phase + (eta ? ` · faltam ~${fmtTime(eta)}` : '');
+    if (detail !== undefined && det) det.textContent = detail;
+    const end = p === 1 || /^(Cancelado|Erro)/.test(phase || '');
+    if (end && cancel) cancel.hidden = true;
+    pillUI(lastP, end ? phase : (phase || '').replace(/…$/, '') + (eta ? ` · ~${fmtTime(eta)}` : ''), end);
   };
 }
 
@@ -6640,7 +6664,9 @@ async function doMp4(repeats, K, prog, fname, resume = null) {
       tmp = await tempTarget(ex.tempWritable, name, estMB(W, H, exp.fps, plan.total, exp.quality) * 1048576);
       writable = tmp?.writable || null;
     }
+    const tb0 = performance.now();
     const blocks = await buildBlocks(K, (phase) => ui({ phase, p: 0 }), signal);
+    const tBuild = (performance.now() - tb0) / 1000;
     const wasPlaying = engine.playing;
     await loadOverlays(); await loadLuts(); await ensureRmbg();
     const opts = {
@@ -6669,11 +6695,12 @@ async function doMp4(repeats, K, prog, fname, resume = null) {
     if (file) download(file, name);
     if (job) await dropJob(job);
     const st = res.stats;
-    lastExportStats = { ...st, total: (performance.now() - t0) / 1000, res: `${W}x${H}@${exp.fps}`, quality: exp.quality, size: file?.size || 0, dur: res.duration, when: new Date().toISOString() };
+    lastExportStats = { ...st, build: tBuild, total: (performance.now() - t0) / 1000, res: `${W}x${H}@${exp.fps}`, quality: exp.quality, size: file?.size || 0, dur: res.duration, when: new Date().toISOString() };
     if (!st.resumed) try { localStorage.setItem('brisa-ultima-exportacao', JSON.stringify(lastExportStats)); } catch {}
     console.info('[exportação]', lastExportStats);
     const cname = { avc1: 'H.264', hvc1: 'H.265', av01: 'AV1', vp09: 'VP9' }[res.codec.split('.')[0]] || res.codec.split('.')[0].toUpperCase();
-    ui({ phase: `Vídeo pronto ✓ em ${fmtTime(lastExportStats.total)}${st.resumed ? ' (continuado depois de recarregar)' : ''} (${cname} + ${res.audio.toUpperCase()}, ${fmtTime(res.duration)}${file ? ', ' + fmtSize(file.size / 1048576) : ''})`, p: 1 });
+    ui({ phase: `Vídeo pronto ✓ em ${fmtTime(lastExportStats.total)}${st.resumed ? ' (continuado depois de recarregar)' : ''} (${cname} + ${res.audio.toUpperCase()}, ${fmtTime(res.duration)}${file ? ', ' + fmtSize(file.size / 1048576) : ''})`, p: 1,
+      detail: `preparar o som ${fmtTime(Math.round(tBuild))} · ` + (st.parts ? ex.detailText(st.parts, W, H, exp.fps, { hardwareAcceleration: st.hw }) + ` · ${st.frames.toLocaleString('pt-BR')} quadros desenhados` + (st.parts.juntar != null ? ` · juntar ${st.parts.juntar} s` : '') : '') });
     if (toDownloads) toast('O navegador não deixou gravar no arquivo escolhido depois de recarregar: o vídeo foi para a pasta Downloads.', 8000);
     if (exp.codec && exp.codec !== 'avc' && !res.codec.startsWith(exp.codec === 'hevc' ? 'hvc1' : 'av01')) toast(`Este aparelho não grava ${VCODECS[exp.codec][0]}: o vídeo saiu em ${cname}.`, 7000);
     if (wasPlaying && !engine.playing) updatePlayer();
@@ -7540,6 +7567,7 @@ function showTab(id) {
   if (id === 'video') { renderVideo(); schedulePreviewAnalysis(50); }
   if (id === 'exportar') renderExport();
   if (id === 'editor') renderEditor();
+  if (expPill && exporting) expPill.classList.toggle('hidden', id === 'exportar');
   updatePlayer();
   window.scrollTo({ top: 0 });
 }

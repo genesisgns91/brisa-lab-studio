@@ -19,7 +19,9 @@ export const ROLES = {
   mistura: { name: 'Música pronta', icon: '🎚️', target: -19, track: 'Música', color: '#8fd3c7' },
 };
 export const CATS = {
+  pedido: { name: 'O que você pediu', icon: '📌' },
   organizar: { name: 'Organizar as faixas', icon: '🗂' },
+  mono: { name: 'Mono, TV e celular (estéreo)', icon: '📺' },
   volume: { name: 'Volume entre as faixas', icon: '🔊' },
   encaixe: { name: 'Encaixe de um som para outro', icon: '🔗' },
   tempo: { name: 'Tempo (no ritmo da batida)', icon: '⏱' },
@@ -185,7 +187,42 @@ export function analyzeAudio(l, r, sr) {
     f.tuning = (Math.atan2(b, a) / (2 * Math.PI)) * 100; f.tuneR = Math.hypot(a, b) / f0s.length;
   }
   f.tonal = f.flat < 0.3 && csum > 0;
+  f.stereo = stereoSegments(l, r, sr);
   return f;
+}
+
+/**
+ * Estéreo trecho a trecho (janelas de ~0,7 s a cada 1,5 s): correlação dos lados, atraso entre eles
+ * (voz dobrada com atraso = "metálica" e fraca no mono) e graves abertos. null se o áudio é mono.
+ */
+export function stereoSegments(l, r, sr) {
+  const n = l.length;
+  let diff = 0, tot = 0; for (let i = 0; i < n; i += 7) { const d = l[i] - r[i]; diff += d * d; tot += l[i] * l[i] + r[i] * r[i]; }
+  if (tot <= 0 || diff / tot < 1e-5) return null; // os dois lados iguais: nada a medir
+  const N = n >= 32768 ? 32768 : 1 << Math.ceil(Math.log2(Math.max(2048, n)));
+  const hop = Math.max(N, Math.round(sr * 1.5)), maxLag = Math.round(sr * 0.035), minLag = Math.max(1, Math.round(sr * 0.0003));
+  const win = new Float64Array(N); for (let i = 0; i < N; i++) win[i] = 0.5 - 0.5 * Math.cos(2 * Math.PI * i / (N - 1));
+  const lr = new Float64Array(N), li = new Float64Array(N), rr = new Float64Array(N), ri = new Float64Array(N);
+  const binHz = sr / N, kb = Math.max(1, Math.floor(150 / binHz));
+  const segs = [];
+  for (let a0 = 0; a0 + Math.min(N, n) <= n && segs.length < 80; a0 += hop) {
+    let el = 0, er = 0;
+    for (let i = 0; i < N; i++) { const k = a0 + i, x = k < n ? l[k] : 0, y = k < n ? r[k] : 0; lr[i] = x * win[i]; rr[i] = y * win[i]; li[i] = ri[i] = 0; el += lr[i] * lr[i]; er += rr[i] * rr[i]; }
+    if (el + er < 1e-7 * N) continue; // silêncio
+    fft(lr, li); fft(rr, ri);
+    // graves abertos: |L−R|² / |L+R|² abaixo de 150 Hz
+    let bs = 0, bm = 0;
+    for (let k = 1; k <= kb; k++) { const dr = lr[k] - rr[k], di = li[k] - ri[k], sr_ = lr[k] + rr[k], si = li[k] + ri[k]; bs += dr * dr + di * di; bm += sr_ * sr_ + si * si; }
+    // correlação cruzada: X = L·conj(R); xc = ifft(X) (via conj(fft(conj X)))
+    for (let k = 0; k < N; k++) { const xr = lr[k] * rr[k] + li[k] * ri[k], xi = li[k] * rr[k] - lr[k] * ri[k]; lr[k] = xr; li[k] = -xi; }
+    fft(lr, li);
+    const norm = Math.sqrt(el * er) * N || 1;
+    const xc = (lag) => lr[(lag + N) % N] / norm; // xc(lag) = Σ l[i+lag]·r[i]
+    let best = 0, bl = 0;
+    for (let lag = minLag; lag <= maxLag; lag++) for (const s2 of [lag, -lag]) { const v = xc(s2); if (v > best) { best = v; bl = s2; } }
+    segs.push({ t: a0 / sr, d: Math.min(N, n - a0) / sr, c0: xc(0), best, lagMs: (bl / sr) * 1000, bal: 10 * Math.log10((el + 1e-12) / (er + 1e-12)), bass: bm > 0 ? bs / bm : 0, e: 10 * Math.log10((el + er) / N + 1e-12) });
+  }
+  return segs.length ? segs : null;
 }
 
 /** Mede um bloco da linha do tempo (o trecho que toca). */
@@ -314,6 +351,55 @@ function applyOrganize(tl, plan) {
   if (!tl.tracks.length) tl.tracks.push({ id: newId(), name: 'Faixa 1', vol: 1, mute: false });
 }
 
+// ---------------------------------------------------------------- o que a pessoa contou (texto livre)
+const ACTS = [
+  ['mono', /\b(mono|tv|televis|celular|caixinha|smartphone|alto-?falante|esquerd|direit|lados?\b|estereo|stereo|fone|separad|dividid|cancel|some no|sumindo|metalic)/],
+  ['alto', /\b(alt[oa]s?\b|estour|grit|forte demais|muito forte|cobre|cobrindo|abafa os)/],
+  ['baixo', /\b(baix[oa]s?\b|baixinh|nao (da|se) (pra |para )?ouv|fraco|fraca|escondid|sumi[du]|quase nao)/],
+  ['graves', /\b(grave|graves|embol|bumbo|boom|retumb|zumbid)/],
+  ['agudos', /\b(estrident|chiad|agud|fin[oa] demais|sibil|s+ chiando)/],
+  ['abafado', /\b(abafad|sem brilho|embaçad|longe demais|apagad)/],
+  ['estalo', /\b(estal|tic\b|clique|click|corte sec|emenda|encaixe|pul[ao]|troca)/],
+  ['tempo', /\b(atrasad|adiantad|fora do tempo|fora do ritmo|ritmo|sincron|descompass|batida)/],
+  ['tom', /\b(desafin|fora do tom|tom\b|nota|harmoni|escala)/],
+];
+const ACT_TXT = { mono: 'mono/TV', alto: 'volume alto', baixo: 'volume baixo', graves: 'graves', agudos: 'agudos', abafado: 'som abafado', estalo: 'emendas/estalos', tempo: 'tempo', tom: 'tom e afinação' };
+const WHO = [['voz', /\b(voz|vozes|vocal|vocais|canto|cantor|frase|coro|mantra)/], ['ritmo', /\b(bateria|batida|percuss|tambor)/], ['baixo', /\b(contrabaixo|o baixo\b|bass)/],
+  ['efeito', /\b(efeito|whoosh|impacto)/], ['ambiente', /\b(chuva|natureza|ambiente|passaro|vento|mar)/], ['melodia', /\b(piano|flauta|violao|guitarra|melodia|instrumento)/]];
+/** Lê o pedido da pessoa: o que está ruim, em qual som e em que momento. */
+export function parseHint(text, T = 0) {
+  const raw = String(text || '').trim();
+  const s = norm(raw);
+  const acts = new Set(), who = new Set(), said = [];
+  const s2 = s.replace(/alto-?falantes?/g, ' falante ');
+  for (const [a, re] of ACTS) if (re.test(a === 'mono' ? s : s2)) { acts.add(a); said.push(ACT_TXT[a]); }
+  for (const [r, re] of WHO) if (re.test(s)) who.add(r);
+  let t0 = null, t1 = null;
+  const tm = [...s.matchAll(/(\d{1,2}):(\d{2})/g)].map((m) => +m[1] * 60 + +m[2]);
+  const secs = [...s.matchAll(/(\d+(?:[.,]\d+)?)\s*(s\b|seg)/g)].map((m) => parseFloat(m[1].replace(',', '.')));
+  const pts = tm.length ? tm : secs;
+  if (pts.length >= 2) { t0 = Math.min(pts[0], pts[1]); t1 = Math.max(pts[0], pts[1]); }
+  else if (pts.length === 1) { t0 = Math.max(0, pts[0] - 2); t1 = pts[0] + 15; }
+  else if (/\b(inicio|comeco|comecinho|abertura|intro)/.test(s)) { t0 = 0; t1 = Math.max(20, Math.min(45, T * 0.25)); }
+  else if (/\b(final|fim\b|termin|encerr)/.test(s)) { t1 = T + 1; t0 = Math.max(0, T - Math.max(20, Math.min(45, T * 0.25))); }
+  if (t0 !== null) said.push(t0 === 0 && !pts.length ? 'no começo' : `de ${fmtS(t0)} a ${fmtS(Math.min(t1, T || t1))}`);
+  if (who.size) said.push([...who].map((r) => ROLES[r].name.toLowerCase()).join(' e '));
+  return { raw, acts, who, t0, t1, said: said.length ? said : ['tudo'] };
+}
+function makeHint(text, aiActs, tl, live, roleOf, names) {
+  const T = Math.max(0, ...live.map((c) => c.start + clipDur(c)));
+  const h = parseHint(text, T);
+  const ids = new Set(), aiMap = new Map(); // ids citados pelo nome; ações que a IA ligou a blocos
+  const s = norm(h.raw);
+  if (s) for (const c of live) { const nm = norm(names?.get(c.id) || c.name || '').replace(/\s*\(.*\)$/, '').trim(); if (nm.length > 2 && s.includes(nm)) ids.add(c.id); }
+  for (const a of aiActs || []) { h.acts.add(a.act); if (!aiMap.has(a.clip)) aiMap.set(a.clip, []); aiMap.get(a.clip).push(a); }
+  const inTime = (c, t0 = h.t0, t1 = h.t1) => t0 === null || (c.start < t1 && c.start + clipDur(c) > t0);
+  const scope = (c) => inTime(c) && (ids.size ? ids.has(c.id) : h.who.size ? h.who.has(roleOf(c)) : true);
+  h.ids = ids;
+  h.wants = (act, c) => (aiMap.get(c.id) || []).some((a) => a.act === act) || (h.acts.has(act) && scope(c));
+  return h;
+}
+
 // ---------------------------------------------------------------- revisão
 const wrap = (x, p) => { x %= p; if (x > p / 2) x -= p; if (x < -p / 2) x += p; return x; };
 
@@ -333,6 +419,7 @@ export function review(tl, feats, roles, env = {}) {
   const roleOf = (c) => roles.get(c.id) || 'melodia';
   const hasVoz = live.some((c) => roleOf(c) === 'voz');
   const gainOf = (c) => (c.vol ?? 1) * (trOf(c)?.vol ?? 1);
+  const hint = makeHint(env.hint, env.aiActs, tl, live, roleOf, env.names);
 
   // ---------- 0) organizar: uma faixa para cada tipo de som
   const plan = organizePlan(tl, roles);
@@ -555,11 +642,74 @@ export function review(tl, feats, roles, env = {}) {
     if (ro === 'voz' && b.pres < 0.06 && !(fx.high > 0)) { p.high = 2.5; why.push('dar presença à voz para ela ser entendida em caixinhas pequenas (TV, celular)'); }
     else if (ro !== 'ritmo' && b.pres + b.air > 0.45 && !(fx.high < 0)) { p.high = -2.5; why.push('suavizar o agudo que fica "estridente" no volume alto do carro'); }
     if (ro === 'baixo' && b.sub > 0.4 && !(fx.drive > 0)) { p.drive = 0.18; why.push('o grave é tão fundo que some na TV e no celular; uma leve saturação faz ele aparecer sem mudar no fone'); }
-    if (f.corr < -0.2 && !fx.phase) { p.phase = true; why.push('os dois lados do estéreo estão "brigando" (fase invertida): em TV e celular (som mono) este som quase some'); }
-    else if (!['ambiente', 'mistura'].includes(ro) && f.corr < 0.1 && (fx.width ?? 1) > 0.75) { p.width = 0.7; why.push('o estéreo está "aberto demais": em TV e celular (som mono) partes dele somem'); }
+    if (!['ambiente', 'mistura'].includes(ro) && f.corr < 0.1 && f.corr > -0.2 && (fx.width ?? 1) > 0.75) { p.width = 0.7; why.push('o estéreo está muito aberto: em TVs e caixinhas com os alto-falantes juntos ele perde o foco'); }
     if (!Object.keys(p).length) continue;
     if (p.high > 0 || p.drive) pre = true;
     add({ cat: 'eq', clip: c.id, listen: true, on: pre, patch: { fx: p }, title: `${ROLES[ro].icon} ${name(c)}: ${Object.keys(p).map((k) => ({ hp: 'cortar graves', low: 'menos abafado', high: p.high > 0 ? 'mais presença' : 'agudo mais suave', drive: 'grave audível', width: 'estéreo seguro', phase: 'estéreo seguro' }[k])).join(', ')}`, why: why.join('; ') + '.' });
+  }
+
+  // ---------- 5b) mono, TV e celular: trecho a trecho (só onde há problema; o resto do estéreo fica como está)
+  for (const c of live) {
+    const f = feats.get(c.id), segs = f.stereo; if (!segs) continue;
+    const ro = roleOf(c), asked = hint.wants('mono', c);
+    const u = unitLen(c), off = c.off || 0;
+    const kindOf = (g) => {
+      if (g.e < f.envMax - 40) return null;
+      if (g.c0 < (asked ? -0.1 : -0.3)) return 'inv';
+      if (g.best > (asked ? 0.3 : 0.45) && g.best > g.c0 + (asked ? 0.12 : 0.2) && Math.abs(g.bal) < 15) return 'haas';
+      if (asked && g.c0 < 0.55 && !['ambiente', 'mistura'].includes(ro)) return 'wide';
+      return null;
+    };
+    // junta trechos vizinhos com o mesmo problema (e o mesmo lado atrasado)
+    const runs = [];
+    for (const g of segs) {
+      const k = kindOf(g); if (!k) continue;
+      const side = k === 'haas' ? (g.lagMs < 0 ? 'R' : 'L') : '';
+      const last = runs[runs.length - 1];
+      if (last && last.k === k && last.side === side && g.t - last.t1 < 1.6) { last.t1 = g.t + g.d; last.n++; last.lag = (last.lag * (last.n - 1) + Math.abs(g.lagMs)) / last.n; }
+      else runs.push({ k, side, t0: g.t, t1: g.t + g.d, n: 1, lag: Math.abs(g.lagMs) });
+    }
+    const dur = Math.min(f.dur, clipDur(c));
+    const zones = [];
+    for (const z of runs) {
+      if (z.n < (asked ? 1 : 2) && z.k !== 'inv') continue; // um trecho isolado só conta se a pessoa pediu
+      const t0 = Math.max(0, z.t0 - 0.2), t1 = Math.min(dur, z.t1 + 0.2);
+      const src0 = +((off + t0) % u).toFixed(2), src1 = +Math.min(u, src0 + (t1 - t0)).toFixed(2);
+      const at = `de ${fmtS(c.start + t0)} a ${fmtS(c.start + t1)}`;
+      if (z.k === 'haas') zones.push({ z: { t0: src0, t1: src1, [z.side === 'R' ? 'gr' : 'gl']: 0.35 }, txt: `${at}: voz/som dobrado com ${z.lag.toFixed(0).replace('.', ',')} ms de atraso no lado ${z.side === 'R' ? 'direito' : 'esquerdo'} — no mono fica "metálico" e fraco. Baixo o lado atrasado só nesse trecho (no fone o som continua vindo dos dois lados).` });
+      else if (z.k === 'inv') zones.push({ z: { t0: src0, t1: src1, inv: true }, txt: `${at}: os dois lados estão em fase invertida — no mono esse trecho quase some. Desinverto o lado direito só nesse trecho.` });
+      else zones.push({ z: { t0: src0, t1: src1, w: 0.55 }, txt: `${at}: estéreo muito aberto (vozes separadas para a esquerda e a direita). Aproximo do centro só nesse trecho, para somar melhor no mono.` });
+    }
+    // graves abertos (no carro e na TV embolam ou somem)
+    const bassy = segs.filter((g) => g.bass > 0.25).length / segs.length > 0.4 && f.bands.sub + f.bands.low > 0.08;
+    if (!zones.length && !(bassy && !(c.fx?.bassMono > 0))) continue;
+    const patch = { fx: {} };
+    if (zones.length) patch.fx.ms = [...(c.fx?.ms || []).filter((o) => !zones.some((n) => n.z.t0 < o.t1 && n.z.t1 > o.t0)), ...zones.map((n) => n.z)];
+    if (bassy && !(c.fx?.bassMono > 0)) patch.fx.bassMono = 150;
+    const why = [...zones.map((n) => n.txt), bassy && patch.fx.bassMono ? 'Os graves estão abertos nos dois lados: deixo os graves (abaixo de 150 Hz) no centro, como nas mixagens profissionais.' : null].filter(Boolean);
+    add({ cat: 'mono', clip: c.id, listen: true, hint: asked, on: true, patch,
+      title: `${ROLES[ro].icon} ${name(c)}: ${zones.length ? `deixar compatível com mono/TV em ${zones.length} trecho${zones.length > 1 ? 's' : ''}` : 'graves no centro'}`, why: why.join(' ') });
+  }
+  if (hint.acts.has('mono') && !items.some((it) => it.cat === 'mono')) notes.push('📺 Procurei problemas de mono/TV (voz dobrada com atraso, fase invertida, estéreo muito aberto) nos blocos que você citou e não encontrei. Toque "Ouvir como → TV" para conferir; se ainda soar ruim, diga o minuto exato no campo de pedido.');
+
+  // ---------- 5c) o que a pessoa contou: marca e, se preciso, cria os ajustes pedidos
+  if (hint.raw) {
+    for (const it of items) {
+      const c = it.clip && live.find((x) => x.id === it.clip);
+      const map = { volume: it.patch?.vol !== undefined ? (it.patch.vol > (c?.vol ?? 1) ? 'baixo' : 'alto') : null, encaixe: 'estalo', tempo: 'tempo', tom: 'tom', mono: 'mono',
+        eq: it.patch?.fx?.hp || it.patch?.fx?.low < 0 ? 'graves' : it.patch?.fx?.high < 0 ? 'agudos' : it.patch?.fx?.high > 0 ? 'abafado' : null };
+      const act = map[it.cat];
+      if (act && (c ? hint.wants(act, c) : hint.acts.has(act))) { it.hint = true; it.on = true; }
+    }
+    for (const c of live) for (const [act, dbv] of [['alto', -3], ['baixo', 3]]) {
+      if (!hint.wants(act, c) || hint.who.size === 0 && !hint.ids.size) continue; // só quando a pessoa disse QUAL som
+      if (items.some((it) => it.cat === 'volume' && it.clip === c.id && it.hint)) continue;
+      const ex = items.find((it) => it.cat === 'volume' && it.clip === c.id);
+      const nv = +Math.max(0.02, Math.min(1.5, (ex?.patch.vol ?? c.vol ?? 1) * Math.pow(10, dbv / 20))).toFixed(3);
+      if (ex) { ex.on = false; }
+      add({ cat: 'volume', clip: c.id, hint: true, patch: { vol: nv }, title: `${ROLES[roleOf(c)].icon} ${name(c)}: ${dbv > 0 ? 'subir' : 'baixar'} ${fmtDb(dbv)} (você pediu)`, why: 'Pelas medidas ele já estava no nível do papel dele, mas você ouviu diferente: ajuste a mais, a seu pedido.' });
+    }
+    notes.unshift('📌 Pelo que você contou, olhei com mais atenção: ' + hint.said.join(', ') + '.');
   }
 
   // ---------- 6) final: trechos muito mais altos/baixos e volume da exportação
@@ -635,26 +785,31 @@ export function applyItems(tl, items, env = {}) {
 
 // ---------------------------------------------------------------- IA online (opcional)
 /** Pede à IA para dizer o que é cada bloco e dar dicas em linguagem simples. */
-export function buildAiPrompt(tl, feats, roles, summary, names = new Map()) {
+export function buildAiPrompt(tl, feats, roles, summary, names = new Map(), hint = '') {
   const lines = [];
   tl.clips.forEach((c, i) => {
     const f = feats.get(c.id); if (!f) return;
     const tr = tl.tracks.find((t) => t.id === c.track);
-    lines.push(`c${i}: nome="${(names.get(c.id) || '').replace(/"/g, "'")}" faixa="${(tr?.name || '').replace(/"/g, "'")}" tipo=${c.kind} inicio=${c.start.toFixed(1)}s dur=${clipDur(c).toFixed(1)}s volume=${(f.lufs + db((c.vol ?? 1) * (tr?.vol ?? 1))).toFixed(1)}LUFS tom_por_nota=${(f.voiced * 100).toFixed(0)}% ataques_por_s=${f.onsetRate.toFixed(1)} grave=${((f.bands.sub + f.bands.low) * 100).toFixed(0)}% agudo=${((f.bands.pres + f.bands.air) * 100).toFixed(0)}% papel_estimado=${roles.get(c.id)}`);
+    const st = f.stereo ? f.stereo.reduce((m, g) => (g.best - g.c0 > m.d ? { d: g.best - g.c0, g } : m), { d: -9, g: null }).g : null;
+    lines.push(`c${i}: estereo=${f.stereo ? `corr=${f.corr.toFixed(2)}${st ? ` atraso_lados=${st.lagMs.toFixed(1)}ms` : ''}` : 'mono'} nome="${(names.get(c.id) || '').replace(/"/g, "'")}" faixa="${(tr?.name || '').replace(/"/g, "'")}" tipo=${c.kind} inicio=${c.start.toFixed(1)}s dur=${clipDur(c).toFixed(1)}s volume=${(f.lufs + db((c.vol ?? 1) * (tr?.vol ?? 1))).toFixed(1)}LUFS tom_por_nota=${(f.voiced * 100).toFixed(0)}% ataques_por_s=${f.onsetRate.toFixed(1)} grave=${((f.bands.sub + f.bands.low) * 100).toFixed(0)}% agudo=${((f.bands.pres + f.bands.air) * 100).toFixed(0)}% papel_estimado=${roles.get(c.id)}`);
   });
   return `Você é um engenheiro de mixagem ajudando uma pessoa leiga que montou uma música no editor cortando pedaços de áudios (instrumentos, frases, canto). Abaixo estão os blocos da linha do tempo com medidas reais.
 ${lines.join('\n')}
 Tom estimado: ${summary.key || 'desconhecido'}. Andamento: ${summary.bpm || 'sem batida clara'} BPM.
 Papéis possíveis: voz, melodia, harmonia, baixo, ritmo, ambiente, efeito, mistura.
 Responda SÓ com JSON neste formato:
-{"papeis":{"c0":"voz"},"resumo":"2 frases simples sobre como está a mistura","dicas":["até 4 dicas curtas e práticas, em português simples, sem termos técnicos"]}
-Em "papeis" inclua só os blocos cujo papel estimado parece errado pelo nome ou pelas medidas.`;
+{"papeis":{"c0":"voz"},"resumo":"2 frases simples sobre como está a mistura","dicas":["até 4 dicas curtas e práticas, em português simples, sem termos técnicos"],"acoes":[{"bloco":"c0","acao":"mono"}]}
+Em "papeis" inclua só os blocos cujo papel estimado parece errado pelo nome ou pelas medidas.${hint ? `
+A pessoa explicou o problema com as palavras dela: "${String(hint).replace(/"/g, "'").slice(0, 600)}"
+Em "acoes", diga em quais blocos está o problema que ela contou e qual é, usando só: mono (soa ruim na TV/celular/mono), alto, baixo, graves, agudos, abafado, estalo, tempo, tom. O "resumo" deve responder ao que ela contou.` : '\nDeixe "acoes" vazio.'}`;
 }
 export function parseAi(text, tl) {
   const j = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
   const roles = new Map();
   for (const [k, v] of Object.entries(j.papeis || {})) { const i = +String(k).replace(/\D/g, ''); const c = tl.clips[i]; if (c && ROLES[v]) roles.set(c.id, v); }
-  return { roles, resumo: String(j.resumo || '').slice(0, 400), dicas: (Array.isArray(j.dicas) ? j.dicas : []).slice(0, 4).map((x) => String(x).slice(0, 220)) };
+  const ok = new Set(Object.keys(ACT_TXT));
+  const acts = (Array.isArray(j.acoes) ? j.acoes : []).map((a) => ({ clip: tl.clips[+String(a?.bloco || '').replace(/\D/g, '')]?.id, act: String(a?.acao || '') })).filter((a) => a.clip && ok.has(a.act)).slice(0, 30);
+  return { roles, acts, resumo: String(j.resumo || '').slice(0, 400), dicas: (Array.isArray(j.dicas) ? j.dicas : []).slice(0, 4).map((x) => String(x).slice(0, 220)) };
 }
 
 // ---------------------------------------------------------------- "ouvir como" (carro, TV, celular)

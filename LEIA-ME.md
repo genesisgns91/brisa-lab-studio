@@ -739,6 +739,11 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.80 (📺 mono/TV na mixagem com IA e pedido com as suas palavras)
+- Na **🎚 Revisar mixagem com IA** há um campo **📌 Explique para a IA o que está ruim**: escreva do seu jeito (qual som, quando — começo, fim, 1:20 — e onde soa ruim: TV, carro, celular, mono). A revisão olha isso com mais atenção e mostra primeiro a seção **📌 O que você pediu**. Dá para escrever depois da revisão e tocar **Atender meu pedido** sem esperar ouvir tudo de novo. O pedido fica guardado no projeto. Com internet, a IA online também lê o pedido.
+- Nova seção **📺 Mono, TV e celular**: a IA mede o estéreo de cada recorte trecho a trecho e acha voz/som **dobrado com atraso** entre esquerda e direita (fica "metálico" e fraco no mono), **fase invertida** (some no mono) e **graves abertos**. A correção vale **só no trecho com problema**, com passagens suaves: baixa o lado atrasado (no fone o som continua vindo dos dois lados), desinverte a fase ou aproxima do centro; os graves abaixo de 150 Hz vão para o centro. O resto do áudio fica idêntico.
+- Para conferir: em **Ouvir como**, escolha **📺 TV** e toque **🎧 Antes / 🎧 Depois** no item.
+
 ## Versão 1.79 (⏳ andamento da exportação sempre visível)
 - **Correção**: ao tocar em "🔔 Avisar quando terminar" (ou sair e voltar para Exportar) durante a exportação, a barra de progresso e o Cancelar sumiam. Agora a barra é sempre a mesma e continua lá.
 - **Selo no topo da tela** com a porcentagem e o tempo que falta, em qualquer tela do app. Toque nele para abrir Exportar; ✕ cancela.

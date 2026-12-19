@@ -9,6 +9,8 @@ export const CLIP_FX_DEF = {
   pan: 0, width: 1, low: 0, mid: 0, high: 0, hp: 0, lp: 1,
   echo: 0, echoTime: 0.375, echoFb: 0.35, rev: 0, revSize: 0.7, drive: 0, reverse: false,
   phase: false, // inverte o lado direito (corrige estéreo em fase invertida, que some em som mono)
+  // v1.80: compatível com mono (TV/celular) só nos trechos com problema — lista [{t0, t1, gl, gr, inv, w}] em segundos do áudio
+  ms: null, bassMono: 0, // bassMono: Hz abaixo do qual os graves ficam no centro
   ...VOICE_DEF, // voz: tom, timbre e entonação (voice.js)
   ...MORE_DEF, // v1.68: dinâmica, movimento, ritmo, lo-fi, espaço e cor (fxmore.js)
 };
@@ -192,7 +194,7 @@ export function randomFx(seed = Math.random()) {
 /** Lista das chaves que estão ligadas (para os chips "Ligados"). */
 export function activeFx(fx) {
   const c = cleanFx(fx) || {};
-  return Object.keys(c).filter((k) => !FX_AUX.has(k) && k in FX_LABELS && k !== 'phase');
+  return Object.keys(c).filter((k) => !FX_AUX.has(k) && k in FX_LABELS && k !== 'phase' && k !== 'ms' && k !== 'bassMono');
 }
 
 export const lpHz = (v) => 120 * Math.pow(2, v * 7.35); // 1 → ~19 kHz (desligado)
@@ -207,6 +209,7 @@ export function cleanFx(fx) {
   if (!(out.echo > 0)) { delete out.echoTime; delete out.echoFb; }
   if (!(out.rev > 0)) delete out.revSize;
   if (!(out.echo > 0)) delete out.pingpong;
+  if (out.ms && !(Array.isArray(out.ms) && out.ms.length)) delete out.ms;
   cleanMore(out);
   return Object.keys(out).length ? out : null;
 }
@@ -221,6 +224,34 @@ function biq(x, type, f, q, sr, gain = 0) {
   for (let k = n - warm; k < n; k++) { const xi = x[k], y = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = xi; y2 = y1; y1 = y; }
   for (let i = 0; i < n; i++) { const xi = x[i], y = b0 * xi + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2; x2 = x1; x1 = xi; y2 = y1; y1 = y; out[i] = y; }
   return out;
+}
+
+/** Compatível com mono, trecho a trecho: baixa o lado atrasado de uma voz dobrada, inverte o lado em
+ * fase invertida e/ou estreita o estéreo — com rampas de 60 ms, sem mexer no resto do áudio. */
+export function monoSafe(l, r, list, sr) {
+  const n = l.length, a = l.slice(), b = r.slice(), ramp = Math.round(sr * 0.06);
+  for (const z of list) {
+    const i0 = Math.max(0, Math.round((z.t0 || 0) * sr)), i1 = Math.min(n, Math.round((z.t1 > z.t0 ? z.t1 : n / sr) * sr));
+    const gl = z.gl ?? 1, gr = z.gr ?? 1, w = z.w ?? 1;
+    for (let i = Math.max(0, i0 - ramp); i < Math.min(n, i1 + ramp); i++) {
+      const k = i < i0 ? (i - (i0 - ramp)) / ramp : i >= i1 ? 1 - (i - i1) / ramp : 1; // 0 → 1 → 0
+      const sgn = z.inv ? 1 - 2 * k : 1; // inverte o lado direito com uma passagem suave
+      let L = l[i] * (1 + (gl - 1) * k), Rr = r[i] * sgn * (1 + (gr - 1) * k);
+      if (w !== 1) { const m = (L + Rr) * 0.5, sd = (L - Rr) * 0.5 * (1 + (w - 1) * k); L = m + sd; Rr = m - sd; }
+      a[i] = L; b[i] = Rr;
+    }
+  }
+  return [a, b];
+}
+/** Graves abaixo de f no centro (no carro/TV os graves abertos embolam ou somem). */
+export function bassToCenter(l, r, f, sr) {
+  const n = l.length, side = new Float32Array(n);
+  for (let i = 0; i < n; i++) side[i] = (l[i] - r[i]) * 0.5;
+  // passa-baixas de 4ª ordem (dois biquads) no lado: o que sobra abaixo de f sai do lado
+  const lowS = biq(biq(side, 'lp', f, 0.707, sr), 'lp', f, 0.707, sr);
+  const a = new Float32Array(n), b = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const m = (l[i] + r[i]) * 0.5, sd = side[i] - lowS[i]; a[i] = m + sd; b[i] = m - sd; }
+  return [a, b];
 }
 
 function echoCirc(x, d, fb, mix, n) {
@@ -241,6 +272,8 @@ export function applyClipFx(l, r, fx0, sr) {
   if (voiceOn(fx)) [a, b] = voiceShift([a, b], sr, fx); // antes de tudo: precisa da voz "limpa"
   if (fx.reverse) { a = a.slice().reverse(); b = b.slice().reverse(); }
   if (fx.phase) b = b.map((x) => -x);
+  if (Array.isArray(fx.ms) && fx.ms.length) [a, b] = monoSafe(a, b, fx.ms, sr);
+  if (fx.bassMono > 0) [a, b] = bassToCenter(a, b, fx.bassMono, sr);
   [a, b] = stageMore('pre', a, b, fx, sr); // portão de ruído: antes de tudo
   const chain = (x) => {
     if (fx.hp > 0.001) x = biq(x, 'hp', hpHz(fx.hp), 0.707, sr);

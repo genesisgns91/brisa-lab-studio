@@ -2157,3 +2157,15 @@ ul.mixai { padding-left: 28px; }
 .mixhintbox { display: grid; gap: 6px; margin: 8px 0; }
 .mixhint { width: 100%; box-sizing: border-box; min-height: 74px; resize: vertical; border-radius: 12px; padding: 10px 12px; font: inherit; color: inherit; background: rgba(255,255,255,.05); border: 1px solid var(--line2, rgba(255,255,255,.15)); }
 .mixhintbox .btn { justify-self: start; }
+
+/* v1.81: confirmação ao aplicar a mixagem */
+.mixapply { display: flex; flex-direction: column; gap: 4px; margin-top: 12px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line2, rgba(255,255,255,.12)); }
+.mixapply small { opacity: .85; line-height: 1.4; }
+.mixapply ul { margin: 4px 0 0 18px; padding: 0; font-size: .9em; }
+.mixapply.run { background: rgba(140,170,255,.1); border-color: rgba(140,170,255,.35); }
+.mixapply.ok { background: rgba(110,231,170,.12); border-color: rgba(110,231,170,.45); }
+.mixapply.err { background: rgba(255,170,110,.12); border-color: rgba(255,170,110,.5); }
+.mixapply .mixbar { height: 6px; border-radius: 4px; background: rgba(255,255,255,.1); overflow: hidden; margin-top: 4px; }
+.mixapply .mixbar i { display: block; height: 100%; background: var(--grad, #8ab4ff); transition: width .2s; }
+.mixsheet .fxsfoot.hasapply { flex-wrap: wrap; }
+.mixsheet .fxsfoot .mixapply { flex: 1 1 100%; margin: 0 0 4px; order: -1; }

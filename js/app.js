@@ -3820,7 +3820,7 @@ async function mixAnalyze(redraw) {
   if (!tl.clips.length) { toast('Monte o som na linha do tempo primeiro.'); return; }
   if (mix.job) return;
   const ctrl = new AbortController();
-  mix.job = { ctrl, msg: 'Preparando os sons…', p: 0 }; mix.phase = 'analisando'; mix.ai = null; redraw();
+  mix.job = { ctrl, msg: 'Preparando os sons…', p: 0 }; mix.phase = 'analisando'; mix.ai = null; mix.apply = null; redraw();
   try {
     const M = await loadMix();
     if (timeline.playing) tlStop();
@@ -3873,7 +3873,7 @@ async function mixListen(c, patch) {
 async function openMixReview() {
   document.querySelector('.modal.mixsheet')?.remove();
   const M = await loadMix();
-  const close = () => { mix.job?.ctrl.abort(); stopPreviews(); if (timeline.playing) tlStop(); mixSetMonitor('fone', M); m.remove(); document.removeEventListener('keydown', esc); };
+  const close = () => { mix.job?.ctrl.abort(); stopPreviews(); if (timeline.playing) tlStop(); mixSetMonitor('fone', M); m.remove(); document.removeEventListener('keydown', esc); mix.draw = () => {}; };
   const esc = (e) => { if (e.key === 'Escape' && !previewActive()) { e.stopPropagation(); close(); } };
   const body = h('div', { class: 'fxsbody mixbody' });
   const tl0 = tlState();
@@ -3948,19 +3948,13 @@ async function openMixReview() {
       }
       if (res.notes.length) kids.push(h('ul', { class: 'mixnotes hint small' }, res.notes.map((n) => h('li', {}, n))));
       const nOn = res.items.filter((it) => it.on).length;
-      kids.push(h('div', { class: 'row fxsfoot' },
+      const abox = mixApplyBox();
+      kids.push(h('div', { class: 'row fxsfoot' + (abox ? ' hasapply' : '') }, abox,
         mix.phase === 'aplicado'
-          ? h('button', { class: 'btn primary', type: 'button', onclick: () => mixAnalyze(draw) }, '🔁 Revisar de novo')
-          : h('button', { class: 'btn primary', type: 'button', disabled: !nOn || null, onclick: () => {
-            const n = M.applyItems(tlState(), res.items, { mastering: state.mastering });
-            mix.phase = 'aplicado';
-            for (const it of res.items) it.applied = it.on;
-            if (timeline.playing) tlStop();
-            tlChanged(); draw();
-            toastAct(`Mixagem ajustada ✓ ${n} bloco${n === 1 ? '' : 's'} mudado${n === 1 ? '' : 's'}`, 'Desfazer', undo);
-          } }, `✓ Aplicar ${nOn} ajuste${nOn === 1 ? '' : 's'}`),
+          ? h('button', { class: 'btn primary', type: 'button', disabled: mix.apply?.st === 'aplicando' || null, onclick: () => mixAnalyze(draw) }, '🔁 Revisar de novo')
+          : h('button', { class: 'btn primary', type: 'button', disabled: !nOn || null, onclick: () => mixApply(M, res, draw) }, `✓ Aplicar ${nOn} ajuste${nOn === 1 ? '' : 's'}`),
         h('span', { class: 'grow' }),
-        mix.phase === 'aplicado' ? h('span', { class: 'hint small' }, 'Aplicado. Toque ▶ e compare no "Ouvir como". ↶ Desfazer volta.') : h('button', { class: 'btn small ghost', type: 'button', onclick: () => mixAnalyze(draw) }, '🔁 Ouvir de novo'),
+        mix.phase === 'aplicado' ? null : h('button', { class: 'btn small ghost', type: 'button', onclick: () => mixAnalyze(draw) }, '🔁 Ouvir de novo'),
         h('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Fechar')));
     }
     body.replaceChildren(...kids.filter(Boolean));
@@ -3971,8 +3965,76 @@ async function openMixReview() {
       body));
   document.addEventListener('keydown', esc);
   document.body.append(m);
-  if (mix.phase === 'aplicado') mix.phase = 'idle';
+  if (mix.phase === 'aplicado' && mix.apply?.st !== 'aplicando') { mix.phase = 'idle'; mix.apply = null; }
+  mix.draw = draw;
   draw();
+}
+
+/** Aplica os ajustes marcados e confirma: aplicando (com progresso) → pronto, ou erro por bloco. */
+async function mixApply(M, res, draw) {
+  if (mix.apply?.st === 'aplicando') return;
+  const adj = res.items.filter((it) => it.on).length;
+  const A = mix.apply = { st: 'aplicando', adj, k: 0, n: 0, blocks: 0, errs: [], skipped: 0 };
+  const own = draw; draw = () => (mix.draw || own)();
+  draw();
+  const env = { mastering: state.mastering };
+  try {
+    M.applyItems(tlState(), res.items, env);
+  } catch (e) {
+    console.warn(e);
+    A.st = 'erro'; A.fatal = e?.message || String(e);
+    draw();
+    toast('✕ Não consegui aplicar a mixagem. Nada foi mudado.');
+    return;
+  }
+  for (const it of res.items) it.applied = it.on && !env.skipped.includes(it);
+  A.skipped = env.skipped.length;
+  mix.phase = 'aplicado';
+  if (timeline.playing) tlStop();
+  tlChanged();
+  const clips = env.touched.map((id) => tlState().clips.find((c) => c.id === id)).filter(Boolean);
+  A.blocks = clips.length; A.n = clips.length;
+  draw();
+  // prepara o som de cada bloco já com os ajustes: só aí dá para dizer que está pronto
+  let i = 0;
+  const work = async () => {
+    while (i < clips.length) {
+      const c = clips[i++];
+      try { await timeline.data(c); } catch (e) {
+        console.warn(e);
+        A.errs.push({ id: c.id, name: mix.names?.get(c.id) || c.name || 'Bloco', msg: e?.missing ? 'o áudio não está neste aparelho' : (e?.message || 'erro ao preparar o som') });
+      }
+      A.k++; draw();
+    }
+  };
+  await Promise.all([work(), work()]);
+  A.st = A.errs.length || A.skipped ? 'erro' : 'pronto';
+  draw();
+  const s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  if (A.st === 'pronto') toastAct(`✓ Mixagem aplicada: ${s(adj, 'ajuste')} em ${s(A.blocks, 'bloco')}. Som pronto.`, 'Desfazer', undo);
+  else toastAct(`⚠ Mixagem aplicada com ${s(A.errs.length + A.skipped, 'problema')}. Veja no painel.`, 'Desfazer', undo);
+}
+
+function mixApplyBox() {
+  const A = mix.apply; if (!A) return null;
+  const s = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
+  if (A.st === 'aplicando') {
+    const pct = A.n ? Math.round((A.k / A.n) * 100) : 0;
+    return h('div', { class: 'mixapply run', role: 'status', 'aria-live': 'polite' },
+      h('b', {}, '⏳ Aplicando os ajustes…'),
+      h('small', {}, A.n ? `Preparando o som com os ajustes: bloco ${Math.min(A.k + 1, A.n)} de ${A.n}. Pode fechar, continua sozinho.` : 'Mudando os blocos na linha do tempo…'),
+      h('div', { class: 'mixbar' }, h('i', { style: `width:${pct}%` })));
+  }
+  if (A.st === 'pronto') return h('div', { class: 'mixapply ok', role: 'status', 'aria-live': 'polite' },
+    h('b', {}, `✓ Deu certo! ${s(A.adj, 'ajuste')} aplicado${A.adj === 1 ? '' : 's'} em ${s(A.blocks, 'bloco')}.`),
+    h('small', {}, 'O som já está pronto com as mudanças. Toque ▶ e compare no "Ouvir como". Se não gostar, ↶ Desfazer volta como era.'));
+  return h('div', { class: 'mixapply err', role: 'alert' },
+    h('b', {}, A.fatal ? '✕ Não deu certo. Nada foi mudado.' : `⚠ Aplicado, mas com ${s(A.errs.length + A.skipped, 'problema')}.`),
+    A.fatal ? h('small', {}, `Motivo: ${A.fatal}. Tente "Revisar de novo".`) : null,
+    A.skipped ? h('small', {}, `${s(A.skipped, 'ajuste')} não ${A.skipped === 1 ? 'pôde' : 'puderam'} ser aplicado${A.skipped === 1 ? '' : 's'}: o bloco foi apagado ou movido depois da revisão. Toque em "Revisar de novo".`) : null,
+    A.errs.length ? h('ul', {}, A.errs.map((e) => h('li', {}, `${e.name}: ${e.msg}`))) : null,
+    !A.fatal && A.blocks > A.errs.length ? h('small', {}, A.blocks - A.errs.length === 1 ? 'O outro bloco ficou pronto com os ajustes.' : `Os outros ${A.blocks - A.errs.length} blocos ficaram prontos com os ajustes.`) : null,
+    !A.fatal ? h('small', {}, 'Os ajustes ficaram salvos. Se esse bloco não tocar, use ↶ Desfazer ou "Revisar de novo".') : null);
 }
 
 // ---------- compositor: um pedido em texto vira a linha do tempo inteira

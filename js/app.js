@@ -3796,7 +3796,24 @@ function mixRecompute(M) {
   const tl = tlState();
   mix.roles = new Map(tl.clips.map((c) => [c.id, c.mixRole && M.ROLES[c.mixRole] ? c.mixRole : mix.ai?.roles.get(c.id) || M.guessRole(c, mix.feats.get(c.id), tl.tracks.find((t) => t.id === c.track)?.name)]));
   mix.names = mixNames(tl);
-  mix.res = M.review(tl, mix.feats, mix.roles, { names: mix.names, mastering: state.mastering, loud: exp.loud ?? -14 });
+  mix.res = M.review(tl, mix.feats, mix.roles, { names: mix.names, mastering: state.mastering, loud: exp.loud ?? -14, hint: tl.mixHint || '', aiActs: mix.ai?.acts || [] });
+}
+/** Pede à IA online (opcional) para ler o pedido da pessoa junto com as medidas. */
+async function mixAskAi(M, tl, signal) {
+  const { ask } = await import('./ai.js');
+  const txt = await ask(M.buildAiPrompt(tl, mix.feats, mix.roles, mix.res.summary, mix.names, tl.mixHint || ''), { signal, timeout: 25000 });
+  mix.ai = M.parseAi(txt, tl);
+  mixRecompute(M);
+}
+/** Caixa "Explique o que está ruim": texto livre que a revisão usa para olhar com mais atenção. */
+function mixHintBox(onGo, label) {
+  const tl = tlState();
+  const ta = h('textarea', { class: 'mixhint', rows: 3, maxlength: 600, placeholder: 'Ex.: no começo o vocal dividido (um na esquerda, outro na direita e outro no meio) fica legal no fone, mas na TV ou no mono fica muito ruim.',
+    'aria-label': 'Explique para a IA o que está ruim', value: tl.mixHint || '', oninput: (e) => { tlState().mixHint = e.target.value; } });
+  return h('div', { class: 'mixhintbox' },
+    h('label', { class: 'lbl' }, '📌 Explique para a IA o que está ruim (opcional)'), ta,
+    h('p', { class: 'hint small' }, 'Pode escrever do seu jeito: qual som (voz, bateria…), quando (começo, fim, 1:20) e onde soa ruim (TV, carro, celular, mono). A IA olha isso com mais atenção e marca o que você pediu.'),
+    onGo ? h('button', { class: 'btn small', type: 'button', onclick: () => { save(); onGo(); } }, label) : null);
 }
 async function mixAnalyze(redraw) {
   const tl = tlState();
@@ -3821,9 +3838,7 @@ async function mixAnalyze(redraw) {
       mix.job.msg = 'Pedindo à IA para entender o que é cada faixa…'; mix.job.p = 0.93; redraw(true);
       try {
         const { ask } = await import('./ai.js');
-        const txt = await ask(M.buildAiPrompt(tl, mix.feats, mix.roles, mix.res.summary, mix.names), { signal: ctrl.signal, timeout: 25000 });
-        mix.ai = M.parseAi(txt, tl);
-        mixRecompute(M);
+        await mixAskAi(M, tl, ctrl.signal);
       } catch (e) { if (ctrl.signal.aborted) throw e; mix.ai = { roles: new Map(), resumo: '', dicas: [], err: e.message }; }
     }
     mix.phase = 'pronto';
@@ -3878,7 +3893,8 @@ async function openMixReview() {
       kids.push(h('p', { class: 'hint' }, 'A IA ouve todas as faixas do Editor (os recortes de instrumentos, frases e cantos), entende o que é cada uma e sugere ajustes para soar bem no fone, no carro e na TV:'),
         h('ul', { class: 'mixwhat' }, Object.values(M.CATS).map((c) => h('li', {}, c.icon + ' ' + c.name)), h('li', {}, '🧩 Reconhece o que é cada recorte: voz, instrumento, batida, grave, efeito ou ambiente')),
         h('p', { class: 'hint small' }, 'Você vê cada sugestão, pode ouvir antes e escolhe o que aplicar. Nada muda sem você tocar em Aplicar, e o ↶ Desfazer volta tudo.'),
-        toggle('Usar também a IA online para entender as faixas pelo nome (grátis; sem internet funciona só no aparelho)', mix.useAi, (v) => { mix.useAi = v; }),
+        mixHintBox(),
+        toggle('Usar também a IA online para entender as faixas pelo nome e o seu pedido (grátis; sem internet funciona só no aparelho)', mix.useAi, (v) => { mix.useAi = v; }),
         h('div', { class: 'row fxsfoot' }, h('button', { class: 'btn primary', type: 'button', onclick: () => mixAnalyze(draw) }, '🎚 Revisar minha mixagem'), h('span', { class: 'grow' }), h('button', { class: 'btn ghost', type: 'button', onclick: close }, 'Fechar')));
     } else {
       const S = res.summary;
@@ -3890,6 +3906,19 @@ async function openMixReview() {
         mix.ai?.dicas?.length ? h('ul', { class: 'mixai' }, mix.ai.dicas.map((d) => h('li', {}, d))) : null,
         mix.ai?.err ? h('p', { class: 'hint small' }, 'A IA online não respondeu agora; a revisão foi feita só no aparelho.') : null));
       kids.push(monRow);
+      // pedido com as palavras da pessoa (pode mudar e pedir de novo sem ouvir tudo outra vez)
+      const hintDet = h('details', { class: 'pdet mixroles', open: !!(tl.mixHint || mix.open.hint), ontoggle: (e) => { mix.open.hint = e.target.open; } },
+        h('summary', {}, tl.mixHint ? '📌 Seu pedido (toque para mudar)' : '📌 Explicar o problema com as suas palavras'),
+        mixHintBox(async () => {
+          mix.open.hint = true; mix.ai = mix.ai ? { ...mix.ai, acts: [] } : null; mixRecompute(M); draw();
+          if (mix.useAi && navigator.onLine && (tlState().mixHint || '').trim()) {
+            toast('Pedindo à IA para ler o seu pedido…');
+            try { await mixAskAi(M, tlState()); } catch (e) { mix.ai = { ...(mix.ai || { roles: new Map(), dicas: [] }), err: e.message }; }
+            draw();
+          }
+          $('.mixsheet .mixcat')?.scrollIntoView({ block: 'start', behavior: 'smooth' });
+        }, '📌 Atender meu pedido'));
+      kids.push(hintDet);
       // o que é cada som (a pessoa pode corrigir)
       const det = h('details', { class: 'pdet mixroles', open: !!mix.open.roles, ontoggle: (e) => { mix.open.roles = e.target.open; } },
         h('summary', {}, '🧩 O que é cada som (toque para corrigir)'),
@@ -3900,7 +3929,7 @@ async function openMixReview() {
       kids.push(det);
       if (!res.items.length) kids.push(h('p', { class: 'mixok' }, '✓ Não achei nada importante para mudar. A mistura está equilibrada.'));
       for (const [cat, info] of Object.entries(M.CATS)) {
-        const list = res.items.filter((it) => it.cat === cat);
+        const list = cat === 'pedido' ? res.items.filter((it) => it.hint) : res.items.filter((it) => it.cat === cat && !it.hint);
         if (!list.length) continue;
         const allOn = list.every((it) => it.on);
         kids.push(h('section', { class: 'mixcat' },

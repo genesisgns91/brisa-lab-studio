@@ -2153,3 +2153,7 @@ ul.mixai { padding-left: 28px; }
 .exppill .epx { width: 34px; height: 34px; border-radius: 50%; opacity: 0.8; }
 .exppill .epx:hover { background: rgba(255, 255, 255, 0.08); opacity: 1; }
 .progress .pdet:empty { display: none; }
+/* pedido com as palavras da pessoa (v1.80) */
+.mixhintbox { display: grid; gap: 6px; margin: 8px 0; }
+.mixhint { width: 100%; box-sizing: border-box; min-height: 74px; resize: vertical; border-radius: 12px; padding: 10px 12px; font: inherit; color: inherit; background: rgba(255,255,255,.05); border: 1px solid var(--line2, rgba(255,255,255,.15)); }
+.mixhintbox .btn { justify-self: start; }

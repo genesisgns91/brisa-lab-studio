@@ -739,6 +739,14 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.82 (▶ tocar liso, sem travar)
+- **Música e instrumentos novos não travam mais a tela**: o acabamento lo-fi (fita, saturação, brilho, vinil) e a compactação do cache agora rodam num worker, fora da tela. Antes, gerar uma música nova congelava a interface por até 1 s no PC (vários segundos no celular).
+- **▶ começa logo**: o Editor não espera mais todos os blocos do começo ficarem prontos. Assim que algo no cursor está pronto, toca; um bloco novo que ainda está sendo gerado (música nova, por exemplo) entra suave no ponto certo, no tempo da música, e aparece um aviso. Medido no container: o primeiro play com música nova começava em ~25 s; agora em ~1,3 s.
+- **Repetir tudo sem buraco**: a próxima volta é agendada antes do fim, na hora exata. Antes o som parava, esperava e recomeçava (um silêncio curto a cada volta, também na tela Vídeo).
+- **Mexer tocando sem silêncio**: mudar volume, M/S, mover um bloco etc. troca o som com um cruzamento de 60 ms, sem cortar. Pausar some em 25 ms (sem estalo).
+- O mesmo áudio vira AudioBuffer uma vez só (antes copiava tudo a cada play e a cada volta).
+- Código: `js/audio/postfx.js` (acabamento, sem Tone.js), `js/audio/pack.js`, `js/audio/dsp-worker.js`, `js/audio/offmain.js` (worker, com plano B na própria tela); `Timeline.play` em `js/audio/timeline.js` (passes com saída própria, `planEnd`, `retire`). Teste: `tests/t92-tocar.mjs`.
+
 ## Versão 1.81 (✓ confirmação ao aplicar a mixagem com IA)
 - Ao tocar **✓ Aplicar** na **🎚 Revisar mixagem com IA**, um quadro logo acima dos botões mostra o que está acontecendo: **⏳ Aplicando os ajustes…** com a barra e "bloco 2 de 8" enquanto o som de cada bloco é refeito com as mudanças; depois **✓ Deu certo! 20 ajustes aplicados em 8 blocos** (som pronto para ouvir) ou **⚠ Aplicado, mas com N problemas**, com o nome de cada bloco e o motivo (por exemplo, áudio que não está neste aparelho, ou bloco apagado depois da revisão). Se nada pôde ser mudado, aparece **✕ Não deu certo. Nada foi mudado.** O aviso embaixo da tela repete o resultado, com **Desfazer**.
 - Pode fechar o painel enquanto aplica: continua sozinho e o aviso aparece no fim.

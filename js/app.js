@@ -3232,9 +3232,12 @@ async function tlPlay(from = playhead) {
   const btn = $('#tlPlay'); btn?.classList.add('loading');
   setBusy(true);
   try {
+    const loop = () => (tl.loopAll && currentTab === 'editor') || currentTab === 'video';
+    // v1.82: a repetição emenda sozinha na hora exata; aqui só chega o fim de verdade
     await timeline.play(tl, Math.min(from, Math.max(0, totalLen(tl) - 0.1)), () => {
-      if ((tl.loopAll && currentTab === 'editor') || currentTab === 'video') tlPlay(0); else { playhead = 0; updateTlButtons(); updateVidPlay(); }
-    });
+      if (loop()) tlPlay(0); else { playhead = 0; updateTlButtons(); updateVidPlay(); }
+    }, { loop });
+    if (timeline.playing && timeline.late) toast(timeline.late > 1 ? `${timeline.late} blocos novos entram suavemente assim que ficarem prontos.` : 'Um bloco novo entra suavemente assim que ficar pronto (só na primeira vez).', 4000);
   } catch (e) { console.error(e); toast('Erro ao tocar: ' + e.message); }
   setBusy(false); btn?.classList.remove('loading');
   updateTlButtons();

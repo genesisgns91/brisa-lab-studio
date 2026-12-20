@@ -762,24 +762,29 @@ export function review(tl, feats, roles, env = {}) {
 export function applyItems(tl, items, env = {}) {
   const touched = new Set();
   const patchClip = (id, p) => {
-    const c = tl.clips.find((x) => x.id === id); if (!c) return;
+    const c = tl.clips.find((x) => x.id === id); if (!c) return false;
     for (const [k, v] of Object.entries(p)) {
       if (k === 'fx') c.fx = { ...(c.fx || {}), ...v };
       else if (k === 'inst') Object.assign(c.inst, v);
       else c[k] = v;
     }
     touched.add(id);
+    return true;
   };
   let org = null;
+  const skipped = [];
   for (const it of items) {
     if (!it.on) continue;
     if (it.organize) { org = it.organize; continue; }
-    if (it.clip && it.patch) patchClip(it.clip, it.patch);
-    for (const x of it.extra || []) patchClip(x.clip, x.patch);
+    let ok = true;
+    if (it.clip && it.patch) ok = patchClip(it.clip, it.patch) && ok;
+    for (const x of it.extra || []) ok = patchClip(x.clip, x.patch) && ok;
+    if (!ok) skipped.push(it);
     if (it.tlPatch) Object.assign(tl, it.tlPatch);
     if (it.envPatch?.masterOn && env.mastering) env.mastering.on = true;
   }
   if (org) { applyOrganize(tl, org); for (const l of org.lanes) for (const id of l.ids) touched.add(id); }
+  env.touched = [...touched]; env.skipped = skipped; // para a tela confirmar o que mudou
   return touched.size;
 }
 

@@ -2,6 +2,7 @@
 // gerado uma vez abre na hora nas próximas vezes, mesmo depois de fechar o app.
 // Guardado em 16 bits (com escala pelo pico) para ocupar metade do espaço.
 import { db } from '../db.js';
+import { packOff } from './offmain.js';
 
 const MAX_ITEMS = 60;
 const MAX_BYTES = 400 * 1024 * 1024;
@@ -13,14 +14,6 @@ function hash(str) {
   return (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + str.length.toString(36);
 }
 
-function pack(x) {
-  let pk = 0;
-  for (let i = 0; i < x.length; i++) { const a = Math.abs(x[i]); if (a > pk) pk = a; }
-  const sc = pk > 0 ? pk / 32767 : 1;
-  const q = new Int16Array(x.length);
-  for (let i = 0; i < x.length; i++) q[i] = Math.round(x[i] / sc);
-  return { sc, q };
-}
 function unpack({ sc, q }) {
   const x = new Float32Array(q.length);
   for (let i = 0; i < q.length; i++) x[i] = q[i] * sc;
@@ -53,8 +46,8 @@ export function rcPut(key, [l, r]) {
   idle(async () => {
     try {
       const k = VER + key, id = hash(k);
-      const L = pack(l), R = l === r ? L : pack(r);
-      await db.set('render', id, { k, l: L, r: R });
+      const P = await packOff(l, r); // 16 bits num worker (v1.82)
+      await db.set('render', id, { k, l: P.l, r: P.r });
       const ix = await index();
       ix[id] = { t: Date.now(), b: l.length * 4 };
       const ids = Object.keys(ix).sort((a, b) => ix[a].t - ix[b].t);

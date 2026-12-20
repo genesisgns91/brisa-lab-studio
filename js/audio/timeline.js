@@ -166,7 +166,7 @@ export class Timeline {
     this.cache = new Map();
     this.fxCache = new Map(); // áudio com efeitos de clipe (só memória)
     this.done = new Map(); // chave final -> [l, r] já resolvido
-    this.nodes = [];
+    this.sessions = [];
     this.playing = false;
   }
 
@@ -359,44 +359,126 @@ export class Timeline {
   }
 
   // -------- reprodução ao vivo (progressiva: começa quando o início está pronto)
-  async play(tl, from = 0, onEnd, { lead = 8, onWait } = {}) {
-    this.stop();
+  // v1.82, para tocar liso:
+  //  1) começa assim que o que soa no cursor fica pronto; um bloco que demora para gerar (música nova)
+  //     não segura o resto por mais de ~1 s: entra suave no ponto certo assim que ficar pronto;
+  //  2) "repetir tudo" emenda a próxima volta antes do fim, na hora exata (antes parava e recomeçava, com um buraco);
+  //  3) recomeçar tocando (mexer num bloco, M/S, volume) troca o som com um cruzamento curto, sem silêncio.
+  async play(tl, from = 0, onEnd, { lead = 8, onWait, loop = null, maxWait = 1200 } = {}) {
     const token = (this.playTok = {});
+    clearTimeout(this.endT); clearTimeout(this.loopT); clearTimeout(this.passT);
     const ctx = this.engine.ensureCtx();
     await ctx.resume();
+    if (this.playTok !== token) return;
     if (!this.out) { this.out = ctx.createGain(); this.wireOut(); }
     this.out.gain.value = this.engine.master.gain.value || 0.85;
     const T = totalLen(tl);
-    if (T <= 0) return;
-    const audible = tl.clips.filter((c) => { const tr = tl.tracks.find((x) => x.id === c.track); return tr && trackAudible(tl, tr) && !c.mute && clipEnd(c) > from; })
-      .sort((a, b) => Math.max(a.start, from) - Math.max(b.start, from));
+    if (T <= 0) { this.stop(); return; }
+    const audible = this.audibleFrom(tl, from);
     // 1) só o que toca nos primeiros segundos precisa estar pronto para começar
     const first = audible.filter((c) => c.start < from + lead);
-    let k = 0;
-    await runLimited(first, 4, async (c) => { await this.data(c); onWait?.(++k, first.length, c); });
+    let k = 0, nReady = 0;
+    const tw = performance.now();
+    const allP = runLimited(first, 4, async (c) => {
+      try { await this.data(c); nReady++; } catch (e) { console.warn(e); }
+      onWait?.(++k, first.length, c);
+    });
+    let all = false; allP.then(() => { all = true; });
+    while (!all) {
+      await new Promise((r) => setTimeout(r, 60));
+      if (this.playTok !== token) return;
+      if (nReady > 0 && performance.now() - tw > maxWait) break; // já dá para ouvir algo: o resto entra depois
+    }
     if (this.playTok !== token) return;
     const t0 = ctx.currentTime + 0.08;
-    this.t0 = t0 - from; this.T = T; this.playing = true;
-    this.chains = new Map();
-    this.ready = 0; this.pending = audible.length;
-    for (const c of first) this.schedule(tl, c, this.done.get(this.fullKey(c)), from, t0);
-    clearTimeout(this.endT);
-    this.endT = setTimeout(() => { if (this.playTok !== token) return; this.playing = false; this.nodes = []; onEnd?.(); }, (T - from) * 1000 + 150);
+    this.retire(t0); // o que tocava antes sai num cruzamento curto
+    const sess = this.session(ctx);
+    this.t0 = t0 - from; this.T = T; this.nextBase = null; this.playing = true; this.loopFn = loop;
+    const later = [];
+    for (const c of audible) { const d = this.done.get(this.fullKey(c)); if (d) this.schedule(tl, c, d, from, t0, sess); else later.push(c); }
+    this.late = later.filter((c) => c.start < from + lead).length; // quantos ainda vão entrar no começo
     // 2) o resto é gerado enquanto toca, na ordem em que vai entrar
-    const rest = audible.filter((c) => !first.includes(c));
-    runLimited(rest, 3, async (c) => {
-      if (this.playTok !== token) return;
+    this.fill(tl, later, from, t0, sess, token);
+    this.planEnd(tl, token, this.t0, T, onEnd);
+  }
+
+  /** Blocos que soam a partir de `from`, na ordem em que entram. */
+  audibleFrom(tl, from) {
+    return tl.clips.filter((c) => { const tr = tl.tracks.find((x) => x.id === c.track); return tr && trackAudible(tl, tr) && !c.mute && clipEnd(c) > from; })
+      .sort((a, b) => Math.max(a.start, from) - Math.max(b.start, from));
+  }
+
+  /** Gera (se faltar) e agenda cada bloco da lista, sem segurar o que já está tocando. */
+  fill(tl, list, from, t0, sess, token) {
+    if (!list.length) return;
+    runLimited(list, 3, async (c) => {
+      if (this.playTok !== token || sess.dead) return;
       const d = await this.data(c).catch((e) => { console.warn(e); return null; });
-      if (this.playTok !== token || !d || !this.playing) return;
-      this.schedule(tl, c, d, from, t0);
+      if (this.playTok !== token || !d || sess.dead) return;
+      this.schedule(tl, c, d, from, t0, sess);
     });
   }
 
+  /** Um "passe" de reprodução: saída própria (para poder sumir num cruzamento) e os nós dele. */
+  session(ctx) {
+    const bus = ctx.createGain(); bus.connect(this.out);
+    const sess = { bus, srcs: [], nodes: [], chains: new Map(), dead: false };
+    (this.sessions ||= []).push(sess);
+    return sess;
+  }
+  /** Some com os passes atuais a partir de `at` (rampa de 60 ms) e libera os nós depois. */
+  retire(at, fade = 0.06) {
+    const list = this.sessions || [];
+    this.sessions = [];
+    for (const s of list) {
+      s.dead = true;
+      try { s.bus.gain.cancelScheduledValues(at); s.bus.gain.setValueAtTime(s.bus.gain.value, at); s.bus.gain.linearRampToValueAtTime(0, at + fade); } catch {}
+      for (const src of s.srcs) { try { src.stop(at + fade + 0.01); } catch {} }
+      setTimeout(() => this.dispose(s), (at - this.engine.ctx.currentTime + fade) * 1000 + 300);
+    }
+  }
+  dispose(s) {
+    for (const n of s.nodes) { try { n.stop(); } catch {} }
+    try { s.bus.disconnect(); } catch {}
+    s.srcs = []; s.nodes = [];
+  }
+
+  /** Antes do fim: emenda a próxima volta (se for para repetir) ou avisa que acabou. */
+  planEnd(tl, token, base, T, onEnd) {
+    const ctx = this.engine.ctx, endAt = base + T;
+    clearTimeout(this.loopT);
+    this.loopT = setTimeout(() => {
+      if (this.playTok !== token) return;
+      const T2 = totalLen(tl);
+      if (this.loopFn?.() && T2 > 0.5) {
+        // próxima volta começa exatamente quando esta termina (mesma linha do tempo, já gerada)
+        const sess = this.session(ctx), prev = this.sessions.slice(0, -1);
+        this.nextBase = endAt;
+        const list = this.audibleFrom(tl, 0), later = [];
+        for (const c of list) { const d = this.done.get(this.fullKey(c)); if (d) this.schedule(tl, c, d, 0, endAt, sess); else later.push(c); }
+        this.fill(tl, later, 0, endAt, sess, token);
+        clearTimeout(this.passT);
+        this.passT = setTimeout(() => {
+          if (this.playTok !== token) return;
+          this.t0 = endAt; this.T = T2; this.nextBase = null;
+          // a volta anterior já acabou: libera os nós dela
+          for (const s of prev) { s.dead = true; this.dispose(s); }
+          this.sessions = this.sessions.filter((s) => !prev.includes(s));
+        }, Math.max(0, (endAt - ctx.currentTime) * 1000 + 400));
+        this.planEnd(tl, token, endAt, T2, onEnd);
+        return;
+      }
+      clearTimeout(this.endT);
+      this.endT = setTimeout(() => { if (this.playTok !== token) return; this.playTok = null; this.retire(ctx.currentTime, 0.02); this.playing = false; onEnd?.(); },
+        Math.max(0, (endAt - ctx.currentTime) * 1000 + 150));
+    }, Math.max(0, (endAt - ctx.currentTime - 3) * 1000));
+  }
+
   /** Agenda um bloco já gerado (se já devia ter começado, entra suave a partir de agora). */
-  schedule(tl, c, data, from, t0) {
+  schedule(tl, c, data, from, t0, sess = this.sessions?.[this.sessions.length - 1]) {
     const ctx = this.engine.ctx;
     const tr = tl.tracks.find((x) => x.id === c.track);
-    if (!tr || !data) return;
+    if (!tr || !data || !sess || sess.dead) return;
     const end = clipEnd(c);
     const now = ctx.currentTime - t0 + from + 0.12; // posição (s) em que dá para entrar
     let startAt = Math.max(from, c.start);
@@ -404,12 +486,11 @@ export class Timeline {
     if (late) startAt = now;
     if (end <= startAt + 0.05) return;
     const [a, b] = data;
-    const buf = ctx.createBuffer(2, a.length, SR);
-    buf.copyToChannel(a, 0); buf.copyToChannel(b, 1);
+    const buf = this.abuf(ctx, a, b);
     const src = ctx.createBufferSource();
     src.buffer = buf; src.loop = true;
     const g = ctx.createGain();
-    src.connect(g).connect(this.trackIn(tr, ctx, from, t0));
+    src.connect(g).connect(this.trackIn(tr, ctx, from, t0, sess));
     const u = a.length / SR, dur = clipDur(c);
     const when = t0 + (startAt - from);
     const off = ((c.off || 0) + startAt - c.start) % u;
@@ -430,7 +511,16 @@ export class Timeline {
     }
     src.start(when, off);
     src.stop(t0 + (end - from));
-    this.nodes.push(src);
+    src.onended = () => { try { g.disconnect(); } catch {} };
+    sess.srcs.push(src);
+  }
+
+  /** O mesmo áudio vira um AudioBuffer só uma vez (antes copiava tudo a cada play e a cada volta). */
+  abuf(ctx, a, b) {
+    if (!this.abufs || this.abufs.ctx !== ctx) { this.abufs = new WeakMap(); this.abufs.ctx = ctx; }
+    let buf = this.abufs.get(a);
+    if (!buf) { buf = ctx.createBuffer(2, a.length, SR); buf.copyToChannel(a, 0); buf.copyToChannel(b, 1); this.abufs.set(a, buf); }
+    return buf;
   }
 
   /** Toca um bloco sozinho para ouvir antes de usar (prévia). */
@@ -458,19 +548,20 @@ export class Timeline {
   stopAudition() { const was = this.auditioning; this.audTok = null; try { this.aud?.stop(); } catch {} this.aud = null; if (was) this.onAud?.(false); }
 
   /** Entrada da faixa com a automação agendada (volume, filtro, reverb). */
-  trackIn(tr, ctx, from, t0) {
-    if (this.chains.has(tr.id)) return this.chains.get(tr.id);
-    let dest = this.out;
+  trackIn(tr, ctx, from, t0, sess) {
+    const chains = sess.chains, nodes = sess.nodes;
+    if (chains.has(tr.id)) return chains.get(tr.id);
+    let dest = sess.bus;
     if (tr.pan) {
       const [pl, pr] = panGains(tr.pan);
       const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
       const gl = ctx.createGain(), gr = ctx.createGain(); gl.gain.value = pl; gr.gain.value = pr;
       split.connect(gl, 0).connect(merge, 0, 0); split.connect(gr, 1).connect(merge, 0, 1);
-      merge.connect(this.out);
-      this.nodes.push({ stop() { try { split.disconnect(); merge.disconnect(); } catch {} } });
+      merge.connect(sess.bus);
+      nodes.push({ stop() { try { split.disconnect(); merge.disconnect(); } catch {} } });
       dest = split;
     }
-    if (!trackHasAuto(tr)) { this.chains.set(tr.id, dest); return dest; }
+    if (!trackHasAuto(tr)) { chains.set(tr.id, dest); return dest; }
     const A = tr.auto || {};
     const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.Q.value = 0.707;
     const vol = ctx.createGain();
@@ -493,10 +584,10 @@ export class Timeline {
       const send = ctx.createGain();
       lp.connect(send).connect(this.conv);
       sched(send.gain, A.rev, 0, (v) => v);
-      this.nodes.push({ stop() { try { send.disconnect(); } catch {} } });
+      nodes.push({ stop() { try { send.disconnect(); } catch {} } });
     }
-    this.nodes.push({ stop() { try { lp.disconnect(); vol.disconnect(); } catch {} } });
-    this.chains.set(tr.id, lp);
+    nodes.push({ stop() { try { lp.disconnect(); vol.disconnect(); } catch {} } });
+    chains.set(tr.id, lp);
     return lp;
   }
 
@@ -512,14 +603,17 @@ export class Timeline {
 
   position() {
     if (!this.playing) return null;
-    return this.engine.ctx.currentTime - this.t0;
+    const now = this.engine.ctx.currentTime;
+    // na emenda do loop: a próxima volta já começou (o relógio troca de base sem esperar o timer)
+    if (this.nextBase != null && now >= this.nextBase) return now - this.nextBase;
+    return now - this.t0;
   }
 
   stop() {
     this.playTok = null;
-    clearTimeout(this.endT);
-    for (const n of this.nodes) { try { n.stop(); } catch {} }
-    this.nodes = [];
+    clearTimeout(this.endT); clearTimeout(this.loopT); clearTimeout(this.passT);
+    if (this.engine.ctx) this.retire(this.engine.ctx.currentTime, 0.025); // some em 25 ms (sem estalo)
+    this.nextBase = null;
     this.playing = false;
   }
 }

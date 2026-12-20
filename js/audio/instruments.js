@@ -2,7 +2,8 @@
 // Cada "loop de instrumento" é uma frase curta composta por código, sempre no tom e
 // andamento do projeto, para que tudo o que você arrastar para a linha do tempo combine.
 import { rng } from './dsp.js';
-import { SR, Q, SCALES, INSTRUMENTS, TUNING, makeInstrument, makeBass, drumsFor, postFx } from './music.js';
+import { SR, Q, SCALES, INSTRUMENTS, TUNING, makeInstrument, makeBass, drumsFor } from './music.js';
+import { finishLoop } from './offmain.js';
 import { PACK_KITS as LOFI_KITS } from './packs.js';
 import { preloadSamples } from './samples.js';
 import { makeNotePlayer } from './noteplay.js';
@@ -749,16 +750,9 @@ export async function renderInst(c) {
     }
   }, L + tail, 2, SR);
   const raw = buf.get();
-  const fold = (ch) => {
-    const d = raw.getChannelData(Math.min(ch, raw.numberOfChannels - 1));
-    const out = d.slice(0, n);
-    for (let i = n; i < d.length; i++) out[(i - n) % n] += d[i];
-    return out;
-  };
-  let l = fold(0), rr = fold(1);
-  if (lag) { const k = Math.round(lag * SR) % n; const rot = (a) => { const o = new Float32Array(n); o.set(a.subarray(k)); o.set(a.subarray(0, k), n - k); return o; }; l = rot(l); rr = rot(rr); }
-  postFx([l, rr], { seed: c.seed, fx: { lofi: c.lofi || 0, warmth: 0.15, bright: c.bright ?? 0.6 } }, L);
-  return [l, rr];
+  const ch = (k) => raw.getChannelData(Math.min(k, raw.numberOfChannels - 1)).slice();
+  // dobra a cauda, alinha o atraso do Estúdio e aplica o acabamento num worker (v1.82: sem travar a tela)
+  return finishLoop(ch(0), ch(1), n, { seed: c.seed, fx: { lofi: c.lofi || 0, warmth: 0.15, bright: c.bright ?? 0.6 } }, L, lag ? Math.round(lag * SR) : 0);
 }
 
 // ------------------------------------------------------------------ opções sem internet

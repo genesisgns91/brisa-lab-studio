@@ -390,6 +390,11 @@ tools/build_samples.py                     script que preparou as gravações
 - Se o Editor já tiver blocos, nada é apagado: o novo material entra depois do que já existe. "Desfazer" volta atrás.
 - Na aba Sons também há "Levar só os sons (sem a música)".
 
+## Versão 1.83 (🔁 a revisão da mixagem não repete o que já foi feito)
+- Antes, cada **Revisar de novo** podia trazer de volta as mesmas sugestões: o volume era recalculado em relação aos outros blocos (que também tinham mudado), o pedido escrito com as suas palavras somava −3/+3 dB toda vez, e o que você deixava desmarcado voltava sempre. Os ajustes **eram** aplicados, mas a lista parecia não mudar.
+- Agora o projeto guarda o que você **aplicou** ou **deixou desmarcado** em cada bloco. Enquanto você não mexer naquele bloco, essas sugestões não voltam; a revisão mostra só o que é novo e avisa quantas ficaram de fora ("✓ 3 sugestões que você já aplicou… não aparecem de novo"). **Ver todas de novo** mostra tudo outra vez. Se você mover, cortar ou mudar um bloco, ele é revisto do zero.
+- Código: `seenKeys`/`seenKey`/`remember` em `js/audio/mixcheck.js` (memória em `tl.mixDone`, presa ao estado de cada bloco), `review(..., { showAll })`. Teste `tests/mix/t82-rev.mjs` (revisões seguidas: 20 → 3 → 1 → 0; bloco mexido volta a ser revisto).
+
 ## Versão 1.8.1 (celular)
 - Nada mais vaza para o lado no celular (testado de 320 a 430 px de largura): o aviso "gerando…" não empurra mais a tela, e listas de modelos, presets, fundos, categorias de vídeo e ferramentas do Editor viram grade em vez de rolar para o lado. Só a linha do tempo rola para o lado, como em qualquer editor.
 

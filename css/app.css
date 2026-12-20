@@ -2169,3 +2169,5 @@ ul.mixai { padding-left: 28px; }
 .mixapply .mixbar i { display: block; height: 100%; background: var(--grad, #8ab4ff); transition: width .2s; }
 .mixsheet .fxsfoot.hasapply { flex-wrap: wrap; }
 .mixsheet .fxsfoot .mixapply { flex: 1 1 100%; margin: 0 0 4px; order: -1; }
+.mixseen { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: rgba(110,231,210,.08); font-size: 13px; }
+.mixseen span { flex: 1 1 220px; }

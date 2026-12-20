@@ -755,12 +755,62 @@ export function review(tl, feats, roles, env = {}) {
     key: key ? keyName(key) : null, keyConf: key?.r ?? 0,
     tune: Math.round(refTune), bpm: tempoSrc ? tl.bpm : bpmEst,
   };
+  // o que já foi aplicado ou deixado de lado (e o bloco não mudou desde então) não volta
+  let hidden = 0;
+  if (!env.showAll) {
+    const seen = seenKeys(tl);
+    if (seen.size) {
+      const keep = items.filter((it) => !seen.has(seenKey(it)));
+      hidden = items.length - keep.length;
+      items.length = 0; items.push(...keep);
+    }
+  }
+  summary.hidden = hidden;
   return { items, notes, summary };
+}
+
+// ---------------------------------------------------------------- memória do que já foi revisto
+// Cada sugestão que a pessoa aplicou ou deixou desmarcada fica guardada no projeto (tl.mixDone),
+// presa ao estado do bloco depois de aplicar. Enquanto o bloco não mudar, ela não volta na próxima
+// revisão (antes voltavam sempre: pedido com as suas palavras, volume recalculado pelo "meio", papel
+// que mudava…). Se a pessoa mexer no bloco, a memória dele é esquecida e ele é revisto do zero.
+const slotOf = (it) => it.clip ? it.clip : it.organize ? '_org' : it.tlPatch ? '_bpm' : it.envPatch ? '_master' : '_fin';
+const keyOf = (it) => it.cat + (it.hint && it.cat === 'volume' ? '!' : '') + (it.seek !== undefined && !it.clip ? '@' + Math.round(it.seek) : '');
+function slotSig(tl, slot) {
+  if (slot === '_org') return JSON.stringify([tl.tracks.map((t) => [t.id, t.name]), tl.clips.map((c) => [c.id, c.track])]);
+  if (slot === '_bpm') return String(tl.bpm);
+  if (slot === '_master') return 'x';
+  if (slot === '_fin') return JSON.stringify(tl.clips.map((c) => [c.id, c.start, c.off, c.dur, c.reps]));
+  const c = tl.clips.find((x) => x.id === slot);
+  return c ? JSON.stringify(c, (k, v) => (k === 'track' ? undefined : v)) : null;
+}
+/** As sugestões já vistas (aplicadas ou deixadas de lado) que ainda valem: Set de "slot|chave". */
+export function seenKeys(tl) {
+  const out = new Set();
+  for (const [slot, r] of Object.entries(tl.mixDone || {})) {
+    if (!r || r.sig !== slotSig(tl, slot)) continue; // o bloco mudou depois: revisa de novo
+    for (const k of r.keys || []) out.add(slot + '|' + k);
+  }
+  return out;
+}
+export const seenKey = (it) => slotOf(it) + '|' + keyOf(it);
+function remember(tl, items, prev) {
+  // prev = memória que ainda valia ANTES de aplicar (os blocos mudam ao aplicar)
+  const done = {};
+  for (const [slot, r] of Object.entries(prev)) done[slot] = { keys: [...r.keys] };
+  for (const it of items) {
+    const slot = slotOf(it), k = keyOf(it);
+    const r = done[slot] || (done[slot] = { keys: [] });
+    if (!r.keys.includes(k)) r.keys.push(k);
+  }
+  for (const slot of Object.keys(done)) { const sig = slotSig(tl, slot); if (sig === null) delete done[slot]; else done[slot].sig = sig; }
+  tl.mixDone = done;
 }
 
 /** Aplica os itens marcados (muda tl e devolve quantos blocos mudaram). */
 export function applyItems(tl, items, env = {}) {
   const touched = new Set();
+  const prev = Object.fromEntries(Object.entries(tl.mixDone || {}).filter(([slot, r]) => r && r.sig === slotSig(tl, slot)));
   const patchClip = (id, p) => {
     const c = tl.clips.find((x) => x.id === id); if (!c) return false;
     for (const [k, v] of Object.entries(p)) {
@@ -785,6 +835,8 @@ export function applyItems(tl, items, env = {}) {
   }
   if (org) { applyOrganize(tl, org); for (const l of org.lanes) for (const id of l.ids) touched.add(id); }
   env.touched = [...touched]; env.skipped = skipped; // para a tela confirmar o que mudou
+  // guarda o que foi visto (aplicado ou deixado desmarcado) para não voltar na próxima revisão
+  if (env.remember !== false) remember(tl, items.filter((it) => !skipped.includes(it)), prev);
   return touched.size;
 }
 

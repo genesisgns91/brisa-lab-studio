@@ -3799,7 +3799,7 @@ function mixRecompute(M) {
   const tl = tlState();
   mix.roles = new Map(tl.clips.map((c) => [c.id, c.mixRole && M.ROLES[c.mixRole] ? c.mixRole : mix.ai?.roles.get(c.id) || M.guessRole(c, mix.feats.get(c.id), tl.tracks.find((t) => t.id === c.track)?.name)]));
   mix.names = mixNames(tl);
-  mix.res = M.review(tl, mix.feats, mix.roles, { names: mix.names, mastering: state.mastering, loud: exp.loud ?? -14, hint: tl.mixHint || '', aiActs: mix.ai?.acts || [] });
+  mix.res = M.review(tl, mix.feats, mix.roles, { names: mix.names, mastering: state.mastering, loud: exp.loud ?? -14, hint: tl.mixHint || '', aiActs: mix.ai?.acts || [], showAll: mix.showAll });
 }
 /** Pede à IA online (opcional) para ler o pedido da pessoa junto com as medidas. */
 async function mixAskAi(M, tl, signal) {
@@ -3823,7 +3823,7 @@ async function mixAnalyze(redraw) {
   if (!tl.clips.length) { toast('Monte o som na linha do tempo primeiro.'); return; }
   if (mix.job) return;
   const ctrl = new AbortController();
-  mix.job = { ctrl, msg: 'Preparando os sons…', p: 0 }; mix.phase = 'analisando'; mix.ai = null; mix.apply = null; redraw();
+  mix.job = { ctrl, msg: 'Preparando os sons…', p: 0 }; mix.phase = 'analisando'; mix.ai = null; mix.apply = null; mix.showAll = false; redraw();
   try {
     const M = await loadMix();
     if (timeline.playing) tlStop();
@@ -3930,7 +3930,11 @@ async function openMixReview() {
           h('select', { 'aria-label': 'O que é ' + mix.names.get(c.id), onchange: (e) => { c.mixRole = e.target.value; save(); mixRecompute(M); draw(); } },
             Object.entries(M.ROLES).map(([v, r]) => h('option', { value: v, selected: mix.roles.get(c.id) === v }, r.icon + ' ' + r.name)))))));
       kids.push(det);
-      if (!res.items.length) kids.push(h('p', { class: 'mixok' }, '✓ Não achei nada importante para mudar. A mistura está equilibrada.'));
+      const hid = res.summary.hidden || 0;
+      if (!res.items.length) kids.push(h('p', { class: 'mixok' }, hid ? '✓ Não achei nada novo para mudar. O que eu sugeri antes já foi aplicado (ou você deixou de lado).' : '✓ Não achei nada importante para mudar. A mistura está equilibrada.'));
+      if (hid || mix.showAll) kids.push(h('div', { class: 'mixseen' },
+        h('span', {}, mix.showAll ? 'Mostrando tudo, inclusive o que você já aplicou ou deixou de lado.' : `✓ ${hid} sugest${hid === 1 ? 'ão' : 'ões'} que você já aplicou ou deixou desmarcada${hid === 1 ? '' : 's'} não aparece${hid === 1 ? '' : 'm'} de novo. Se mexer no bloco, ele é revisto do zero.`),
+        h('button', { class: 'chip small', type: 'button', onclick: () => { mix.showAll = !mix.showAll; mixRecompute(M); draw(); } }, mix.showAll ? 'Esconder de novo' : 'Ver todas de novo')));
       for (const [cat, info] of Object.entries(M.CATS)) {
         const list = cat === 'pedido' ? res.items.filter((it) => it.hint) : res.items.filter((it) => it.cat === cat && !it.hint);
         if (!list.length) continue;

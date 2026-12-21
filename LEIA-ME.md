@@ -763,6 +763,13 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.88 (🎛 regulagem manual sempre à vista)
+
+- No Editor, o painel **Efeitos** do bloco volta a mostrar direto os **controles manuais**: graves, médios, agudos, curva do equalizador, largura estéreo, lado, saturação, reverb, eco e, em grupos que abrem com um toque, volume e força, movimento, ritmo e lo-fi. Nada foi tirado.
+- Os **modelos prontos** continuam como um extra opcional no fim do painel: escolher um só move os controles, que seguem livres para regular à mão.
+- **Faixa inteira:** toque no nome da faixa para ver os mesmos controles valendo para todos os blocos dela (também no botão direito ou, no celular, toque e segure no nome → **Regular graves, estéreo, efeitos…**).
+- **Vários blocos marcados:** o painel Efeitos agora também tem a regulagem manual, não só modelos.
+
 ## Versão 1.87 (🎵 MP3 e arquivos leves)
 
 - Ao baixar uma faixa, um bloco ou os blocos marcados (botão direito), o app agora pergunta o **formato**: **MP3 320 kbps** (leve, abre em tudo), **M4A/AAC** (leve, ótima qualidade) ou **WAV sem perda** (grande). Ele lembra a última escolha.

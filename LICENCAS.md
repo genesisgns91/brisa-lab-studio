@@ -30,6 +30,7 @@ O assistente (opcional) usa Workers do Cloudflare da própria usuária com model
 |---|---|---|---|
 | `vendor/tone.js` | Tone.js 15.1.22 | MIT (`vendor/TONE-LICENSE.md`, `vendor/Tone.js.LICENSE.txt`) | pacote npm `tone` |
 | `vendor/mediabunny.min.mjs` | Mediabunny 1.66.5 | MPL-2.0 (`vendor/MEDIABUNNY-LICENSE.txt`) | pacote npm `mediabunny` |
+| `vendor/mediabunny-mp3-encoder.min.mjs` | @mediabunny/mp3-encoder 1.66.5 (codificador MP3, v1.87) | MPL-2.0 (`vendor/MEDIABUNNY-MP3-LICENSE.txt`); o LAME embutido em WASM é LGPL (`vendor/LAME-LICENSE/`) | pacote npm `@mediabunny/mp3-encoder` (mesmo autor do Mediabunny) |
 | `vendor/mediapipe/vision_bundle.mjs`, `vendor/mediapipe/wasm/*` | MediaPipe Tasks Vision 1.3.0 | Apache-2.0 (`vendor/mediapipe/LICENSE`) | pacote npm `@mediapipe/tasks-vision` |
 | `vendor/mediapipe/selfie_segmenter.tflite` | Selfie Segmenter (float16) | Apache-2.0 | storage.googleapis.com/mediapipe-models (modelo oficial do MediaPipe) |
 | `vendor/transformers/transformers.min.js` | Transformers.js 4.3.2 | Apache-2.0 (`vendor/transformers/LICENSE-transformers`) | pacote npm `@huggingface/transformers` |
@@ -40,7 +41,7 @@ A IA de separar partes (v1.58) é o **HT-Demucs** da Meta (Défossez et al.), li
 
 Os modelos de voz Whisper (`Xenova/whisper-tiny` e `Xenova/whisper-base`, licença MIT, OpenAI) não ficam no repositório: o navegador de quem usa as legendas automáticas baixa do Hugging Face na primeira vez (grátis, sem conta) e guarda no cache. As legendas geradas são texto da própria fala da pessoa.
 
-O MPL-2.0 permite usar o Mediabunny em projetos de qualquer licença; se o arquivo `mediabunny.min.mjs` for modificado, o código modificado desse arquivo deve continuar disponível. Nós não o modificamos.
+O MPL-2.0 permite usar o Mediabunny em projetos de qualquer licença; se o arquivo `mediabunny.min.mjs` for modificado, o código modificado desse arquivo deve continuar disponível. Nós não o modificamos. No `mediabunny-mp3-encoder.min.mjs` a única mudança é o caminho do import (`"mediabunny"` → `"./mediabunny.min.mjs"`), para funcionar sem empacotador. O LAME (LGPL) fica num arquivo separado, carregado só ao salvar MP3, e pode ser trocado por outra versão.
 
 ## Fontes incluídas (v1.84, sem CDN)
 

@@ -3643,11 +3643,25 @@ function partDownloadMenu(x, y, what) {
   const label = what.track ? 'a faixa "' + what.track.name + '"' : what.clips.length > 1 ? nBlocos(what.clips.length) : 'o bloco "' + clipName(what.clips[0]) + '"';
   popMenu(x, y, [
     { node: () => h('div', { class: 'pmlbl' }, '⬇ Baixar ' + label) },
-    { i: '🎚', t: 'Som original (sem masterizar)', fn: () => downloadPart(what, false) },
-    { i: '✨', t: 'Masterizado (volume de publicação)', fn: () => downloadPart(what, true) },
+    { i: '🎚', t: 'Som original (sem masterizar)', fn: () => partFormatMenu(x, y, what, false) },
+    { i: '✨', t: 'Masterizado (volume de publicação)', fn: () => partFormatMenu(x, y, what, true) },
   ], 'pmdl');
 }
-async function downloadPart(what, master) {
+// v1.87: formato do arquivo (MP3 é o padrão: leve e abre em qualquer lugar; a última escolha fica lembrada)
+const PART_FMTS = [
+  { v: 'mp3', i: '🎵', t: 'MP3 320 kbps (leve, abre em tudo)' },
+  { v: 'm4a', i: '📦', t: 'M4A / AAC (leve, ótima qualidade)' },
+  { v: 'wav', i: '💽', t: 'WAV sem perda (arquivo grande)' },
+];
+function partFormatMenu(x, y, what, master) {
+  const last = localStorage.getItem('brisa-part-fmt') || 'mp3';
+  const list = [...PART_FMTS].sort((a, b) => (b.v === last) - (a.v === last));
+  popMenu(x, y, [
+    { node: () => h('div', { class: 'pmlbl' }, 'Formato do arquivo') },
+    ...list.map((f) => ({ i: f.i, t: f.t, fn: () => { localStorage.setItem('brisa-part-fmt', f.v); downloadPart(what, master, f.v); } })),
+  ], 'pmdl');
+}
+async function downloadPart(what, master, fmt = 'wav') {
   if (partBusy) { toast('Espere: ainda estou preparando o download anterior.'); return; }
   const tl = tlState();
   // uma cópia só com o que vai sair: solo/mudo das outras faixas não interferem
@@ -3665,7 +3679,7 @@ async function downloadPart(what, master) {
   }
   partBusy = true;
   const name = safeName((state.presetName || 'brisa') + ' ' + (what.track ? what.track.name : what.clips.length > 1 ? 'blocos' : clipName(what.clips[0]))).replace(/-+/g, '-');
-  toast('⏳ Preparando o WAV…', 60000);
+  toast('⏳ Preparando o ' + fmt.toUpperCase() + '…', 60000);
   try {
     missingNow.clear();
     const mix = await timeline.mixdown({ ...tl, tracks, clips }, null, to);
@@ -3678,9 +3692,16 @@ async function downloadPart(what, master) {
       let pk = 0; for (const c of blocks[0]) for (let i = 0; i < c.length; i++) { const v = Math.abs(c[i]); if (v > pk) pk = v; }
       if (pk > 0.999) { const g = 0.999 / pk; blocks[0] = blocks[0].map((c) => c.map((v) => v * g)); }
     }
-    const blob = makeWav(blocks, SR, { bits: exp.bits || 24 });
-    download(blob, name + '.wav');
-    toast(`⬇ ${name}.wav pronto (${fmtTime(blocks[0][0].length / SR)}, ${fmtSize(blob.size / 1048576)})`, 5000);
+    let blob, ext = 'wav';
+    if (fmt === 'wav') blob = makeWav(blocks, SR, { bits: exp.bits || 24 });
+    else {
+      const { exportAudio } = await import('./video/export.js');
+      const res = await exportAudio(blocks, { sr: SR, fmt, title: name, onProgress: (x) => x.p > 0.3 && x.p < 0.99 && toast('⏳ ' + x.phase + ' ' + Math.round(x.p * 100) + '%', 60000) });
+      blob = res.blob; ext = res.ext;
+    }
+    download(blob, name + '.' + ext);
+    const mb = blob.size / 1048576;
+    toast(`⬇ ${name}.${ext} pronto (${fmtTime(blocks[0][0].length / SR)}, ${mb < 1 ? Math.max(1, Math.round(mb * 1024)) + ' KB' : fmtSize(mb)})`, 5000);
   } catch (e) { console.error(e); toast('Não consegui baixar: ' + (e.message || e), 8000); }
   finally { partBusy = false; }
 }
@@ -6571,15 +6592,16 @@ function renderExport() {
 
   // v1.79: a barra de progresso é sempre a mesma (redesenhar a tela durante a exportação não a apaga mais)
   const prog = expProg ||= h('div', { class: 'progress hidden' }, h('div', { class: 'pbar' }, h('i')), h('div', { class: 'ptext' }), h('div', { class: 'pdet hint' }), h('button', { class: 'btn ghost pcancel', type: 'button', onclick: () => exporting?.abort() }, 'Cancelar'));
-  const afmt = exp.afmt === 'wav' ? 'wav' + exp.bits : 'm4a';
-  const audMB = { m4a: total * 256000 / 8 / 1048576, wav24: total * SR * 6 / 1048576, wav16: total * SR * 4 / 1048576 };
+  const afmt = exp.afmt === 'wav' ? 'wav' + exp.bits : exp.afmt === 'mp3' ? 'mp3' : 'm4a';
+  const audMB = { mp3: total * 320000 / 8 / 1048576, m4a: total * 256000 / 8 / 1048576, wav24: total * SR * 6 / 1048576, wav16: total * SR * 4 / 1048576 };
   root.append(card('Música (só o som)',
     select('Formato', [
       { v: 'm4a', t: `M4A · ~${fmtSize(audMB.m4a)}` },
+      { v: 'mp3', t: `MP3 320 kbps · ~${fmtSize(audMB.mp3)}` },
       { v: 'wav24', t: `WAV 24 bits · ~${fmtSize(audMB.wav24)}` },
-      { v: 'wav16', t: `WAV 16 bits · ~${fmtSize(audMB.wav16)}` }], afmt, (v) => { if (v === 'm4a') exp.afmt = 'm4a'; else { exp.afmt = 'wav'; exp.bits = +v.slice(3); } ch(); }),
-    h('p', { class: 'hint' }, afmt === 'm4a' ? 'M4A (AAC 256 kbps) tem qualidade de streaming e fica cerca de 10× menor que o WAV. Use WAV só se for editar o som em outro programa ou enviar a uma distribuidora que exija.' : 'WAV é sem perda e fica bem grande; no celular demora mais para salvar.'),
-    h('button', { class: 'btn primary', type: 'button', onclick: () => doWav(repeats, K, prog) }, afmt === 'm4a' ? '⬇ Salvar música (M4A)' : '⬇ Salvar música (WAV)')));
+      { v: 'wav16', t: `WAV 16 bits · ~${fmtSize(audMB.wav16)}` }], afmt, (v) => { if (v === 'm4a' || v === 'mp3') exp.afmt = v; else { exp.afmt = 'wav'; exp.bits = +v.slice(3); } ch(); }),
+    h('p', { class: 'hint' }, afmt === 'mp3' ? 'MP3 abre em qualquer celular, computador ou programa e fica cerca de 8× menor que o WAV.' : afmt === 'm4a' ? 'M4A (AAC 256 kbps) tem qualidade de streaming e fica cerca de 10× menor que o WAV. Use WAV só se for editar o som em outro programa ou enviar a uma distribuidora que exija.' : 'WAV é sem perda e fica bem grande; no celular demora mais para salvar.'),
+    h('button', { class: 'btn primary', type: 'button', onclick: () => doWav(repeats, K, prog) }, '⬇ Salvar música (' + (afmt === 'mp3' ? 'MP3' : afmt === 'm4a' ? 'M4A' : 'WAV') + ')')));
 
   const sizes = Object.keys(fmtSel.sizes).map((v) => ({ v, t: `${v} (${fmtSel.sizes[v].join('×')})` }));
   const [vW, vH] = fmtSel.sizes[exp.res];
@@ -6739,10 +6761,10 @@ async function doWav(repeats, K, prog, fname, resume = null) {
     const base = safeName(fname || state.presetName);
     if (exp.afmt !== 'wav') {
       const { exportAudio, tempWritable } = await import('./video/export.js');
-      const tmp = await tempTarget(tempWritable, base + '.m4a', (blocks.reduce((x, b) => x + b[0].length, 0) * repeats / SR) * 260000 / 8);
+      const tmp = await tempTarget(tempWritable, base + '.' + (exp.afmt === 'mp3' ? 'mp3' : 'm4a'), (blocks.reduce((x, b) => x + b[0].length, 0) * repeats / SR) * 330000 / 8);
       let res;
       try {
-        res = await exportAudio(blocks, { sr: SR, repeats, fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, writable: tmp?.writable, signal: exporting.signal, title: state.presetName, onProgress: (x) => ui({ ...x, p: 0.1 + x.p * 0.9 }) });
+        res = await exportAudio(blocks, { sr: SR, fmt: exp.afmt, repeats, fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, writable: tmp?.writable, signal: exporting.signal, title: state.presetName, onProgress: (x) => ui({ ...x, p: 0.1 + x.p * 0.9 }) });
       } catch (e) { await tmp?.discard(); throw e; }
       const file = res.blob || await tmp.file();
       download(file, base + '.' + res.ext);

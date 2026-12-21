@@ -763,6 +763,12 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.87 (🎵 MP3 e arquivos leves)
+
+- Ao baixar uma faixa, um bloco ou os blocos marcados (botão direito), o app agora pergunta o **formato**: **MP3 320 kbps** (leve, abre em tudo), **M4A/AAC** (leve, ótima qualidade) ou **WAV sem perda** (grande). Ele lembra a última escolha.
+- **Exportar → Música (só o som)** também ganhou **MP3 320 kbps**.
+- O MP3 é feito no próprio aparelho pelo codificador LAME (pacote oficial `@mediabunny/mp3-encoder`, grátis, sem conta), carregado só na hora de salvar.
+
 ## Versão 1.86 (⬇ baixar uma faixa ou um bloco)
 
 - **Botão direito no nome da faixa → ⬇ Baixar esta faixa (WAV)**: sai só aquela faixa, do começo da música (fica alinhada com as outras se você montar em outro programa). Solo e mudo das outras faixas não interferem.

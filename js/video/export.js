@@ -28,8 +28,8 @@ export function bitrateFor(w, h, fps, q) {
   return Math.round(base * (fps > 30 ? 1.5 : 1) * qOf(q).k);
 }
 /** Tamanho máximo esperado em MB (vídeo + áudio). */
-export function estimateMB(w, h, fps, sec, q) {
-  const a = Math.min(qOf(q).a, 192000); // a maioria dos aparelhos usa até 192k no AAC
+export function estimateMB(w, h, fps, sec, q, lossless = false) {
+  const a = lossless ? PCM_BPS : Math.min(qOf(q).a, 192000); // a maioria dos aparelhos usa até 192k no AAC
   return ((bitrateFor(w, h, fps, q) + a) * sec) / 8 / 1048576;
 }
 
@@ -44,7 +44,8 @@ function avcCodecs(w, h, fps) {
 // mas nem todo aparelho grava (aí cai para o H.264 sozinho). O YouTube aceita os três dentro do MP4.
 export const CODECS = { avc: 'H.264 (abre em qualquer lugar)', hevc: 'H.265 / HEVC (arquivo ~40% menor)', av1: 'AV1 (arquivo ~50% menor, mais lento)' };
 const hevcCodecs = (w, h, fps) => (w * h > 2228224 ? ['hvc1.1.6.L153.B0', 'hvc1.1.6.L156.B0'] : fps > 30 ? ['hvc1.1.6.L123.B0', 'hvc1.1.6.L150.B0'] : ['hvc1.1.6.L120.B0', 'hvc1.1.6.L123.B0']);
-export async function pickVideoConfig(w, h, fps, q, bitrateOverride, prefer = 'avc') {
+// v1.85: "placa de vídeo" ou "processador" escolhido pela pessoa depois do teste de velocidade (hwMode)
+export async function pickVideoConfig(w, h, fps, q, bitrateOverride, prefer = 'avc', hwMode = null) {
   const bitrate = bitrateOverride || bitrateFor(w, h, fps, q);
   const av1 = { mb: 'av1', codec: w * h > 2228224 ? 'av01.0.12M.08' : 'av01.0.08M.08' };
   const hevc = hevcCodecs(w, h, fps).map((codec) => ({ mb: 'hevc', codec, hevc: { format: 'hevc' } }));
@@ -56,7 +57,7 @@ export async function pickVideoConfig(w, h, fps, q, bitrateOverride, prefer = 'a
   ];
   if (!('VideoEncoder' in globalThis)) throw new Error('Este navegador não tem WebCodecs. Use Chrome, Edge ou Safari recentes.');
   for (const tr of tries) {
-    for (const hw of ['prefer-hardware', 'no-preference', 'prefer-software']) {
+    for (const hw of hwMode ? [hwMode] : ['prefer-hardware', 'no-preference', 'prefer-software']) {
       // HEVC/AV1 chegam na mesma qualidade com menos bits (se a pessoa não fixou a taxa)
       const k = bitrateOverride ? 1 : tr.mb === 'hevc' ? 0.6 : tr.mb === 'av1' && prefer === 'av1' ? 0.5 : 1;
       const config = { codec: tr.codec, width: w, height: h, bitrate: Math.round(bitrate * k), framerate: fps, bitrateMode: 'variable', latencyMode: 'quality', hardwareAcceleration: hw };
@@ -68,10 +69,22 @@ export async function pickVideoConfig(w, h, fps, q, bitrateOverride, prefer = 'a
       } catch { /* tenta o próximo */ }
     }
   }
+  if (hwMode) return pickVideoConfig(w, h, fps, q, bitrateOverride, prefer); // o modo pedido não existe aqui: automático
   throw new Error(`Este aparelho não consegue codificar vídeo ${w}×${h}. Tente uma resolução menor.`);
 }
 
-export async function pickAudioCodec(target = 320000) {
+// v1.85: som sem perda dentro do vídeo. PCM 24 bits (o mesmo do WAV) num arquivo .mov, formato que o
+// YouTube aceita. Não passa por codificador nenhum: é o som masterizado exatamente como saiu do app.
+export const PCM_BPS = 48000 * 2 * 24;
+export const PCM_CODEC = 'pcm-s24';
+/** Formato do arquivo: MP4 normal, ou MOV quando o som vai sem perda (PCM). */
+export function containerFor(acfg, opts = {}) {
+  const pcm = acfg.codec.startsWith('pcm');
+  return { pcm, ext: pcm ? 'mov' : 'mp4', mime: pcm ? 'video/quicktime' : 'video/mp4', format: pcm ? new MB.MovOutputFormat(opts) : new MB.Mp4OutputFormat(opts) };
+}
+
+export async function pickAudioCodec(target = 320000, lossless = false) {
+  if (lossless) return { codec: PCM_CODEC, bitrate: PCM_BPS };
   // o AAC do Windows só aceita 96/128/160/192 kbps: tenta do alvo para baixo
   const aac = [320000, 256000, 192000, 160000, 128000].filter((b) => b <= target);
   const list = [...aac.map((b) => ['aac', b]), ['aac', 192000], ['opus', Math.min(target, 256000)], ['opus', 128000]];
@@ -140,7 +153,22 @@ export function parallelAudio(MBx, blocks, sr, acfg, totalBlocks, fadeIn, fadeOu
     segs.push({ A, B, pk: [], done: false, wake: null, meta: null, bytes: 0, drain: null });
   }
   let stopped = false;
+  // v1.85: PCM (sem perda) não usa codificador: as amostras viram pacotes de 24 bits direto
+  const runPcm = async (sg) => {
+    sg.meta = { decoderConfig: { codec: PCM_CODEC, sampleRate: sr, numberOfChannels: 2 } };
+    const STEP = 9600; // 0,2 s por pacote
+    for (let p = sg.A; p < sg.B && !stopped; p += STEP) {
+      const len = Math.min(STEP, sg.B - p);
+      const data = pcm24(fill(p, len), len);
+      sg.pk.push({ data, type: 'key', s: p, d: len }); sg.bytes += data.byteLength;
+      sg.wake?.(); sg.wake = null;
+      if ((p - sg.A) % (STEP * 10) === 0) await yieldTask();
+      while (sg.bytes > MAXBUF && !stopped) await new Promise((r) => { sg.drain = r; });
+    }
+    sg.done = true; sg.wake?.(); sg.wake = null;
+  };
   const run = async (sg, j) => {
+    if (acfg.codec.startsWith('pcm')) return runPcm(sg);
     const first = j === 0, last = j === segs.length - 1;
     const from = first ? 0 : sg.A - PAD, to = last ? T : sg.B + PAD;
     let k = 0, frame = 0;
@@ -198,6 +226,19 @@ export function parallelAudio(MBx, blocks, sr, acfg, totalBlocks, fadeIn, fadeOu
   };
 }
 
+/** Planar float (L depois R) → PCM 24 bits intercalado (little-endian), com limite em ±1. */
+function pcm24(f, len) {
+  const out = new Uint8Array(len * 6);
+  for (let i = 0, o = 0; i < len; i++) {
+    for (let c = 0; c < 2; c++, o += 3) {
+      let v = f[c * len + i]; v = v > 1 ? 1 : v < -1 ? -1 : v;
+      const x = Math.round(v * 8388607);
+      out[o] = x & 255; out[o + 1] = (x >> 8) & 255; out[o + 2] = (x >> 16) & 255;
+    }
+  }
+  return out;
+}
+
 /** v1.79: texto curto com o custo de cada quadro, para achar o que deixa a exportação lenta. */
 export function detailText(pt, W, H, fps, cfg) {
   if (!pt) return '';
@@ -217,18 +258,19 @@ export async function exportMp4(blocks, opts) {
   const L = n / sr;
   const F = Math.max(1, Math.round(L * fps));
   const frameDur = L / F; // duração exata por quadro (o vídeo fecha com o áudio)
-  const vcfg = await pickVideoConfig(W, H, fps, opts.quality, opts.bitrate, opts.codec);
-  const acfg = await pickAudioCodec(qOf(opts.quality).a);
+  const vcfg = await pickVideoConfig(W, H, fps, opts.quality, opts.bitrate, opts.codec, opts.hw);
+  const acfg = await pickAudioCodec(qOf(opts.quality).a, opts.lossless);
   let audioErrRef = () => null;
   const check = () => { if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError'); const ae = audioErrRef(); if (ae) throw ae; };
 
   const useStream = !!opts.writable;
   const target = useStream ? new MB.StreamTarget(opts.writable, { chunked: true }) : new MB.BufferTarget();
-  const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: useStream ? false : 'in-memory' }), target });
+  const cont = containerFor(acfg, { fastStart: useStream ? false : 'in-memory' });
+  const output = new MB.Output({ format: cont.format, target });
   const vsrc = new MB.EncodedVideoPacketSource(vcfg.mbCodec);
   output.addVideoTrack(vsrc, { frameRate: fps });
   // áudio: codificadores em paralelo (rápido) ou, se o navegador não tiver AudioEncoder, o jeito antigo
-  const fastAudio = 'AudioEncoder' in globalThis && opts.parallelAudio !== false;
+  const fastAudio = (acfg.codec.startsWith('pcm') || 'AudioEncoder' in globalThis) && opts.parallelAudio !== false;
   const asrc = fastAudio ? new MB.EncodedAudioPacketSource(acfg.codec) : new MB.AudioBufferSource({ codec: acfg.codec, bitrate: acfg.bitrate });
   output.addAudioTrack(asrc);
   output.setMetadataTags?.({ title: opts.title || 'Brisa Lab Studio', comment: 'Criado com Brisa Lab Studio — áudio e visual gerados por código' });
@@ -489,7 +531,7 @@ export async function exportMp4(blocks, opts) {
   } finally { try { await wake?.release(); } catch {} }
   onProgress({ p: 1, phase: 'Pronto!' });
   return {
-    blob: useStream ? null : new Blob([target.buffer], { type: 'video/mp4' }),
+    blob: useStream ? null : new Blob([target.buffer], { type: cont.mime }), ext: cont.ext,
     codec: vcfg.config.codec, audio: acfg.codec, duration: totalBlocks * L,
     stats: { secs: (performance.now() - t0) / 1000, frames: drawn, visualLoop: loopMode ? Lv : 0, msPerFrame: loopMode ? tFrames / Fv : tFrames / (K * F), vbitrate: vcfg.config.bitrate, abitrate: acfg.bitrate, hw: vcfg.config.hardwareAcceleration, parts: profOut() },
   };
@@ -554,4 +596,61 @@ export async function exportAudio(blocks, opts) {
     throw e;
   }
   return { blob: opts.writable ? null : new Blob([target.buffer], { type: ext === 'm4a' ? 'audio/mp4' : 'audio/ogg' }), ext, codec: acfg.codec, bitrate: acfg.bitrate, secs: (performance.now() - t0) / 1000 };
+}
+
+/**
+ * v1.85: teste rápido de velocidade antes de exportar. Desenha alguns quadros da cena de verdade
+ * (fundo, camadas, efeitos) e codifica com a placa de vídeo e com o processador, um de cada vez.
+ * Devolve ms por quadro de cada jeito, para a pessoa escolher e ver o tempo estimado.
+ * opts: { width, height, fps, scene, background, overlays, L, quality, bitrate, codec, frames, maxMs, signal }
+ */
+export async function benchExport(opts) {
+  const { width: W, height: H, fps, scene, background, L = 60, signal } = opts;
+  const N = opts.frames || 40, WARM = 4, maxMs = opts.maxMs || 2500, sr = 48000;
+  // som de teste (os visualizadores precisam de algo para reagir; o custo do desenho é o mesmo)
+  const sec = Math.ceil((N + WARM) / fps) + 1, z = new Float32Array(sr * sec);
+  for (let i = 0; i < z.length; i++) z[i] = (Math.random() * 2 - 1) * 0.25 * (0.6 + 0.4 * Math.sin(i / sr * 6.3));
+  const an = analyze([z, z], sr, fps);
+  const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const out = { modes: {}, codec: null };
+  for (const mode of ['prefer-hardware', 'prefer-software']) {
+    if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
+    let vcfg;
+    try { vcfg = await pickVideoConfig(W, H, fps, opts.quality, opts.bitrate, opts.codec, mode); } catch { continue; }
+    if (vcfg.config.hardwareAcceleration !== mode) { out.modes[mode] = null; continue; }
+    out.codec ||= vcfg.config.codec;
+    const times = Array.from({ length: N + WARM }, (_, i) => Math.min(L, i / fps));
+    const reader = await background.exportReader(MB, Math.max(L, times[times.length - 1] + 1), times, { w: W, h: H });
+    const ovr = opts.overlays ? await opts.overlays(MB, Math.max(L, sec), times, { w: W, h: H }) : null;
+    let encErr = null;
+    const enc = new VideoEncoder({ output: () => {}, error: (e) => { encErr = e; } });
+    let t0 = 0, done = 0, draw = 0, bg = 0;
+    try {
+      enc.configure(vcfg.config);
+      for (let i = 0; i < times.length; i++) {
+        if (encErr) throw encErr;
+        if (i === WARM) { await enc.flush(); t0 = performance.now(); }
+        const q0 = performance.now();
+        const layers = await reader.next(i);
+        if (ovr) await ovr.next(i);
+        const q1 = performance.now();
+        drawScene(ctx, W, H, times[i], L, frameAt(an, times[i]), scene, layers);
+        const q2 = performance.now();
+        const f = new VideoFrame(canvas, { timestamp: Math.round(times[i] * 1e6), duration: Math.round(1e6 / fps) });
+        enc.encode(f, { keyFrame: i % Math.round(fps * 2) === 0 }); f.close();
+        while (enc.encodeQueueSize > 6) await waitDequeue(enc);
+        if (i >= WARM) { done++; bg += q1 - q0; draw += q2 - q1; if (performance.now() - t0 > maxMs) break; }
+        if (i % 8 === 0) await yieldTask();
+      }
+      await enc.flush();
+      if (encErr) throw encErr;
+      const ms = (performance.now() - t0) / Math.max(1, done);
+      out.modes[mode] = { ms, draw: draw / done, bg: bg / done, enc: Math.max(0, ms - (draw + bg) / done) };
+    } catch (e) {
+      if (e?.name === 'AbortError') throw e;
+      console.warn('[teste de velocidade]', mode, e); out.modes[mode] = null;
+    } finally { try { enc.close(); } catch {} reader.close(); ovr?.close(); }
+  }
+  return out;
 }

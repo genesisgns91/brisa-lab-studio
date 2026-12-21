@@ -252,12 +252,20 @@ export async function exportMp4(blocks, opts) {
   let firstMeta = null, sentMeta = false;
   let pending = [];
   let encErr = null;
-  let curBlock = 0;
+  let curBlock = 0, curMode = { send: true, store: true };
+  // v1.84: abertura e final (opts.bookends) ficam só no começo e no fim do ARQUIVO, não a cada repetição.
+  // Os quadros com abertura/final são desenhados à parte; os blocos guardados para repetir ficam limpos.
+  const BE = opts.bookends && (opts.bookends.intro > 0 || opts.bookends.outro > 0) ? opts.bookends : null;
+  const totalT = totalBlocks * L;
+  const Fi = BE ? Math.min(F, Math.round((BE.intro || 0) / frameDur)) : 0;
+  let Fo = BE ? Math.min(F, Math.round((BE.outro || 0) / frameDur)) : 0;
+  if (totalBlocks === 1) Fo = Math.min(Fo, F - Fi);
+  const markedAt = (b, rep, i) => !!BE && ((rep === 0 && b === 0 && i < Fi) || (rep === repeats - 1 && b === K - 1 && i >= F - Fo));
   const encoder = new VideoEncoder({
     output: (chunk, meta) => {
       const pkt = MB.EncodedPacket.fromEncodedChunk(chunk);
       if (meta?.decoderConfig && !firstMeta) firstMeta = meta;
-      pending.push({ pkt, block: curBlock });
+      pending.push({ pkt, block: curBlock, ...curMode });
     },
     error: (e) => { encErr = e; },
   });
@@ -292,8 +300,12 @@ export async function exportMp4(blocks, opts) {
 
   const flushPending = async (offsetSec) => {
     const list = pending; pending = [];
-    for (const { pkt, block } of list) {
-      if (keep) stored[block].push(pkt);
+    for (const { pkt, block, send, store, dirtyFrom, dirtyTo } of list) {
+      // pacotes de quadros com abertura/final não vão para as repetições
+      const local = pkt.timestamp - block * L;
+      const dirty = dirtyTo > dirtyFrom && local >= dirtyFrom - 1e-6 && local < dirtyTo - 1e-6;
+      if (keep && store && !dirty) (store === 'head' ? headStore : stored[block]).push(pkt);
+      if (!send) continue;
       const out = offsetSec ? pkt.clone({ timestamp: pkt.timestamp + offsetSec }) : pkt;
       const meta = !sentMeta ? firstMeta : undefined;
       sentMeta = true;
@@ -301,9 +313,11 @@ export async function exportMp4(blocks, opts) {
     }
   };
 
+  const headStore = [];
   const VL = K === 1 && opts.visualLoop > 0 ? opts.visualLoop : 0;
   const Fv = VL ? Math.max(1, Math.round(VL * fps)) : 0, Lv = Fv / fps;
-  const loopMode = VL > 0 && Lv < L - 1 && (vcfg.config.bitrate / 8) * Lv < 600e6;
+  // com abertura/final, a "imagem em loop" fica para a exportação em pedaços (export-job.js)
+  const loopMode = !BE && VL > 0 && Lv < L - 1 && (vcfg.config.bitrate / 8) * Lv < 600e6;
   const t0 = performance.now();
   let drawn = 0, tFrames = 0;
   const prof = { bg: 0, draw: 0, enc: 0, n: 0 };
@@ -378,53 +392,69 @@ export async function exportMp4(blocks, opts) {
   };
 
   try {
-    const encodeBlock = async (b, rep) => {
+    // from/to: só uma parte do bloco; clean: sem abertura/final; send/store: para o arquivo e/ou para repetir
+    const encodeBlock = async (b, rep, { from = 0, to = F, clean = false, send = true, store = true, audio = true } = {}) => {
       curBlock = b;
+      // quadros marcados (abertura/final) deste trecho: não entram nos blocos guardados
+      const dFrom = !clean && rep === 0 && b === 0 && Fi ? 0 : !clean && rep === repeats - 1 && b === K - 1 && Fo ? (F - Fo) * frameDur : 0;
+      const dTo = !clean && rep === 0 && b === 0 && Fi ? (rep === repeats - 1 && b === K - 1 && Fo ? L + 1 : Fi * frameDur) : !clean && rep === repeats - 1 && b === K - 1 && Fo ? L + 1 : 0;
+      curMode = { send, store, dirtyFrom: dFrom, dirtyTo: dTo };
       const label = repeats > 1 ? ` (repetição ${rep + 1}/${repeats})` : '';
       report(`Analisando o áudio do bloco ${b + 1}/${K}…`);
       await yieldTask();
       const an = analyze(blocks[b].audio, sr, F / L);
-      const times = Array.from({ length: F }, (_, i) => i * frameDur);
+      const times = Array.from({ length: to - from }, (_, j) => (from + j) * frameDur);
       const reader = await background.exportReader(MB, L, times, { w: W, h: H });
       const ovr = opts.overlays ? await opts.overlays(MB, L, times, { w: W, h: H }) : null;
       const base = (rep * K + b) * L;
       // o próximo quadro do fundo (vídeo) já é decodificado enquanto este é desenhado
       let nextBg = reader.next(0);
+      const nT = times.length;
       try {
-        for (let i = 0; i < F; i++) {
+        for (let j = 0; j < nT; j++) {
           check();
           if (encErr) throw encErr;
-          const t = times[i];
+          const t = times[j], i = from + j;
           let q0 = performance.now();
           const bgLayers = await nextBg;
-          nextBg = i + 1 < F ? reader.next(i + 1) : null;
+          nextBg = j + 1 < nT ? reader.next(j + 1) : null;
           nextBg?.catch(() => {});
-          if (ovr) await ovr.next(i);
+          if (ovr) await ovr.next(j);
           let q1 = performance.now(); prof.bg += q1 - q0;
           drawScene(ctx, W, H, t, L, frameAt(an, t), scene, bgLayers);
+          if (!clean && markedAt(b, rep, i)) BE.draw(ctx, W, H, base + t, totalT);
           q0 = performance.now(); prof.draw += q0 - q1;
           const frame = new VideoFrame(canvas, { timestamp: Math.round((base + t) * 1e6), duration: Math.round(frameDur * 1e6) });
-          encoder.encode(frame, { keyFrame: i === 0 || i % Math.round(fps * 2) === 0 });
+          // quadro-chave onde a abertura termina e onde o final começa: dá para trocar só esses trechos
+          const cut = BE && ((b === 0 && i === Fi) || i === F - Fo);
+          encoder.encode(frame, { keyFrame: j === 0 || i % Math.round(fps * 2) === 0 || cut });
           frame.close();
           while (encoder.encodeQueueSize > 6) await waitDequeue(encoder);
           if (pending.length > 30 && firstMeta) await flushPending(0);
           prof.enc += performance.now() - q0; prof.n++;
           work++;
-          if (i % 10 === 0) { report(`Desenhando quadros (bloco ${b + 1}/${K})${label}…`); if (i % 30 === 0) await yieldTask(); }
+          if (j % 10 === 0) { report(`Desenhando quadros (bloco ${b + 1}/${K})${label}…`); if (j % 30 === 0) await yieldTask(); }
         }
       } finally { await nextBg?.catch(() => {}); reader.close(); ovr?.close(); }
-      drawn += F;
+      drawn += nT;
       await encoder.flush();
       if (encErr) throw encErr;
       await flushPending(0);
-      await addAudio(b, rep);
+      if (audio) await addAudio(b, rep);
     };
 
     if (loopMode) {
       await runVisualLoop();
     } else {
     // 1) Desenha e codifica cada bloco uma vez
-    for (let b = 0; b < K; b++) { check(); await encodeBlock(b, 0); }
+    for (let b = 0; b < K; b++) {
+      check(); await encodeBlock(b, 0);
+      // v1.84: o começo do bloco 1 sem a abertura, para as repetições
+      if (b === 0 && keep && Fi > 0) {
+        await encodeBlock(0, 0, { to: Fi, clean: true, send: false, store: 'head', audio: false });
+        stored[0] = [...headStore, ...stored[0]];
+      }
+    }
     tFrames = performance.now() - t0;
 
     // 2) Repete os blocos (copiando pacotes já codificados, ou redesenhando se não couber na memória)
@@ -433,7 +463,11 @@ export async function exportMp4(blocks, opts) {
         check();
         if (keep) {
           const off = (rep * K) * L;
-          for (const pkt of stored[b]) await vsrc.add(pkt.clone({ timestamp: pkt.timestamp + off }));
+          // v1.84: no último bloco do arquivo, o final (fade) é desenhado de novo por cima
+          const tail = Fo > 0 && rep === repeats - 1 && b === K - 1;
+          const cutT = b * L + (F - Fo) * frameDur - frameDur / 2;
+          for (const pkt of stored[b]) { if (tail && pkt.timestamp >= cutT) break; await vsrc.add(pkt.clone({ timestamp: pkt.timestamp + off })); }
+          if (tail) await encodeBlock(b, rep, { from: F - Fo, store: false, audio: false });
           await addAudio(b, rep);
           work += 0.02 * F;
           report(`Montando a repetição ${rep + 1}/${repeats}…`);

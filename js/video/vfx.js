@@ -5,6 +5,7 @@ import { rng } from '../audio/dsp.js';
 import { gradeFast } from './gl-grade.js';
 import { installCaleido } from './vfx-caleido.js';
 import { installCine } from './vfx-cine.js';
+import { installCanal } from './vfx-canal.js';
 
 const TAU = Math.PI * 2;
 
@@ -1294,6 +1295,8 @@ installCaleido(VFX_TYPES, FX, { snapshot, canvasFor, redraw, qL, canFilter });
 // efeitos que só mudam a cor de cada pixel (sem tempo, som nem vizinhos): podem virar uma tabela de cores
 const COLOR_ONLY = new Set(['filtro', 'ajustes', 'curvas', 'lut', 'duotone', 'corSeletiva', 'negativo', 'termico', 'infravermelho', 'posterizar', 'mapaCor', 'canais', 'console4']);
 installCine({ VFX_TYPES, FX, COLOR_ONLY, VFX_GROUPS, VFX_GROUP_ICONS, PRESET_FILTERS });
+// v1.84: lanternas/chamas piscando e papel de aquarela (vfx-canal.js)
+installCanal(VFX_TYPES, FX);
 const colorKey = (o) => JSON.stringify(o, (k, v) => (k === 'on' || k === 't0' || k === 't1' || k === 'anIn' || k === 'anOut' || k === 'anDur' ? undefined : v));
 const runColor = (g, w, h, o) => FX[o.type](g, w, h, 0, 1, null, o, 1, 0);
 

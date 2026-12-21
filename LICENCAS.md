@@ -42,6 +42,16 @@ Os modelos de voz Whisper (`Xenova/whisper-tiny` e `Xenova/whisper-base`, licen�
 
 O MPL-2.0 permite usar o Mediabunny em projetos de qualquer licença; se o arquivo `mediabunny.min.mjs` for modificado, o código modificado desse arquivo deve continuar disponível. Nós não o modificamos.
 
+## Fontes incluídas (v1.84, sem CDN)
+
+| Arquivo | Fonte | Licença | Origem |
+|---|---|---|---|
+| `fonts/im-fell-english-italic.woff2` | IM FELL English Italic (Igino Marini) | SIL Open Font License 1.1 (`fonts/OFL-IM-Fell.txt`) | github.com/google/fonts (`ofl/imfellenglish`), convertida para WOFF2 só com os caracteres latinos |
+| `fonts/karla.woff2` | Karla (Jonathan Pinhorn) | SIL Open Font License 1.1 (`fonts/OFL-karla.txt`) | github.com/google/fonts (`ofl/karla`), idem |
+| `fonts/eb-garamond.woff2`, `fonts/eb-garamond-italic.woff2` | EB Garamond (Georg Duffner, Octavio Pardo) | SIL Open Font License 1.1 (`fonts/OFL-ebgaramond.txt`) | github.com/google/fonts (`ofl/ebgaramond`), idem |
+
+A OFL permite usar as fontes em vídeos, capas e materiais comerciais, sem custo. Os efeitos "Lanternas e chamas piscando" e "Papel de aquarela" (`js/video/vfx-canal.js`) são desenhados por código próprio.
+
 ## Registro de mídias usadas nos vídeos publicados
 
 Use esta tabela para anotar cada fundo usado em vídeos do canal (o YouTube pode pedir comprovação):

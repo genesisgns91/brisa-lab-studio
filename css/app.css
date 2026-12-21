@@ -1,4 +1,9 @@
 /* Brisa Lab Studio — interface calma, mobile-first */
+/* v1.84: fontes do canal The Rabbit Hole Radio (SIL OFL, incluídas no app, sem CDN) */
+@font-face { font-family: 'IM Fell English'; font-style: italic; font-weight: 400; font-display: swap; src: url('../fonts/im-fell-english-italic.woff2') format('woff2'); }
+@font-face { font-family: 'Karla'; font-style: normal; font-weight: 200 800; font-display: swap; src: url('../fonts/karla.woff2') format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-style: normal; font-weight: 400 800; font-display: swap; src: url('../fonts/eb-garamond.woff2') format('woff2'); }
+@font-face { font-family: 'EB Garamond'; font-style: italic; font-weight: 400 800; font-display: swap; src: url('../fonts/eb-garamond-italic.woff2') format('woff2'); }
 :root {
   --bg: #0a0f1e; --bg1: #0f1527; --bg2: #141b31; --bg3: #1a2240;
   --card: rgba(255, 255, 255, 0.04); --card2: rgba(255, 255, 255, 0.07); --line: rgba(255, 255, 255, 0.085); --line2: rgba(255, 255, 255, 0.16);
@@ -2171,3 +2176,21 @@ ul.mixai { padding-left: 28px; }
 .mixsheet .fxsfoot .mixapply { flex: 1 1 100%; margin: 0 0 4px; order: -1; }
 .mixseen { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin: 8px 0; padding: 10px 12px; border-radius: 12px; background: rgba(110,231,210,.08); font-size: 13px; }
 .mixseen span { flex: 1 1 220px; }
+
+/* v1.84: canal The Rabbit Hole Radio */
+.canal .canalinfo { display: grid; gap: 8px; margin: 8px 0 4px; }
+.canal .canalinfo p { margin: 0; }
+.canal .canalfams { display: flex; flex-wrap: wrap; gap: 10px; }
+.canal .canalsw { display: inline-flex; align-items: center; gap: 0; border: 1px solid var(--line2); border-radius: 6px; overflow: hidden; }
+.canal .canalsw i { width: 26px; height: 22px; display: block; }
+.canal .canalsw small { padding: 0 8px; color: var(--mut); }
+.canal .canalout { display: grid; gap: 6px; padding: 10px 12px; border: 1px solid var(--line2); border-radius: 10px; background: var(--card2); margin: 6px 0; }
+.canal .canaltitle { font-family: "IM Fell English", "EB Garamond", Georgia, serif; font-style: italic; font-weight: 400; font-size: 1.25rem; line-height: 1.25; overflow-wrap: anywhere; }
+.canal .canalcode { width: 100%; font: 12.5px/1.45 ui-monospace, Menlo, Consolas, monospace; }
+.canal .canalwarn { margin: 6px 0; padding-left: 4px; list-style: none; display: grid; gap: 4px; color: var(--warn); font-size: 0.9rem; }
+.canal .canalok { color: var(--acc); }
+.canal .warnline { color: var(--warn); margin: 2px 0; }
+.canal .canalcheck { display: grid; gap: 6px; margin: 6px 0 10px; }
+.canal .canaldet summary { cursor: pointer; color: var(--mut); margin: 6px 0; }
+.canal .canalthumb canvas { width: 100%; height: auto; border-radius: 8px; display: block; }
+.canal .wgroup { display: block; margin-top: 14px; }

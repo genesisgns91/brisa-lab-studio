@@ -763,6 +763,13 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.86 (⬇ baixar uma faixa ou um bloco)
+
+- **Botão direito no nome da faixa → ⬇ Baixar esta faixa (WAV)**: sai só aquela faixa, do começo da música (fica alinhada com as outras se você montar em outro programa). Solo e mudo das outras faixas não interferem.
+- **Botão direito num bloco → ⬇ Baixar este bloco (WAV)** (só o trecho dele) ou **Baixar a faixa inteira**. Com vários blocos marcados: **Baixar os marcados**.
+- Você escolhe **Som original (sem masterizar)** ou **Masterizado (volume de publicação)**. No som original o app só baixa o volume se fosse estourar.
+- No celular, o mesmo menu abre com toque e segure no nome da faixa (ou no botão ⋯).
+
 ## Versão 1.85 (⏱ exportar rápido com som sem perda)
 
 - **Teste de velocidade antes de exportar:** ao tocar em Exportar vídeo, o app desenha uns 5 segundos da sua cena de verdade usando a **placa de vídeo (GPU)** e o **processador (CPU)** e mostra o tempo estimado de cada um. Você escolhe (o mais rápido vem marcado). Mostra também o que mais pesa (desenho da cena, vídeo de fundo ou codificador) e atalhos: repetir a imagem a cada 1 min, 1080p em vez de 4K, 30 fps em vez de 60.

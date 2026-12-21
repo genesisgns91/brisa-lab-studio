@@ -3590,6 +3590,7 @@ function trackMenu(x, y, tl, tr) {
     { i: '⧉', t: 'Duplicar faixa', fn: () => duplicateTrack(tl, tr) },
     { i: tr.mute ? '🔈' : '🔇', t: tr.mute ? 'Ativar o som' : 'Silenciar', fn: () => { tr.mute = !tr.mute; tlChanged(); replay(); } },
     { i: '🎧', t: tr.solo ? 'Tirar do solo' : 'Ouvir só esta (solo)', fn: () => { tr.solo = !tr.solo; tlChanged(); replay(); } },
+    { i: '⬇', t: 'Baixar esta faixa (WAV)…', disabled: !n, fn: () => partDownloadMenu(x, y, { track: tr }) },
     { sep: 1 },
     { i: '🗑', t: 'Excluir faixa' + (n ? ' (' + nBlocos(n) + ')' : ''), danger: true, disabled: tl.tracks.length < 2, fn: () => deleteTrack(tl, tr) },
   ], 'pmtrack');
@@ -3611,6 +3612,7 @@ function clipMenu(x, y, c) {
       { i: '🎛', t: 'Efeitos…', fn: () => openBatchSheet('fx') },
       fxCopied() ? { i: '📥', t: 'Colar efeitos', k: 'Ctrl+Shift+V', fn: () => { if (pasteFx(list)) batchDone('Efeitos colados em ' + nBlocos(list.length)); } } : null,
       { i: '🔇', t: list.every((z) => z.mute) ? 'Ativar o som' : 'Silenciar', k: 'M', fn: batchMute },
+      { i: '⬇', t: 'Baixar os marcados (WAV)…', fn: () => partDownloadMenu(x, y, { clips: list }) },
       { sep: 1 },
       { i: '🗑', t: 'Apagar', k: 'Delete', danger: true, fn: batchDelete },
     ], 'pmclip');
@@ -3629,9 +3631,58 @@ function clipMenu(x, y, c) {
     { i: '⧉', t: 'Duplicar', k: 'Ctrl+D', fn: () => duplicateClip(c) },
     c.grp ? { i: '⊟', t: 'Tirar do grupo', fn: () => { delete c.grp; tlChanged(); toast('Bloco fora do grupo'); } } : null,
     { i: c.mute ? '🔈' : '🔇', t: c.mute ? 'Ativar o som' : 'Silenciar', k: 'M', fn: () => { c.mute = !c.mute; tlChanged(); replaySoon(100); } },
+    { i: '⬇', t: 'Baixar este bloco (WAV)…', fn: () => partDownloadMenu(x, y, { clips: [c] }) },
+    (() => { const tr = tl.tracks.find((t) => t.id === c.track); return tr ? { i: '⬇', t: 'Baixar a faixa inteira (WAV)…', fn: () => partDownloadMenu(x, y, { track: tr }) } : null; })(),
     { sep: 1 },
     { i: '🗑', t: 'Apagar', k: 'Delete', danger: true, fn: () => deleteClip(c) },
   ], 'pmclip');
+}
+// v1.86: baixar uma faixa, um bloco ou os blocos marcados (botão direito) em WAV
+let partBusy = false;
+function partDownloadMenu(x, y, what) {
+  const label = what.track ? 'a faixa "' + what.track.name + '"' : what.clips.length > 1 ? nBlocos(what.clips.length) : 'o bloco "' + clipName(what.clips[0]) + '"';
+  popMenu(x, y, [
+    { node: () => h('div', { class: 'pmlbl' }, '⬇ Baixar ' + label) },
+    { i: '🎚', t: 'Som original (sem masterizar)', fn: () => downloadPart(what, false) },
+    { i: '✨', t: 'Masterizado (volume de publicação)', fn: () => downloadPart(what, true) },
+  ], 'pmdl');
+}
+async function downloadPart(what, master) {
+  if (partBusy) { toast('Espere: ainda estou preparando o download anterior.'); return; }
+  const tl = tlState();
+  // uma cópia só com o que vai sair: solo/mudo das outras faixas não interferem
+  let tracks, clips, from = 0, to;
+  if (what.track) {
+    clips = tl.clips.filter((c) => c.track === what.track.id && !c.mute);
+    tracks = [{ ...what.track, mute: false, solo: false }];
+    if (!clips.length) { toast('Esta faixa não tem blocos com som.'); return; }
+    to = Math.max(...clips.map(clipEnd));
+  } else {
+    clips = what.clips.map((c) => ({ ...c, mute: false }));
+    const ids = new Set(clips.map((c) => c.track));
+    tracks = tl.tracks.filter((t) => ids.has(t.id)).map((t) => ({ ...t, mute: false, solo: false }));
+    from = Math.min(...clips.map((c) => c.start)); to = Math.max(...clips.map(clipEnd));
+  }
+  partBusy = true;
+  const name = safeName((state.presetName || 'brisa') + ' ' + (what.track ? what.track.name : what.clips.length > 1 ? 'blocos' : clipName(what.clips[0]))).replace(/-+/g, '-');
+  toast('⏳ Preparando o WAV…', 60000);
+  try {
+    missingNow.clear();
+    const mix = await timeline.mixdown({ ...tl, tracks, clips }, null, to);
+    if (missingNow.size) throw new Error(missingAudioMsg().replace(/^⚠️ Tocando sem/, 'Faltam'));
+    const a = Math.round(from * SR);
+    const blocks = [[mix[0].subarray(a), mix[1].subarray(a)]];
+    if (master) masterBlocks(blocks, SR, { ...MASTER_DEFAULTS, ...(state.mastering || {}), target: exp.loud ?? -14 });
+    else {
+      // sem masterizar: só baixa o volume se for estourar (acima de 0 dB)
+      let pk = 0; for (const c of blocks[0]) for (let i = 0; i < c.length; i++) { const v = Math.abs(c[i]); if (v > pk) pk = v; }
+      if (pk > 0.999) { const g = 0.999 / pk; blocks[0] = blocks[0].map((c) => c.map((v) => v * g)); }
+    }
+    const blob = makeWav(blocks, SR, { bits: exp.bits || 24 });
+    download(blob, name + '.wav');
+    toast(`⬇ ${name}.wav pronto (${fmtTime(blocks[0][0].length / SR)}, ${fmtSize(blob.size / 1048576)})`, 5000);
+  } catch (e) { console.error(e); toast('Não consegui baixar: ' + (e.message || e), 8000); }
+  finally { partBusy = false; }
 }
 const BATCH_TITLES = { track: '⇅ Mudar de faixa', pan: '◐ Lado do som', vol: '🔈 Volume', move: '✥ Mover juntos', fx: '🎛 Efeitos' };
 function openBatchSheet(part) {

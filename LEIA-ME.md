@@ -763,6 +763,13 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.85 (⏱ exportar rápido com som sem perda)
+
+- **Teste de velocidade antes de exportar:** ao tocar em Exportar vídeo, o app desenha uns 5 segundos da sua cena de verdade usando a **placa de vídeo (GPU)** e o **processador (CPU)** e mostra o tempo estimado de cada um. Você escolhe (o mais rápido vem marcado). Mostra também o que mais pesa (desenho da cena, vídeo de fundo ou codificador) e atalhos: repetir a imagem a cada 1 min, 1080p em vez de 4K, 30 fps em vez de 60.
+- A estimativa melhora sozinha: depois de cada exportação o app compara o tempo real com o teste.
+- **Som dentro do vídeo sem perda:** nova opção (padrão) "Sem perda · PCM 24 bits, arquivo .mov". O som vai exatamente como saiu do app (igual ao WAV 24 bits), sem o limite de 192 kbps do AAC do navegador no Windows. O YouTube aceita .mov. Ocupa ~1 GB por hora a mais e não deixa a exportação mais lenta. "Compactado · AAC, .mp4" continua para abrir em qualquer lugar.
+- Tudo roda no próprio computador: o navegador usa a placa de vídeo e o processador da máquina direto (nada é enviado para servidor).
+
 ## Versão 1.82 (▶ tocar liso, sem travar)
 - **Música e instrumentos novos não travam mais a tela**: o acabamento lo-fi (fita, saturação, brilho, vinil) e a compactação do cache agora rodam num worker, fora da tela. Antes, gerar uma música nova congelava a interface por até 1 s no PC (vários segundos no celular).
 - **▶ começa logo**: o Editor não espera mais todos os blocos do começo ficarem prontos. Assim que algo no cursor está pronto, toca; um bloco novo que ainda está sendo gerado (música nova, por exemplo) entra suave no ponto certo, no tempo da música, e aparece um aviso. Medido no container: o primeiro play com música nova começava em ~25 s; agora em ~1,3 s.

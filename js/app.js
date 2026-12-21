@@ -6458,7 +6458,7 @@ function applyPlan(p, target) {
 }
 
 // ------------------------------------------------------------------ EXPORTAR
-const exp = { durMin: 60, variations: 1, loud: -16, fadeIn: 0, fadeOut: 0, bits: 24, afmt: 'm4a', quality: 'equilibrada', res: '1080p', fps: 30, direct: true, codec: 'avc', mbps: 8, vloop: 0 };
+const exp = { durMin: 60, variations: 1, loud: -16, fadeIn: 0, fadeOut: 0, bits: 24, afmt: 'm4a', quality: 'equilibrada', res: '1080p', fps: 30, direct: true, codec: 'avc', mbps: 8, vloop: 0, asom: 'pcm', hw: 'auto' };
 // tamanho do arquivo (mesma tabela de export.js, copiada para não carregar o módulo só para estimar)
 const VQ = { equilibrada: [0.5, 'Equilibrada'], leve: [0.28, 'Leve'], maxima: [1, 'Máxima'] };
 const VCODECS = { avc: ['H.264', 1, 'abre em qualquer lugar'], hevc: ['H.265 (HEVC)', 0.6, 'arquivo ~40% menor, mesma qualidade'], av1: ['AV1', 0.5, 'arquivo ~50% menor, demora mais'] };
@@ -6468,7 +6468,8 @@ function vBitrate(W, H, fps, q = exp.quality) {
   const px = W * H; const base = px <= 409920 ? 3.5e6 : px <= 921600 ? 6.5e6 : px <= 2073600 ? 10e6 : px <= 3686400 ? 18e6 : 42e6;
   return base * (fps > 30 ? 1.5 : 1) * (VQ[q] || VQ.equilibrada)[0] * (VCODECS[exp.codec]?.[1] || 1);
 }
-function estMB(W, H, fps, sec, q) { return ((vBitrate(W, H, fps, q) + 320000) * sec) / 8 / 1048576; }
+// v1.85: som sem perda (PCM 24 bits) = 2,3 Mbps a mais no arquivo
+function estMB(W, H, fps, sec, q) { return ((vBitrate(W, H, fps, q) + (exp.asom === 'pcm' ? 2304000 : 320000)) * sec) / 8 / 1048576; }
 /** Até que segundo o vídeo tem algo com tempo marcado (texto, efeito, ◆): a imagem em loop não pode cortar antes. */
 function visualEnd(sc = state.scene) {
   let e = 0;
@@ -6500,7 +6501,7 @@ function renderExport() {
   const block = L * K;
   const repeats = exp.durMin === 0 ? 1 : Math.max(1, Math.round((exp.durMin * 60) / block));
   const total = repeats * block;
-  const ch = () => { state.exp = { ...exp }; save(); renderExport(); };
+  const ch = () => { state.exp = { ...exp }; save(); if (!benchBusy) benchBox?.replaceChildren(); renderExport(); };
   if (K > 1 && !exporting) warmVariations(K);
   const fmtSel = FORMATS[state.aspect || '16:9'];
   if (!fmtSel.sizes[exp.res]) exp.res = '1080p';
@@ -6538,6 +6539,7 @@ function renderExport() {
   const vl = exp.vloop, drawFrames = vl ? Math.round(vl * exp.fps) + (Math.round(block * exp.fps) % Math.round(vl * exp.fps)) : Math.round(block * exp.fps);
   const eta = estExportSec(vW, vH, drawFrames);
   const custom = exp.quality === 'personalizada';
+  benchBox ||= h('div', { class: 'bench' });
   root.append(card('Vídeo MP4',
     h('p', { class: 'hint' }, `Formato ${state.aspect} — mude na aba Vídeo.`),
     h('div', { class: 'grid2' },
@@ -6549,13 +6551,16 @@ function renderExport() {
       h('p', { class: 'hint mbpsinfo' }, `Arquivo: até ${fmtSize(estMB(vW, vH, exp.fps, total))}.`)) : null,
     h('p', { class: 'hint' }, custom ? 'Referência do YouTube (SDR): 1080p30 ≈ 8 Mbps, 1080p60 ≈ 12, 1440p ≈ 16–24, 4K ≈ 35–45. Cenas calmas ficam boas com bem menos.' : 'Equilibrada é a recomendada. O YouTube recomprime todo vídeo enviado; em cenas calmas de loop, Equilibrada e Leve ficam iguais a olho e sobem bem mais rápido. Máxima segue a taxa recomendada pelo YouTube (arquivo grande).'),
     exp.codec !== 'avc' ? h('p', { class: 'hint' }, `${VCODECS[exp.codec][0]}: se este aparelho não conseguir gravar nesse formato, o app usa o H.264 sozinho e avisa no fim.`) : null,
+    select('Som dentro do vídeo', [{ v: 'pcm', t: 'Sem perda · PCM 24 bits, arquivo .mov (recomendado para o YouTube)' }, { v: 'aac', t: 'Compactado · AAC, arquivo .mp4 (abre em qualquer lugar)' }], exp.asom === 'aac' ? 'aac' : 'pcm', (v) => { exp.asom = v; ch(); }),
+    h('p', { class: 'hint' }, exp.asom === 'aac' ? 'O AAC do navegador no Windows vai só até 192 kbps. Para o som sair impecável no YouTube, prefira "Sem perda".' : `O som entra exatamente como saiu do app, sem compressão nenhuma (igual ao WAV 24 bits): ~${fmtSize(total * 288000 / 1048576)} a mais no arquivo. O YouTube aceita .mov; não deixa a exportação mais lenta.`),
     vlOpts.length ? select('Imagem do vídeo (linha do tempo longa)', [{ v: 0, t: `Desenhar tudo (${fmtTime(block)} de imagem)` }, ...vlOpts.map((v) => ({ v, t: `Repetir a imagem a cada ${v < 60 ? v + ' s' : v / 60 + ' min'} (bem mais rápido)` }))], exp.vloop || 0, (v) => { exp.vloop = +v; ch(); }) : null,
     vl ? h('p', { class: 'hint' }, `O som toca inteiro (${fmtTime(block)}). A imagem é desenhada por ${fmtTime(vl)} e se repete sem emenda: ${drawFrames.toLocaleString('pt-BR')} quadros em vez de ${Math.round(block * exp.fps).toLocaleString('pt-BR')}. Os visualizadores reagem ao som desse primeiro trecho.`) : null,
     fromTl && tlT > 60 && !vlOpts.length && (seq || vEnd >= tlT - 1) ? h('p', { class: 'hint' }, seq ? 'Com vários fundos em sequência a imagem é desenhada inteira.' : 'Há textos ou efeitos marcados até o fim: a imagem é desenhada inteira.') : null,
     eta ? h('p', { class: 'hint eta' }, `⏱ Tempo estimado: ~${fmtTime(Math.round(eta))} (pela última exportação neste aparelho).`) : null,
     'showSaveFilePicker' in window ? toggle('Salvar direto no disco (ideal para vídeos longos)', exp.direct, (v) => { exp.direct = v; ch(); }) : h('p', { class: 'hint' }, 'Neste navegador o vídeo fica na memória até baixar; para vídeos de horas use o Chrome/Edge no computador.'),
     h('input', { type: 'text', class: 'title', placeholder: 'Nome do arquivo', value: state.presetName || 'brisa-lab', id: 'vidName' }),
-    h('button', { class: 'btn primary', type: 'button', onclick: () => doMp4(repeats, K, prog) }, '🎬 Exportar MP4'),
+    h('button', { class: 'btn primary', type: 'button', onclick: () => askMp4(repeats, K, prog, benchBox, { W: vW, H: vH, block, total, drawFrames, vlOpts, fromTl }) }, exp.asom === 'aac' ? '🎬 Exportar MP4' : '🎬 Exportar vídeo (.mov)'),
+    benchBox,
     h('p', { class: 'hint' }, total >= JOB_MIN_SEC ? 'Pode trocar de aba ou minimizar: a exportação segue e o progresso aparece no título da aba. Se a página recarregar ou fechar, ao abrir de novo o app continua de onde parou.' : 'Pode trocar de aba ou minimizar: a exportação segue e o progresso aparece no título da aba.'),
     globalThis.Notification && Notification.permission === 'default' ? h('button', { class: 'btn ghost', type: 'button', onclick: async () => { try { await Notification.requestPermission(); } catch {} renderExport(); } }, '🔔 Avisar quando terminar (notificação do sistema)') : null,
     h('p', { class: 'hint' }, vl ? `Desenha ${drawFrames.toLocaleString('pt-BR')} quadros e repete a imagem já codificada.` : fromTl ? `Desenha ${Math.round(block * exp.fps).toLocaleString('pt-BR')} quadros (a linha do tempo inteira${repeats > 1 ? `, depois repete ${repeats}×` : ''}).` : `Desenha ${Math.round(block * exp.fps).toLocaleString('pt-BR')} quadros uma vez e repete o bloco já codificado.`)));
@@ -6728,13 +6733,67 @@ const dropJob = async (job) => { try { await db.del('kv', 'exportJob'); } catch 
 let curQueueId = null;
 /** Segura uma "trava" do navegador durante a exportação: outra aba não continua o mesmo trabalho ao mesmo tempo. */
 function withExportLock(fn) { return navigator.locks?.request ? navigator.locks.request('brisa-exportando', fn) : fn(); }
+// v1.85: antes de exportar, um teste de ~5 s com a cena de verdade mede a placa de vídeo e o processador
+// deste aparelho; a pessoa vê o tempo estimado de cada um, o que mais pesa e atalhos para ir mais rápido.
+const HWMODE = { hw: 'prefer-hardware', sw: 'prefer-software' };
+let benchBox = null, benchBusy = false, benchMs = null;
+async function askMp4(repeats, K, prog, box, info) {
+  if (exporting || benchBusy) return;
+  benchBusy = true;
+  box.replaceChildren(h('p', { class: 'hint' }, '⏱ Medindo a velocidade deste aparelho com a sua cena (uns 5 segundos)…'));
+  const { W, H, block, total, drawFrames, vlOpts, fromTl } = info;
+  const fps = exp.fps;
+  let r = null;
+  try {
+    await loadOverlays(); await loadLuts(); await ensureRmbg();
+    const ex = await import('./video/export.js');
+    r = await ex.benchExport({ width: W, height: H, fps, scene: state.scene, background: bgSource(), overlays: overlayReaders, L: Math.max(5, fromTl && exp.vloop ? exp.vloop : block),
+      quality: exp.quality === 'personalizada' ? 'equilibrada' : exp.quality, bitrate: exp.quality === 'personalizada' ? vBitrate(W, H, fps) : undefined, codec: VCODECS[exp.codec] ? exp.codec : 'avc' });
+  } catch (e) { console.warn('[teste de velocidade]', e); }
+  benchBusy = false;
+  let last = null; try { last = JSON.parse(localStorage.getItem('brisa-ultima-exportacao') || 'null'); } catch {}
+  const prep = last?.buildPerSec != null ? last.buildPerSec * block : null; // preparar o som (pela última exportação)
+  // tempo total: quadros desenhados + preparar o som + juntar/repetir (pequeno) + folga de 10% (som e arquivo em paralelo)
+  // o teste curto erra um pouco para cima (a exportação real desenha e codifica ao mesmo tempo); depois de
+  // cada exportação o app compara o real com o teste e corrige as próximas estimativas neste aparelho
+  let cal = 0.8; try { cal = +localStorage.getItem('brisa-calib-exportacao') || 0.8; } catch {}
+  const est = (ms, frames = drawFrames) => frames * ms * cal / 1000 + (prep ?? 3) + total / 600 + 2;
+  const go = (mode) => { exp.hw = mode; state.exp = { ...exp }; save(); box.replaceChildren(); benchMs = modes.find(([k]) => NAMES[k][0] === mode)?.[1].ms || null; doMp4(repeats, K, prog); };
+  const modes = r ? Object.entries(r.modes).filter(([, m]) => m).sort((a, b) => a[1].ms - b[1].ms) : [];
+  if (!modes.length) {
+    box.replaceChildren(h('p', { class: 'hint' }, 'Não deu para medir a velocidade agora. A exportação usa a placa de vídeo quando o aparelho tem.'),
+      h('button', { class: 'btn primary', type: 'button', onclick: () => go('auto') }, '▶ Começar a exportação'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => box.replaceChildren() }, 'Cancelar'));
+    return;
+  }
+  const NAMES = { 'prefer-hardware': ['hw', '⚡ Placa de vídeo (GPU)'], 'prefer-software': ['sw', '🧠 Processador (CPU)'] };
+  const best = modes[0][1];
+  const parts = [['o desenho da cena (camadas, efeitos, visualizadores)', best.draw], ['a leitura do vídeo de fundo', best.bg], ['o codificador de vídeo', best.enc]].sort((a, b) => b[1] - a[1]);
+  const tips = [];
+  const scaleTo = (w, hh) => est(best.ms * Math.max(0.3, (w * hh) / (W * H)));
+  if (parts[0][0].startsWith('o desenho') && vlOpts.length && !exp.vloop) {
+    const v = vlOpts.includes(60) ? 60 : vlOpts[0], fr = Math.round(v * fps) + (Math.round(block * fps) % Math.round(v * fps));
+    tips.push(`Em "Imagem do vídeo", escolha "Repetir a imagem a cada ${v < 60 ? v + ' s' : v / 60 + ' min'}": ~${fmtTime(Math.round(est(best.ms, fr)))}. O som continua inteiro e sem perda.`);
+  }
+  if (W * H > 2073600) tips.push(`Em 1080p: ~${fmtTime(Math.round(scaleTo(1920, 1080)))}. O YouTube mostra 1080p muito bem; 4K só compensa com imagem muito detalhada.`);
+  if (fps > 30) tips.push(`Em 30 fps: ~${fmtTime(Math.round(est(best.ms, Math.round(drawFrames * 30 / fps))))} (metade dos quadros). Cenas calmas ficam iguais a olho.`);
+  if (parts[0][0].startsWith('a leitura')) tips.push('O vídeo de fundo é o que mais pesa: um clipe de fundo em 1080p (e não 4K) é lido bem mais rápido.');
+  box.replaceChildren(h('div', { class: 'benchres' },
+    h('p', {}, h('b', {}, `Tempo estimado (${W}×${H}, ${fps} fps, ${drawFrames.toLocaleString('pt-BR')} quadros para desenhar):`)),
+    ...modes.map(([k, m], i) => h('button', { class: 'btn ' + (i ? 'ghost' : 'primary'), type: 'button', onclick: () => go(NAMES[k][0]) },
+      `${NAMES[k][1]} · ~${fmtTime(Math.round(est(m.ms)))}${i === 0 && modes.length > 1 ? ' · mais rápido' : ''}`)),
+    h('p', { class: 'hint' }, `Cada quadro leva ~${best.ms.toFixed(0)} ms; o que mais pesa é ${parts[0][0]} (${parts[0][1].toFixed(0)} ms).` + (prep == null ? ' Inclui uns segundos para preparar o som (a 1ª exportação mede isso).' : '')),
+    tips.length ? h('ul', { class: 'tips' }, ...tips.map((t) => h('li', {}, t))) : null,
+    h('button', { class: 'btn ghost', type: 'button', onclick: () => box.replaceChildren() }, 'Cancelar')));
+}
 async function doMp4(repeats, K, prog, fname, resume = null) {
   if (exporting) return;
   const ui = progUI(prog);
   exporting = new AbortController();
   if (!resume) await autoSnapshot('exportação do vídeo');
   const signal = exporting.signal;
-  const name = resume?.name || safeName(fname || $('#vidName')?.value || state.presetName) + '.mp4';
+  const vext = exp.asom === 'aac' ? 'mp4' : 'mov';
+  const name = resume?.name || safeName(fname || $('#vidName')?.value || state.presetName) + '.' + vext;
   let writable = null, tmp = null, handle = resume?.handle || null, job = resume;
   const t0 = performance.now();
   try {
@@ -6753,7 +6812,7 @@ async function doMp4(repeats, K, prog, fname, resume = null) {
       useJob = free > need * 1048576 * 1.2;
     }
     if (!resume && exp.direct && 'showSaveFilePicker' in window) {
-      handle = await window.showSaveFilePicker({ suggestedName: name, types: [{ description: 'Vídeo MP4', accept: { 'video/mp4': ['.mp4'] } }] });
+      handle = await window.showSaveFilePicker({ suggestedName: name, types: [vext === 'mov' ? { description: 'Vídeo MOV (som sem perda)', accept: { 'video/quicktime': ['.mov'] } } : { description: 'Vídeo MP4', accept: { 'video/mp4': ['.mp4'] } }] });
       if (!useJob) writable = await handle.createWritable();
     }
     if (useJob && !job) {
@@ -6777,6 +6836,7 @@ async function doMp4(repeats, K, prog, fname, resume = null) {
       bitrate: exp.quality === 'personalizada' ? vBitrate(W, H, exp.fps) : undefined, codec: VCODECS[exp.codec] ? exp.codec : 'avc',
       visualLoop: videoSource() === 'timeline' && exp.vloop ? exp.vloop : 0,
       bookends: CN.bookendsForExport(state.scene),
+      hw: HWMODE[exp.hw] || null, lossless: exp.asom !== 'aac',
     };
     if (opts.bookends) await CN.loadCanalFonts();
     let toDownloads = false;
@@ -6799,11 +6859,14 @@ async function doMp4(repeats, K, prog, fname, resume = null) {
     if (file) download(file, name);
     if (job) await dropJob(job);
     const st = res.stats;
-    lastExportStats = { ...st, build: tBuild, total: (performance.now() - t0) / 1000, res: `${W}x${H}@${exp.fps}`, quality: exp.quality, size: file?.size || 0, dur: res.duration, when: new Date().toISOString() };
+    lastExportStats = { ...st, build: tBuild, buildPerSec: tBuild / Math.max(1, plan.block), total: (performance.now() - t0) / 1000, res: `${W}x${H}@${exp.fps}`, quality: exp.quality, size: file?.size || 0, dur: res.duration, when: new Date().toISOString() };
     if (!st.resumed) try { localStorage.setItem('brisa-ultima-exportacao', JSON.stringify(lastExportStats)); } catch {}
+    if (benchMs && st.msPerFrame && st.frames > 300 && !st.resumed) try { localStorage.setItem('brisa-calib-exportacao', String(Math.max(0.4, Math.min(2, st.msPerFrame / benchMs)).toFixed(3))); } catch {}
+    benchMs = null;
     console.info('[exportação]', lastExportStats);
     const cname = { avc1: 'H.264', hvc1: 'H.265', av01: 'AV1', vp09: 'VP9' }[res.codec.split('.')[0]] || res.codec.split('.')[0].toUpperCase();
-    ui({ phase: `Vídeo pronto ✓ em ${fmtTime(lastExportStats.total)}${st.resumed ? ' (continuado depois de recarregar)' : ''} (${cname} + ${res.audio.toUpperCase()}, ${fmtTime(res.duration)}${file ? ', ' + fmtSize(file.size / 1048576) : ''})`, p: 1,
+    const aname = res.audio.startsWith('pcm') ? 'som PCM 24 bits sem perda' : `${res.audio.toUpperCase()} ${Math.round(st.abitrate / 1000)} kbps`;
+    ui({ phase: `Vídeo pronto ✓ em ${fmtTime(lastExportStats.total)}${st.resumed ? ' (continuado depois de recarregar)' : ''} (${cname} + ${aname}, ${fmtTime(res.duration)}${file ? ', ' + fmtSize(file.size / 1048576) : ''})`, p: 1,
       detail: `preparar o som ${fmtTime(Math.round(tBuild))} · ` + (st.parts ? ex.detailText(st.parts, W, H, exp.fps, { hardwareAcceleration: st.hw }) + ` · ${st.frames.toLocaleString('pt-BR')} quadros desenhados` + (st.parts.juntar != null ? ` · juntar ${st.parts.juntar} s` : '') : '') });
     if (toDownloads) toast('O navegador não deixou gravar no arquivo escolhido depois de recarregar: o vídeo foi para a pasta Downloads.', 8000);
     if (exp.codec && exp.codec !== 'avc' && !res.codec.startsWith(exp.codec === 'hevc' ? 'hvc1' : 'av01')) toast(`Este aparelho não grava ${VCODECS[exp.codec][0]}: o vídeo saiu em ${cname}.`, 7000);
@@ -6848,6 +6911,7 @@ async function resumeExportJob() {
   try {
     if (swap) state = migrate(JSON.parse(JSON.stringify(job.state)));
     Object.assign(exp, job.exp, job.kind === 'mp4' ? {} : { direct: false });
+    if (!job.exp?.asom) exp.asom = 'aac'; // trabalho de antes da v1.85: o som já saiu em AAC
     if (swap) await loadBg();
     if (!$('#tab-exportar .progress')) renderExport();
     const prog = $('#tab-exportar .progress');

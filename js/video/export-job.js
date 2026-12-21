@@ -7,7 +7,7 @@
 import * as MB from '../../vendor/mediabunny.min.mjs';
 import { analyze, frameAt } from './analysis.js';
 import { drawScene } from './visuals.js';
-import { pickVideoConfig, pickAudioCodec, parallelAudio, waitDequeue, yieldTask, qOf, detailText } from './export.js';
+import { pickVideoConfig, pickAudioCodec, parallelAudio, waitDequeue, yieldTask, qOf, detailText, containerFor } from './export.js';
 
 const ROOT = 'brisa-jobs';
 const UNIT_SEC = globalThis.__brisaUnitSec || 60; // tamanho de cada pedaço: no pior caso, recarregar perde ~1 min de desenho
@@ -72,14 +72,14 @@ export async function exportMp4Job(blocks, opts) {
   const check = () => { if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError'); };
   // a configuração do codificador fica guardada: ao continuar, os pedaços novos saem iguais aos antigos
   if (!job.vcfg) {
-    const v = await pickVideoConfig(W, H, fps, opts.quality, opts.bitrate, opts.codec);
+    const v = await pickVideoConfig(W, H, fps, opts.quality, opts.bitrate, opts.codec, opts.hw);
     job.vcfg = { mbCodec: v.mbCodec, config: { ...v.config, avc: v.config.avc ? { ...v.config.avc } : undefined, hevc: v.config.hevc ? { ...v.config.hevc } : undefined } };
   } else if (!(await VideoEncoder.isConfigSupported(job.vcfg.config).catch(() => ({}))).supported) {
     throw new Error('o codificador de vídeo deste aparelho mudou; comece a exportação de novo.');
   }
   const vcfg = job.vcfg;
   for (const k of ['avc', 'hevc']) if (!vcfg.config[k]) delete vcfg.config[k];
-  const acfg = await pickAudioCodec(qOf(opts.quality).a);
+  const acfg = await pickAudioCodec(qOf(opts.quality).a, opts.lossless);
 
   const VL = K === 1 && opts.visualLoop > 0 ? opts.visualLoop : 0;
   const Fv = VL ? Math.max(1, Math.round(VL * fps)) : 0, Lv = Fv / fps;
@@ -137,7 +137,7 @@ export async function exportMp4Job(blocks, opts) {
   let aOut = null, asrc = null, audioErr = null, aW = null;
   if (!job.audioDone) {
     aW = await (await dir.getFileHandle('a.mp4', { create: true })).createWritable();
-    aOut = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: false }), target: new MB.StreamTarget(aW, { chunked: true }) });
+    aOut = new MB.Output({ format: containerFor(acfg, { fastStart: false }).format, target: new MB.StreamTarget(aW, { chunked: true }) });
     asrc = new MB.EncodedAudioPacketSource(acfg.codec);
     aOut.addAudioTrack(asrc);
     await aOut.start();
@@ -254,7 +254,8 @@ export async function exportMp4Job(blocks, opts) {
   const writable = await opts.finalWritable();
   const useStream = !!writable;
   const target = useStream ? new MB.StreamTarget(writable, { chunked: true }) : new MB.BufferTarget();
-  const output = new MB.Output({ format: new MB.Mp4OutputFormat({ fastStart: useStream ? false : 'in-memory' }), target });
+  const cont = containerFor(acfg, { fastStart: useStream ? false : 'in-memory' });
+  const output = new MB.Output({ format: cont.format, target });
   const vsrc = new MB.EncodedVideoPacketSource(vcfg.mbCodec);
   output.addVideoTrack(vsrc, { frameRate: fps });
   const fsrc = new MB.EncodedAudioPacketSource(acfg.codec);
@@ -334,7 +335,7 @@ export async function exportMp4Job(blocks, opts) {
   onProgress({ p: 1, phase: 'Pronto!' });
   await clearJobFiles(job.id);
   return {
-    blob: useStream ? null : new Blob([target.buffer], { type: 'video/mp4' }),
+    blob: useStream ? null : new Blob([target.buffer], { type: cont.mime }), ext: cont.ext,
     codec: vcfg.config.codec, audio: acfg.codec, duration: repeats * K * L,
     stats: { secs: (performance.now() - t0) / 1000, frames: drawn, resumed: drawStart > 0, visualLoop: loopMode ? Lv : 0, msPerFrame: drawn ? tFrames / drawn : 0, vbitrate: vcfg.config.bitrate, abitrate: acfg.bitrate, hw: vcfg.config.hardwareAcceleration, job: true, parts: profOut() },
   };

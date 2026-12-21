@@ -20,7 +20,8 @@ export const voicePart = (fx) => { const o = {}; for (const k of Object.keys(VOI
 export const withoutVoice = (fx) => { const o = { ...(fx || {}) }; for (const k of Object.keys(VOICE_DEF)) delete o[k]; return o; };
 
 /**
- * Seções do painel "Efeitos" do bloco (v1.68). Cada item: slider (padrão), 'bool' (liga/desliga) ou 'sel' (lista).
+ * Seções do painel "Efeitos" do bloco (v1.68). Regra da Gênesis: a regulagem manual fica SEMPRE à vista;
+ * modelos prontos são só um extra e nunca substituem estes controles. Cada item: slider (padrão), 'bool' (liga/desliga) ou 'sel' (lista).
  * `group` fica para quem ainda usa o formato antigo (lista simples).
  */
 export const CLIP_FX_SECTIONS = [
@@ -35,6 +36,14 @@ export const CLIP_FX_SECTIONS = [
     { key: 'hp', label: 'Afinar (corta graves)', min: 0, max: 1, step: 0.01, fmt: 'hp' },
     { key: 'monoLow', type: 'bool', label: '📱 Graves no centro (firme no celular, carro e TV)' },
   ] },
+  { id: 'color', icon: '🔥', group: 'Cor e estéreo', tip: 'Largura do estéreo, lado do som, calor e brilho.', items: [
+    { key: 'width', label: 'Largura estéreo', min: 0, max: 2, step: 0.01, fmt: 'pct' },
+    { key: 'pan', label: 'Pan (esquerda ↔ direita)', min: -1, max: 1, step: 0.01, fmt: 'pan' },
+    { key: 'drive', label: 'Saturação (calor)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'driveType', type: 'sel', label: 'Tipo de saturação', opts: DRIVE_TYPES },
+    { key: 'exc', label: 'Brilho (exciter, mais nítido)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'reverse', type: 'bool', label: '⏪ Tocar ao contrário (reverso)' },
+  ] },
   { id: 'space', icon: '🌌', group: 'Espaço', tip: 'Coloca o som num lugar: sala, templo, montanha, céu.', items: [
     { key: 'rev', label: 'Reverb', min: 0, max: 1, step: 0.01, fmt: 'pct' },
     { key: 'revSize', label: 'Tamanho da sala', min: 0, max: 1, step: 0.01, fmt: 'pct' },
@@ -44,6 +53,11 @@ export const CLIP_FX_SECTIONS = [
     { key: 'echoTime', label: 'Tempo do eco', min: 0.05, max: 1.5, step: 0.005, fmt: 's', beat: true },
     { key: 'echoFb', label: 'Repetições do eco', min: 0, max: 0.85, step: 0.01, fmt: 'pct' },
     { key: 'pingpong', type: 'bool', label: '↔️ Eco pingue-pongue (pula de um lado para o outro)' },
+  ] },
+  { id: 'dyn', icon: '💪', group: 'Volume e força', tip: 'Deixa o volume mais constante, tira ruído entre as frases e ajusta o volume final.', items: [
+    { key: 'comp', label: 'Compressor (volume mais constante)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'gate', label: 'Tirar ruído entre as frases', min: 0, max: 1, step: 0.01, fmt: 'pct' },
+    { key: 'gain', label: 'Ganho (volume do efeito)', min: -12, max: 12, step: 0.5, fmt: 'db' },
   ] },
   { id: 'mod', icon: '🌀', group: 'Movimento', tip: 'Efeitos que ondulam: deixam o som mais vivo, largo ou girando.', items: [
     { key: 'chorus', label: 'Chorus (mais cheio, como várias vozes)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
@@ -63,19 +77,6 @@ export const CLIP_FX_SECTIONS = [
     { key: 'vinyl', label: 'Disco de vinil (chiado e estalos)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
     { key: 'wow', label: 'Fita gasta (tom balançando)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
     { key: 'crush', label: 'Menos bits (som de videogame)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
-    { key: 'drive', label: 'Saturação (calor)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
-    { key: 'driveType', type: 'sel', label: 'Tipo de saturação', opts: DRIVE_TYPES },
-  ] },
-  { id: 'dyn', icon: '💪', group: 'Volume e força', tip: 'Deixa o volume mais constante, tira ruído entre as frases e ajusta o volume final.', items: [
-    { key: 'comp', label: 'Compressor (volume mais constante)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
-    { key: 'gate', label: 'Tirar ruído entre as frases', min: 0, max: 1, step: 0.01, fmt: 'pct' },
-    { key: 'gain', label: 'Ganho (volume do efeito)', min: -12, max: 12, step: 0.5, fmt: 'db' },
-  ] },
-  { id: 'color', icon: '🔥', group: 'Cor e estéreo', tip: 'Brilho, largura e lado do som.', items: [
-    { key: 'exc', label: 'Brilho (exciter, mais nítido)', min: 0, max: 1, step: 0.01, fmt: 'pct' },
-    { key: 'width', label: 'Largura estéreo', min: 0, max: 2, step: 0.01, fmt: 'pct' },
-    { key: 'pan', label: 'Pan (esquerda ↔ direita)', min: -1, max: 1, step: 0.01, fmt: 'pan' },
-    { key: 'reverse', type: 'bool', label: '⏪ Tocar ao contrário (reverso)' },
   ] },
 ];
 /** Formato antigo (lista de grupos só com sliders), usado por quem não conhece as seções. */

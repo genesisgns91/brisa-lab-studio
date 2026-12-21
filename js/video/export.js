@@ -564,6 +564,7 @@ export async function tempWritable(name) {
  */
 export async function exportAudio(blocks, opts) {
   const { sr, repeats = 1, onProgress = () => {}, signal } = opts;
+  if (opts.fmt === 'mp3') return exportMp3(blocks, opts);
   if (!('AudioEncoder' in globalThis)) throw new Error('Este navegador não consegue gerar M4A. Use o WAV.');
   const acfg = await pickAudioCodec(opts.bitrate || 320000);
   const ext = acfg.codec === 'aac' ? 'm4a' : 'ogg';
@@ -596,6 +597,50 @@ export async function exportAudio(blocks, opts) {
     throw e;
   }
   return { blob: opts.writable ? null : new Blob([target.buffer], { type: ext === 'm4a' ? 'audio/mp4' : 'audio/ogg' }), ext, codec: acfg.codec, bitrate: acfg.bitrate, secs: (performance.now() - t0) / 1000 };
+}
+
+/**
+ * v1.87: MP3 (abre em qualquer lugar). Os navegadores não codificam MP3, então usa o LAME em WASM
+ * do pacote oficial @mediabunny/mp3-encoder (vendor/, carregado só quando precisa; roda num worker).
+ */
+let mp3Ready = null;
+async function exportMp3(blocks, opts) {
+  const { sr, repeats = 1, onProgress = () => {}, signal } = opts;
+  mp3Ready ||= (async () => {
+    if (!(await MB.canEncodeAudio('mp3'))) (await import('../../vendor/mediabunny-mp3-encoder.min.mjs')).registerMp3Encoder();
+  })();
+  await mp3Ready;
+  const bitrate = opts.bitrate || 320000;
+  const target = opts.writable ? new MB.StreamTarget(opts.writable, { chunked: true }) : new MB.BufferTarget();
+  const output = new MB.Output({ format: new MB.Mp3OutputFormat(), target });
+  const src = new MB.AudioSampleSource({ codec: 'mp3', bitrate });
+  output.addAudioTrack(src);
+  output.setMetadataTags?.({ title: opts.title || 'Brisa Lab Studio', comment: 'Criado com Brisa Lab Studio' });
+  await output.start();
+  const n = blocks[0][0].length, T = blocks.length * repeats * n;
+  const fi = Math.round((opts.fadeIn || 0) * sr), fo = Math.round((opts.fadeOut || 0) * sr);
+  const CH = sr * 5, t0 = performance.now();
+  try {
+    for (let pos = 0; pos < T; pos += CH) {
+      if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
+      const len = Math.min(CH, T - pos), data = new Float32Array(len * 2);
+      for (let i = 0; i < len; i++) {
+        const g = pos + i, b = blocks[Math.floor(g / n) % blocks.length], k = g % n;
+        let f = 1;
+        if (g < fi) f = g / fi;
+        if (T - g < fo) f = Math.min(f, (T - g) / fo);
+        data[i] = b[0][k] * f; data[len + i] = b[1][k] * f;
+      }
+      const smp = new MB.AudioSample({ data, format: 'f32-planar', numberOfChannels: 2, sampleRate: sr, timestamp: pos / sr });
+      await src.add(smp); smp.close();
+      const p = Math.min(0.99, (pos + len) / T), el = (performance.now() - t0) / 1000;
+      onProgress({ p, phase: 'Comprimindo a música (MP3)…', eta: p > 0.05 ? el / p - el : null });
+    }
+    src.close();
+    onProgress({ p: 0.995, phase: 'Finalizando o arquivo…' });
+    await output.finalize();
+  } catch (e) { try { await output.cancel(); } catch {} throw e; }
+  return { blob: opts.writable ? null : new Blob([target.buffer], { type: 'audio/mpeg' }), ext: 'mp3', codec: 'mp3', bitrate, secs: (performance.now() - t0) / 1000 };
 }
 
 /**

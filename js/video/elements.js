@@ -15,6 +15,10 @@ export const FONTS = [
   { v: 'narrow', t: 'Estreita', css: '"Arial Narrow", "Roboto Condensed", "Helvetica Neue", sans-serif' },
   { v: 'hand', t: 'Manuscrita', css: '"Segoe Script", "Brush Script MT", "Snell Roundhand", "Comic Sans MS", cursive' },
   { v: 'mono', t: 'Máquina de escrever', css: '"Courier New", Courier, monospace' },
+  // v1.84: fontes do canal The Rabbit Hole Radio (vêm junto com o app, funcionam offline)
+  { v: 'fell', t: 'IM Fell English (livro antigo)', css: '"IM Fell English", "EB Garamond", Georgia, serif' },
+  { v: 'karla', t: 'Karla (informações)', css: 'Karla, system-ui, sans-serif' },
+  { v: 'garamond', t: 'EB Garamond (texto longo)', css: '"EB Garamond", Georgia, serif' },
 ];
 export const fontCss = (v) => (FONTS.find((f) => f.v === v) || FONTS[0]).css;
 

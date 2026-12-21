@@ -15,6 +15,7 @@ import * as VLIB from './video/library.js';
 import { SHAPES, imageSize, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG, overlaySrc, FILL_MODES, LOOK_GROUPS, fillModeOf, drawText, drawShape } from './video/elements.js';
 import { Background, BgSeq } from './video/background.js';
 import { FORMATS } from './video/formats.js';
+import * as CN from './canal.js';
 import { describe, buildVideoPrompt, parseVideoAi, parseLocal, actionLabel, applyActions, organizePlan, measurable, without, sampleTimes, lightPlan } from './video/assist.js';
 import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
 import { masterBlocks, MASTER_DEFAULTS, TARGETS } from './audio/master.js';
@@ -627,10 +628,10 @@ function renderMusic() {
 let previewCanvas, previewCtx, previewStart = performance.now();
 const vid = { cat: 'lista', fxGroup: 'Todos', sel: null };
 const VCATS = [['lista', '📋', 'No vídeo'], ['fundo', '🌄', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🖼️', 'Inserir imagem'],
-  ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos e cenas'], ['ajustes', '🎚️', 'Cor e luz'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados'], ['ia', '🪄', 'Assistente IA']];
+  ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos e cenas'], ['ajustes', '🎚️', 'Cor e luz'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados'], ['ia', '🪄', 'Assistente IA'], ['canal', '🐇', 'Canal']];
 // v1.72: um painel só. A barra de ferramentas escolhe o que o painel mostra; um item escolhido (na prévia,
 // na linha do tempo ou na lista "No vídeo") sempre abre os controles dele nesse mesmo painel.
-const ADD_CATS = ['texto', 'formas', 'imagens', 'efeitos', 'filtros', 'reativos', 'modelos'];
+const ADD_CATS = ['texto', 'formas', 'imagens', 'efeitos', 'filtros', 'reativos', 'modelos', 'canal'];
 const SET_CATS = ['fundo', 'editar', 'movimento', 'ajustes', 'audio', 'usados'];
 const LAYER_ICONS = { imagem: '🖼️', forma: '🔷', barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌦️', texto: '🔤' };
 for (const [k, d] of Object.entries(LAYER_TYPES)) if (d.icon && !LAYER_ICONS[k]) LAYER_ICONS[k] = d.icon;
@@ -2223,6 +2224,7 @@ function catPanel(c = vid.cat) {
   if (c === 'lista') return projectCard();
   if (c === 'ia') return vaiPanel();
   if (c === 'modelos') return libraryPanel();
+  if (c === 'canal') return canalPanel();
   if (c === 'fundo') return bgCard();
   if (c === 'editar') return mediaEditCard();
   if (c === 'movimento') return motionCard();
@@ -3002,6 +3004,8 @@ function drawPreview() {
     drawScene(pvRes.c.getContext('2d', { alpha: false }), w, hh, td, L, fd, scn, bgSource().previewLayers(td, L));
     previewCtx.save(); previewCtx.imageSmoothingEnabled = true; previewCtx.imageSmoothingQuality = 'high'; previewCtx.drawImage(pvRes.c, 0, 0, PW, PH); previewCtx.restore();
   } else drawScene(previewCtx, PW, PH, td, L, fd, scn, bgSource().previewLayers(td, L));
+  // v1.84: abertura e final do canal (na prévia, no começo e no fim do loop; no arquivo, só no começo e no fim)
+  if (state.scene.canal && !vid.compare) { if (!drawPreview.fonts) { drawPreview.fonts = true; CN.loadCanalFonts().then(() => pvDirty()); } CN.drawBookends(previewCtx, PW, PH, td, L, state.scene); }
   if (moving) { const dt = performance.now() - t0; if (vid.pvq !== 'alta') pvAdapt(dt, sc); pvStat(dt, sc); }
   drawPreview.t = t;
   if (!moving) { const fe = $('#pvFps'); if (fe && !fe.hidden) { fe.hidden = true; pvFps.t = 0; } }
@@ -6562,7 +6566,7 @@ function renderExport() {
     h('li', {}, 'Use só imagens e clipes seus ou CC0, e guarde a origem (veja LICENCAS.md).'),
     h('li', {}, 'Título, descrição e capa feitos por você, explicando o propósito (dormir, estudar…).'),
     h('li', {}, 'Veja o LEIA-ME para o guia completo de monetização.'))));
-  root.append(masterCard(), pubCard(), queueCard(), licensesCard(), syncCard(), backupCard(), offlineCard());
+  root.append(masterCard(), canalCard(), pubCard(), queueCard(), licensesCard(), syncCard(), backupCard(), offlineCard());
 }
 
 // Variações da música: compõe em segundo plano (com folga) enquanto a pessoa ajusta a
@@ -6772,7 +6776,9 @@ async function doMp4(repeats, K, prog, fname, resume = null) {
       fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, onProgress: ui, signal, writable, title: state.presetName, quality: exp.quality === 'personalizada' ? 'equilibrada' : exp.quality,
       bitrate: exp.quality === 'personalizada' ? vBitrate(W, H, exp.fps) : undefined, codec: VCODECS[exp.codec] ? exp.codec : 'avc',
       visualLoop: videoSource() === 'timeline' && exp.vloop ? exp.vloop : 0,
+      bookends: CN.bookendsForExport(state.scene),
     };
+    if (opts.bookends) await CN.loadCanalFonts();
     let toDownloads = false;
     const res = useJob
       ? await ej.exportMp4Job(blocks.map((audio) => ({ audio })), { ...opts, job, saveJob: () => saveJob(job),
@@ -7019,6 +7025,261 @@ function pubCard() {
     h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => copy((pub.tags || '').split(',').map((t) => t.trim()).filter(Boolean).join(', ').slice(0, 500)) }, 'Copiar tags'),
       h('span', { class: 'hint' }, 'O YouTube aceita até 500 caracteres de tags.')),
     !chapters() ? h('p', { class: 'hint' }, 'Capítulos aparecem quando o vídeo tem pelo menos 3 partes de 10 s ou mais.') : null);
+}
+
+// ------------------------------------------------------------------ v1.84: canal The Rabbit Hole Radio
+// Tudo o que o guia do canal pede, como peças separadas: categoria, título "Echoes of …", prompt de imagem,
+// conto do narrador, descrição bilíngue, capa 1280×720, checklist e (na aba Vídeo) abertura, final e
+// movimentos sutis. Nada substitui o que já existe; o Kit de publicação continua igual.
+const CANAL_CAP_KEY = 'brisa-canal-capitulo';
+const canalLastCap = () => { try { return +localStorage.getItem(CANAL_CAP_KEY) || 0; } catch { return 0; } };
+function canalState() {
+  const fresh = !state.canal;
+  const c = CN.canalOf(state);
+  if (fresh) c.chapter = canalLastCap() + 1;
+  return c;
+}
+function canalCopy(txt, what = 'Copiado!') { navigator.clipboard?.writeText(txt).then(() => toast(what)).catch(() => toast('Não consegui copiar. Selecione o texto e copie.')); }
+function canalIssuesBox(list) { return list.length ? h('ul', { class: 'canalwarn' }, list.map((x) => h('li', {}, '⚠️ ' + x))) : h('p', { class: 'hint canalok' }, '✓ Tudo certo pelo guia.'); }
+
+function canalCard() {
+  const c = canalState();
+  const cat = CN.CATEGORIAS[c.cat] || CN.CATEGORIAS.sono;
+  const sv = () => save();
+  const plan = exportPlan();
+  const durT = CN.durationText(plan.total);
+  // saídas que mudam enquanto a pessoa digita (sem redesenhar a tela inteira, para não perder o foco)
+  const outTitle = h('b', { class: 'canaltitle' }), titleWarn = h('div'), promptOut = h('textarea', { rows: 9, readonly: true, class: 'canalcode' }), phWarn = h('p', { class: 'hint' });
+  const narrOut = h('textarea', { rows: 7, readonly: true, class: 'canalcode' }), enWarn = h('div'), ptWarn = h('div');
+  const descOut = h('textarea', { rows: 12, class: 'canalcode' });
+  const thumbWrap = h('div', { class: 'thumbwrap canalthumb' });
+  let tT;
+  const refresh = (thumb = true) => {
+    outTitle.textContent = CN.youtubeTitle(c);
+    titleWarn.replaceChildren(canalIssuesBox(CN.titleIssues(c)));
+    promptOut.value = CN.imagePrompt(c);
+    const ph = CN.placeholders(promptOut.value);
+    phWarn.textContent = ph.length ? `Ainda falta trocar: ${ph.join(' · ')}` : '✓ Sem [colchetes] para trocar.';
+    narrOut.value = CN.narratorPrompt(c);
+    enWarn.replaceChildren(...CN.taleIssues(c.taleEn, 'en').map((x) => h('p', { class: 'hint warnline' }, '⚠️ ' + x)));
+    ptWarn.replaceChildren(...CN.taleIssues(c.talePt, 'pt').map((x) => h('p', { class: 'hint warnline' }, '⚠️ ' + x)));
+    if (document.activeElement !== descOut) descOut.value = CN.description(c, durT);
+    if (thumb) { clearTimeout(tT); tT = setTimeout(drawThumb, 350); }
+  };
+  const inp = (label, key, ph, { area = 0, after } = {}) => h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, label),
+    h(area ? 'textarea' : 'input', { ...(area ? { rows: area } : { type: 'text' }), value: c[key] || '', placeholder: ph || '', oninput: (e) => { c[key] = e.target.value; sv(); after?.(); refresh(); } }));
+  const rerender = () => { save(); renderExport(); };
+
+  // capa 1280×720: a pintura do vídeo + título e linha de função pelas regras da seção 8
+  let thumbClean = null;
+  async function drawThumb() {
+    await CN.loadCanalFonts();
+    const W = 1280, H = 720;
+    const clean = h('canvas', { width: W, height: H });
+    const g = clean.getContext('2d');
+    const L = previewAn?.L || previewLen() || engine.n / SR || 30;
+    const t = Math.max(0, Math.min(L - 0.01, (c.thumb.t ?? 0.37) * L));
+    const fd = previewAn ? frameAt(previewAn, t) : EMPTY_FD;
+    try { drawScene(g, W, H, t, L, fd, state.scene, bgSource().previewLayers(t, L, { still: true })); } catch (e) { g.fillStyle = CN.CORES.papel; g.fillRect(0, 0, W, H); }
+    CN.drawThumbText(g, W, H, c);
+    thumbClean = clean;
+    const show = h('canvas', { width: W, height: H, class: 'thumb' });
+    const sg = show.getContext('2d'); sg.drawImage(clean, 0, 0);
+    if (c.thumb.guides !== false) CN.drawThumbGuides(sg, W, H);
+    thumbWrap.replaceChildren(show);
+  }
+  setTimeout(() => refresh(true), 30);
+
+  const fam = c.fam && CN.FAMILIAS[c.fam] ? c.fam : cat.fams[0];
+  const swatches = (k) => h('div', { class: 'canalsw', title: CN.FAMILIAS[k].uso }, CN.FAMILIAS[k].cores.map(([hx, , pt]) => h('i', { style: `background:${hx}`, title: `${pt} ${hx}` })), h('small', {}, CN.FAMILIAS[k].t));
+  const mode = CN.sceneMode(c.cat, c.mode);
+  const checks = CN.CHECKLIST.filter(([k]) => c.check[k]).length;
+  const vIssues = CN.videoIssues(state, { VFX_TYPES, LAYER_TYPES, MOTIONS });
+
+  return h('section', { class: 'card canal' },
+    h('h3', {}, '🐇 Canal · The Rabbit Hole Radio'),
+    h('p', { class: 'hint' }, 'Cada vídeo é um capítulo do mesmo livro de contos. Monte aqui o título, o prompt da pintura, o conto do narrador, a descrição bilíngue e a capa no formato do canal. A abertura, o final e os movimentos sutis ficam na aba Vídeo, em 🐇 Canal.'),
+    // 1. categoria
+    h('span', { class: 'wgroup' }, '1. Categoria do áudio'),
+    h('div', { class: 'chips' }, Object.entries(CN.CATEGORIAS).map(([k, x]) => h('button', { type: 'button', class: 'chip' + (c.cat === k ? ' on' : ''), 'aria-pressed': String(c.cat === k), onclick: () => { c.cat = k; c.fam = ''; c.light = ''; c.world = ''; rerender(); } }, x.icon + ' ' + x.t))),
+    h('div', { class: 'canalinfo' },
+      h('p', {}, h('b', {}, 'Modo: '), CN.MODE_T[cat.mode], ' · ', h('b', {}, 'Exemplo: '), h('i', {}, cat.ex)),
+      h('div', { class: 'canalfams' }, cat.fams.map(swatches))),
+    // 2. capítulo e título
+    h('span', { class: 'wgroup' }, '2. Capítulo e título'),
+    h('div', { class: 'grid2' },
+      h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Número do capítulo'),
+        h('input', { type: 'number', min: 1, step: 1, value: c.chapter, oninput: (e) => { c.chapter = Math.max(1, Math.round(+e.target.value || 1)); try { localStorage.setItem(CANAL_CAP_KEY, String(Math.max(canalLastCap(), c.chapter))); } catch {} sv(); refresh(false); } })),
+      h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Echoes of …'), h('input', { type: 'text', value: CN.placeOf(c.place), placeholder: CN.placeOf(cat.ex), oninput: (e) => { c.place = e.target.value; sv(); refresh(); } })),
+      inp('Função do áudio (em inglês)', 'fn', cat.fn),
+      inp('Frequência ou estilo', 'freq', cat.freq),
+      select('Separador no título', [{ v: ' · ', t: 'Echoes of … · função' }, { v: ' | ', t: 'Echoes of … | função' }], c.sep || ' · ', (v) => { c.sep = v; sv(); refresh(false); }),
+      inp('Título em português (vai só na descrição)', 'ptTitle', 'Ecos do Poço de Luar')),
+    h('div', { class: 'canalout' }, h('span', { class: 'lbl' }, 'Título no YouTube'), outTitle,
+      h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: () => canalCopy(CN.youtubeTitle(c), 'Título copiado!') }, 'Copiar título'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: () => { const pub = (state.pub ||= {}); pub.title = CN.youtubeTitle(c); pub.thumb = CN.chapterTitle(c); pub.tags = [CN.CATEGORIAS[c.cat].en, c.freq, 'the rabbit hole radio'].filter(Boolean).join(', '); save(); toast('Título levado para o Kit de publicação'); renderExport(); } }, '→ Usar no Kit de publicação'))),
+    titleWarn,
+    // 3. prompt de imagem
+    h('span', { class: 'wgroup' }, '3. Prompt da pintura (STYLE + WORLD + MODO + LIGHT + RABBIT + END)'),
+    h('div', { class: 'grid2' },
+      select('Modo da cena', [{ v: '', t: `Da categoria (${CN.MODE_T[cat.mode]})` }, { v: 'min', t: 'Minimalista' }, { v: 'max', t: 'Maximalista' }], c.mode || '', (v) => { c.mode = v; rerender(); }),
+      cat.light.includes('{PALETTE}') ? select('Família de cor', Object.entries(CN.FAMILIAS).map(([v, f]) => ({ v, t: f.t })), fam, (v) => { c.fam = v; rerender(); }) : null),
+    inp('WORLD (o lugar)', 'world', cat.world, { area: 2 }),
+    mode === 'max' ? inp('3 a 5 detalhes do dia a dia do lugar', 'details', 'ex.: a woman drying cloth, a dog asleep on the steps, smoke from a tea stall') : h('div', { class: 'grid2' },
+      inp('Cor dominante', 'domColor', 'ex.: pale ochre sand'),
+      select('Horizonte', [{ v: 'low', t: 'Baixo' }, { v: 'high', t: 'Alto' }], c.horizon, (v) => { c.horizon = v; sv(); refresh(false); }),
+      inp('O marco (landmark)', 'landmark', 'ex.: a small distant pyramid')),
+    inp('LIGHT (luz e paleta)', 'light', CN.lightText({ ...c, light: '' }), { area: 2 }),
+    h('div', { class: 'grid2' },
+      select('Onde fica o coelho', CN.POSICOES.map(([v, , t]) => ({ v, t })), c.pos, (v) => { c.pos = v; sv(); refresh(false); }),
+      select('Como aparece', CN.VISTAS.map(([v, , t]) => ({ v, t })), c.view, (v) => { c.view = v; sv(); refresh(false); }),
+      inp('O que ele observa', 'looks', 'ex.: the river at dawn'),
+      select('Tamanho', [{ v: 1, t: '1% da imagem' }, { v: 2, t: '2% da imagem' }], c.size, (v) => { c.size = +v; sv(); refresh(false); })),
+    h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Prompt pronto'), promptOut), phWarn,
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', onclick: () => canalCopy(CN.imagePrompt(c), 'Prompt copiado!') }, 'Copiar prompt'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => canalCopy(CN.P_NEG, 'Prompt negativo copiado!') }, 'Copiar prompt negativo')),
+    h('p', { class: 'hint' }, 'Gere a imagem no gerador que você já usa e traga a pintura para o Fundo do vídeo. O app não envia o prompt para nenhum serviço.'),
+    // 4. narrador
+    h('span', { class: 'wgroup' }, '4. Conto do narrador'),
+    inp('Cena (o que a pintura mostra)', 'scene', 'place, culture, time of day, main elements', { area: 2 }),
+    inp('Áudio', 'audio', [cat.en, c.freq || cat.freq].join(', ')),
+    h('details', { class: 'canaldet' }, h('summary', {}, 'Ver o prompt do narrador'), narrOut,
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => canalCopy(CN.narratorPrompt(c), 'Prompt do narrador copiado!') }, 'Copiar prompt do narrador')),
+    h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: async (e) => {
+      const b = e.currentTarget; b.disabled = true; b.textContent = 'Escrevendo…';
+      try {
+        const r = CN.parseNarrator(await ask(CN.narratorAskPrompt(c), { timeout: 35000 }));
+        if (!r) throw new Error('a resposta veio fora do formato');
+        c.taleEn = r.en; c.talePt = r.pt; if (r.ptTitle) c.ptTitle = r.ptTitle; save(); renderExport(); toast('Conto escrito. Revise antes de publicar.');
+      } catch (err) { toast('Não deu para escrever agora: ' + err.message); b.disabled = false; b.textContent = '✍️ Escrever o conto com o assistente'; }
+    } }, '✍️ Escrever o conto com o assistente'), h('span', { class: 'hint' }, 'Usa o mesmo assistente do app (online). Ou cole o texto abaixo.')),
+    inp('Conto em inglês (60 a 120 palavras)', 'taleEn', '', { area: 5 }), enWarn,
+    inp('Conto em português', 'talePt', '', { area: 5 }), ptWarn,
+    // 5. descrição
+    h('span', { class: 'wgroup' }, '5. Descrição bilíngue'),
+    h('div', { class: 'grid2' },
+      inp('Duração (se vazio, usa a da exportação)', 'dur', durT.en || 'ex.: 8 hours'),
+      inp('Hashtags (separadas por vírgula)', 'tags', CN.hashtags(c).replace(/#/g, '').split(' ').join(', ')),
+      inp('Link do capítulo anterior', 'prev', 'https://youtu.be/…'),
+      inp('Link do próximo capítulo', 'next', 'deixe vazio se ainda não existe')),
+    h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Descrição pronta (dá para editar aqui antes de copiar)'), descOut),
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', onclick: () => canalCopy(descOut.value, 'Descrição copiada!') }, 'Copiar descrição'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { descOut.value = CN.description(c, durT); } }, '↻ Refazer descrição')),
+    // 6. capa
+    h('span', { class: 'wgroup' }, '6. Capa (thumbnail 1280×720)'),
+    h('p', { class: 'hint' }, 'A capa é a própria pintura do vídeo. Título em IM Fell English itálico, linha de função em Karla, margem de 64 px, nada no canto inferior direito (ali fica a duração).'),
+    h('div', { class: 'grid2' },
+      slider('Momento do vídeo usado na capa', c.thumb.t ?? 0.37, 0, 1, 0.01, (v) => { c.thumb.t = v; sv(); clearTimeout(tT); tT = setTimeout(drawThumb, 250); }),
+      slider('Tamanho do título', c.thumb.size || 64, 56, 68, 1, (v) => { c.thumb.size = v; sv(); clearTimeout(tT); tT = setTimeout(drawThumb, 150); }, (v) => v + ' px'),
+      select('Cor do texto', [{ v: 'auto', t: 'Automática (pelo fundo)' }, { v: 'nanquim', t: 'Nanquim #4A3C31 (fundo claro)' }, { v: 'papel', t: 'Papel #F3EBDD (fundo escuro)' }], c.thumb.ink || 'auto', (v) => { c.thumb.ink = v; sv(); drawThumb(); }),
+      select('Etiqueta de papel atrás do texto', [{ v: '', t: `Pelo modo (${mode === 'max' ? 'com etiqueta' : 'sem etiqueta'})` }, { v: 'on', t: 'Com etiqueta (Papel 94%)' }, { v: 'off', t: 'Sem etiqueta' }], c.thumb.label == null ? '' : c.thumb.label ? 'on' : 'off', (v) => { c.thumb.label = v === '' ? null : v === 'on'; sv(); drawThumb(); })),
+    h('div', { class: 'row' },
+      toggle('Linha de função em maiúsculas', c.thumb.upper !== false, (v) => { c.thumb.upper = v; sv(); drawThumb(); }),
+      toggle('Mostrar guias na tela (não vão no arquivo)', c.thumb.guides !== false, (v) => { c.thumb.guides = v; sv(); drawThumb(); })),
+    thumbWrap,
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', onclick: drawThumb }, '↻ Atualizar capa'),
+      h('button', { class: 'btn primary', type: 'button', onclick: async () => { if (!thumbClean) await drawThumb(); thumbClean.toBlob((b) => download(b, safeName(CN.chapterTitle(c)) + '-capa-1280x720.jpg'), 'image/jpeg', 0.92); } }, '⬇ Baixar capa (1280×720)')),
+    // 7. checklist
+    h('span', { class: 'wgroup' }, `7. Checklist antes de postar (${checks}/${CN.CHECKLIST.length})`),
+    h('div', { class: 'canalcheck' }, CN.CHECKLIST.map(([k, t]) => toggle(t, !!c.check[k], (v) => { c.check[k] = v; save(); renderExport(); }))),
+    h('span', { class: 'lbl' }, 'Conferência automática do vídeo'),
+    canalIssuesBox(vIssues.map((x) => x[1])),
+    checks === CN.CHECKLIST.length && !vIssues.length && !CN.titleIssues(c).length ? h('p', { class: 'canalok' }, '✓ Pronto para postar.') : null);
+}
+
+// Painel 🐇 Canal na aba Vídeo: abertura, final e movimentos sutis (cada um separado, com padrões calmos)
+const CANAL_MOVES = [
+  ['neblina', 'fx', 'Névoa passando', { amount: 0.35, speed: 0.4, color: '#e7e5e2' }],
+  ['nuvens', 'fx', 'Nuvens bem lentas', { amount: 0.35, speed: 0.3, color: '#f3ebdd' }],
+  ['aguaSuperficie', 'layer', 'Água tremulando', { intensity: 0.45, waves: 0.3, shine: 0.3, caust: 0.2, speed: 0.5, opacity: 0.8 }],
+  ['neve', 'fx', 'Neve caindo', { amount: 0.45, speed: 0.5, count: 90, wind: 0.1 }],
+  ['chuvaFx', 'fx', 'Chuva caindo', { amount: 0.35, speed: 0.8, count: 120, wind: 0.1 }],
+  ['lanternas', 'fx', 'Lanternas e chamas piscando', {}],
+  ['estrelas', 'fx', 'Estrelas cintilando', { amount: 0.4, count: 30, color: '#f3ebdd' }],
+  ['fumaca', 'fx', 'Fumaça subindo', { amount: 0.35, speed: 0.4, color: '#e7e5e2' }],
+  ['poeira', 'fx', 'Poeira no ar', { amount: 0.3, speed: 0.4, count: 40, color: '#f3ebdd' }],
+  ['calor', 'fx', 'Ar tremendo', { amount: 0.15, speed: 0.4 }],
+  ['respirarLuz', 'fx', 'Luz respirando', { amount: 0.18, speed: 0.3 }],
+  ['papel', 'fx', 'Papel de aquarela', {}],
+];
+function canalMoveOn(k, kind) { return kind === 'fx' ? state.scene.fx.some((f) => f.type === k) : state.scene.layers.some((l) => l.type === k); }
+function canalMoveToggle(k, kind, name, o) {
+  const sc = state.scene;
+  if (kind === 'fx' && !VFX_TYPES[k]) return toast('Efeito indisponível');
+  if (canalMoveOn(k, kind)) {
+    const oldF = sc.fx.slice(), oldL = sc.layers.slice();
+    if (kind === 'fx') sc.fx = sc.fx.filter((f) => f.type !== k); else sc.layers = sc.layers.filter((l) => l.type !== k);
+    if (vid.sel && !sc.fx.some((x) => x.id === vid.sel.id) && !sc.layers.some((x) => x.id === vid.sel.id)) vid.sel = null;
+    syncOrder(); vchanged(); renderVideo();
+    toastAct(`${name}: tirado.`, 'Desfazer', () => { sc.fx = oldF; sc.layers = oldL; syncOrder(); vchanged(); renderVideo(); });
+    return;
+  }
+  const n = kind === 'fx' ? newVfx(k) : newLayer(k);
+  Object.assign(n, JSON.parse(JSON.stringify(o)));
+  if ('react' in n) n.react = 0;
+  if (kind === 'fx') sc.fx.push(n); else sc.layers.push(n);
+  syncOrder(); vchanged(); renderVideo(); demoPreview(name, n);
+  toastAct(`${name}: aplicado com movimento calmo. Toque de novo para tirar.`, 'Ajustar', () => { vid.sel = { k: kind === 'fx' ? 'fx' : 'layer', id: n.id }; vid.panel = true; renderVideo(); });
+}
+function canalPanel() {
+  const sc = state.scene, c = canalState();
+  const b = (sc.canal ||= CN.bookendDefaults());
+  const d0 = CN.bookendDefaults();
+  b.intro = { ...d0.intro, ...(b.intro || {}) }; b.outro = { ...d0.outro, ...(b.outro || {}) };
+  const ch = (re = false) => { vchanged(); pvDirty(); if (re) renderVideo(); };
+  const L = previewLen() || 30;
+  const bgm = sc.bg || {};
+  const slowZoom = bgm.motion === 'zoomVV' && (bgm.mAmt ?? 1) <= 0.2;
+  const issues = CN.videoIssues(state, { VFX_TYPES, LAYER_TYPES, MOTIONS });
+  CN.loadCanalFonts().then(() => pvDirty());
+  return h('section', { class: 'card canal' },
+    h('h3', {}, '🐇 Canal · The Rabbit Hole Radio'),
+    h('p', { class: 'hint' }, 'Pintura parada com movimento sutil e em loop, câmera fixa e o coelho parado. A abertura e o final só aparecem no começo e no fim do arquivo exportado (não a cada repetição do loop).'),
+    (state.aspect || '16:9') !== '16:9' || !['1080p', '4K'].includes(exp.res)
+      ? h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => { state.aspect = '16:9'; if (!['1080p', '4K'].includes(exp.res)) { exp.res = '1080p'; state.exp = { ...(state.exp || {}), ...exp }; } save(); setPreviewAspect(); renderVideo(); toast('Formato do canal: 16:9 em 1080p'); } }, '📐 Usar o formato do canal (16:9, 1080p)'), h('span', { class: 'hint' }, 'O canal usa 1920×1080 ou 3840×2160.'))
+      : h('p', { class: 'hint canalok' }, `✓ Formato do canal: 16:9 em ${exp.res}.`),
+    // abertura
+    h('span', { class: 'wgroup' }, 'Abertura (opcional)'),
+    toggle('Título do capítulo no começo do vídeo', !!b.intro.on, (v) => { b.intro.on = v; if (v && !String(b.intro.text || '').trim()) b.intro.text = CN.placeOf(c.place) ? CN.chapterTitle(c) : 'Echoes of …'; ch(true); if (v) { vid.scrub = 1; demoPreview('Abertura', { t0: 0, t1: b.intro.dur }); } }),
+    b.intro.on ? h('div', {},
+      h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Texto'), h('input', { type: 'text', value: b.intro.text || '', oninput: (e) => { b.intro.text = e.target.value; ch(); } })),
+      CN.placeOf(c.place) && b.intro.text !== CN.chapterTitle(c) ? h('button', { class: 'btn ghost small', type: 'button', onclick: () => { b.intro.text = CN.chapterTitle(c); ch(true); } }, `Usar "${CN.chapterTitle(c)}"`) : null,
+      h('div', { class: 'grid2' },
+        slider('Duração', b.intro.dur, 4, 10, 0.5, (v) => { b.intro.dur = v; ch(); }, (v) => String(v).replace('.', ',') + ' s'),
+        slider('Fade (entrada e saída)', b.intro.fade, 0.4, 3, 0.1, (v) => { b.intro.fade = v; ch(); }, (v) => v.toFixed(1).replace('.', ',') + ' s'),
+        select('Cor', [{ v: 'nanquim', t: 'Nanquim #4A3C31 (fundo claro)' }, { v: 'papel', t: 'Papel #F3EBDD (fundo escuro)' }, { v: 'cor', t: 'Outra cor' }], b.intro.ink, (v) => { b.intro.ink = v; ch(true); }),
+        b.intro.ink === 'cor' ? color('Cor do título', b.intro.color || CN.CORES.nanquim, (v) => { b.intro.color = v; ch(); }) : null,
+        slider('Tamanho', b.intro.size, 0.6, 1.6, 0.01, (v) => { b.intro.size = v; ch(); }),
+        slider('Distância da esquerda', b.intro.x, 0.02, 0.5, 0.005, (v) => { b.intro.x = v; ch(); }),
+        slider('Distância do alto', b.intro.y, 0.02, 0.5, 0.005, (v) => { b.intro.y = v; ch(); })),
+      h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Linha pequena embaixo (opcional, em Karla)'), h('input', { type: 'text', value: b.intro.sub || '', placeholder: `ex.: Chapter ${c.chapter}`, oninput: (e) => { b.intro.sub = e.target.value; ch(); } })),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { vid.scrub = 0; demoPreview('Abertura', { t0: 0, t1: b.intro.dur }); pvDirty(); } }, '▶ Ver a abertura na prévia')) : null,
+    // final
+    h('span', { class: 'wgroup' }, 'Final'),
+    toggle('Fade lento no fim do vídeo', !!b.outro.on, (v) => { b.outro.on = v; ch(true); }),
+    b.outro.on ? h('div', {},
+      chips([{ v: 'papel', t: 'Para a cor Papel #F3EBDD' }, { v: 'cor', t: 'Para outra cor' }, { v: 'cena', t: 'Fica na própria cena (só o som some)' }], b.outro.to, (v) => { b.outro.to = v; ch(true); }, 'small'),
+      b.outro.to === 'cor' ? color('Cor do final', b.outro.color || CN.CORES.papel, (v) => { b.outro.color = v; ch(); }) : null,
+      b.outro.to !== 'cena' ? slider('Duração do fade', b.outro.dur, 2, 30, 0.5, (v) => { b.outro.dur = v; ch(); }, (v) => String(v).replace('.', ',') + ' s') : null,
+      h('p', { class: 'hint' }, `O som some junto se você escolher a entrada/saída suave em Exportar → Duração (agora: ${exp.fadeOut ? `saída de ${exp.fadeOut} s` : 'sem fade no som'}).`),
+      b.outro.to !== 'cena' ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { vid.scrub = Math.max(0, L - b.outro.dur - 1); demoPreview('Final', { t0: Math.max(0, L - b.outro.dur - 1), t1: L }); pvDirty(); } }, '▶ Ver o final na prévia') : null) : null,
+    // movimento sutil
+    h('span', { class: 'wgroup' }, 'Movimento sutil em loop (toque para pôr ou tirar; cada um é separado)'),
+    h('div', { class: 'vfxgrid' }, CANAL_MOVES.filter(([k, kind]) => (kind === 'fx' ? VFX_TYPES[k] : LAYER_TYPES[k])).map(([k, kind, name, o]) => {
+      const on = canalMoveOn(k, kind), ic = kind === 'fx' ? VFX_TYPES[k].icon : LAYER_TYPES[k].icon || '🌊';
+      return h('button', { type: 'button', class: 'vfxtile' + (on ? ' on' : ''), 'aria-pressed': String(on), onclick: () => canalMoveToggle(k, kind, name, o) }, h('span', {}, ic), h('small', {}, name));
+    }),
+    h('button', { type: 'button', class: 'vfxtile' + (slowZoom ? ' on' : ''), 'aria-pressed': String(slowZoom), onclick: () => {
+      const bg = editBg();
+      if (slowZoom) { bg.motion = 'nenhum'; } else { bg.motion = 'zoomVV'; bg.mAmt = 0.08; bg.mSpeed = 0.25; bg.hand = 0; bg.pulse = 0; }
+      vchanged(); renderVideo(); if (!slowZoom) toast('Zoom bem lento, vai e volta (fecha o loop sem emenda). Ajuste em Movimento.');
+    } }, h('span', {}, '🔭'), h('small', {}, 'Zoom bem lento (vai e volta)'))),
+    h('p', { class: 'hint' }, 'Os movimentos entram calmos e sem reagir à música. Para mudar onde ficam (ex.: as lanternas), toque em "Ajustar" no aviso. O coelho fica parado: não ponha movimento nele.'),
+    h('span', { class: 'wgroup' }, 'Conferir pelo guia do canal'),
+    canalIssuesBox(issues.map((x) => x[1])));
 }
 
 // ------------------------------------------------------------------ fila de exportação

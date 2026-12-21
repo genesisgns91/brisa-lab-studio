@@ -33,14 +33,29 @@ export async function clearJobFiles(id, keep = null) {
 const sameBytes = (a, b) => { if (!a || !b) return !a && !b; const x = new Uint8Array(a.buffer ? a.buffer.slice(a.byteOffset, a.byteOffset + a.byteLength) : a), y = new Uint8Array(b.buffer ? b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength) : b); if (x.length !== y.length) return false; for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false; return true; };
 const toArr = (d) => (d ? Array.from(new Uint8Array(d.buffer ? d.buffer.slice(d.byteOffset, d.byteOffset + d.byteLength) : d)) : null);
 
-/** Divide o desenho em pedaços. Pacotes repetidos (repetições, imagem em loop) são copiados na junção. */
-function planUnits(K, F, frameDur, loop) {
+/**
+ * Divide o desenho em pedaços. Pacotes repetidos (repetições, imagem em loop) são copiados na junção.
+ * v1.84: be = { head: {kind, b, n, base}, tail: {kind, b, n, base}, need: {kind:b → [ranges]} } — abertura e
+ * final do arquivo viram pedaços próprios ('ov'), e os pedaços normais são cortados exatamente onde eles começam.
+ */
+function planUnits(K, F, frameDur, loop, be = null) {
   const units = [];
-  const split = (kind, b, count, dur) => {
+  const split = (kind, b, count, dur, cuts = []) => {
     const S = Math.max(1, Math.round((globalThis.__brisaUnitSec || UNIT_SEC) / dur));
-    for (let i0 = 0; i0 < count; i0 += S) units.push({ kind, b, i0, i1: Math.min(count, i0 + S) });
+    const marks = [...new Set([0, ...cuts.filter((c) => c > 0 && c < count), count])].sort((x, y) => x - y);
+    for (let m = 0; m < marks.length - 1; m++) {
+      const a = marks[m], z = marks[m + 1];
+      if (be?.skip?.(kind, b, a, z)) continue; // trecho que só existe com abertura/final: não desenha a versão limpa
+      for (let i0 = a; i0 < z; i0 += S) units.push({ kind, b, i0, i1: Math.min(z, i0 + S) });
+    }
   };
-  if (loop) { split('loop', 0, loop.Fv, 1 / loop.fps); if (loop.rem) split('rem', 0, loop.rem, 1 / loop.fps); } else for (let b = 0; b < K; b++) split('blk', b, F, frameDur);
+  const cutsFor = (kind, b) => (be ? be.cuts(kind, b) : []);
+  if (loop) { split('loop', 0, loop.Fv, 1 / loop.fps, cutsFor('loop', 0)); if (loop.rem) split('rem', 0, loop.rem, 1 / loop.fps, cutsFor('rem', 0)); } else for (let b = 0; b < K; b++) split('blk', b, F, frameDur, cutsFor('blk', b));
+  if (be) for (const ov of [be.head, be.tail]) if (ov && ov.i1 > ov.i0) {
+    const dur = ov.kind === 'blk' ? frameDur : 1 / loop.fps;
+    const S = Math.max(1, Math.round((globalThis.__brisaUnitSec || UNIT_SEC) / dur));
+    for (let i0 = ov.i0; i0 < ov.i1; i0 += S) units.push({ kind: ov.kind, b: ov.b, i0, i1: Math.min(ov.i1, i0 + S), ov: ov.ov, base: ov.base });
+  }
   return units;
 }
 
@@ -70,7 +85,29 @@ export async function exportMp4Job(blocks, opts) {
   const Fv = VL ? Math.max(1, Math.round(VL * fps)) : 0, Lv = Fv / fps;
   const loopMode = VL > 0 && Lv < L - 1;
   const Ftot = Math.round(L * fps), full = loopMode ? Math.floor(Ftot / Fv) : 0, rem = loopMode ? Ftot - full * Fv : 0;
-  if (!job.units) job.units = planUnits(K, F, frameDur, loopMode ? { Fv, fps, rem } : null);
+  // v1.84: abertura (começo do arquivo) e final (fim do arquivo), fora das repetições
+  const BE = opts.bookends && (opts.bookends.intro > 0 || opts.bookends.outro > 0) ? opts.bookends : null;
+  const totalT = repeats * K * L;
+  let beCfg = null;
+  if (BE) {
+    // segmento do começo e do fim: bloco 0 / último bloco, ou 1ª cópia da imagem em loop / último trecho
+    const headSeg = loopMode ? { kind: 'loop', b: 0, count: Fv, dt: 1 / fps } : { kind: 'blk', b: 0, count: F, dt: frameDur };
+    const tailSeg = loopMode ? (rem > 0 ? { kind: 'rem', b: 0, count: rem, dt: 1 / fps } : { kind: 'loop', b: 0, count: Fv, dt: 1 / fps }) : { kind: 'blk', b: K - 1, count: F, dt: frameDur };
+    const nI = Math.min(headSeg.count, Math.round((BE.intro || 0) / headSeg.dt));
+    let nO = Math.min(tailSeg.count, Math.round((BE.outro || 0) / tailSeg.dt));
+    const same = headSeg.kind === tailSeg.kind && headSeg.b === tailSeg.b && repeats === 1 && (loopMode ? full === 1 && rem === 0 : K === 1);
+    if (same) nO = Math.min(nO, headSeg.count - nI);
+    const tailBase = loopMode ? (repeats - 1) * L + (rem > 0 ? full * Lv : (full - 1) * Lv) : ((repeats - 1) * K + K - 1) * L;
+    // um segmento é usado só uma vez (sem repetição nem cópia)? então não precisa da versão limpa do trecho
+    const uses = (kind, b) => (kind === 'blk' ? repeats : kind === 'loop' ? repeats * full : repeats);
+    beCfg = {
+      head: nI ? { kind: headSeg.kind, b: headSeg.b, i0: 0, i1: nI, ov: 'head', base: 0 } : null,
+      tail: nO ? { kind: tailSeg.kind, b: tailSeg.b, i0: tailSeg.count - nO, i1: tailSeg.count, ov: 'tail', base: tailBase } : null,
+      cuts: (kind, b) => [kind === headSeg.kind && b === headSeg.b ? nI : 0, kind === tailSeg.kind && b === tailSeg.b && nO ? tailSeg.count - nO : 0],
+      skip: (kind, b, a, z) => uses(kind, b) === 1 && ((nI && kind === headSeg.kind && b === headSeg.b && z <= nI) || (nO && kind === tailSeg.kind && b === tailSeg.b && a >= tailSeg.count - nO)),
+    };
+  }
+  if (!job.units) job.units = planUnits(K, F, frameDur, loopMode ? { Fv, fps, rem } : null, beCfg);
   job.done ||= [];
   const units = job.units;
   const dir = await jobDir(job.id);
@@ -157,6 +194,7 @@ export async function exportMp4Job(blocks, opts) {
         if (ovr) await ovr.next(j);
         let q1 = performance.now(); prof.bg += q1 - q0;
         drawScene(ctx, W, H, t, Lu, frameAt(an, t), scene, bgLayers);
+        if (u.ov && BE) BE.draw(ctx, W, H, (u.base || 0) + t, totalT);
         q0 = performance.now(); prof.draw += q0 - q1;
         const frame = new VideoFrame(canvas, { timestamp: Math.round((t - t0u) * 1e6), duration: Math.round(dt * 1e6) });
         encoder.encode(frame, { keyFrame: j === 0 || j % Math.round(fps * 2) === 0 });
@@ -236,11 +274,29 @@ export async function exportMp4Job(blocks, opts) {
     };
     // ordem dos pedaços no tempo final
     const seq = [];
+    // v1.84: no 1º segmento do arquivo entra o pedaço com a abertura; no último, o pedaço com o final
+    const hasOv = units.some((u) => u.ov);
+    const pick = (kind, b, first, last) => {
+      const out = [];
+      units.forEach((u, k) => {
+        if (u.kind !== kind || u.b !== b) return;
+        if (!hasOv) { if (!u.ov) out.push([k, u]); return; }
+        const headU = units.find((x) => x.ov === 'head' && x.kind === kind && x.b === b), tailU = units.find((x) => x.ov === 'tail' && x.kind === kind && x.b === b);
+        const hEnd = first && headU ? Math.max(...units.filter((x) => x.ov === 'head').map((x) => x.i1)) : 0;
+        const tStart = last && tailU ? Math.min(...units.filter((x) => x.ov === 'tail').map((x) => x.i0)) : Infinity;
+        if (u.ov === 'head') { if (first) out.push([k, u]); return; }
+        if (u.ov === 'tail') { if (last) out.push([k, u]); return; }
+        if (u.i0 < hEnd || u.i0 >= tStart) return;
+        out.push([k, u]);
+      });
+      return out.sort((x, y) => x[1].i0 - y[1].i0);
+    };
     for (let rep = 0; rep < repeats; rep++) {
+      const lastRep = rep === repeats - 1;
       if (loopMode) {
-        for (let c = 0; c < full; c++) units.forEach((u, k) => { if (u.kind === 'loop') seq.push({ k, off: rep * L + c * Lv + u.i0 / fps }); });
-        units.forEach((u, k) => { if (u.kind === 'rem') seq.push({ k, off: rep * L + full * Lv + u.i0 / fps }); });
-      } else for (let b = 0; b < K; b++) units.forEach((u, k) => { if (u.b === b) seq.push({ k, off: (rep * K + b) * L + u.i0 * frameDur }); });
+        for (let c = 0; c < full; c++) for (const [k, u] of pick('loop', 0, rep === 0 && c === 0, lastRep && rem === 0 && c === full - 1)) seq.push({ k, off: rep * L + c * Lv + u.i0 / fps });
+        for (const [k, u] of pick('rem', 0, false, lastRep)) seq.push({ k, off: rep * L + full * Lv + u.i0 / fps });
+      } else for (let b = 0; b < K; b++) for (const [k, u] of pick('blk', b, rep === 0 && b === 0, lastRep && b === K - 1)) seq.push({ k, off: (rep * K + b) * L + u.i0 * frameDur });
     }
     const totalT = repeats * K * L;
     let vMeta = null, vSent = false, s = 0;

@@ -390,6 +390,25 @@ tools/build_samples.py                     script que preparou as gravações
 - Se o Editor já tiver blocos, nada é apagado: o novo material entra depois do que já existe. "Desfazer" volta atrás.
 - Na aba Sons também há "Levar só os sons (sem a música)".
 
+## Versão 1.84 (🐇 vídeos no formato do canal The Rabbit Hole Radio)
+- Novo cartão **🐇 Canal · The Rabbit Hole Radio** na aba **Exportar** (acima do Kit de publicação, que continua igual), seguindo o guia de identidade do canal:
+  1. **Categoria do áudio** (Sono profundo, Meditação, Mantras, Relaxamento, Lo-fi, Estudo, Paisagens sonoras, Sonhos e fantasia) com o modo da cena, as famílias de cor do manual e o título de exemplo.
+  2. **Capítulo e título**: número do capítulo (o próximo projeto já sugere o número seguinte), "Echoes of …" + função + frequência, título em português só para a descrição, avisos (inglês, até 6 palavras, nada genérico, até 100 caracteres) e **→ Usar no Kit de publicação**.
+  3. **Prompt da pintura** montado na ordem do guia (STYLE + WORLD + MODO + LIGHT + RABBIT + END), com campos para o lugar, os detalhes (maximalista) ou cor dominante/horizonte/marco (minimalista), a luz, a posição e a vista do coelho; mostra o que ainda está entre [colchetes]. Botões para copiar o prompt e o prompt negativo. O app não envia o prompt para lugar nenhum.
+  4. **Conto do narrador**: o prompt do narrador do guia (para copiar) e **✍️ Escrever o conto com o assistente** (o mesmo assistente já aprovado do app). Avisos se o conto sair do tamanho (60–120 palavras), usar "I/você" ou nomear o coelho.
+  5. **Descrição bilíngue** no modelo do guia (capítulo, conto EN · · · PT, categoria/frequência/duração nas duas línguas, fones, capítulo anterior/próximo, hashtags com #therabbitholeradio). A duração vem da exportação.
+  6. **Capa 1280×720**: a própria pintura do vídeo (escolha o momento), título em IM Fell English itálico (56–68 px) e linha de função em Karla 24 px na cor Nanquim/Sépia (ou Papel sobre fundo escuro), margem de 64 px, etiqueta Papel 94% no modo maximalista, nada no canto inferior direito. Guias na tela (não vão no arquivo).
+  7. **Checklist antes de postar** (os 7 itens do guia, salvos no projeto) e uma **conferência automática** do vídeo (formato, resolução, visualizadores, efeitos de glitch/neon/flash, câmera mexendo, textos, vermelho fora do moletom).
+- Na aba **Vídeo**, nova ferramenta **🐇 Canal** (em Adicionar):
+  - **Abertura** opcional: o título do capítulo no alto à esquerda, em IM Fell English itálico, Nanquim #4A3C31 ou Papel #F3EBDD, com fade de entrada e saída (4 a 10 s).
+  - **Final**: fade lento para a cor Papel #F3EBDD, outra cor, ou ficar na própria cena (só o som some, pela saída suave de Exportar).
+  - A abertura e o final **só aparecem no começo e no fim do arquivo exportado**, não a cada repetição do loop (antes, um texto no começo do loop voltava a cada repetição). Os blocos repetidos continuam sendo copiados sem redesenhar; só os segundos da abertura e do final são desenhados à parte. Vale para a exportação direta, a exportação em pedaços (que continua depois de recarregar) e a imagem em loop.
+  - **Movimento sutil em loop**, cada um separado e com padrão calmo, sem reagir à música: névoa, nuvens lentas, água tremulando, neve, chuva, **lanternas e chamas piscando** (novo), estrelas cintilando, fumaça, poeira, ar tremendo, luz respirando, **papel de aquarela** (novo) e zoom bem lento vai e volta. Toque de novo para tirar; "Ajustar" abre os controles.
+  - Botão para usar o formato do canal (16:9 em 1080p) e a mesma conferência pelo guia.
+- Efeitos novos também na biblioteca geral de Efeitos: **Lanternas e chamas piscando** (Luz) e **Papel de aquarela** (Estilo).
+- Fontes **IM Fell English** (itálico), **Karla** e **EB Garamond** incluídas no app (sem CDN, funcionam offline) e na lista de fontes dos textos. As 8 fontes antigas continuam.
+- Código: `js/canal.js` (dados do guia, prompts, título, descrição, capa, abertura/final, conferência), `js/video/vfx-canal.js`, `canalCard`/`canalPanel` em `js/app.js`, `opts.bookends` em `js/video/export.js` e `js/video/export-job.js`, fontes em `fonts/`. Testes `tests/t93-canal-export.mjs` (abertura só no começo e final só no fim, direto/pedaços/imagem em loop) e `tests/t93-canal-ui.mjs` (W=390 e 1280).
+
 ## Versão 1.83 (🔁 a revisão da mixagem não repete o que já foi feito)
 - Antes, cada **Revisar de novo** podia trazer de volta as mesmas sugestões: o volume era recalculado em relação aos outros blocos (que também tinham mudado), o pedido escrito com as suas palavras somava −3/+3 dB toda vez, e o que você deixava desmarcado voltava sempre. Os ajustes **eram** aplicados, mas a lista parecia não mudar.
 - Agora o projeto guarda o que você **aplicou** ou **deixou desmarcado** em cada bloco. Enquanto você não mexer naquele bloco, essas sugestões não voltam; a revisão mostra só o que é novo e avisa quantas ficaram de fora ("✓ 3 sugestões que você já aplicou… não aparecem de novo"). **Ver todas de novo** mostra tudo outra vez. Se você mover, cortar ou mudar um bloco, ele é revisto do zero.

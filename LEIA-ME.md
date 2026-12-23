@@ -763,6 +763,13 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.91 (separar partes: conserto)
+
+- A separação com IA (✂ Separar) agora confere cada trecho: os números têm de ser válidos e as 4 partes somadas têm de bater com o som original. A placa de vídeo de alguns PCs devolvia partes mudas ou com ruído sem dar erro, e o app aceitava.
+- Se a placa de vídeo errar ou travar, o app refaz o trecho no processador sozinho (mais lento, mas certo). Se ainda assim falhar, aparece um aviso e a sua faixa fica como estava, com som.
+- Ao terminar, o aviso explica que o bloco original foi silenciado e tem o botão "↶ Desfazer".
+- Testado com a IA HT-Demucs real (uma música montada com bateria, baixo, piano e coro): as partes saem certas e somadas voltam ao original. Teste: `tests/t76-separar.mjs` (desfazer e separar de novo, IA com resultado inválido) e `tests/real.mjs`.
+
 ## Versão 1.90 (Compor com IA: batida pedida no texto agora vira batida)
 - **Correção:** ao pedir uma batida no texto (no Texto livre ou no texto extra do Questionário), o app não criava batida nenhuma. Ficavam só os sons que ele escolhia sozinho, e a IA online podia acrescentar coisas que você não pediu (por exemplo, vento).
 - Agora o pedido de **batida** escolhe um ritmo de verdade pelo que você escreveu:

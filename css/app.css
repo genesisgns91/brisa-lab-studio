@@ -2194,3 +2194,12 @@ ul.mixai { padding-left: 28px; }
 .bench:empty { display: none; }
 .bench { margin-top: 10px; padding: 12px; border-radius: 12px; background: var(--card2); border: 1px solid var(--line); }
 .benchres .btn { display: block; width: 100%; margin: 6px 0; }
+
+/* v1.89 — "Criar som com IA" também na aba Música e no Estúdio */
+.modal.sndmodal { z-index: 70; }
+.modal.sndsheet { z-index: 75; }
+.sndmodal .sndmaker { border: 0; padding: 0; background: none; }
+.sndacts .chip.snduse { font-weight: 600; }
+.part .sndmk { margin: 2px 0 6px; min-height: 36px; }
+.st-sndai { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin: 4px 0 10px; padding: 10px 14px; text-align: left; }
+.st-sndai small { opacity: .7; font-size: .78rem; }

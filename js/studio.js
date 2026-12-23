@@ -925,6 +925,8 @@ export function openStudio(api) {
       h('div', { class: 'st-pills' },
         ...types.map((t) => h('button', { type: 'button', class: 'st-pill' + (curType === t.id ? ' on' : ''), onclick: () => { ui.picker = { chId: target?.kind === 'inst' ? pk.chId : null, type: t.id, assist: pk.assist }; render(); } }, t.icon + ' ' + t.name)),
         pk.assist ? null : h('button', { type: 'button', class: 'st-pill' + (showKits ? ' on' : ''), onclick: () => { ui.picker = { chId: target?.kind === 'kit' ? pk.chId : null, type: 'kits' }; render(); } }, '🥁 Bateria e percussão')),
+      api.openSoundMaker && !showKits ? h('button', { type: 'button', class: 'st-btn st-sndai', onclick: () => api.openSoundMaker({ label: pk.assist ? 'Pôr na música' : target ? 'Trocar por este' : 'Usar no Estúdio', onUse: (d) => pickInst(d.id) }) },
+        '✨ Criar som com IA', h('small', {}, 'descreva o instrumento e a IA cria')) : null,
       h('div', { class: 'st-picklist' }, list));
   }
 

@@ -5274,7 +5274,7 @@ function myAudioPanel() {
 }
 
 // ---------- Separar partes de um áudio (v1.58): voz, bateria, baixo, outros (IA HT-Demucs no aparelho)
-const sep = { job: null, want: ['vocals', 'drums', 'bass', 'other'], join: false };
+const sep = { job: null, want: ['vocals', 'drums', 'bass', 'other'], join: false, engine: 'auto' };
 let sepMod = null;
 const loadSep = () => (sepMod ||= import('./audio/separate.js'));
 const sepPill = h('button', { id: 'sepPill', class: 'sepPill', type: 'button', title: 'Ver a separação em andamento', onclick: () => sep.job && openSeparate(sep.job.src) });
@@ -5286,6 +5286,7 @@ function sepStatus() {
   if (j.phase === 'preparando') return 'Abrindo a IA…';
   if (j.phase === 'lendo') return 'Lendo o áudio…';
   if (j.phase === 'salvando') return 'Salvando as partes…';
+  if (j.phase === 'conferindo') return 'Conferindo se a placa de vídeo separa certo (só na 1ª vez)…';
   if (j.phase === 'separando') return `Separando: ${pc}` + (j.eta != null && j.p > 0.02 ? ` · falta ~${fmtTime(Math.max(1, j.eta))}` : '') + (j.device === 'webgpu' ? ' · placa de vídeo' : '');
   return 'Preparando…';
 }
@@ -5323,6 +5324,11 @@ async function openSeparate(src) {
       h('p', { class: 'hint' }, sep.join && sep.want.length > 1
         ? `Vai criar 1 áudio "${it.name} (${M.joinLabel(sep.want)})". Para tirar um elemento, desmarque só ele (ex.: desmarque Voz para ficar com o instrumental).`
         : `Vai criar ${sep.want.length} áudio${sep.want.length > 1 ? 's' : ''}` + (src.clip ? ', cada um numa faixa nova logo abaixo, no mesmo ponto do bloco. O bloco original fica silenciado.' : ' em "Seus áudios".')),
+      h('div', { class: 'seg sepmode', role: 'radiogroup', 'aria-label': 'Onde a IA trabalha' },
+        h('button', { type: 'button', class: 'chip' + (sep.engine !== 'cpu' ? ' on' : ''), disabled: running || null, title: 'Usa a placa de vídeo quando ela separa certo (confere na 1ª vez)', onclick: () => { sep.engine = 'auto'; draw(); } }, '⚡ Automático'),
+        h('button', { type: 'button', class: 'chip' + (sep.engine === 'cpu' ? ' on' : ''), disabled: running || null, title: 'Mais lento, mas não depende da placa de vídeo', onclick: () => { sep.engine = 'cpu'; draw(); } }, '🧠 Só o processador')),
+      M.gpuVerdict() === 'bad' ? h('p', { class: 'hint small' }, '⚠️ A placa de vídeo deste aparelho separou errado num teste, então o app usa o processador (mais lento, mas certo). ',
+        h('button', { type: 'button', class: 'linkbtn', disabled: running || null, onclick: () => { M.resetGpuVerdict(); toast('A placa de vídeo será testada de novo na próxima separação'); draw(); } }, 'Testar a placa de novo')) : null,
       h('p', { class: 'hint small' }, (cached ? '✓ IA já baixada (funciona sem internet). ' : `Na 1ª vez baixa a IA (~${M.SEP_MODEL_MB} MB, precisa de internet); depois fica guardada. `)
         + 'Leva alguns minutos (no celular, mais); pode fechar esta janela e continuar usando o app.'),
       h('p', { class: 'hint small' }, '⚖️ Use só em áudio seu ou CC0. Separar a música de outra pessoa não a torna sua: o YouTube continua reconhecendo (Content ID).'),
@@ -5356,7 +5362,10 @@ async function runSeparate(src, id, it, M, draw) {
   const redraw = () => document.querySelector('.modal.sepsheet')?.redraw?.();
   redraw();
   try {
-    const out = await M.separateAudio(it.blob, { want, join, signal: ctrl.signal, onProgress: (e) => { Object.assign(sep.job, e); sepPaint(); } });
+    const out = await M.separateAudio(it.blob, { want, join, engine: sep.engine, signal: ctrl.signal, onProgress: (e) => {
+      if (e.phase === 'gpu') { if (!e.ok) toast('A placa de vídeo separou errado; continuando no processador (mais lento, mas certo).', 6000); return; }
+      Object.assign(sep.job, e); sepPaint();
+    } });
     sep.job.phase = 'salvando'; sepPaint();
     const made = [];
     const parts = join ? [['mix', M.joinLabel(want), '🎚️']] : want.map((w) => [w, M.stemInfo(w).name, M.stemInfo(w).icon]);
@@ -5369,12 +5378,20 @@ async function runSeparate(src, id, it, M, draw) {
       await db.set('audio', aid, rec);
       made.push({ aid, rec, label, icon });
     }
+    // partes que saíram quase mudas (a música pode não ter esse instrumento)
+    const quiet = parts.filter(([k]) => (out.level?.[k] ?? 0) < -40).map(([, label]) => label.toLowerCase());
+    const allQuiet = quiet.length === parts.length;
     let where = 'em "Seus áudios"';
     const c = src.clip && tlState().clips.find((x) => x.id === src.clip.id);
-    if (c) { stemsToTimeline(c, made); where = made.length > 1 ? 'em faixas novas abaixo do bloco (o original ficou silenciado)' : 'numa faixa nova abaixo do bloco (o original ficou silenciado)'; }
-    else if (currentTab === 'editor') renderEditor();
-    const msg = `Pronto ✓ ${made.length > 1 ? made.length + ' partes' : '1 áudio'} ${where} · ${fmtTime(out.secs)}`;
-    if (c) toastAct(msg + '. Para ouvir o original de novo, toque nele e em 🔈 Ativar.', '↶ Desfazer', () => undo(), 12000); else toast(msg, 7000);
+    if (c) {
+      stemsToTimeline(c, made, !allQuiet); // tudo mudo: o original continua tocando
+      where = (made.length > 1 ? 'em faixas novas abaixo do bloco' : 'numa faixa nova abaixo do bloco') + (allQuiet ? '' : ' (o original ficou silenciado)');
+    } else if (currentTab === 'editor') renderEditor();
+    const how = out.device === 'webgpu' ? 'placa de vídeo' : 'processador';
+    let msg = `Pronto ✓ ${made.length > 1 ? made.length + ' partes' : '1 áudio'} ${where} · ${fmtTime(out.secs)} no ${how}.`;
+    if (quiet.length) { const nm = quiet.join(', '); msg += ` ⚠️ ${nm[0].toUpperCase() + nm.slice(1)} saiu quase sem som: este áudio talvez não tenha ${quiet.length > 1 ? 'essas partes' : 'essa parte'}.` + (allQuiet ? ' Por isso o original continua tocando.' : ''); }
+    else if (c) msg += ' Para ouvir o original de novo, toque nele e em 🔈 Ativar.';
+    if (c) toastAct(msg, '↶ Desfazer', () => undo(), 15000); else toast(msg, 9000);
   } catch (e) {
     if (e?.name === 'AbortError') toast('Separação cancelada');
     else { console.warn(e); toast('Não consegui separar: ' + (e.message || e) + (/fetch|network|Failed|baixar/i.test(String(e.message)) ? ' (precisa de internet na 1ª vez)' : ''), 8000); }
@@ -5385,7 +5402,7 @@ async function runSeparate(src, id, it, M, draw) {
 }
 
 /** Põe as partes separadas no Editor: uma faixa nova para cada, no mesmo ponto e corte do bloco original. */
-function stemsToTimeline(c, made) {
+function stemsToTimeline(c, made, muteOriginal = true) {
   const tl = tlState();
   const ti = Math.max(0, tl.tracks.findIndex((t) => t.id === c.track));
   const grp = made.length > 1 ? 'g' + newId() : null;
@@ -5398,7 +5415,7 @@ function stemsToTimeline(c, made) {
     if (grp) d.grp = grp; else delete d.grp;
     tl.clips.push(d);
   });
-  c.mute = true;
+  if (muteOriginal) c.mute = true;
   clearMulti(); selClipId = null; selTrackId = tl.tracks[ti + 1]?.id || selTrackId;
   tlChanged(); replaySoon(200);
 }

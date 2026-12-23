@@ -44,6 +44,12 @@ export async function decode44(blob) {
   return { left: l, right: r, duration: ab.duration };
 }
 
+// Resultado do teste "placa de vídeo × processador" neste aparelho (feito na 1ª separação).
+const GPU_KEY = 'brisa-sep-gpu';
+export function gpuVerdict() { try { return localStorage.getItem(GPU_KEY) || ''; } catch { return ''; } }
+function setGpuVerdict(v) { try { if (v) localStorage.setItem(GPU_KEY, v); else localStorage.removeItem(GPU_KEY); } catch {} }
+export const resetGpuVerdict = () => setGpuVerdict('');
+
 let worker = null, jobId = 0, idleTimer = 0;
 function getWorker() {
   clearTimeout(idleTimer);
@@ -75,8 +81,11 @@ export async function separateAudio(blob, opts = {}) {
   }
 }
 
-function runJob(left, right, duration, { want, join = false, onProgress = () => {}, signal, forceWasm = false }) {
+function runJob(left, right, duration, { want, join = false, onProgress = () => {}, signal, forceWasm = false, engine = 'auto' }) {
   const w = getWorker(), id = ++jobId;
+  const v = gpuVerdict();
+  forceWasm = forceWasm || engine === 'cpu' || v === 'bad';
+  const gpuCheck = !forceWasm && !v, preferGpu = !forceWasm && v === 'ok';
   const base = new URL('../../', import.meta.url).href;
   return new Promise((resolve, reject) => {
     const onAbort = () => { w.postMessage({ type: 'abort' }); };
@@ -85,12 +94,13 @@ function runJob(left, right, duration, { want, join = false, onProgress = () => 
     const on = (e) => {
       const m = e.data; if (m.id !== id) return;
       if (m.type === 'progress') onProgress(m);
-      else if (m.type === 'done') { done(); resolve({ stems: m.stems, sr: SEP_SR, device: m.device, secs: m.secs, duration }); }
+      else if (m.type === 'gpu') { setGpuVerdict(m.ok ? 'ok' : 'bad'); onProgress({ phase: 'gpu', ok: m.ok }); }
+      else if (m.type === 'done') { done(); resolve({ stems: m.stems, sr: SEP_SR, device: m.device, level: m.level || {}, secs: m.secs, duration }); }
       else if (m.type === 'error') { done(); reject(m.abort ? new DOMException('Cancelado', 'AbortError') : new Error(m.message)); }
     };
     const onErr = (e) => { done(); worker?.terminate(); worker = null; reject(new Error(e.message || 'A IA parou (memória do aparelho?)')); };
     w.addEventListener('message', on); w.addEventListener('error', onErr);
-    w.postMessage({ id, left, right, want, join, url: modelUrl(), base, forceWasm }, [left.buffer, right.buffer]);
+    w.postMessage({ id, left, right, want, join, url: modelUrl(), base, forceWasm, gpuCheck, preferGpu, testGpuBad: !!globalThis.__sepTestGpuBad }, [left.buffer, right.buffer]);
   });
 }
 

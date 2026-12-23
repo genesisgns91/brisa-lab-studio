@@ -763,6 +763,13 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.92 (separar partes: placa de vídeo conferida e partes mudas)
+
+- Na 1ª separação de cada aparelho, o app compara um trecho feito na placa de vídeo com o mesmo trecho feito no processador. Se a placa separar diferente (há placas que juntam o som todo numa parte e deixam as outras mudas), o app passa a usar só o processador nesse aparelho e avisa. Na janela aparece "Testar a placa de novo".
+- Opção nova na janela: "⚡ Automático" (como antes) ou "🧠 Só o processador" (mais lento, não depende da placa de vídeo).
+- O aviso final diz se usou a placa de vídeo ou o processador e quais partes saíram quase sem som. Se todas as partes pedidas saírem mudas, o bloco original continua tocando (não é silenciado).
+- Testes: `tests/t77-sep-gpu.mjs` (placa de vídeo simulada boa e ruim, parte muda), `tests/t76-separar.mjs`, `tests/real2.mjs` (IA real pela tela, tocando as partes).
+
 ## Versão 1.91 (separar partes: conserto)
 
 - A separação com IA (✂ Separar) agora confere cada trecho: os números têm de ser válidos e as 4 partes somadas têm de bater com o som original. A placa de vídeo de alguns PCs devolvia partes mudas ou com ruído sem dar erro, e o app aceitava.

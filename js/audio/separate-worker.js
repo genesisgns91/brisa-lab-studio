@@ -64,7 +64,7 @@ async function getSession(url, base, post, forceWasm) {
 }
 
 /** Roda um trecho de ~7,8 s e devolve as 4 partes (só as pedidas são calculadas). */
-async function runSegment(segL, segR, want) {
+async function runSegment(segL, segR, want = TRACKS) {
   const input = prepareModelInput(segL, segR);
   const feeds = {};
   feeds[session.inputNames[0]] = new ort.Tensor('float32', input.waveform, [1, 2, SEG]);
@@ -95,17 +95,35 @@ async function runSegment(segL, segR, want) {
   return res;
 }
 
-function badOut(res) {
-  for (const [l] of Object.values(res)) for (let i = 0; i < l.length; i += 997) if (!Number.isFinite(l[i])) return true;
-  return false;
+/**
+ * Confere um trecho: números válidos e as 4 partes somadas ≈ o som original.
+ * A placa de vídeo de alguns PCs devolve lixo (NaN, zeros ou ruído) sem dar erro;
+ * aí o resultado sai mudo ou estranho. Devolve null se está bom, senão o motivo.
+ */
+function checkSeg(res, segL, segR, len) {
+  let ein = 0, err = 0, peak = 0;
+  for (let i = 0; i < len; i += 3) {
+    let sl = 0, sr = 0;
+    for (const k of TRACKS) {
+      const a = res[k][0][i], b = res[k][1][i];
+      if (!Number.isFinite(a) || !Number.isFinite(b)) return 'valores inválidos';
+      sl += a; sr += b; peak = Math.max(peak, Math.abs(a), Math.abs(b));
+    }
+    ein += segL[i] * segL[i] + segR[i] * segR[i];
+    err += (sl - segL[i]) ** 2 + (sr - segR[i]) ** 2;
+  }
+  if (peak > 8) return 'volume absurdo';
+  if (ein / (len / 3) < 1e-7) return null; // trecho em silêncio: nada a conferir
+  const snr = 10 * Math.log10(ein / Math.max(err, 1e-12));
+  return snr < 8 ? 'partes não batem com o original (' + snr.toFixed(1) + ' dB)' : null;
 }
 
 /**
  * left/right: Float32Array a 44,1 kHz. want: partes pedidas ('vocals', 'drums', 'bass', 'other').
  * join: soma as partes pedidas numa só (ex.: música sem a voz).
  */
-async function separate({ left, right, want, join, url, base }, post) {
-  let s = await getSession(url, base, post);
+async function separate({ left, right, want, join, url, base, forceWasm }, post) {
+  let s = await getSession(url, base, post, !!forceWasm);
   const N = left.length;
   const OVER = 0.25;
   const stride = Math.floor(SEG * (1 - OVER));
@@ -120,11 +138,16 @@ async function separate({ left, right, want, join, url, base }, post) {
     const end = Math.min(start + SEG, N), len = end - start;
     const segL = new Float32Array(SEG), segR = new Float32Array(SEG);
     segL.set(left.subarray(start, end)); segR.set(right.subarray(start, end));
-    let res = await runSegment(segL, segR, want);
-    if (idx === 0 && device === 'webgpu' && badOut(res)) { // placa de vídeo deu resultado inválido: refaz no processador
+    let res = null, bad = null;
+    try { res = await runSegment(segL, segR); bad = checkSeg(res, segL, segR, len); }
+    catch (e) { if (device !== 'webgpu') throw e; bad = String(e?.message || e); }
+    if (bad && device === 'webgpu') { // placa de vídeo falhou ou deu resultado errado: refaz no processador
+      console.warn('IA de separação: placa de vídeo deu problema (' + bad + '); usando o processador');
+      post({ type: 'progress', phase: 'preparando', p: 0, note: 'gpu' });
       s = await getSession(url, base, post, true);
-      res = await runSegment(segL, segR, want);
+      res = await runSegment(segL, segR); bad = checkSeg(res, segL, segR, len);
     }
+    if (bad) throw new Error('a IA devolveu um resultado inválido (' + bad + ')');
     // janela triangular nas bordas para juntar os trechos sem emenda
     const fadeLen = stride * 0.5;
     for (let i = 0; i < len; i++) {

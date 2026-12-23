@@ -5373,7 +5373,8 @@ async function runSeparate(src, id, it, M, draw) {
     const c = src.clip && tlState().clips.find((x) => x.id === src.clip.id);
     if (c) { stemsToTimeline(c, made); where = made.length > 1 ? 'em faixas novas abaixo do bloco (o original ficou silenciado)' : 'numa faixa nova abaixo do bloco (o original ficou silenciado)'; }
     else if (currentTab === 'editor') renderEditor();
-    toast(`Pronto ✓ ${made.length > 1 ? made.length + ' partes' : '1 áudio'} ${where} · ${fmtTime(out.secs)}`, 7000);
+    const msg = `Pronto ✓ ${made.length > 1 ? made.length + ' partes' : '1 áudio'} ${where} · ${fmtTime(out.secs)}`;
+    if (c) toastAct(msg + '. Para ouvir o original de novo, toque nele e em 🔈 Ativar.', '↶ Desfazer', () => undo(), 12000); else toast(msg, 7000);
   } catch (e) {
     if (e?.name === 'AbortError') toast('Separação cancelada');
     else { console.warn(e); toast('Não consegui separar: ' + (e.message || e) + (/fetch|network|Failed|baixar/i.test(String(e.message)) ? ' (precisa de internet na 1ª vez)' : ''), 8000); }

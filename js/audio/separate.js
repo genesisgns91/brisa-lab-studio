@@ -57,11 +57,25 @@ function idle() { clearTimeout(idleTimer); idleTimer = setTimeout(() => { worker
  * Separa um áudio. Devolve { stems: { vocals: [l, r], ... } | { mix: [l, r] }, sr, device, secs }.
  * opts: want (lista de partes), join (soma as partes pedidas numa só), onProgress, signal.
  */
-export async function separateAudio(blob, { want = STEMS.map((s) => s.id), join = false, onProgress = () => {}, signal } = {}) {
+export async function separateAudio(blob, opts = {}) {
+  const want = opts.want || STEMS.map((s) => s.id);
   if (!want.length) throw new Error('Escolha pelo menos uma parte');
-  onProgress({ phase: 'lendo', p: 0 });
+  (opts.onProgress || (() => {}))({ phase: 'lendo', p: 0 });
   const { left, right, duration } = await decode44(blob);
   if (duration > SEP_MAX_SECS + 1) throw new Error(`Use áudios de até ${SEP_MAX_SECS / 60} minutos (divida o bloco antes)`);
+  try {
+    return await runJob(left, right, duration, { ...opts, want });
+  } catch (e) {
+    if (e?.name === 'AbortError' || opts.signal?.aborted) throw e;
+    // a placa de vídeo/memória falhou de um jeito que o worker não pegou: começa de novo, só no processador
+    console.warn('IA de separação: tentando de novo no processador', e);
+    worker?.terminate(); worker = null;
+    const again = await decode44(blob); // o áudio anterior foi entregue ao worker que caiu
+    return await runJob(again.left, again.right, duration, { ...opts, want, forceWasm: true });
+  }
+}
+
+function runJob(left, right, duration, { want, join = false, onProgress = () => {}, signal, forceWasm = false }) {
   const w = getWorker(), id = ++jobId;
   const base = new URL('../../', import.meta.url).href;
   return new Promise((resolve, reject) => {
@@ -76,7 +90,7 @@ export async function separateAudio(blob, { want = STEMS.map((s) => s.id), join 
     };
     const onErr = (e) => { done(); worker?.terminate(); worker = null; reject(new Error(e.message || 'A IA parou (memória do aparelho?)')); };
     w.addEventListener('message', on); w.addEventListener('error', onErr);
-    w.postMessage({ id, left, right, want, join, url: modelUrl(), base }, [left.buffer, right.buffer]);
+    w.postMessage({ id, left, right, want, join, url: modelUrl(), base, forceWasm }, [left.buffer, right.buffer]);
   });
 }
 

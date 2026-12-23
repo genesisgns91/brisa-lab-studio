@@ -2203,3 +2203,5 @@ ul.mixai { padding-left: 28px; }
 .part .sndmk { margin: 2px 0 6px; min-height: 36px; }
 .st-sndai { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; width: 100%; margin: 4px 0 10px; padding: 10px 14px; text-align: left; }
 .st-sndai small { opacity: .7; font-size: .78rem; }
+/* v1.92 — separar partes: link "Testar a placa de novo" */
+.sepbody .linkbtn { background: none; border: 0; padding: 0; color: #89ddff; text-decoration: underline; font: inherit; cursor: pointer; }

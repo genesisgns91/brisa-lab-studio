@@ -45,8 +45,8 @@ async function modelBytes(url, post) {
   return bytes;
 }
 
-async function getSession(url, base, post, forceWasm) {
-  if (session && sessionUrl === url && (!forceWasm || device === 'wasm')) return session;
+async function getSession(url, base, post, forceWasm, backToGpu = false) {
+  if (session && sessionUrl === url && (!forceWasm || device === 'wasm') && !(backToGpu && device !== 'webgpu')) return session;
   await loadOrt(base);
   const bytes = await modelBytes(url, post);
   post({ type: 'progress', phase: 'preparando', p: 0 });
@@ -122,8 +122,27 @@ function checkSeg(res, segL, segR, len) {
  * left/right: Float32Array a 44,1 kHz. want: partes pedidas ('vocals', 'drums', 'bass', 'other').
  * join: soma as partes pedidas numa só (ex.: música sem a voz).
  */
-async function separate({ left, right, want, join, url, base, forceWasm }, post) {
-  let s = await getSession(url, base, post, !!forceWasm);
+/** Parte a parte, quanto as duas versões do mesmo trecho diferem (dB; maior = mais parecidas). */
+function sameSplit(a, b, len) {
+  let worst = Infinity;
+  for (const k of TRACKS) {
+    let ref = 0, err = 0;
+    for (let c = 0; c < 2; c++) for (let i = 0; i < len; i += 3) { const x = b[k][c][i], y = a[k][c][i]; ref += x * x; err += (y - x) ** 2; }
+    if (ref < 1e-6 * (len / 3)) { if (err > 1e-4 * (len / 3)) worst = Math.min(worst, 0); continue; } // parte muda no processador, mas não na placa
+    worst = Math.min(worst, 10 * Math.log10(ref / Math.max(err, 1e-12)));
+  }
+  return worst;
+}
+// só nos testes: imita a placa de vídeo que joga tudo em "outros" (soma certa, partes erradas)
+function sabotage(res) {
+  for (const k of ['vocals', 'drums', 'bass']) for (let c = 0; c < 2; c++) { const o = res.other[c], x = res[k][c]; for (let i = 0; i < x.length; i++) { o[i] += x[i]; x[i] = 0; } }
+  return res;
+}
+
+async function separate({ left, right, want, join, url, base, forceWasm, gpuCheck, preferGpu, testGpuBad }, post) {
+  let s = await getSession(url, base, post, !!forceWasm, !!preferGpu && !forceWasm);
+  let checkGpu = !!gpuCheck && device === 'webgpu';
+  const run = async (a, b) => { const r = await runSegment(a, b); return testGpuBad && device === 'webgpu' ? sabotage(r) : r; };
   const N = left.length;
   const OVER = 0.25;
   const stride = Math.floor(SEG * (1 - OVER));
@@ -139,15 +158,33 @@ async function separate({ left, right, want, join, url, base, forceWasm }, post)
     const segL = new Float32Array(SEG), segR = new Float32Array(SEG);
     segL.set(left.subarray(start, end)); segR.set(right.subarray(start, end));
     let res = null, bad = null;
-    try { res = await runSegment(segL, segR); bad = checkSeg(res, segL, segR, len); }
+    try { res = await run(segL, segR); bad = checkSeg(res, segL, segR, len); }
     catch (e) { if (device !== 'webgpu') throw e; bad = String(e?.message || e); }
     if (bad && device === 'webgpu') { // placa de vídeo falhou ou deu resultado errado: refaz no processador
       console.warn('IA de separação: placa de vídeo deu problema (' + bad + '); usando o processador');
       post({ type: 'progress', phase: 'preparando', p: 0, note: 'gpu' });
       s = await getSession(url, base, post, true);
-      res = await runSegment(segL, segR); bad = checkSeg(res, segL, segR, len);
+      res = await run(segL, segR); bad = checkSeg(res, segL, segR, len);
+      if (checkGpu) { checkGpu = false; post({ type: 'gpu', ok: false, why: bad || 'erro' }); }
     }
     if (bad) throw new Error('a IA devolveu um resultado inválido (' + bad + ')');
+    // 1ª vez neste aparelho: a placa de vídeo separa igual ao processador? (há placas que somam certo
+    // mas põem tudo numa parte só e deixam as outras mudas). Confere num trecho com som.
+    if (checkGpu && device === 'webgpu') {
+      let e = 0; for (let i = 0; i < len; i += 5) e += segL[i] * segL[i];
+      if (e / (len / 5) > 1e-5) {
+        checkGpu = false;
+        post({ type: 'progress', phase: 'conferindo', p: 0 });
+        s = await getSession(url, base, post, true);
+        const ref = await run(segL, segR);
+        const db = sameSplit(res, ref, len);
+        const ok = db >= 15;
+        console.info('IA de separação: placa de vídeo × processador = ' + db.toFixed(1) + ' dB');
+        post({ type: 'gpu', ok, db });
+        res = ref;
+        if (ok) s = await getSession(url, base, post, false, true); // volta para a placa de vídeo (mais rápida)
+      }
+    }
     // janela triangular nas bordas para juntar os trechos sem emenda
     const fadeLen = stride * 0.5;
     for (let i = 0; i < len; i++) {
@@ -162,11 +199,15 @@ async function separate({ left, right, want, join, url, base, forceWasm }, post)
     const el = (performance.now() - t0) / 1000, p = (idx + 1) / nSeg;
     post({ type: 'progress', phase: 'separando', p, eta: el / p - el, device });
   }
+  const level = {};
+  let ein = 0; for (let i = 0; i < N; i += 4) ein += left[i] * left[i] + right[i] * right[i];
   for (const k of keys) {
     const [al, ar] = acc[k];
-    for (let i = 0; i < N; i++) { const w = weights[i]; if (w > 0) { al[i] /= w; ar[i] /= w; } }
+    let e = 0;
+    for (let i = 0; i < N; i++) { const w = weights[i]; if (w > 0) { al[i] /= w; ar[i] /= w; } if (!(i & 3)) e += al[i] * al[i] + ar[i] * ar[i]; }
+    level[k] = ein > 0 ? 10 * Math.log10(Math.max(e, 1e-12) / ein) : 0; // dB em relação ao áudio original
   }
-  return { stems: acc, device, secs: (performance.now() - t0) / 1000 };
+  return { stems: acc, device, level, secs: (performance.now() - t0) / 1000 };
 }
 
 self.onmessage = async (e) => {
@@ -178,7 +219,7 @@ self.onmessage = async (e) => {
     const out = await separate(m, post);
     const transfer = [];
     for (const [l, r] of Object.values(out.stems)) transfer.push(l.buffer, r.buffer);
-    self.postMessage({ id: m.id, type: 'done', stems: out.stems, device: out.device, secs: out.secs }, transfer);
+    self.postMessage({ id: m.id, type: 'done', stems: out.stems, device: out.device, level: out.level, secs: out.secs }, transfer);
   } catch (err) {
     post({ type: 'error', message: String(err?.message || err), abort: err?.name === 'AbortError' });
   }

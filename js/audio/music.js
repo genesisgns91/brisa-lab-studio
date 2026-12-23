@@ -1194,6 +1194,12 @@ export function drumsFor(out, { color = null, pitch = 0, L = 0, step = 0.18 } = 
 /** Renderiza a música. Retorna { l, r, L } com Float32Array circulares a 48 kHz. */
 export async function renderMusic(m) {
   if (!Tone) throw new Error('Tone.js não carregou');
+  // sons criados por texto (Meus sons): a parte guarda a receita (cdef), para tocar em qualquer aparelho
+  const cds = Object.values(m.parts || {}).filter((p) => p && p.cdef && p.cdef.gen && String(p.inst).startsWith('u_'));
+  if (cds.length && !m._cdefOn) {
+    for (const p of cds) CUSTOM_RENDER[p.inst] = p.cdef;
+    try { return await renderMusic({ ...m, _cdefOn: 1 }); } finally { for (const p of cds) delete CUSTOM_RENDER[p.inst]; }
+  }
   const st = STYLES[m.style];
   const { L, ev } = compose(m);
   const n = Math.round(L * SR);

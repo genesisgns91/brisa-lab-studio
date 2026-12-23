@@ -763,6 +763,13 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.89 (criar som com IA também na aba Música e no Estúdio)
+- O **✨ Criar um som novo** (da v1.59) continua no mesmo lugar: **Editor › 🤖 Assistente**. Nada foi tirado.
+- Agora ele também abre de outros dois lugares, com o botão **✨ Criar som com IA**:
+  - **Aba Música › Instrumentos**: embaixo do instrumento de cada parte (acordes, melodia, pad…). Descreva o som, ouça as 3 versões e toque em **✅ Usar em …** para essa parte tocar o som novo.
+  - **Estúdio**, na tela de escolher ou trocar instrumento: **✅ Usar no Estúdio** cria um canal com o som (ou troca o do canal).
+- O som escolhido é salvo em ✨ Meus sons. A parte da música guarda a receita do som, então a música toca igual em outro aparelho. Ajustar um som (🎛) também atualiza as partes da música que usam ele.
+
 ## Versão 1.88 (🎛 regulagem manual sempre à vista)
 
 - No Editor, o painel **Efeitos** do bloco volta a mostrar direto os **controles manuais**: graves, médios, agudos, curva do equalizador, largura estéreo, lado, saturação, reverb, eco e, em grupos que abrem com um toque, volume e força, movimento, ritmo e lo-fi. Nada foi tirado.

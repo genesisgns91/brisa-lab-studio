@@ -763,6 +763,16 @@ Tudo avulso: cada item entra sozinho e tem os próprios ajustes (nada de pacote)
 - Código: `js/video/viz-som.js` (linha, água, terra) e `js/video/vfx-caleido.js` (caleidoscópios, mandala, inverter). `frameAt` agora leva a tabela inteira (`fd.an`) para o rastro.
 - Testes: `tests/t89-efeitos-som.mjs` (W=390|1280: quadros, desempenho 1080p, loop sem pulo, painel) e `tests/t89-export.mjs` (MP4).
 
+## Versão 1.90 (Compor com IA: batida pedida no texto agora vira batida)
+- **Correção:** ao pedir uma batida no texto (no Texto livre ou no texto extra do Questionário), o app não criava batida nenhuma. Ficavam só os sons que ele escolhia sozinho, e a IA online podia acrescentar coisas que você não pediu (por exemplo, vento).
+- Agora o pedido de **batida** escolhe um ritmo de verdade pelo que você escreveu:
+  - nomes citados valem: tabla, damaru, xamã, cajón, darbuka, pandeiro, lo-fi…;
+  - sem nome, vale o clima: meditação usa percussão de mão ou ritual, e "tensão" usa tambor de fenda e claves;
+  - **lenta** baixa o andamento;
+  - **sem grave forte** evita bumbo e tambores graves e ainda corta os graves da batida.
+- Quando o pedido é **só a batida**, sem citar sons nem instrumentos, a composição traz só a batida. A IA e o Questionário não acrescentam sons de natureza nem instrumentos automáticos. Se você citar outras coisas, elas entram como antes.
+- Em "Compor em volta" de um áudio gravado (sem notas), a linha do tempo fica no andamento da batida criada.
+
 ## Versão 1.89 (criar som com IA também na aba Música e no Estúdio)
 - O **✨ Criar um som novo** (da v1.59) continua no mesmo lugar: **Editor › 🤖 Assistente**. Nada foi tirado.
 - Agora ele também abre de outros dois lugares, com o botão **✨ Criar som com IA**:

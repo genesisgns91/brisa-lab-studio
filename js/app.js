@@ -4207,13 +4207,14 @@ function keepPlan(brief, role) {
   brief.minutos = Math.max(1, Math.min(120, Math.ceil(len / 60)));
   brief.tom = cur.key ?? brief.tom;
   // faixas com ritmo/notas: a composição segue o mesmo andamento
-  if (kept.clips.some((c) => ['inst', 'musica', 'proj', 'mix'].includes(c.kind))) brief.ajustes = { ...(brief.ajustes || {}), bpm: cur.bpm };
+  const rhythm = kept.clips.some((c) => ['inst', 'musica', 'proj', 'mix'].includes(c.kind));
+  if (rhythm) brief.ajustes = { ...(brief.ajustes || {}), bpm: cur.bpm };
   const mine = new Set(kept.clips.filter((c) => c.kind === 'inst' && c.inst).map((c) => (c.inst.inst === 'kit' ? 'kit' : c.inst.inst)));
   brief.instrumentos = (brief.instrumentos || []).filter((i) => !mine.has(i.inst));
   if (mine.has('kit')) brief.batidas = false; // já tem batida: não põe outra
   const sounds = new Set(kept.clips.filter((c) => c.kind === 'som').map((c) => c.ref));
   brief.natureza = (brief.natureza || []).filter((n) => !sounds.has(n.id));
-  return { role, kept, len, bpm: cur.bpm, ids: new Set(kept.clips.map((c) => c.id)) };
+  return { role, kept, len, bpm: cur.bpm, rhythm, ids: new Set(kept.clips.map((c) => c.id)) };
 }
 /** Junta a composição nova com as faixas que já existiam. */
 function mergeKept(res, keep) {
@@ -4228,7 +4229,8 @@ function mergeKept(res, keep) {
   for (const c of tl.clips) c.ai = 1;
   tl.tracks = [...keep.kept.tracks, ...tl.tracks];
   tl.clips = [...keep.kept.clips, ...tl.clips];
-  if (res.tl.bpm && keep.bpm) tl.bpm = keep.bpm;
+  // só áudio gravado/sons (sem notas): vale o andamento da composição (ex.: batida lenta pedida)
+  if (res.tl.bpm && keep.bpm && keep.rhythm) tl.bpm = keep.bpm;
   const end = res.meta.T;
   res.notas.unshift(keep.role === 'principal'
     ? 'Sua faixa ficou como estava e é a voz principal: a IA compôs só o acompanhamento (fundo, sons, toques e ritmo) em volta dela, no mesmo tom e andamento.'

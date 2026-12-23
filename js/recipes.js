@@ -264,7 +264,7 @@ export function buildBrief(ans, { seed = Date.now(), history = [], extra = null 
   const Cu = CULTURES[best._cultura];
   if (Cu.subs && best._estilo !== 'frequencias') notas.push(Cu.subs);
   if (Number.isFinite(+a.bpm) && a.bpm !== 'auto' && (+a.bpm < P.bpm[0] - 8 || +a.bpm > P.bpm[1] + 8)) notas.push(`Você pediu ${a.bpm} BPM; para ${P.name.toLowerCase()} o comum é ${P.bpm[0]} a ${P.bpm[1]}. Usei o que você pediu.`);
-  if (extra) applyExtra(best, extra, tx, notas);
+  if (extra) applyExtra(best, extra, tx, notas, a);
   if (a.sons?.some((s) => P.forbidSons.includes(s))) notas.push(`Você escolheu ${a.sons.filter((s) => P.forbidSons.includes(s)).map((s) => SONS[s].name.toLowerCase()).join(', ')}, que costuma atrapalhar ${P.name.toLowerCase()}. Mantive, mas bem ao fundo.`);
   if (best.batidas && P.beats === 'nunca') notas.push('A percussão ficou ritual e bem baixa, como pede este objetivo.');
   const fundo = new Set((a.sons || []).filter((s) => P.forbidSons.includes(s)).flatMap((s) => SONS[s].ids));
@@ -297,8 +297,22 @@ function freqOf(a) {
 const SEM = { chuva: /chuva|tempestade/, rio: /\brio|riacho/, mar: /\bmar\b|ondas/, fonte: /fonte|agua/, vento: /vento/, bambu: /bambu/, fogo: /fogo|lareira|fogueira/,
   passaros: /passaro|aves|pardal|sabia/, noite: /grilo|noite|inseto/, sapos: /sapo|\bra\b/, sinos: /sinos/, cafe: /cafe/, biblioteca: /biblioteca/ };
 /** Soma o texto extra ao briefing: sons e instrumentos citados entram, "sem X" tira, números (Hz, tom, 432) valem. */
-function applyExtra(b, x, tx, notas) {
+function applyExtra(b, x, tx, notas, a = {}) {
   const got = [];
+  // v1.90: batida pedida no texto vale (antes era ignorada e só ficavam os sons automáticos, ex.: vento)
+  if (x.batidas && typeof x.batidas === 'object') {
+    b.batidas = { ...x.batidas };
+    if (x.batidas.lenta && !(Number.isFinite(+a.bpm) && a.bpm !== 'auto' && +a.bpm > 0)) b.ajustes = { ...(b.ajustes || {}), bpm: Math.max(44, Math.round((b.ajustes?.bpm || 60) - 8)) };
+    got.push('batida ' + (x.batidas.lenta ? 'lenta ' : '') + (x.batidas.semGrave ? 'sem grave forte' : 'pedida no texto'));
+    // pediu só a batida (sem citar sons nem instrumentos): tira o que o app escolheria sozinho
+    if (!(x.natureza || []).length && !(x.instrumentos || []).length) {
+      const sonsAuto = !Array.isArray(a.sons) || a.sons.includes('auto');
+      if (sonsAuto && a.vozes !== 'com') b.natureza = [];
+      b.instrumentos = [];
+      b.drone = false;
+      got.push('só a batida, sem sons e instrumentos automáticos');
+    }
+  }
   for (const [k, re] of Object.entries(SEM)) {
     const m = tx.match(new RegExp('\\bsem (o |a |os |as )?(' + re.source + ')'));
     if (!m) continue;

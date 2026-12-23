@@ -132,6 +132,34 @@ const INST_RULES = [
   [/textura|atmosfer|etere|pad\b|espacial/, 'padEspacial', 'pad', 'pad'],
 ];
 
+// v1.90: batida pedida em texto → um ritmo de verdade (antes "batida" no texto livre não virava batida)
+// nomes citados primeiro; depois o clima (meditação, tensão, sem grave forte…)
+const BEAT_RULES = [
+  [/kirtan|manjira/, 'kirtan'], [/mridangam/, 'mridangam'], [/tabla/, 'tabla'], [/damaru/, 'damaru'],
+  [/xama|tambor de moldura|frame drum|tambor ritual/, 'frameReal'], [/taiko/, 'taiko'], [/darbuka|derbak/, 'darbuka'],
+  [/cajon/, 'cajonReal'], [/bongo|conga/, 'maosReal'], [/pandeiro/, 'pandeiroReal'], [/maraca|chocalho|shaker/, 'shaker'],
+  [/claves|tambor de fenda|madeira/, 'madeira'], [/coracao|batimento/, 'coracao'],
+  [/lo-?fi|hip hop|boom ?bap/, 'lofiDusty'], [/trap/, 'trapChill'], [/reggae/, 'oneDrop'], [/house|eletronic/, 'chillout'], [/jazz|escovinha/, 'jazzBrush'],
+];
+// peças graves (bumbo, surdo, taiko, boom…): evitadas quando a pessoa pede "sem grave forte"
+const LOW_PIECE = /kick|boom|taiko|timp|surdo|zabumba|808|ge$|thom|rCTomG|rLTom/i;
+const kitHasLow = (k) => KITS[k] ? Object.keys(KITS[k].p[0]).some((x) => LOW_PIECE.test(x)) : false;
+/** Escolhe a batida pelo texto (já normalizado). Devolve null se a pessoa não pediu batida. */
+export function pickBeat(t, objetivo = 'relax') {
+  if (!/(batida|bateria|percuss|lo-?fi|hip hop|tabla|damaru|cajon|darbuka|pandeiro|bongo|conga|mridangam)/.test(t) || /sem (batida|bateria|percuss)/.test(t)) return null;
+  const semGrave = /sem (grave|bumbo|peso)|graves? (fraco|leve|suave|baixo)|pouco grave|sem muito grave/.test(t);
+  const tensao = /tens(ao|o)|suspense|misteri|sombri|intens/.test(t);
+  const lenta = /lent|devagar|arrastad|meio-?tempo/.test(t);
+  let kit = null, nomeado = false;
+  for (const [re, k] of BEAT_RULES) if (re.test(t) && KITS[k]) { kit = k; nomeado = true; break; }
+  if (!kit) {
+    const ritual = ['meditacao', 'sono'].includes(objetivo) || /medita|ritual|mantra|xaman/.test(t);
+    if (ritual) kit = tensao ? (semGrave ? 'madeira' : 'tensao') : semGrave ? 'damaru' : 'frameReal';
+    else kit = tensao ? (semGrave ? 'madeira' : 'trapDark') : semGrave ? 'lofiLeve' : 'lofiDusty';
+  }
+  return { kit, db: ['meditacao', 'sono'].includes(objetivo) ? -26 : -24, baixo: null, semGrave, tensao, lenta, nomeado, pedido: true };
+}
+
 // como cada instrumento costuma soar melhor (padrões e registro)
 const INST_STYLE = {
   handpan: { pats: ['gotas', 'arpejo'], oct: [0, -1, 0, 1] },
@@ -271,7 +299,10 @@ export function parseLocal(text) {
   else if (/zen|japon|orient/.test(t)) b.tema = 'oriental';
   if (/reverb\w* (ampla|grande|profunda|longa)|reverberacao (ampla|grande|profunda|longa)|catedral/.test(t)) b.reverb = 0.85;
   if (/ecos? (profund|longo|distante)/.test(t) || /\becos?\b/.test(t)) b.eco = 0.32;
-  b.batidas = /(batida|bateria|percuss|lofi|lo-fi|hip hop)/.test(t) && !/sem (batida|bateria|percuss)/.test(t);
+  b.batidas = pickBeat(t, b.objetivo) || false;
+  // batida lenta: andamento abaixo do normal do objetivo
+  if (b.batidas && b.batidas.lenta) b.ajustes = { ...(b.ajustes || {}), bpm: Math.max(46, (GOALS[b.objetivo] || GOALS.relax).bpm - 8) };
+  if (b.batidas && b.batidas.tensao && !b.tema) b.tema = 'cinema';
   return b;
 }
 
@@ -288,9 +319,11 @@ SONS NATURAIS:
 ${sounds}
 INSTRUMENTOS: ${insts}
 Papéis de instrumento: "lead" (melodia principal, revezam entre seções), "soft" (segunda voz com poucas notas), "bowl" (toques espaçados e longos, como tigelas), "pad" (textura contínua).
+BATIDAS (ritmos): ${Object.entries(KITS).map(([k, K]) => `${k}=${K.name}`).join('; ')}
 Regras: tudo no mesmo tom; para sono use poucas notas; não invente ids; respeite o que o usuário citou, sem acrescentar coisas que ele não pediu além de no máximo 1 textura; sons "distantes" têm distante=true.
+Se o pedido for uma batida/ritmo/percussão, escolha "batida" com o kit que melhor combina (lenta e meditativa = percussão de mão ou ritual; "sem grave forte" = sem bumbo nem tambores graves) e NÃO acrescente sons de natureza nem instrumentos que não foram pedidos. Se não pediu batida, use "batida":null.
 Responda APENAS com JSON válido neste formato:
-{"titulo":"nome curto e bonito","objetivo":"sono|meditacao|relax|foco","tema":"meditacao|tibetano|indiano|oriental|ambiente","tom":9,"natureza":[{"id":"chuvaLeve","distante":false,"nivel":0.25}],"instrumentos":[{"inst":"handpan","papel":"lead"}],"reverb":0.8,"eco":0.3,"titulo_youtube":"título atraente e honesto","descricao_youtube":"2 a 4 frases em português, sem promessas médicas","tags":["..."]}`;
+{"titulo":"nome curto e bonito","objetivo":"sono|meditacao|relax|foco","tema":"meditacao|tibetano|indiano|oriental|ambiente","tom":9,"batida":{"kit":"frameReal"},"natureza":[{"id":"chuvaLeve","distante":false,"nivel":0.25}],"instrumentos":[{"inst":"handpan","papel":"lead"}],"reverb":0.8,"eco":0.3,"titulo_youtube":"título atraente e honesto","descricao_youtube":"2 a 4 frases em português, sem promessas médicas","tags":["..."]}`;
 }
 
 /** Junta o que a IA escolheu com a leitura local (números e itens citados pela pessoa têm prioridade). */
@@ -304,6 +337,12 @@ export function mergeAi(local, j) {
   if (b.reverb === null && Number.isFinite(+j.reverb)) b.reverb = clamp(j.reverb, 0, 1, null);
   if (b.eco === null && Number.isFinite(+j.eco)) b.eco = clamp(j.eco, 0, 0.6, null);
   const famOf = (id) => SOUNDS.find((s) => s.id === id)?.group;
+  // batida: só se a pessoa pediu; a IA pode trocar o kit escolhido pelo clima (não o que a pessoa citou pelo nome)
+  const jk = j.batida && typeof j.batida === 'object' ? j.batida.kit : null;
+  if (local.batidas && KITS[jk] && !local.batidas.nomeado && !(local.batidas.semGrave && kitHasLow(jk))) b.batidas = { ...b.batidas, kit: jk };
+  // pedido de batida sem sons nem instrumentos citados: a IA não acrescenta outras coisas (antes podia virar "vento")
+  const soBatida = !!local.batidas && !local.natureza.length && !local.instrumentos.length;
+  if (soBatida) { j = { ...j, natureza: [], instrumentos: [] }; }
   for (const n of Array.isArray(j.natureza) ? j.natureza : []) {
     if (!SOUND_IDS.has(n?.id) || SOUNDS.find((x) => x.id === n.id)?.hidden || b.natureza.length >= 6) continue;
     const ex = b.natureza.find((x) => x.id === n.id || famOf(x.id) === famOf(n.id));
@@ -557,7 +596,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
     }
   }
   // batidas (questionário): entram depois da introdução, somem na pausa e antes do fim
-  const BT = brief.batidas && typeof brief.batidas === 'object' && KITS[brief.batidas.kit] ? brief.batidas : null;
+  const BT = brief.batidas === true ? pickBeat('batida', brief.objetivo) : brief.batidas && typeof brief.batidas === 'object' && KITS[brief.batidas.kit] ? brief.batidas : null;
   if (BT) {
     const tid = track('Batida', '#ffd27f');
     const tidBx = BT.baixo && INSTRUMENTS[BT.baixo] ? track('Baixo', '#d9b48f') : null;
@@ -573,7 +612,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
       const kc = instFromPreset({ name: KITS[BT.kit].name, theme, inst: 'kit', kit: BT.kit, pat: 'ritmo', dens: 0.5, oct: 0, bars: 4 }, proj, kseeds[s % 2]);
       const c = newInstClip(kc, tid, st);
       lv(c, BT.db); c.fadeIn = s === 0 || s === pauseSec + 1 ? 10 : X; c.fadeOut = s === nSec - 1 || s === pauseSec - 1 ? 14 : X;
-      c.fx = fx({ rev: 0.18, revSize: 0.5, lp: BT.db < -26 ? 0.7 : undefined });
+      c.fx = fx({ rev: 0.18, revSize: 0.5, lp: BT.db < -26 ? 0.7 : undefined, hp: BT.semGrave ? 0.42 : undefined, low: BT.semGrave ? -6 : undefined });
       place(c, st, end - st);
       if (tidBx) {
         const bc = instCfg(BT.baixo, BT.baixoPat || 'baixo', 0.5, -1, 4); bc.seed = bseed;
@@ -582,7 +621,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
         place(c2, st, end - st);
       }
     }
-    notas.push(`Batida: ${KITS[BT.kit].name}${tidBx ? ' com baixo' : ''}, a ${bpm} BPM. Entra depois da introdução${pauseSec >= 0 ? ', some na pausa' : ''} e sai antes do final.`);
+    notas.push(`Batida: ${KITS[BT.kit].name}${tidBx ? ' com baixo' : ''}, a ${bpm} BPM${BT.semGrave ? ', com os graves cortados (sem grave forte)' : ''}. Entra depois da introdução${pauseSec >= 0 ? ', some na pausa' : ''} e sai antes do final.`);
   }
   if (pauseSec >= 0) notas.push(`História da música: introdução, desenvolvimento, variações a cada seção, uma pausa mais leve na seção ${pauseSec + 1}, retorno e encerramento suave.`);
   // frequências do questionário: tom puro, binaural e/ou isocrônico; a "jornada" muda a onda aos poucos
@@ -626,7 +665,7 @@ export function compose(brief, { seed = Date.now() } = {}) {
     }
   });
   // marcos de transição: um toque de tigela suave no início de algumas seções (se houver tigelas ou meditação)
-  if (bowls.length || brief.objetivo === 'meditacao') {
+  if ((bowls.length || brief.objetivo === 'meditacao') && nSec > 1) {
     const tid = track('Transições', '#ffcf8a');
     for (let s = 1; s < nSec; s += 2) {
       const c = newFxClip('tigelaFx', tid, s * S - 2);
@@ -643,9 +682,9 @@ export function compose(brief, { seed = Date.now() } = {}) {
     titulo: brief.titulo || `${G.name} · ${KEY_PT[key]}${a4 === 432 ? ' (432 Hz)' : ''}`,
     duracao: T, secoes: nSec, secaoSeg: Math.round(S), tom: `${KEY_PT[key]} (${KEYS[key]})`, escala: scaleName, afinacao: a4, bpm, tema: brief.temaNome || th.name,
     natureza: nat.map((n) => (n.generico ? 'Pássaros (gravações reais: floresta e manhã)' : SOUNDS.find((s) => s.id === n.id).name) + (n.distante ? ' (distante)' : '')),
-    instrumentos: instNames, faixas: tracks.length, blocos: clips.length,
+    instrumentos: instNames, batida: BT ? KITS[BT.kit].name : null, faixas: tracks.length, blocos: clips.length,
   };
-  if (!insts.length && !brief.soFrequencias) notas.push('Nenhum instrumento foi citado: a composição ficou só com sons e frequências. Cite instrumentos (ex.: piano, handpan, flauta) para ter melodia.');
+  if (!insts.length && !brief.soFrequencias && !BT) notas.push('Nenhum instrumento foi citado: a composição ficou só com sons e frequências. Cite instrumentos (ex.: piano, handpan, flauta) para ter melodia.');
   if (T >= 20 * 60) notas.push('Peças longas levam mais tempo para gerar na primeira vez; depois ficam guardadas no aparelho.');
   return { tl, resumo, notas, meta: { S, nSec, T, X, pauseSec, levels: Object.fromEntries(LV) } };
 }

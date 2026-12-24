@@ -4,7 +4,7 @@
 // da amostra mais próxima (como um sampler clássico).
 import { packBase as lofiBase } from './packs.js';
 import { SAMPLE_INST, SAMPLE_FX, SAMPLE_KIT } from './sample-data.js';
-import { TUNING } from './inst-defs.js';
+import { TUNING, CUSTOM_RENDER } from './inst-defs.js';
 import { automateRate, automateGain } from './artic.js';
 
 export { SAMPLE_INST, SAMPLE_FX, SAMPLE_KIT };
@@ -154,3 +154,27 @@ export async function sampleFxData(id, sr = 48000) {
 }
 
 export const sampleFxById = (id) => SAMPLE_FX.find((e) => e.id === id);
+
+// ------------------------------------------------------------------ renderização fora do tempo real
+let buildQ = Promise.resolve();
+/**
+ * Tone.Offline em fila. O Tone usa um contexto global enquanto monta os instrumentos: duas montagens ao mesmo tempo
+ * misturavam os nós de uma na outra ("different audio context") e deixavam o contexto errado no app.
+ * Só a montagem espera a vez; a renderização em si continua em paralelo.
+ * custom: receitas dos sons criados (Meus sons) usadas por esta renderização, { id: receita }.
+ */
+export function toneOffline(build, dur, ch, sr, custom = null) {
+  let free; const mine = new Promise((r) => { free = r; });
+  let before = null;
+  const run = buildQ.then(() => (before = Tone.getContext(), Tone.Offline(async () => {
+    if (custom) Object.assign(CUSTOM_RENDER, custom);
+    try { await build(); }
+    catch (e) { Tone.setContext(before); throw e; } // com erro, o Tone não devolve o contexto sozinho
+    finally {
+      if (custom) for (const id of Object.keys(custom)) delete CUSTOM_RENDER[id];
+      setTimeout(free, 0); // o Tone devolve o contexto anterior logo depois daqui
+    }
+  }, dur, ch, sr))).finally(free);
+  buildQ = mine;
+  return run;
+}

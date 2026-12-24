@@ -4,7 +4,7 @@
 import { rng, TAU, filt, scale, peak } from './dsp.js';
 import { finishLoop } from './offmain.js';
 import { GEN_INST, BASE_INST_NAMES, makeGenInst, TUNING, midiHz, CUSTOM_INST, CUSTOM_RENDER } from './inst-defs.js';
-import { SAMPLE_INST, makeSampler, makeSampleDrums, preloadSamples } from './samples.js';
+import { SAMPLE_INST, makeSampler, makeSampleDrums, preloadSamples, toneOffline } from './samples.js';
 import { KIT_COLORS, colorChain } from './lofi.js';
 import { PACK_INST as LOFI_INST, PACK_KITS as LOFI_KITS, PACKS, packOfInst } from './packs.js';
 export { TUNING };
@@ -577,6 +577,7 @@ export const PART_NAMES = { drums: 'Bateria', bass: 'Baixo', chords: 'Acordes', 
 export const KEYS = ['C', 'C#', 'D', 'Eb', 'E', 'F', 'F#', 'G', 'Ab', 'A', 'Bb', 'B'];
 
 export function defaultMusic(styleId = 'lofi', seed) {
+  if (!STYLES[styleId]) styleId = 'ambiente'; // estilo desconhecido (projeto ou modelo de outra versão): nunca trava a tela
   const st = STYLES[styleId];
   const r = rng(seed ?? Date.now());
   return {
@@ -1196,10 +1197,7 @@ export async function renderMusic(m) {
   if (!Tone) throw new Error('Tone.js não carregou');
   // sons criados por texto (Meus sons): a parte guarda a receita (cdef), para tocar em qualquer aparelho
   const cds = Object.values(m.parts || {}).filter((p) => p && p.cdef && p.cdef.gen && String(p.inst).startsWith('u_'));
-  if (cds.length && !m._cdefOn) {
-    for (const p of cds) CUSTOM_RENDER[p.inst] = p.cdef;
-    try { return await renderMusic({ ...m, _cdefOn: 1 }); } finally { for (const p of cds) delete CUSTOM_RENDER[p.inst]; }
-  }
+  const custom = cds.length ? Object.fromEntries(cds.map((p) => [p.inst, p.cdef])) : null;
   const st = STYLES[m.style];
   const { L, ev } = compose(m);
   const n = Math.round(L * SR);
@@ -1207,7 +1205,7 @@ export async function renderMusic(m) {
   await preloadSamples(Object.values(m.parts).map((p) => p.on && p.inst).filter(Boolean), ev.drums.map((e) => e.drum));
   // cauda: reverb + releases mais longos (pad 3,5 s, sinos 2,5 s)
   const tail = Math.min(L * 3, 1.5 + fx.space * 7 + 5);
-  const buf = await Tone.Offline(async () => {
+  const buf = await toneOffline(async () => {
     const master = new Tone.Gain(0.5);
     const hp = new Tone.Filter(35, 'highpass');
     master.connect(hp); hp.toDestination();
@@ -1237,7 +1235,7 @@ export async function renderMusic(m) {
       const p = makeInstrument(inst, L, parts[name]);
       sched(ev[name], (e) => p(e.n, e.t, e.d, e.vel));
     }
-  }, L + tail, 2, SR);
+  }, L + tail, 2, SR, custom);
   // dobra a cauda sobre o começo (loop circular exato) e aplica o acabamento lo-fi num worker (v1.82)
   const raw = buf.get();
   const ch = (k) => raw.getChannelData(Math.min(k, raw.numberOfChannels - 1)).slice();

@@ -962,3 +962,12 @@ Exportar › Canal e YouTube › 🖼 Capa virou um editor de capa de verdade, p
 - **Vídeo:** as 16 ferramentas ficam em 8 lugares; as parecidas viram abas no topo do mesmo painel.
 - Código: `js/shell.js` (ícones, abas, menu, busca) e `css/layout.css` (carregado depois de `app.css`).
 - Testes: `tests/t99-layout.mjs`; `t66` e `t67` atualizados.
+
+## Versão 1.99.1 (🔎 revisão do layout novo)
+
+- **Modelo "Contemplação gnóstica"** (preset e modelo de 1 h) não abria: apontava para um estilo que não existe. Um projeto com estilo desconhecido também não trava mais a tela.
+- **Duas músicas preparadas ao mesmo tempo** (trocar de preset ou de estilo rápido enquanto toca) davam "Erro no áudio" e podiam estragar o som seguinte. Agora a montagem espera a vez (`toneOffline` em `js/audio/samples.js`); a renderização continua em paralelo.
+- **Tela grande da prévia:** a busca aparecia escondida atrás, e trocar de aba pelo teclado deixava o app sem menu.
+- **Sons:** o volume do som e o de "Sua mistura" andam juntos; subir o volume de um som desligado já o mostra na mistura.
+- **Editor no computador:** o nome da faixa aparece inteiro na maioria dos casos e o painel Ajustar faixa não quebra os nomes dos controles.
+- Testes: `t100-musicas-juntas.mjs`, `t100-layout-uso.mjs`, `t100-busca.mjs`, `crawl.mjs` (percorre as telas) e `monkey.mjs` (cliques aleatórios com semente).

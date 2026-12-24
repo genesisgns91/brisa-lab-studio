@@ -260,3 +260,7 @@
 }
 @media (max-width: 520px) { .ved .vtransport .srcchip { display: none; } .ved .vtransport .pvqsel { max-width: 78px; padding-left: 8px; background-position: right 4px center; padding-right: 18px; } } /* o som do vídeo fica em "Som", na barra */
 @media (max-width: 360px) { .hbtns .icon-btn, .searchbtn { width: 30px; height: 30px; } .projbtn { max-width: 112px; } .projbtn .pico, .stab em { display: none; } .stab { font-size: 12px; padding: 6px 2px; } }
+/* v1.99.1 */
+@media (min-width: 1360px) { #tab-editor .theads { width: 224px; } } /* o nome da faixa cabe */
+.edpan .inspcard > .grid2:has(> .ctl) { grid-template-columns: minmax(0, 1fr); } /* painel estreito: um controle por linha, sem quebrar o nome em 3 */
+@media (max-width: 700px) { .packchips .chip { overflow-wrap: anywhere; hyphens: auto; } }

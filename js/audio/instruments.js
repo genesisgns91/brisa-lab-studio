@@ -5,9 +5,8 @@ import { rng } from './dsp.js';
 import { SR, Q, SCALES, INSTRUMENTS, TUNING, makeInstrument, makeBass, drumsFor } from './music.js';
 import { finishLoop } from './offmain.js';
 import { PACK_KITS as LOFI_KITS } from './packs.js';
-import { preloadSamples } from './samples.js';
+import { preloadSamples, toneOffline } from './samples.js';
 import { makeNotePlayer } from './noteplay.js';
-import { CUSTOM_RENDER } from './inst-defs.js';
 
 const Tone = globalThis.Tone;
 
@@ -713,16 +712,17 @@ export function composeInst(c) {
 export async function renderInst(c) {
   if (!Tone) throw new Error('Tone.js não carregou');
   // som criado (Meus sons): usa a receita guardada no bloco durante esta renderização
+  let custom = null;
   if (c.cdef && c.cdef.gen) {
-    CUSTOM_RENDER[c.inst] = c.cdef;
-    try { return await renderInst({ ...c, cdef: null, oct: Array.isArray(c.notes) ? c.oct : (c.oct || 0) + (c.cdef.oct || 0) }); } finally { delete CUSTOM_RENDER[c.inst]; }
+    custom = { [c.inst]: c.cdef };
+    c = { ...c, cdef: null, oct: Array.isArray(c.notes) ? c.oct : (c.oct || 0) + (c.cdef.oct || 0) };
   }
   const { L, ev } = composeInst(c);
   const n = Math.round(L * SR);
   const tail = Math.min(L * 3, 2 + c.space * 7 + 6);
   await preloadSamples([c.inst], ev.map((e) => e.drum).filter(Boolean));
   let lag = 0;
-  const buf = await Tone.Offline(async () => {
+  const buf = await toneOffline(async () => {
     const master = new Tone.Gain(0.6);
     const hp = new Tone.Filter(30, 'highpass');
     master.connect(hp); hp.toDestination();
@@ -748,7 +748,7 @@ export async function renderInst(c) {
       const p = makeInstrument(c.inst, L, dry);
       for (const e of all) p(e.n, e.t, e.d, e.vel);
     }
-  }, L + tail, 2, SR);
+  }, L + tail, 2, SR, custom);
   const raw = buf.get();
   const ch = (k) => raw.getChannelData(Math.min(k, raw.numberOfChannels - 1)).slice();
   // dobra a cauda, alinha o atraso do Estúdio e aplica o acabamento num worker (v1.82: sem travar a tela)

@@ -6,6 +6,7 @@ import { SR, Q, SCALES, INSTRUMENTS, TUNING, makeInstrument, makeBass, drumsFor 
 import { finishLoop } from './offmain.js';
 import { PACK_KITS as LOFI_KITS } from './packs.js';
 import { preloadSamples } from './samples.js';
+import { smpOf } from '../studio-tools.js';
 import { makeNotePlayer } from './noteplay.js';
 import { CUSTOM_RENDER } from './inst-defs.js';
 
@@ -529,7 +530,7 @@ export const presetById = (id) => ALL_PRESETS.find((p) => p.id === id);
 
 export function instName(c) {
   if (c.inst === 'kit') return KITS[c.kit]?.name || 'Percussão';
-  return INSTRUMENTS[c.inst] || c.inst;
+  return INSTRUMENTS[c.inst] || smpOf(c.inst)?.name || c.inst;
 }
 
 /** Configuração completa de um loop de instrumento a partir de um preset da biblioteca. */
@@ -544,7 +545,9 @@ export function instFromPreset(p, project = {}, seed) {
   };
 }
 
-export const instLoopSeconds = (c) => Math.round(c.bars * 4 * 60 / c.bpm * SR) / SR;
+/** Casas de 1/16 por compasso (v2.1: 3/4 = 12, 6/8 = 12, 7/8 = 14…; sem nada = 16). */
+export const spbOf = (c) => (c?.spb > 0 ? c.spb : 16);
+export const instLoopSeconds = (c) => Math.round(c.bars * spbOf(c) / 4 * 60 / c.bpm * SR) / SR;
 
 // ------------------------------------------------------------------ composição
 export function composeInst(c) {
@@ -573,10 +576,10 @@ export function composeInst(c) {
   if (Array.isArray(c.notes)) {
     // notas editadas à mão no piano roll / sequenciador
     for (const nt of c.notes) {
-      if (nt.s >= c.bars * 16) continue;
-      const b = Math.floor(nt.s / 16), st = nt.s % 16;
-      if (nt.drum) { const hr = c.human ? (r() - 0.5) : 0; ev.push({ t: tStep(b, st) + hr * 0.014 * c.human, drum: nt.drum, roll: nt.r || 0, vel: Math.max(0.05, (nt.v ?? 0.8) * (1 + hr * 0.3 * c.human)) }); }
-      else ev.push({ t: tStep(b, st), n: nt.n, d: Math.max(1, nt.d || 1) * s16, vel: nt.v ?? 0.7, nt });
+      if (nt.s >= c.bars * spbOf(c)) continue;
+      const at = nt.s * s16 + (Math.floor(nt.s) % spbOf(c) % 2 === 1 ? s16 * (c.swing || 0) * 0.5 : 0);
+      if (nt.drum) { const hr = c.human ? (r() - 0.5) : 0; ev.push({ t: at + hr * 0.014 * c.human, drum: nt.drum, roll: nt.r || 0, vel: Math.max(0.05, (nt.v ?? 0.8) * (1 + hr * 0.3 * c.human)) }); }
+      else ev.push({ t: at, n: nt.n, d: Math.max(0.2, nt.d || 1) * s16, vel: nt.v ?? 0.7, nt });
     }
     for (const e of ev) e.t = ((e.t % L) + L) % L;
     return { L, ev };

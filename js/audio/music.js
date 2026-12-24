@@ -4,6 +4,7 @@
 import { rng, TAU, filt, scale, peak } from './dsp.js';
 import { finishLoop } from './offmain.js';
 import { GEN_INST, BASE_INST_NAMES, makeGenInst, TUNING, midiHz, CUSTOM_INST, CUSTOM_RENDER } from './inst-defs.js';
+import { smpOf } from '../studio-tools.js';
 import { SAMPLE_INST, makeSampler, makeSampleDrums, preloadSamples } from './samples.js';
 import { KIT_COLORS, colorChain } from './lofi.js';
 import { PACK_INST as LOFI_INST, PACK_KITS as LOFI_KITS, PACKS, packOfInst } from './packs.js';
@@ -1005,13 +1006,14 @@ export function makeInstrument(kind, L, out) {
     default:
       if (LOFI_INST[kind]) { const D = LOFI_INST[kind]; const o = colorChain(Tone, D, L, out); return D.gen ? makeGenInst(Tone, D.gen, L, o) : makeInstrument(D.base, L, o); }
       if (GEN_INST[kind]) return makeGenInst(Tone, GEN_INST[kind], L, out);
-      if (SAMPLE_INST[kind]) return makeSampler(Tone, kind, out);
+      if (SAMPLE_INST[kind] || smpOf(kind)) return makeSampler(Tone, kind, out);
       if (CUSTOM_RENDER[kind] || CUSTOM_INST[kind]) { const D = CUSTOM_RENDER[kind] || CUSTOM_INST[kind]; const o = colorChain(Tone, D.color, L, out); return makeGenInst(Tone, D.gen, L, o); }
       // som criado que não existe mais neste aparelho: toca um timbre simples em vez de falhar
       if (String(kind).startsWith('u_')) return makeGenInst(Tone, { type: 'synth', osc: 'triangle', env: [0.05, 0.8, 0.5, 1], lp: 3000, vol: -10 }, L, out);
       throw new Error('instrumento ' + kind);
   }
   if (!play) play = (n, t, d, v) => node.triggerAttackRelease(midi(n), d, t, v);
+  if (node?.triggerRelease && node instanceof Tone.PolySynth) play.hold ||= { on: (n, t, v) => node.triggerAttack(midi(n), t, v), off: (n, t) => node.triggerRelease(midi(n), t) };
   return play;
 }
 
@@ -1180,7 +1182,7 @@ export function drumsFor(out, { color = null, pitch = 0, L = 0, step = 0.18 } = 
   let syn = null, real = null;
   const dest = color && KIT_COLORS[color] ? colorChain(Tone, KIT_COLORS[color], L, out) : out;
   const one = (drum, t, vel) => {
-    if (/^r[A-Z]/.test(drum)) (real ||= makeSampleDrums(Tone, dest, pitch))(drum, t, vel);
+    if (/^r[A-Z]|^smp~/.test(drum)) (real ||= makeSampleDrums(Tone, dest, pitch))(drum, t, vel);
     else (syn ||= makeDrums(dest, pitch))(drum, t, vel);
   };
   // roll > 1: "rolo" (2, 3 ou 4 toques dentro da mesma casa, como o chimbal do trap)

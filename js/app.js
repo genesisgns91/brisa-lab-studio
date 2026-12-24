@@ -34,7 +34,8 @@ import { setupPro } from './editor-pro.js';
 import { hpAuto } from './audio/strip.js';
 import { barSec } from './audio/timeline.js';
 import { VOICE_CONTROLS, VOICE_PRESETS, voiceOn } from './audio/voice.js';
-import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, presetById, instFromPreset, instName, localOptions, notesFromAuto } from './audio/instruments.js';
+import { THEMES, LIBRARY, KITS, PATTERNS, DRUM_NAMES, presetById, instFromPreset, instName, localOptions, notesFromAuto, spbOf } from './audio/instruments.js';
+import { smpRefs, smpOf } from './studio-tools.js';
 import { EFFECTS, FX_CONTROLS, effectLen } from './audio/effects.js';
 import { availableTypes, variantsFor } from './audio/inst-types.js';
 import { ROLES as SND_ROLES, register as regSound, unregister as unregSound, savedCustom, customDef, localDesign, buildPrompt as soundPrompt, parseAi as parseSoundAi, loadCustom, persistCustom, defForClip, sanitize as sanitizeSound } from './audio/custom-inst.js';
@@ -4584,7 +4585,7 @@ async function openStudioUI() {
   try {
     const m = await import('./studio.js');
     studioOpen?.close();
-    studioOpen = m.openStudio({ h, state, engine, save, toast, stopPreviews, tlState, tlStop, totalLen, newId, newInstClip, fmtTime, openSoundMaker,
+    studioOpen = m.openStudio({ h, state, engine, save, toast, stopPreviews, tlState, tlStop, totalLen, newId, newInstClip, fmtTime, openSoundMaker, db, saveAudio: pro.saveAudio, download,
       showTab: (t) => showTab(t), askEditorDest, startFreshProject, freshToast, onClose: () => { studioOpen = null; if (currentTab === 'editor') renderEditor(); } });
   } catch (e) { console.error(e); toast('Não consegui abrir o estúdio: ' + e.message); }
 }
@@ -4597,7 +4598,7 @@ async function openClipNotes(c) {
   try {
     const m = await import('./studio.js');
     studioOpen?.close();
-    studioOpen = m.openStudio({ h, state, engine, save, toast, stopPreviews, tlState, tlStop, totalLen, newId, newInstClip, fmtTime, openSoundMaker, clipEnd, clipName,
+    studioOpen = m.openStudio({ h, state, engine, save, toast, stopPreviews, tlState, tlStop, totalLen, newId, newInstClip, fmtTime, openSoundMaker, db, saveAudio: pro.saveAudio, download, clipEnd, clipName,
       editClip: c,
       afterApply: (n) => { if (n) { tlChanged(); toast(n > 1 ? `Notas atualizadas em ${n} blocos. ↶ Desfazer volta como estava.` : 'Notas do bloco atualizadas. ↶ Desfazer volta como estava.'); } },
       onClose: () => { studioOpen = null; if (currentTab === 'editor') renderEditor(); } });
@@ -5438,9 +5439,10 @@ function myAudioPanel() {
         extra: { icon: '✂️', title: 'Separar partes (voz, bateria…)', fn: () => openSeparate({ audioId: id }) },
         onDelete: async () => {
           if (tlState().clips.some((c) => c.ref === id)) { toast('Este áudio está na linha do tempo. Apague os blocos primeiro.'); return; }
+          if (smpRefs([tlState().clips, state.studio?.patterns]).includes(id)) { toast('Este áudio é o som de um instrumento seu neste projeto. Troque o instrumento antes de apagar.', 6000); return; }
           if (!pendingDelete.has(it.name)) { // outros projetos podem estar usando este áudio
             const used = [];
-            for (const p of projIndex) if (p.id !== curProj && (await db.get('kv', projKey(p.id)).catch(() => null))?.timeline?.clips?.some((c) => c.ref === id)) used.push(p.name);
+            for (const p of projIndex) { if (p.id === curProj) continue; const o = await db.get('kv', projKey(p.id)).catch(() => null); if (o?.timeline?.clips?.some((c) => c.ref === id) || smpRefs([o?.timeline?.clips, o?.studio?.patterns]).includes(id)) used.push(p.name); }
             if (used.length) { confirmInline(it.name); toast(`Este áudio é usado em: ${used.slice(0, 3).join(', ')}${used.length > 3 ? '…' : ''}. Se apagar, ele some de lá também. Toque de novo em ✕ para apagar.`, 7000); return; }
           }
           if (!confirmInline(it.name)) return;
@@ -5610,7 +5612,7 @@ function usesRealNature() {
   const real = new Set(SOUNDS.flatMap((s) => (s.real ? [s.id] : [])));
   return Object.entries(state.stems).some(([id, v]) => v.on && v.vol > 0 && real.has(id)) || (state.timeline?.clips || []).some((c) => (c.kind === 'som' && real.has(c.ref)) || (c.kind === 'mix' && [...real].some((id) => c.mix?.stems?.[id]?.on || c.stems?.[id]?.on)));
 }
-const usesOwnAudio = () => (state.timeline?.clips || []).some((c) => c.kind === 'audio');
+const usesOwnAudio = () => (state.timeline?.clips || []).some((c) => c.kind === 'audio') || smpRefs(state.timeline?.clips).length > 0;
 const NATURE_NOTE = 'Gravações reais de natureza, cantos e ambientes 🎙️: domínio público ou CC0 (lista completa em LICENCAS.md do Brisa Lab Studio) — uso livre, inclusive comercial.';
 const SAMPLES_NOTE = 'Gravações de instrumentos 🎙️: bibliotecas CC0 (domínio público) VCSL e VSCO 2 CE (Versilian Studios) e FreePats — uso livre, inclusive comercial, sem atribuição obrigatória.';
 
@@ -5633,14 +5635,14 @@ function openRoll(c) {
   const k = c.inst;
   if (!Array.isArray(k.notes)) k.notes = notesFromAuto(k);
   const isKit = k.inst === 'kit';
-  const steps = k.bars * 16;
+  const steps = k.bars * spbOf(k);
   const base = 48 + (k.key || 0) + 12 * (k.oct || 0);
   const sc = SCALES[k.scale] || SCALES.major;
   const rows = isKit
-    ? [...new Set([...Object.keys(KITS[k.kit]?.p[0] || {}), ...k.notes.filter((n) => n.drum).map((n) => n.drum), 'kick', 'snare', 'hat'])].map((d) => ({ drum: d, label: DRUM_NAMES[d] || d }))
+    ? [...new Set([...Object.keys(KITS[k.kit]?.p[0] || {}), ...k.notes.filter((n) => n.drum).map((n) => n.drum), 'kick', 'snare', 'hat'])].map((d) => ({ drum: d, label: DRUM_NAMES[d] || smpOf(d)?.name || d }))
     : Array.from({ length: 37 }, (_, i) => { const n = base + 36 - i; const pc = ((n - base) % 12 + 12) % 12; return { n, label: KEYS[n % 12] + (Math.floor(n / 12) - 1), inScale: sc.includes(pc), root: pc === 0 }; });
   const CW = 24, RH = isKit ? 30 : 18;
-  const grid = h('div', { class: 'rollgrid', style: `width:${steps * CW}px;height:${rows.length * RH}px;--cw:${CW}px;--rh:${RH}px;--bar:${16 * CW}px;--beat:${4 * CW}px` });
+  const grid = h('div', { class: 'rollgrid', style: `width:${steps * CW}px;height:${rows.length * RH}px;--cw:${CW}px;--rh:${RH}px;--bar:${spbOf(k) * CW}px;--beat:${4 * CW}px` });
   const rowOf = (nt) => rows.findIndex((r) => (isKit ? r.drum === nt.drum : r.n === nt.n));
   rows.forEach((r, i) => { if (!isKit && r.inScale) grid.append(h('div', { class: 'rollrow' + (r.root ? ' root' : ''), style: `top:${i * RH}px;height:${RH}px` })); });
   const draw = () => {

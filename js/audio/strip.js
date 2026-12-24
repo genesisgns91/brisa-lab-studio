@@ -232,6 +232,25 @@ export class Strip {
   }
 }
 
+/** Volume percebido (LUFS de curto prazo, 3 s), medido com o filtro K do padrão BS.1770. */
+export class KMeter {
+  constructor(sr) {
+    this.a = new Biq(); this.b = new Biq(); this.a.set('hs', 1500, 0.707, sr, 4); this.b.set('hp', 38, 0.5, sr);
+    this.l = new Float32Array(128); this.r = new Float32Array(128); this.s = 0; this.n = 0; this.w = []; this.N = sr * 0.1;
+  }
+  get ready() { return this.n >= this.N; }
+  add(l, r, n) {
+    this.l.set(l); this.r.set(r); this.a.run(this.l, this.r, n); this.b.run(this.l, this.r, n);
+    for (let i = 0; i < n; i++) this.s += this.l[i] * this.l[i] + this.r[i] * this.r[i];
+    this.n += n;
+  }
+  take() {
+    this.w.push(this.s / this.n); if (this.w.length > 30) this.w.shift(); this.s = 0; this.n = 0;
+    const m = this.w.reduce((x, y) => x + y, 0) / this.w.length;
+    return m > 1e-9 ? -0.691 + 10 * Math.log10(m) : -Infinity;
+  }
+}
+
 /** Reverb da mesa (Freeverb estéreo com pré-atraso e corte de graves). Soma o som molhado em (ol, or). */
 export class AuxReverb {
   constructor(sr, cfg) {

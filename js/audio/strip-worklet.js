@@ -1,5 +1,5 @@
 // Mesa de mixagem ao vivo (v2.1): roda strip.js na linha de áudio do navegador.
-import { Strip, AuxReverb, AuxDelay } from './strip.js';
+import { Strip, AuxReverb, AuxDelay, KMeter } from './strip.js';
 
 const B = 128;
 /** Um canal: entrada 0 = som, entrada 1 = faixa que comanda o "duck"; saídas: canal, envio reverb, envio eco. */
@@ -8,7 +8,7 @@ class StripNode extends AudioWorkletProcessor {
     super();
     const p = o.processorOptions || {};
     this.base = p.base || 0; this.s = new Strip(sampleRate, p.cfg); this.dead = false; this.k = 0; this.red = 0; this.dk = 1;
-    this.key = [new Float32Array(B), new Float32Array(B)];
+    this.key = [new Float32Array(B), new Float32Array(B)]; this.km = p.lufs ? new KMeter(sampleRate) : null;
     this.port.onmessage = (e) => { if (e.data.cfg) this.s.set(e.data.cfg); if (e.data.base !== undefined) this.base = e.data.base; if (e.data.end) this.dead = true; };
   }
   process(ins, outs) {
@@ -21,6 +21,7 @@ class StripNode extends AudioWorkletProcessor {
     this.s.process(o[0], o[1], n, currentTime - this.base, key, rv?.[0], rv?.[1], dl?.[0], dl?.[1]);
     if (this.s.red > this.red) this.red = this.s.red;
     if (this.s.duckG < this.dk) this.dk = this.s.duckG;
+    if (this.km) { this.km.add(o[0], o[1], n); if (this.km.ready) this.port.postMessage({ lufs: this.km.take() }); }
     if (++this.k >= 12) { if (this.red > 0.05 || this.dk < 0.99 || this.was) { this.port.postMessage({ red: this.red, duck: this.dk }); this.was = this.red > 0.05 || this.dk < 0.99; } this.k = 0; this.red = 0; this.dk = 1; }
     return true;
   }

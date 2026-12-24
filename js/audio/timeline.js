@@ -129,6 +129,15 @@ export function unitLen(c) {
   return Math.round(c.loopSec * SR) / SR;
 }
 /** Duração total do bloco na linha do tempo (repetições ou corte livre). */
+// ---------- compasso (v2.1): tl.sig = [batidas, figura]; sem nada = 4/4, como sempre foi
+export const SIGS = ['4/4', '3/4', '2/4', '5/4', '6/8', '7/8', '9/8', '12/8'];
+export const sigOf = (tl) => (Array.isArray(tl?.sig) ? tl.sig : [4, 4]);
+/** Batidas (semínimas) por compasso e segundos por compasso. */
+export const barBeats = (tl) => { const [n, d] = sigOf(tl); return n * 4 / d; };
+export const barSec = (tl) => barBeats(tl) * 60 / tl.bpm;
+/** Cliques do metrônomo num compasso (em semínimas): 6/8, 9/8 e 12/8 contam em grupos de três. */
+export const clickBeats = (tl) => { const [n, d] = sigOf(tl); return d === 8 && n % 3 !== 0 ? 0.5 : d === 8 ? 1.5 : 4 / d; };
+
 export const clipDur = (c) => (c.dur > 0 ? c.dur : unitLen(c) * c.reps);
 export const clipEnd = (c) => c.start + clipDur(c);
 /** Define a duração livre (aparar) e mantém "reps" coerente. */
@@ -716,8 +725,8 @@ export class Timeline {
     return { pk, rms: Math.sqrt(s / b.length), red: this.reds?.get(id)?.red || 0, duck: this.reds?.get(id)?.duck ?? 1 };
   }
   stripNode(ctx, id, cfg, base = 0) {
-    const n = new AudioWorkletNode(ctx, 'brisa-strip', { numberOfInputs: 2, numberOfOutputs: 3, outputChannelCount: [2, 2, 2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { cfg, base } });
-    n.port.onmessage = (e) => (this.reds ||= new Map()).set(id, e.data);
+    const n = new AudioWorkletNode(ctx, 'brisa-strip', { numberOfInputs: 2, numberOfOutputs: 3, outputChannelCount: [2, 2, 2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { cfg, base, lufs: id === 'master' } });
+    n.port.onmessage = (e) => { if (e.data.lufs !== undefined) this.lufsNow = e.data.lufs; else (this.reds ||= new Map()).set(id, e.data); };
     return n;
   }
   /** Grupos, envios e master ficam sempre ligados (a cauda atravessa a emenda do loop); os canais são de cada passe. */

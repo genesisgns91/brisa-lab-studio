@@ -896,6 +896,15 @@ Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de 
 - Rolagem da tela: no PC caiu de ~6.300 px para ~1.900 px; no celular, de ~12.500 px para ~3.300 px na aba mais longa.
 - Teste: `tests/t95-exportar-ui.mjs` (W=390|1280); `t93-canal-ui.mjs` e `t94-capas.mjs` atualizados.
 
+## Versão 1.97 (🖼 capa com os textos do editor de vídeo)
+
+- Os textos e formas da capa agora são os mesmos do editor de vídeo: as mesmas fontes (inclusive "Manuscrita"), estilos prontos, cor, degradê, transparência, contorno, brilho, sombra, 3D, reflexo, imagem dentro das letras e fundo do texto. Uma capa e um vídeo feitos com o mesmo texto ficam iguais.
+- ✨ Modelos › "Textos que você fez no Vídeo": põe na capa um texto do vídeo do jeito que ele está (letra, cor, transparência, lugar).
+- O modelo "Manuscrita" usa a mesma letra "Manuscrita" do editor de vídeo, branca e transparente no meio.
+- Onde salva: tudo fica guardado no projeto sozinho ("✓ Guardado no projeto" na barra). "⬇ Baixar capa" gera o arquivo para o YouTube (pasta Downloads) e guarda uma cópia em ✨ Modelos › "Capas que você já baixou" (as 8 últimas), para baixar de novo.
+- Girar textos e formas pela bolinha de cima (ímã no reto; Shift gira livre).
+- A capa feita na v1.96 é convertida sozinha.
+
 ## Versão 1.96 (🖼 editor de capa)
 
 Exportar › Canal e YouTube › 🖼 Capa virou um editor de capa de verdade, para a capa do vídeo (1280×720) e a do canal (2560×1440):

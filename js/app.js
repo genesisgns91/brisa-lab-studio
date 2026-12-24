@@ -6744,7 +6744,7 @@ function renderExport() {
     h('li', {}, 'Use só imagens e clipes seus ou CC0, e guarde a origem (veja LICENCAS.md).'),
     h('li', {}, 'Título, descrição e capa feitos por você, explicando o propósito (dormir, estudar…).'),
     h('li', {}, 'Veja o LEIA-ME para o guia completo de monetização.'))));
-  root.append(masterCard(), canalCard(), pubCard(), queueCard(), licensesCard(), syncCard(), backupCard(), offlineCard());
+  root.append(masterCard(), canalCapasCard(), canalCard(), pubCard(), queueCard(), licensesCard(), syncCard(), backupCard(), offlineCard());
 }
 
 // Variações da música: compõe em segundo plano (com folga) enquanto a pessoa ajusta a
@@ -7289,7 +7289,6 @@ function canalCard() {
   const outTitle = h('b', { class: 'canaltitle' }), titleWarn = h('div'), promptOut = h('textarea', { rows: 9, readonly: true, class: 'canalcode' }), phWarn = h('p', { class: 'hint' });
   const narrOut = h('textarea', { rows: 7, readonly: true, class: 'canalcode' }), enWarn = h('div'), ptWarn = h('div');
   const descOut = h('textarea', { rows: 12, class: 'canalcode' });
-  const thumbWrap = h('div', { class: 'thumbwrap canalthumb' });
   let tT;
   const refresh = (thumb = true) => {
     outTitle.textContent = CN.youtubeTitle(c);
@@ -7301,30 +7300,12 @@ function canalCard() {
     enWarn.replaceChildren(...CN.taleIssues(c.taleEn, 'en').map((x) => h('p', { class: 'hint warnline' }, '⚠️ ' + x)));
     ptWarn.replaceChildren(...CN.taleIssues(c.talePt, 'pt').map((x) => h('p', { class: 'hint warnline' }, '⚠️ ' + x)));
     if (document.activeElement !== descOut) descOut.value = CN.description(c, durT);
-    if (thumb) { clearTimeout(tT); tT = setTimeout(drawThumb, 350); }
+    if (thumb) { clearTimeout(tT); tT = setTimeout(() => canalThumbHook?.(), 350); }
   };
   const inp = (label, key, ph, { area = 0, after } = {}) => h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, label),
     h(area ? 'textarea' : 'input', { ...(area ? { rows: area } : { type: 'text' }), value: c[key] || '', placeholder: ph || '', oninput: (e) => { c[key] = e.target.value; sv(); after?.(); refresh(); } }));
   const rerender = () => { save(); renderExport(); };
 
-  // capa 1280×720: a pintura do vídeo + título e linha de função pelas regras da seção 8
-  let thumbClean = null;
-  async function drawThumb() {
-    await CN.loadCanalFonts();
-    const W = 1280, H = 720;
-    const clean = h('canvas', { width: W, height: H });
-    const g = clean.getContext('2d');
-    const L = previewAn?.L || previewLen() || engine.n / SR || 30;
-    const t = Math.max(0, Math.min(L - 0.01, (c.thumb.t ?? 0.37) * L));
-    const fd = previewAn ? frameAt(previewAn, t) : EMPTY_FD;
-    try { drawScene(g, W, H, t, L, fd, state.scene, bgSource().previewLayers(t, L, { still: true })); } catch (e) { g.fillStyle = CN.CORES.papel; g.fillRect(0, 0, W, H); }
-    CN.drawThumbText(g, W, H, c);
-    thumbClean = clean;
-    const show = h('canvas', { width: W, height: H, class: 'thumb' });
-    const sg = show.getContext('2d'); sg.drawImage(clean, 0, 0);
-    if (c.thumb.guides !== false) CN.drawThumbGuides(sg, W, H);
-    thumbWrap.replaceChildren(show);
-  }
   setTimeout(() => refresh(true), 30);
 
   const fam = c.fam && CN.FAMILIAS[c.fam] ? c.fam : cat.fams[0];
@@ -7404,27 +7385,155 @@ function canalCard() {
     h('div', { class: 'row' },
       h('button', { class: 'btn', type: 'button', onclick: () => canalCopy(descOut.value, 'Descrição copiada!') }, 'Copiar descrição'),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { descOut.value = CN.description(c, durT); } }, '↻ Refazer descrição')),
-    // 6. capa
+    // 6. capa: desde a v1.93 fica no cartão próprio "Capas no padrão do canal", no alto da tela Exportar
     h('span', { class: 'wgroup' }, '6. Capa (thumbnail 1280×720)'),
-    h('p', { class: 'hint' }, 'A capa é a própria pintura do vídeo. Título em IM Fell English itálico, linha de função em Karla, margem de 64 px, nada no canto inferior direito (ali fica a duração).'),
-    h('div', { class: 'grid2' },
-      slider('Momento do vídeo usado na capa', c.thumb.t ?? 0.37, 0, 1, 0.01, (v) => { c.thumb.t = v; sv(); clearTimeout(tT); tT = setTimeout(drawThumb, 250); }),
-      slider('Tamanho do título', c.thumb.size || 64, 56, 68, 1, (v) => { c.thumb.size = v; sv(); clearTimeout(tT); tT = setTimeout(drawThumb, 150); }, (v) => v + ' px'),
-      select('Cor do texto', [{ v: 'auto', t: 'Automática (pelo fundo)' }, { v: 'nanquim', t: 'Nanquim #4A3C31 (fundo claro)' }, { v: 'papel', t: 'Papel #F3EBDD (fundo escuro)' }], c.thumb.ink || 'auto', (v) => { c.thumb.ink = v; sv(); drawThumb(); }),
-      select('Etiqueta de papel atrás do texto', [{ v: '', t: `Pelo modo (${mode === 'max' ? 'com etiqueta' : 'sem etiqueta'})` }, { v: 'on', t: 'Com etiqueta (Papel 94%)' }, { v: 'off', t: 'Sem etiqueta' }], c.thumb.label == null ? '' : c.thumb.label ? 'on' : 'off', (v) => { c.thumb.label = v === '' ? null : v === 'on'; sv(); drawThumb(); })),
-    h('div', { class: 'row' },
-      toggle('Linha de função em maiúsculas', c.thumb.upper !== false, (v) => { c.thumb.upper = v; sv(); drawThumb(); }),
-      toggle('Mostrar guias na tela (não vão no arquivo)', c.thumb.guides !== false, (v) => { c.thumb.guides = v; sv(); drawThumb(); })),
-    thumbWrap,
-    h('div', { class: 'row' },
-      h('button', { class: 'btn', type: 'button', onclick: drawThumb }, '↻ Atualizar capa'),
-      h('button', { class: 'btn primary', type: 'button', onclick: async () => { if (!thumbClean) await drawThumb(); thumbClean.toBlob((b) => download(b, safeName(CN.chapterTitle(c)) + '-capa-1280x720.jpg'), 'image/jpeg', 0.92); } }, '⬇ Baixar capa (1280×720)')),
+    h('div', { class: 'row' }, h('p', { class: 'hint' }, 'A capa do vídeo e a capa do canal ficam no cartão 🖼 Capas no padrão do canal, logo acima. Ela usa o título e a linha de função que você montou aqui.'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => $('#canalCapas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, '↑ Ir para as capas')),
     // 7. checklist
     h('span', { class: 'wgroup' }, `7. Checklist antes de postar (${checks}/${CN.CHECKLIST.length})`),
     h('div', { class: 'canalcheck' }, CN.CHECKLIST.map(([k, t]) => toggle(t, !!c.check[k], (v) => { c.check[k] = v; save(); renderExport(); }))),
     h('span', { class: 'lbl' }, 'Conferência automática do vídeo'),
     canalIssuesBox(vIssues.map((x) => x[1])),
     checks === CN.CHECKLIST.length && !vIssues.length && !CN.titleIssues(c).length ? h('p', { class: 'canalok' }, '✓ Pronto para postar.') : null);
+}
+
+// v1.93: capas no padrão do manual da marca, num cartão próprio no alto da tela Exportar.
+// Capa do vídeo (thumbnail 1280×720, seção "Thumbnails") e capa do canal (2560×1440, seção "Capa e avatar").
+// A imagem pode ser um momento do vídeo, a pintura do fundo sem efeitos ou outra imagem escolhida.
+let canalThumbHook = null;
+const CAPA_SRCS = [{ v: 'video', t: 'Um momento do vídeo (com efeitos)' }, { v: 'fundo', t: 'A pintura do fundo, sem efeitos' }, { v: 'arquivo', t: 'Outra imagem que eu escolher' }];
+async function capaImage(id) {
+  if (!id) return null;
+  const it = await getMedia(id).catch(() => null);
+  if (!it?.blob || !String(it.type || it.blob.type || '').startsWith('image/')) return null;
+  try { return await createImageBitmap(it.blob); } catch { return null; }
+}
+function capaBgId() {
+  const bg = state.scene.bg;
+  return bg.mediaId || bg.clips?.[0]?.mediaId || null;
+}
+/** Pinta a imagem da capa em g (W×H). Devolve false se não houver imagem (aí fica o Papel). */
+async function paintCapa(g, W, H, o) {
+  g.fillStyle = CN.CORES.papel; g.fillRect(0, 0, W, H);
+  if (o.src === 'video') {
+    const L = previewAn?.L || previewLen() || engine.n / SR || 30;
+    const t = Math.max(0, Math.min(L - 0.01, (o.t ?? 0.37) * L));
+    const fd = previewAn ? frameAt(previewAn, t) : EMPTY_FD;
+    try { drawScene(g, W, H, t, L, fd, state.scene, bgSource().previewLayers(t, L, { still: true })); return true; } catch { return false; }
+  }
+  const img = await capaImage(o.src === 'fundo' ? capaBgId() : o.mediaId);
+  if (!img) return false;
+  CN.drawCover(g, img, W, H, o.fy ?? 0.5); img.close?.();
+  return true;
+}
+/** JPG dentro do limite do YouTube (capa do vídeo 2 MB, capa do canal 6 MB); PNG quando a pessoa pede. */
+async function capaBlob(cv, fmt, maxMB) {
+  const toB = (type, q) => new Promise((r) => cv.toBlob(r, type, q));
+  if (fmt === 'png') { const b = await toB('image/png'); if (b && b.size <= maxMB * 1048576) return b; toast(`Em PNG passou de ${maxMB} MB; baixei em JPG.`); }
+  let q = 0.94, b = await toB('image/jpeg', q);
+  while (b && b.size > maxMB * 1048576 && q > 0.5) { q -= 0.06; b = await toB('image/jpeg', q); }
+  return b;
+}
+function canalCapasCard() {
+  const c = canalState();
+  const tab = c.capaTab === 'canal' ? 'canal' : 'video';
+  const sv = () => save();
+  const wrap = h('div', { class: 'thumbwrap capathumb' }), msg = h('p', { class: 'hint' });
+  let clean = null, tT;
+  const o = tab === 'video' ? c.thumb : c.banner;
+  const W = tab === 'video' ? 1280 : CN.BANNER.W, H = tab === 'video' ? 720 : CN.BANNER.H;
+  async function draw() {
+    await CN.loadCanalFonts();
+    const cv = h('canvas', { width: W, height: H });
+    const g = cv.getContext('2d');
+    const ok = await paintCapa(g, W, H, o);
+    msg.textContent = ok ? '' : o.src === 'fundo' ? 'O fundo do vídeo não é uma imagem (ou ainda não foi escolhido). Escolha outra fonte ou uma imagem.' : o.src === 'arquivo' ? 'Escolha a imagem da capa no botão abaixo.' : '';
+    if (o.style === 'manuscrita') {
+      const S = CN.BANNER.safe, k = W / CN.BANNER.W;
+      CN.drawScriptText(g, W, H, o.script, scriptText(), tab === 'video' ? undefined : { x: S.x * k, y: S.y * k, w: S.w * k, h: S.h * k });
+    } else if (tab === 'video') CN.drawThumbText(g, W, H, c); else CN.drawBannerText(g, W, H, o);
+    clean = cv;
+    const show = h('canvas', { width: W, height: H, class: 'thumb' });
+    const sg = show.getContext('2d'); sg.drawImage(cv, 0, 0);
+    if (o.guides !== false) (tab === 'video' ? CN.drawThumbGuides : CN.drawBannerGuides)(sg, W, H);
+    wrap.replaceChildren(show);
+  }
+  const later = (ms = 250) => { clearTimeout(tT); tT = setTimeout(draw, ms); };
+  const scriptText = () => (o.script.text || '').trim() || (tab === 'video' ? CN.chapterTitle(c) : (o.name ?? CN.CANAL.name));
+  const capT = h('b', { class: 'capatitle' }, CN.chapterTitle(c)), capF = h('small', {}, CN.functionLine(c) || '—');
+  canalThumbHook = () => { if (tab !== 'video' || !wrap.isConnected) return; capT.textContent = CN.chapterTitle(c); capF.textContent = CN.functionLine(c) || '—'; draw(); };
+  setTimeout(draw, 40);
+  const set = (k, redraw = true) => (v) => { o[k] = v; sv(); if (redraw) later(120); };
+  const rerender = () => { save(); renderExport(); };
+  const pick = h('input', { type: 'file', accept: 'image/*', hidden: true, onchange: async (e) => {
+    const f = e.target.files?.[0]; if (!f) return;
+    const id = 'm' + Date.now() + '_capa';
+    try { await db.set('media', id, { name: f.name, type: f.type || 'image/png', blob: f, added: Date.now() }); } catch (err) { toast('Não consegui guardar a imagem: ' + err.message); return; }
+    o.mediaId = id; o.src = 'arquivo'; save(); rerender();
+  } });
+  const srcCtl = [
+    select('Imagem da capa', CAPA_SRCS, o.src || 'video', (v) => { o.src = v; rerender(); }),
+    o.src === 'video' ? slider('Momento do vídeo', o.t ?? 0.37, 0, 1, 0.01, set('t')) : null,
+    o.src !== 'video' ? slider('Enquadrar (alto ↔ baixo)', o.fy ?? 0.5, 0, 1, 0.01, set('fy')) : null,
+    o.src === 'arquivo' ? h('button', { class: 'btn', type: 'button', onclick: () => pick.click() }, o.mediaId ? '🖼 Trocar a imagem' : '🖼 Escolher a imagem') : null,
+  ];
+  const fmtSel = select('Formato do arquivo', [{ v: 'jpg', t: 'JPG (menor, o YouTube aceita)' }, { v: 'png', t: 'PNG (sem perda)' }], o.fmt || 'jpg', set('fmt', false));
+  const guides = toggle('Mostrar guias na tela (não vão no arquivo)', o.guides !== false, (v) => { o.guides = v; sv(); draw(); });
+  const ss = o.script, setS = (k) => (v) => { ss[k] = v; sv(); later(120); };
+  const styleSel = select('Estilo do texto', [{ v: 'manual', t: tab === 'video' ? 'Do manual (título pequeno no alto à esquerda)' : 'Do manual (nome e frase centrados)' }, { v: 'manuscrita', t: 'Manuscrita grande no centro, clara e transparente' }], o.style || 'manual', (v) => { o.style = v; rerender(); });
+  const scriptCtl = () => [
+    h('p', { class: 'hint' }, 'Uma linha de letra manuscrita grande, no meio da imagem, clara e transparente, deixando a pintura aparecer por trás. Cada ajuste é separado.'),
+    h('div', { class: 'grid2' },
+      h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Texto'), h('input', { type: 'text', value: ss.text || '', placeholder: tab === 'video' ? CN.chapterTitle(c) : (o.name ?? CN.CANAL.name), oninput: (e) => { ss.text = e.target.value; sv(); later(400); } })),
+      select('Letra', CN.SCRIPT_FONTS.map((f) => ({ v: f.v, t: f.t })), ss.font || 'sacramento', setS('font')),
+      slider('Transparência (quanto aparece)', ss.alpha ?? 0.72, 0.2, 1, 0.01, setS('alpha')),
+      slider('Largura do texto', ss.width ?? 0.72, 0.3, 0.95, 0.01, setS('width')),
+      slider('Altura na imagem (alto ↔ baixo)', ss.y ?? 0.5, 0.15, 0.85, 0.01, setS('y')),
+      slider('Espessura do traço', ss.weight ?? 1, 0, 2, 0.05, setS('weight')),
+      slider('Sombra suave', ss.shadow || 0, 0, 0.6, 0.01, setS('shadow')),
+      h('div', { class: 'row' }, select('Cor', [{ v: '#FFFFFF', t: 'Branco' }, { v: CN.CORES.papel, t: 'Papel #F3EBDD' }, { v: CN.CORES.nanquim, t: 'Nanquim #4A3C31' }, ...(['#FFFFFF', CN.CORES.papel, CN.CORES.nanquim].includes(ss.color) ? [] : [{ v: ss.color, t: 'Minha cor ' + ss.color }])], ss.color || '#FFFFFF', (v) => { ss.color = v; rerender(); }),
+        color('Outra cor', ss.color || '#FFFFFF', (v) => { ss.color = v; sv(); later(120); })),
+      fmtSel),
+    guides,
+  ];
+  const tabs = h('div', { class: 'chips' },
+    [['video', '🎬 Capa do vídeo · 1280×720'], ['canal', '🏞 Capa do canal · 2560×1440']].map(([k, t]) => h('button', { type: 'button', class: 'chip' + (tab === k ? ' on' : ''), 'aria-pressed': String(tab === k), onclick: () => { c.capaTab = k; rerender(); } }, t)));
+  const body = o.style === 'manuscrita' ? [h('div', { class: 'grid2' }, styleSel, ...srcCtl), ...scriptCtl()] : tab === 'video' ? [
+    h('div', { class: 'grid2' }, styleSel),
+    h('p', { class: 'hint' }, 'Pelo manual: a capa é a própria pintura do vídeo. Título "Echoes of …" em IM Fell English itálico (56 a 68 px), linha de função em Karla 24 px, margem de 64 px, nada no canto inferior direito (ali o YouTube põe a duração). O texto vem do cartão 🐇 Canal logo abaixo.'),
+    h('div', { class: 'capaout' }, h('span', { class: 'lbl' }, 'Texto da capa'), capT, capF),
+    h('div', { class: 'grid2' }, ...srcCtl,
+      slider('Tamanho do título', c.thumb.size || 64, 56, 68, 1, set('size'), (v) => v + ' px'),
+      select('Cor do texto', [{ v: 'auto', t: 'Automática (pelo fundo)' }, { v: 'nanquim', t: 'Nanquim #4A3C31 (fundo claro)' }, { v: 'papel', t: 'Papel #F3EBDD (fundo escuro)' }], c.thumb.ink || 'auto', set('ink')),
+      select('Etiqueta de papel atrás do texto', [{ v: '', t: `Pelo modo (${CN.sceneMode(c.cat, c.mode) === 'max' ? 'com etiqueta' : 'sem etiqueta'})` }, { v: 'on', t: 'Com etiqueta (Papel 94%)' }, { v: 'off', t: 'Sem etiqueta' }], c.thumb.label == null ? '' : c.thumb.label ? 'on' : 'off', (v) => { c.thumb.label = v === '' ? null : v === 'on'; sv(); draw(); }),
+      select('Posição do título', [{ v: 'left', t: 'No alto à esquerda (padrão)' }, { v: 'center', t: 'No alto, centralizado (só com o céu todo vazio)' }], c.thumb.align || 'left', set('align')),
+      fmtSel),
+    h('div', { class: 'row' }, toggle('Linha de função em maiúsculas', c.thumb.upper !== false, (v) => { c.thumb.upper = v; sv(); draw(); }), guides),
+  ] : [
+    h('div', { class: 'grid2' }, styleSel),
+    h('p', { class: 'hint' }, 'Pelo manual: arquivo de 2560×1440. Só a faixa central de 1546×423 aparece em todos os aparelhos; o nome e o coelho ficam dentro dela. Paisagem panorâmica minimalista, de preferência em Névoa ou Terras antigas. A frase de apoio é opcional, em Karla pequena.'),
+    h('div', { class: 'grid2' }, ...srcCtl,
+      h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Nome do canal'), h('input', { type: 'text', value: o.name ?? CN.CANAL.name, oninput: (e) => { o.name = e.target.value; sv(); later(400); } })),
+      h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Frase de apoio'), h('input', { type: 'text', value: o.tagline || '', placeholder: 'Echoes of other worlds · new chapters every week', oninput: (e) => { o.tagline = e.target.value; sv(); later(400); } })),
+      slider('Tamanho do nome', o.size || 112, 80, 140, 2, set('size'), (v) => v + ' px'),
+      select('Cor do texto', [{ v: 'auto', t: 'Automática (pelo fundo)' }, { v: 'nanquim', t: 'Nanquim #4A3C31 (fundo claro)' }, { v: 'papel', t: 'Papel #F3EBDD (fundo escuro)' }], o.ink || 'auto', set('ink')),
+      slider('Véu de papel por cima da pintura', o.veil || 0, 0, 0.5, 0.01, set('veil')),
+      fmtSel),
+    h('div', { class: 'row' }, toggle('Mostrar a frase de apoio', o.tag !== false, (v) => { o.tag = v; sv(); draw(); }), guides),
+    h('p', { class: 'hint' }, 'Confira na prévia que o coelho da pintura ficou dentro da área segura, num dos terços laterais. Se não ficou, use "Enquadrar" ou escolha outra imagem.'),
+  ];
+  const fname = () => tab === 'video' ? safeName(CN.chapterTitle(c)) + '-capa-1280x720' : safeName(o.name || CN.CANAL.name) + '-capa-do-canal-2560x1440';
+  return h('section', { class: 'card capas', id: 'canalCapas' },
+    h('h3', {}, '🖼 Capas no padrão do canal'),
+    tabs, ...body, msg, wrap, pick,
+    h('div', { class: 'row' },
+      h('button', { class: 'btn', type: 'button', onclick: draw }, '↻ Atualizar'),
+      h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+        if (!clean) await draw();
+        const b = await capaBlob(clean, o.fmt, tab === 'video' ? 2 : 6);
+        if (!b) { toast('Não consegui gerar o arquivo.'); return; }
+        download(b, fname() + (b.type === 'image/png' ? '.png' : '.jpg'));
+      } }, tab === 'video' ? '⬇ Salvar capa do vídeo' : '⬇ Salvar capa do canal')));
 }
 
 // Painel 🐇 Canal na aba Vídeo: abertura, final e movimentos sutis (cada um separado, com padrões calmos)

@@ -875,3 +875,14 @@ Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de 
 - **Exportação MP4**: 480p a 4K também em 9:16 e 1:1; **24, 25, 30, 50 ou 60 fps**; qualidade **Personalizada** (taxa em Mbps); **formato H.264, H.265 (HEVC) ou AV1** (se o aparelho não gravar o escolhido, sai em H.264 e avisa); **tempo estimado** pela última exportação do aparelho.
 - **Vídeos longos**: com a linha do tempo do Editor longa, "Imagem do vídeo → Repetir a imagem a cada 30 s/1/2/5 min": o som toca inteiro e a imagem fecha o loop e se repete (1 h com imagem de 1 min desenha 1.800 quadros em vez de 108.000). Só aparece quando nada marcado no tempo seria cortado. A análise do som para os visualizadores usa bem menos memória (forma de onda em 8 bits).
 - Teste: `tests/t90-fx.mjs`, `t90-ui.mjs` (W=390|1280), `t90-export.mjs`.
+
+## Versão 1.93 (🖼 capas no padrão do canal na tela Exportar)
+
+- Cartão novo **🖼 Capas no padrão do canal**, no alto da tela Exportar, com duas abas que seguem o manual da marca do The Rabbit Hole Radio:
+  - **Capa do vídeo · 1280×720**: título "Echoes of …" em IM Fell English itálico (56 a 68 px), linha de função em Karla 24 px, margem de 64 px, etiqueta Papel 94% no modo maximalista, nada no canto inferior direito. Título no alto à esquerda ou centralizado (só quando o céu é todo vazio).
+  - **Capa do canal · 2560×1440**: nome do canal em IM Fell English itálico e frase de apoio opcional em Karla, centrados na área segura de 1546×423 que aparece em todos os aparelhos. Guia na tela mostra o que só aparece na TV e no computador.
+- **Estilo do texto**, nas duas abas: "Do manual" ou **"Manuscrita grande no centro"** (uma linha de letra cursiva grande, clara e semitransparente por cima da pintura). Ajustes separados: texto, letra (Sacramento, Dancing Script ou Great Vibes, que vêm junto com o app), transparência, largura, altura, espessura do traço, sombra suave e cor. As três letras também entram na lista de fontes do texto do Vídeo.
+- A imagem pode ser um momento do vídeo (com os efeitos), a pintura do fundo sem efeitos ou outra imagem escolhida (com "Enquadrar").
+- Salva em JPG dentro do limite do YouTube (2 MB a capa do vídeo, 6 MB a do canal) ou em PNG. As guias aparecem só na tela, não vão no arquivo.
+- A capa que ficava no fim do cartão 🐇 Canal mudou para esse cartão (mesmas opções, nada foi tirado). O Kit de publicação continua com a capa dele.
+- Teste: `tests/t94-capas.mjs` (W=390|1280).

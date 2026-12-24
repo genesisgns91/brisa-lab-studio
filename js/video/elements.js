@@ -19,6 +19,10 @@ export const FONTS = [
   { v: 'fell', t: 'IM Fell English (livro antigo)', css: '"IM Fell English", "EB Garamond", Georgia, serif' },
   { v: 'karla', t: 'Karla (informações)', css: 'Karla, system-ui, sans-serif' },
   { v: 'garamond', t: 'EB Garamond (texto longo)', css: '"EB Garamond", Georgia, serif' },
+  // v1.93: letras manuscritas (também vêm junto com o app)
+  { v: 'sacramento', t: 'Sacramento (manuscrita redonda)', css: '"Sacramento", cursive' },
+  { v: 'dancing', t: 'Dancing Script (manuscrita pincel)', css: '"Dancing Script", cursive' },
+  { v: 'vibes', t: 'Great Vibes (caligrafia)', css: '"Great Vibes", cursive' },
 ];
 export const fontCss = (v) => (FONTS.find((f) => f.v === v) || FONTS[0]).css;
 

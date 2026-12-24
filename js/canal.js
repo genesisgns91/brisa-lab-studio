@@ -13,8 +13,15 @@ export const FONTES = {
 /** Carrega as fontes do canal antes de desenhar no canvas (sem isso o 1º quadro sai em outra fonte). */
 export async function loadCanalFonts() {
   if (!globalThis.document?.fonts?.load) return;
-  try { await Promise.all(['italic 64px "IM Fell English"', '500 24px Karla', '20px "EB Garamond"'].map((f) => document.fonts.load(f))); } catch { /* segue com a reserva */ }
+  try { await Promise.all(['italic 64px "IM Fell English"', '500 24px Karla', '20px "EB Garamond"', ...SCRIPT_FONTS.map((f) => `${f.w} 64px ${f.css}`)].map((f) => document.fonts.load(f))); } catch { /* segue com a reserva */ }
 }
+/** v1.93: letras manuscritas para o estilo de capa "manuscrita" (título grande, claro e transparente no centro). */
+export const SCRIPT_FONTS = [
+  { v: 'sacramento', t: 'Sacramento (traço redondo)', css: '"Sacramento", cursive', w: 400 },
+  { v: 'dancing', t: 'Dancing Script (pincel)', css: '"Dancing Script", cursive', w: 500 },
+  { v: 'vibes', t: 'Great Vibes (caligrafia)', css: '"Great Vibes", cursive', w: 400 },
+];
+export const scriptDefaults = () => ({ text: '', font: 'sacramento', alpha: 0.72, color: '#FFFFFF', width: 0.72, y: 0.5, weight: 1, shadow: 0 });
 
 // Famílias de cor do manual da marca (cores em inglês para o prompt, nomes em português para a tela)
 export const FAMILIAS = {
@@ -83,13 +90,16 @@ export function canalDefaults() {
   return { cat: 'sono', chapter: 1, place: '', fn: '', freq: '', sep: ' · ', ptTitle: '', mode: '', fam: '',
     world: '', light: '', details: '', domColor: '', horizon: 'low', landmark: '', pos: 'left', view: 'behind', looks: '', size: 1,
     scene: '', audio: '', taleEn: '', talePt: '', dur: '', prev: '', next: '', tags: '', check: {},
-    thumb: { t: 0.37, label: null, ink: 'auto', upper: true, size: 64 } };
+    thumb: { t: 0.37, label: null, ink: 'auto', upper: true, size: 64, src: 'video', mediaId: null, align: 'left', fmt: 'jpg', style: 'manual', script: scriptDefaults() },
+    banner: { name: CANAL.name, tagline: 'Echoes of other worlds · new chapters every week', tag: true, ink: 'auto', src: 'video', mediaId: null, t: 0.37, fy: 0.5, veil: 0, size: 112, fmt: 'jpg', style: 'manual', script: scriptDefaults() } };
 }
 export function canalOf(state) {
   const c = (state.canal ||= canalDefaults());
   const d = canalDefaults();
   for (const k of Object.keys(d)) if (c[k] === undefined) c[k] = d[k];
   for (const k of Object.keys(d.thumb)) if (c.thumb[k] === undefined) c.thumb[k] = d.thumb[k];
+  for (const k of Object.keys(d.banner)) if (c.banner[k] === undefined) c.banner[k] = d.banner[k];
+  for (const o of [c.thumb, c.banner]) for (const [k, v] of Object.entries(scriptDefaults())) if (o.script[k] === undefined) o.script[k] = v;
   return c;
 }
 
@@ -262,17 +272,22 @@ export function drawThumbText(ctx, W, H, c) {
   const label = th.label ?? (sceneMode(c.cat, c.mode) === 'max');
   const padX = 0.9 * fsize, padY = 0.55 * fsize;
   const textBottom = fline ? size * 0.86 + (lines.length - 1) * lh + fsize * 2.0 : size * 0.86 + (lines.length - 1) * lh + size * 0.28;
-  const bx = M - (label ? padX : 0), by = M - (label ? padY : 0), bw = Math.max(tw + size * 0.1, fw) + (label ? 2 * padX : 0), bh = textBottom + (label ? 2 * padY : 0);
+  // centralizado no alto: o manual só permite quando o céu é todo vazio (escolha da pessoa)
+  const center = th.align === 'center';
+  const bw = Math.max(tw + size * 0.1, fw) + (label ? 2 * padX : 0), bh = textBottom + (label ? 2 * padY : 0);
+  const bx = center ? (W - bw) / 2 : M - (label ? padX : 0), by = M - (label ? padY : 0);
   let ink = th.ink === 'papel' ? CORES.papel : th.ink === 'nanquim' ? CORES.nanquim : null;
   if (label) { ctx.globalAlpha = 0.94; ctx.fillStyle = CORES.papel; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 2 * k) : ctx.rect(bx, by, bw, bh); ctx.fill(); ctx.globalAlpha = 1; ink ||= CORES.nanquim; }
-  ink ||= areaLight(ctx, M, M, Math.max(tw, fw), blockH) < 120 ? CORES.papel : CORES.nanquim;
+  ink ||= areaLight(ctx, center ? (W - Math.max(tw, fw)) / 2 : M, M, Math.max(tw, fw), blockH) < 120 ? CORES.papel : CORES.nanquim;
   ctx.fillStyle = ink;
   ctx.font = `italic ${size}px ${FONTES.titulo}`;
-  lines.forEach((l, i) => ctx.fillText(l, M, M + size * 0.86 + i * lh));
+  const tx = center ? W / 2 : M;
+  if (center) ctx.textAlign = 'center';
+  lines.forEach((l, i) => ctx.fillText(l, tx, M + size * 0.86 + i * lh));
   if (fline) {
     ctx.font = `500 ${fsize}px ${FONTES.info}`;
     ctx.fillStyle = ink === CORES.nanquim ? CORES.sepia : CORES.papel;
-    ctx.fillText(ftxt, M, M + size * 0.86 + (lines.length - 1) * lh + fsize * 1.7);
+    ctx.fillText(ftxt, tx, M + size * 0.86 + (lines.length - 1) * lh + fsize * 1.7);
   }
   ctx.restore();
   return { x: bx, y: by, w: bw, h: bh, lines: lines.length };
@@ -288,6 +303,97 @@ export function drawThumbGuides(ctx, W, H) {
   for (const y of [H / 3, 2 * H / 3]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
   ctx.fillStyle = 'rgba(200,16,46,0.25)'; ctx.fillRect(W - 280 * k, H - 120 * k, 280 * k, 120 * k);
   ctx.fillStyle = '#7a1020'; ctx.font = `${20 * k}px ${FONTES.info}`; ctx.fillText('duração do vídeo', W - 262 * k, H - 54 * k);
+  ctx.restore();
+}
+
+/**
+ * Estilo "manuscrita": uma linha de letra cursiva grande, centralizada, clara e semitransparente,
+ * ocupando boa parte da largura (como uma assinatura pintada por cima da cena).
+ * box = área onde centralizar (padrão: a imagem toda). s = { text, font, alpha, color, width, y, weight, shadow }.
+ */
+export function drawScriptText(ctx, W, H, s, text, box = { x: 0, y: 0, w: W, h: H }) {
+  const t = String(text || '').trim(); if (!t) return null;
+  const f = SCRIPT_FONTS.find((x) => x.v === s.font) || SCRIPT_FONTS[0];
+  const want = box.w * Math.max(0.3, Math.min(0.95, s.width ?? 0.72));
+  ctx.save();
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  let size = box.h * 0.9;
+  ctx.font = `${f.w} ${size}px ${f.css}`;
+  const w0 = ctx.measureText(t).width || 1;
+  size = Math.min(size * want / w0, box.h * 0.95);
+  ctx.font = `${f.w} ${size}px ${f.css}`;
+  const cx = box.x + box.w / 2, cy = box.y + box.h * Math.max(0.1, Math.min(0.9, s.y ?? 0.5));
+  // desenha opaco numa camada à parte e aplica a transparência de uma vez (o contorno não soma por cima da letra)
+  const cv = typeof OffscreenCanvas !== 'undefined' ? new OffscreenCanvas(W, H) : Object.assign(document.createElement('canvas'), { width: W, height: H });
+  const g = cv.getContext('2d');
+  g.font = ctx.font; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillStyle = g.strokeStyle = s.color || '#FFFFFF';
+  g.lineJoin = 'round'; g.lineCap = 'round';
+  g.fillText(t, cx, cy);
+  const lw = size * 0.03 * Math.max(0, s.weight ?? 1);
+  if (lw > 0.2) { g.lineWidth = lw; g.strokeText(t, cx, cy); }
+  if (s.shadow > 0) { ctx.shadowColor = `rgba(40,30,20,${Math.min(0.6, s.shadow)})`; ctx.shadowBlur = size * 0.08; }
+  ctx.globalAlpha = Math.max(0.1, Math.min(1, s.alpha ?? 0.72));
+  ctx.drawImage(cv, 0, 0);
+  ctx.restore();
+  return { size, cx, cy };
+}
+
+// ---- capa do canal no YouTube (manual da marca, "Capa e avatar") ----
+// Arquivo 2560×1440. Só a faixa central de 1546×423 aparece em todos os aparelhos: nome e coelho ficam nela.
+export const BANNER = { W: 2560, H: 1440, safe: { x: 507, y: 508, w: 1546, h: 423 } };
+/** Desenha uma imagem cobrindo a área toda (sem distorcer), com o ponto de foco vertical fy (0 = topo, 1 = base). */
+export function drawCover(ctx, img, W, H, fy = 0.5, fx = 0.5) {
+  const iw = img.naturalWidth || img.videoWidth || img.width, ih = img.naturalHeight || img.videoHeight || img.height;
+  if (!iw || !ih) return false;
+  const s = Math.max(W / iw, H / ih), dw = iw * s, dh = ih * s;
+  ctx.drawImage(img, (W - dw) * fx, (H - dh) * fy, dw, dh);
+  return true;
+}
+/** Nome do canal em IM Fell English itálico e frase de apoio em Karla, centrados na área segura. */
+export function drawBannerText(ctx, W, H, b = {}) {
+  const k = W / BANNER.W, S = BANNER.safe;
+  const sx = S.x * k, sy = S.y * k, sw = S.w * k, sh = S.h * k;
+  const name = String(b.name ?? CANAL.name).trim(), tag = b.tag === false ? '' : String(b.tagline || '').trim();
+  ctx.save();
+  if (b.veil > 0) { ctx.globalAlpha = Math.min(0.6, b.veil); ctx.fillStyle = CORES.papel; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+  ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'; ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
+  let size = Math.max(72, Math.min(140, b.size || 112)) * k;
+  ctx.font = `italic ${size}px ${FONTES.titulo}`;
+  while (name && ctx.measureText(name).width > sw * 0.94 && size > 40 * k) { size -= 2 * k; ctx.font = `italic ${size}px ${FONTES.titulo}`; }
+  let ts = 40 * k;
+  ctx.font = `500 ${ts}px ${FONTES.info}`;
+  while (tag && ctx.measureText(tag).width > sw * 0.94 && ts > 20 * k) { ts -= 1 * k; ctx.font = `500 ${ts}px ${FONTES.info}`; }
+  const gap = tag ? ts * 1.7 : 0, blockH = size * 0.8 + gap;
+  const base = sy + (sh - blockH) / 2 + size * 0.8;
+  const cx = sx + sw / 2;
+  let ink = b.ink === 'papel' ? CORES.papel : b.ink === 'nanquim' ? CORES.nanquim : null;
+  ctx.font = `italic ${size}px ${FONTES.titulo}`;
+  const tw = Math.max(name ? ctx.measureText(name).width : 0, 1);
+  ink ||= areaLight(ctx, cx - tw / 2, base - size * 0.8, tw, blockH) < 120 ? CORES.papel : CORES.nanquim;
+  ctx.fillStyle = ink;
+  if (name) ctx.fillText(name, cx, base);
+  if (tag) { ctx.font = `500 ${ts}px ${FONTES.info}`; ctx.fillStyle = ink === CORES.nanquim ? CORES.sepia : CORES.papel; ctx.fillText(tag, cx, base + gap); }
+  ctx.restore();
+  return { ink, size: size / k, tagSize: ts / k };
+}
+/** Guia (só na tela): a área segura de 1546×423 e o que some na TV, no computador e no celular. */
+export function drawBannerGuides(ctx, W, H) {
+  const k = W / BANNER.W, S = BANNER.safe;
+  const sx = S.x * k, sy = S.y * k, sw = S.w * k, sh = S.h * k;
+  ctx.save();
+  // faixa visível no computador: 2560×423 no meio; fora dela só aparece na TV
+  ctx.fillStyle = 'rgba(30,24,18,0.38)';
+  ctx.fillRect(0, 0, W, sy); ctx.fillRect(0, sy + sh, W, H - sy - sh);
+  ctx.fillStyle = 'rgba(30,24,18,0.16)';
+  ctx.fillRect(0, sy, sx, sh); ctx.fillRect(sx + sw, sy, W - sx - sw, sh);
+  ctx.setLineDash([24 * k, 16 * k]); ctx.lineWidth = 6 * k; ctx.strokeStyle = 'rgba(243,235,221,0.95)';
+  ctx.strokeRect(sx, sy, sw, sh);
+  ctx.setLineDash([]); ctx.font = `500 ${34 * k}px ${FONTES.info}`; ctx.fillStyle = '#F3EBDD';
+  ctx.textAlign = 'left';
+  ctx.fillText('área segura 1546 × 423 (aparece em todos os aparelhos)', sx, sy - 18 * k);
+  ctx.fillText('só na TV', 40 * k, 70 * k);
+  ctx.fillText('computador', 40 * k, sy + 50 * k);
   ctx.restore();
 }
 

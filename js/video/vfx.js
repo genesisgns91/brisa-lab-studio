@@ -344,7 +344,7 @@ const FX = {
       ctx.beginPath();
       for (let i = 0; i <= 40; i++) {
         const x = (i / 40) * W;
-        const y = H * (0.22 + band * 0.08) + Math.sin(i * 0.35 + ph * (1 + band * 0.5) + band) * H * 0.06 + Math.sin(i * 0.12 - ph) * H * 0.05;
+        const y = H * (0.22 + band * 0.08) + Math.sin(i * 0.35 + ph * Math.round(1 + band * 0.5) + band) * H * 0.06 + Math.sin(i * 0.12 - ph) * H * 0.05;
         i ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
       }
       ctx.lineTo(W, 0); ctx.lineTo(0, 0); ctx.closePath();
@@ -985,7 +985,7 @@ Object.assign(FX, {
     ctx.save(); ctx.globalCompositeOperation = 'screen';
     let g = ctx.createRadialGradient(sx, sy, 0, sx, sy, M * 0.45); g.addColorStop(0, rgba('#ffffff', 0.9 * A)); g.addColorStop(0.08, rgba(o.color, 0.7 * A)); g.addColorStop(1, rgba(o.color, 0));
     ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-    g = ctx.createLinearGradient(0, sy, W, sy); g.addColorStop(0, rgba(o.color, 0)); g.addColorStop(sx / W, rgba('#ffffff', 0.35 * A)); g.addColorStop(1, rgba(o.color, 0));
+    g = ctx.createLinearGradient(0, sy, W, sy); g.addColorStop(0, rgba(o.color, 0)); g.addColorStop(Math.max(0, Math.min(1, sx / W)), rgba('#ffffff', 0.35 * A)); g.addColorStop(1, rgba(o.color, 0));
     ctx.fillStyle = g; ctx.fillRect(0, sy - 2 * S, W, 4 * S);
     const ghosts = [[0.4, 0.05, '#7fd0ff'], [0.7, 0.025, '#b388ff'], [1.2, 0.07, '#ffd166'], [1.5, 0.035, '#06d6a0'], [1.9, 0.11, '#ff8fa3']];
     for (const [k, rr, c] of ghosts) {
@@ -1128,7 +1128,8 @@ Object.assign(FX, {
     ctx.save(); ctx.globalAlpha = Math.min(1, o.amount);
     for (let i = 0; i < 9; i++) {
       const s = Math.pow(f, i - u); if (s > 1.6) continue;
-      ctx.save(); ctx.translate(W / 2, H / 2); ctx.rotate((i - u) * o.spin * 0.25); ctx.scale(s, s); ctx.drawImage(src, -W / 2, -H / 2, W, H); ctx.restore();
+      ctx.save(); if (i === 8) ctx.globalAlpha *= u; // a cópia do fundo nasce aos poucos (sem pulo no loop)
+      ctx.translate(W / 2, H / 2); ctx.rotate((i - u) * o.spin * 0.25); ctx.scale(s, s); ctx.drawImage(src, -W / 2, -H / 2, W, H); ctx.restore();
     }
     ctx.restore();
   },
@@ -1262,7 +1263,7 @@ Object.assign(FX, {
   },
   molduraNeon(ctx, W, H, t, L, fd, o, S) {
     const M = Math.min(W, H), m = M * 0.05, lw = (3 + o.size * 14) * S, k = 0.7 + 0.3 * Math.sin(TAU * qL(0.5, L) * t) + (o.react || 0) * fd.bass * 0.8;
-    const g = ctx.createLinearGradient(0, 0, W, H), u = (t / L * Math.max(1, Math.round(L * 0.05))) % 1;
+    const g = ctx.createLinearGradient(0, 0, W, H), u = 0.5 - 0.5 * Math.cos(TAU * Math.max(1, Math.round(L * 0.05)) * t / L); // a cor vai e volta: fecha o loop
     g.addColorStop(0, o.color); g.addColorStop(Math.max(0.01, Math.min(0.99, u)), o.color2); g.addColorStop(1, o.color);
     ctx.save(); ctx.globalAlpha = Math.min(1, o.amount); ctx.strokeStyle = g; ctx.lineWidth = lw; ctx.shadowColor = o.color; ctx.shadowBlur = (12 + 30 * k) * S;
     ctx.beginPath(); rrect(ctx, m, m, W - 2 * m, H - 2 * m, M * 0.04); ctx.stroke();

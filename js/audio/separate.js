@@ -82,6 +82,7 @@ export async function separateAudio(blob, opts = {}) {
 }
 
 function runJob(left, right, duration, { want, join = false, onProgress = () => {}, signal, forceWasm = false, engine = 'auto' }) {
+  if (signal?.aborted) return Promise.reject(new DOMException('Cancelado', 'AbortError')); // cancelou enquanto o áudio era lido
   const w = getWorker(), id = ++jobId;
   const v = gpuVerdict();
   forceWasm = forceWasm || engine === 'cpu' || v === 'bad';

@@ -28,12 +28,14 @@ function run(msg, transfer, local) {
 export function finishLoop(l, r, n, m, L, rot = 0) {
   const mm = { seed: m.seed, fx: { ...m.fx } };
   // sem worker: as cópias ainda estão aqui
-  return run({ op: 'finish', l, r, n, rot, m: mm, L }, l === r ? [l.buffer] : [l.buffer, r.buffer], () => {
+  // (copiadas, não transferidas: se o worker cair no meio, dá para refazer em vez de sair um áudio vazio)
+  return run({ op: 'finish', l, r, n, rot, m: mm, L }, [], () => {
     const a = foldLoop(l, n, rot), b = foldLoop(r, n, rot); postFx([a, b], mm, L); return [a, b];
   });
 }
 /** Compacta em 16 bits para o cache (cópias vão para o worker; o áudio original continua tocando). */
 export function packOff(l, r) {
   const a = l.slice(), b = l === r ? a : r.slice();
-  return run({ op: 'pack', l: a, r: b }, a === b ? [a.buffer] : [a.buffer, b.buffer], () => packPair(a, b));
+  // se o worker cair, as cópias foram com ele: compacta o original
+  return run({ op: 'pack', l: a, r: b }, a === b ? [a.buffer] : [a.buffer, b.buffer], () => packPair(l, r));
 }

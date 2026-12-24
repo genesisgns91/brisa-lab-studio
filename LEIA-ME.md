@@ -896,6 +896,31 @@ Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de 
 - Rolagem da tela: no PC caiu de ~6.300 px para ~1.900 px; no celular, de ~12.500 px para ~3.300 px na aba mais longa.
 - Teste: `tests/t95-exportar-ui.mjs` (W=390|1280); `t93-canal-ui.mjs` e `t94-capas.mjs` atualizados.
 
+## Versão 1.98 (🔎 revisão geral: correções)
+
+Revisão do app inteiro. Nenhuma função foi tirada.
+
+**Projetos e salvamento**
+- A fila de exportação (e a exportação retomada) não troca mais o projeto aberto pelo que está sendo exportado. Trocar, criar ou restaurar projeto durante a exportação avisa para esperar.
+- Falha ao ler o aparelho não abre mais um projeto vazio por cima dos seus; a lista de projetos perdida é montada de novo a partir do que está guardado. Se salvar falhar, o app avisa e tenta de novo.
+- A abertura e o final do canal não somem mais ao recarregar, trocar de tema ou pedir um plano à IA.
+- Carregar um preset seu mantém a linha do tempo do projeto.
+- Backup: não precisa mais caber inteiro na memória, leva também Meus sons, biblioteca do Vídeo, LUTs e Meus efeitos, e lê os backups antigos.
+- Sincronização: leva a imagem da capa e a imagem de dentro dos textos, não perde o que foi editado durante o envio e volta sozinha quando a internet volta.
+
+**Editor e som**
+- No celular, tocar num bloco perto da base da tela não empurra mais o bloco (o toque caía no botão ‹ › que aparecia embaixo do dedo).
+- Dividir um bloco copia os efeitos; mudar volume ou lado de uma faixa vale no som que está tocando; tocar em ▶ enquanto carrega cancela.
+- Se o processamento em segundo plano cair, a música é refeita em vez de sair muda.
+
+**Vídeo**
+- Efeitos que davam um pulo na volta do loop agora fecham sem emenda: aurora, túnel, moldura neon, caleidoscópio em tela cheia, mandala, geometria sagrada, galáxia, raios de sol, vela, cores girando e tremor do fundo. Clarão de lente funciona também no canto da tela.
+- Trocar de mídia enquanto outra abre não mistura as duas; vídeos gravados no navegador (sem duração) abrem.
+
+**IA e publicação**
+- "Escrever o conto com a IA" voltou a funcionar. A descrição e as licenças citam sons da natureza só quando o projeto usa.
+- Teste: `tests/t98-revisao.mjs` (W=390|1280).
+
 ## Versão 1.97 (🖼 capa com os textos do editor de vídeo)
 
 - Os textos e formas da capa agora são os mesmos do editor de vídeo: as mesmas fontes (inclusive "Manuscrita"), estilos prontos, cor, degradê, transparência, contorno, brilho, sombra, 3D, reflexo, imagem dentro das letras e fundo do texto. Uma capa e um vídeo feitos com o mesmo texto ficam iguais.
@@ -925,3 +950,15 @@ Exportar › Canal e YouTube › 🖼 Capa virou um editor de capa de verdade, p
 - O quadrado vermelho da prévia saiu; as guias (margem e terços) ficam desligadas por padrão.
 - No PC a prévia fica à esquerda (parada ao rolar) e os ajustes à direita.
 - Teste: `tests/t94-capas.mjs` atualizado.
+
+## Versão 1.99 (🧭 telas reorganizadas)
+
+- Nenhuma função saiu: elas foram agrupadas para aparecer só quando fazem sentido.
+- **Topo:** cada etapa (Sons, Música, Editor, Vídeo) mostra o que já tem dentro. O botão ＋ começa outro projeto.
+- **Buscar (Ctrl+K ou a lupa):** escreva o que quer fazer ("chuva", "legenda", "capa") e abra direto.
+- **Sons:** abas Sons, Modelos prontos, Presets e Meus presets. O que está ligado fica em **Sua mistura**, com volume, ajustes e desligar.
+- **Música:** abas Estilo, Instrumentos, Batida, Tom e tamanho e Efeito; variação, velocidade e volume ficam sempre ao lado.
+- **Editor:** no computador cabe inteiro na janela. O painel da esquerda alterna entre **Adicionar sons** e **Ajustar** (faixa, bloco ou marcados).
+- **Vídeo:** as 16 ferramentas ficam em 8 lugares; as parecidas viram abas no topo do mesmo painel.
+- Código: `js/shell.js` (ícones, abas, menu, busca) e `css/layout.css` (carregado depois de `app.css`).
+- Testes: `tests/t99-layout.mjs`; `t66` e `t67` atualizados.

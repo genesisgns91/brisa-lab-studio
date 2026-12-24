@@ -17,12 +17,15 @@ export class Background {
       if ('ImageDecoder' in globalThis) {
         try { await this.loadGif(file); return this; } catch (e) { console.warn('GIF como imagem fixa', e); }
       }
-      const img = await createImageBitmap(file); this.img = img; this.w = img.width; this.h = img.height; this.kind = 'image'; return this;
+      const img = await createImageBitmap(file);
+      if (this.file !== file) { img.close?.(); return this; }
+      this.img = img; this.w = img.width; this.h = img.height; this.kind = 'image'; return this;
     }
     if (type.startsWith('video/') || /\.(mp4|webm|mov|m4v)$/i.test(this.name)) {
       await this.loadVideo(file); return this;
     }
     const img = await createImageBitmap(file);
+    if (this.file !== file) { img.close?.(); return this; } // trocaram de mídia enquanto esta abria
     this.img = img; this.w = img.width; this.h = img.height;
     this.kind = 'image';
     return this;
@@ -32,16 +35,18 @@ export class Background {
     const dec = new ImageDecoder({ data: await file.arrayBuffer(), type: 'image/gif' });
     await dec.tracks.ready;
     const count = Math.min(dec.tracks.selectedTrack.frameCount, 400);
-    this.frames = []; this.times = [];
+    const frames = [], times = [];
     let t = 0;
     for (let i = 0; i < count; i++) {
       const { image } = await dec.decode({ frameIndex: i });
       const d = Math.max(0.02, (image.duration || 100000) / 1e6);
-      this.frames.push(await createImageBitmap(image));
-      this.times.push(t); t += d;
+      frames.push(await createImageBitmap(image));
+      times.push(t); t += d;
       image.close();
+      if (this.file !== file) { frames.forEach((f) => f.close?.()); dec.close(); return; } // trocaram de mídia
     }
     dec.close();
+    this.frames = frames; this.times = times;
     this.D = t;
     this.kind = this.frames.length > 1 ? 'gif' : 'image';
     if (this.kind === 'image') this.img = this.frames[0];
@@ -52,7 +57,14 @@ export class Background {
     const url = URL.createObjectURL(file);
     const v = document.createElement('video');
     v.src = url; v.muted = true; v.loop = true; v.playsInline = true; v.preload = 'auto';
-    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('Não consegui abrir este vídeo.')); });
+    await new Promise((res, rej) => { v.onloadeddata = res; v.onerror = () => rej(new Error('Não consegui abrir este vídeo.')); }).catch((e) => { URL.revokeObjectURL(url); throw e; });
+    // gravações do navegador (WebM) vêm sem duração: ir até o fim faz o navegador descobrir
+    if (!Number.isFinite(v.duration)) {
+      await new Promise((res) => { const fin = () => { clearTimeout(tm); v.ondurationchange = null; res(); }; const tm = setTimeout(fin, 4000); v.ondurationchange = () => { if (Number.isFinite(v.duration)) fin(); }; v.currentTime = 1e9; });
+      if (!Number.isFinite(v.duration)) { URL.revokeObjectURL(url); throw new Error('Não consegui descobrir a duração deste vídeo.'); }
+      v.currentTime = 0;
+    }
+    if (this.file !== file) { v.removeAttribute('src'); v.load(); URL.revokeObjectURL(url); return; } // trocaram de mídia enquanto esta abria
     this.video = v; this.url = url; this.kind = 'video';
     this.D = v.duration; this.w = v.videoWidth; this.h = v.videoHeight;
     v.play().catch(() => {});

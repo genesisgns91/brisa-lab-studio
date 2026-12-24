@@ -22,6 +22,7 @@ import { describe, buildVideoPrompt, parseVideoAi, parseLocal, actionLabel, appl
 import { PRESETS, presetState, defaultState, VISUAL_THEMES, NICHES, nicheState } from './presets.js';
 import { masterBlocks, MASTER_DEFAULTS, TARGETS } from './audio/master.js';
 import { db, persist } from './db.js';
+import { icon, seg, pref, setPref, drawNav, openPalette } from './shell.js';
 import { setupUpdates, setupGlossary, setupCompactPlayer, backupReminder, helpBtn, offlineStatus, downloadAllSamples, fmtMB } from './ux.js';
 import { sync, initSync, signIn, signOutSync, syncNow, schedulePush, markDeleted, setSyncMedia, MEDIA_MAX, fetchMissingMedia } from './sync.js';
 import { mixState, tlLinks, pushLinks, pullLinks, adoptLinks, linkName } from './project-link.js';
@@ -140,7 +141,7 @@ function fmtTime(s) {
 
 // ------------------------------------------------------------------ estado
 let saveT;
-function save() { pvDirty(); const pm = curMeta(); if (pm) pm.touched = 1; linkSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
+function save() { pvDirty(); navSoon(); const pm = curMeta(); if (pm) pm.touched = 1; linkSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
 
 // ---------- projeto único: Sons + Música ⇄ Editor (v1.43, js/project-link.js)
 let linkSig = null;
@@ -283,34 +284,81 @@ function tickProgress() {
 }
 
 // ------------------------------------------------------------------ MIXER
-let mixGroup = 'Chuva';
+let mixGroup = 'Chuva', mixQ = '';
+const mixOpen = new Set(); // sons com os ajustes finos abertos em "Sua mistura"
+const mixOn = () => SOUNDS.filter((s) => state.stems[s.id]?.on);
+/** Sons: a biblioteca de um lado (uma lista por vez) e, do outro, só o que está tocando. */
 function renderMixer() {
   const root = $('#tab-mixer'); root.innerHTML = '';
-  const tags = [...new Set(PRESETS.map((p) => p.tag))];
-  root.append(projStrip('mixer'));
-  root.append(editorCard('sons'));
-  root.append(nichesCard());
-  root.append(card('Presets prontos',
-    h('p', { class: 'hint' }, 'Toque para carregar. Cada preset monta sons, música e visual. Depois ajuste à vontade.'),
+  const view = pref('sons', 'sons');
+  const go = (v) => { setPref('sons', v); renderMixer(); };
+  root.append(projStrip() || '', h('div', { class: 'split' },
+    h('div', { class: 'smain' },
+      seg([{ v: 'sons', t: 'Sons' }, { v: 'modelos', t: 'Modelos prontos' }, { v: 'presets', t: 'Presets' }, { v: 'meus', t: 'Meus presets' }], view, go, { label: 'De onde começar' }),
+      view === 'modelos' ? nichesCard() : view === 'presets' ? presetsCard() : view === 'meus' ? userPresetsCard() : soundsCard()),
+    h('aside', { class: 'sside', id: 'mixSide' })));
+  renderMixSide();
+}
+function presetsCard() {
+  return card('Presets prontos',
+    h('p', { class: 'hint' }, 'Cada preset monta sons, música e visual. Depois ajuste à vontade.'),
     h('div', { class: 'presets' }, PRESETS.map((p) => h('button', { class: 'preset' + (state.presetName === p.name ? ' on' : ''), type: 'button',
-      onclick: () => loadPreset(p) }, h('b', {}, p.name), h('small', {}, p.tag + (p.music ? ' · música' : '')))))),
-  );
-  root.append(userPresetsCard());
-
-  const on = SOUNDS.filter((s) => state.stems[s.id]?.on);
+      onclick: () => loadPreset(p) }, h('b', {}, p.name), h('small', {}, p.tag + (p.music ? ', com música' : ''))))));
+}
+function soundsCard() {
   const groups = SOUND_GROUPS.filter((g) => VSOUNDS.some((s) => s.group === g));
   if (!groups.includes(mixGroup) && mixGroup !== '_on') mixGroup = 'Chuva';
-  const shown = mixGroup === '_on' ? on : SOUNDS.filter((s) => s.group === mixGroup && (!s.hidden || state.stems[s.id]?.on));
-  root.append(card('Sons (' + VSOUNDS.length + ')',
-    h('p', { class: 'hint' }, 'Escolha um grupo e ligue os sons que quiser misturar. Cada som tem variações em 🎲 e ajustes finos.'),
-    chips([{ v: '_on', t: `✅ Ligados (${on.length})` }, ...groups.map((g) => ({ v: g, t: `${g} ${VSOUNDS.filter((s) => s.group === g).length}` }))], mixGroup, (v) => { mixGroup = v; renderMixer(); }, 'small groupchips'),
-    shown.length ? h('div', { class: 'sounds' }, shown.map(soundTile)) : h('p', { class: 'hint' }, 'Nenhum som ligado ainda.')));
-  root.append(card('Loop e variação',
-    state.music.on ? h('p', { class: 'hint' }, `Com música ligada, o loop acompanha os compassos (${fmtTime(loopSeconds(state.music))}).`)
-      : select('Duração do loop', [30, 45, 60, 90, 120, 180, 240].map((v) => ({ v, t: fmtTime(v) })), state.loopSec, (v) => { state.loopSec = +v; audioChanged(); }),
-    h('button', { class: 'btn ghost', type: 'button', onclick: () => { state.seed = Math.floor(Math.random() * 1e9); audioChanged(); toast('Nova variação dos sons de natureza'); } }, '🎲 Nova variação dos sons'),
-    h('p', { class: 'hint' }, 'Gera outra versão (gotas, ondas, pássaros em outros lugares) — bom para não repetir o mesmo áudio entre vídeos.')));
-  root.append(timerCard());
+  const nOf = (g) => VSOUNDS.filter((s) => s.group === g).length;
+  const pick = (v) => { mixGroup = v; mixQ = ''; renderMixer(); };
+  const list = h('div', { class: 'sounds' });
+  const nav = h('div', { class: 'groupnav' },
+    chips([{ v: '_on', t: `Ligados ${mixOn().length}` }, ...groups.map((g) => ({ v: g, t: `${g} ${nOf(g)}` }))], mixGroup, pick, 'small groupchips'),
+    h('select', { class: 'groupsel', 'aria-label': 'Grupo de sons', onchange: (e) => pick(e.target.value) },
+      [['_on', `Ligados (${mixOn().length})`], ...groups.map((g) => [g, `${g} (${nOf(g)})`])].map(([v, t]) => h('option', { value: v, selected: v === mixGroup }, t))));
+  const fill = () => {
+    const q = norm(mixQ.trim());
+    const shown = q ? VSOUNDS.filter((s) => norm(s.name + ' ' + s.group).includes(q))
+      : mixGroup === '_on' ? mixOn() : SOUNDS.filter((s) => s.group === mixGroup && (!s.hidden || state.stems[s.id]?.on));
+    nav.classList.toggle('hidden', !!q);
+    list.replaceChildren(...(shown.length ? shown.map(soundTile) : [h('p', { class: 'hint' }, q ? 'Nenhum som com esse nome.' : 'Nenhum som ligado ainda. Escolha um grupo e toque nos sons.')]));
+  };
+  const search = h('input', { type: 'search', class: 'bsearch', placeholder: `Buscar entre ${VSOUNDS.length} sons`, 'aria-label': 'Buscar sons', value: mixQ, oninput: (e) => { mixQ = e.target.value; fill(); } });
+  fill();
+  return h('section', { class: 'card soundscard' }, search, nav, list);
+}
+/** O que está tocando: volume, ajustes finos, loop e timer. */
+function renderMixSide() {
+  const box = $('#mixSide'); if (!box) return;
+  const on = mixOn();
+  const off = (s) => { state.stems[s.id].on = false; mixOpen.delete(s.id); state.presetName = null; audioChanged(150); renderMixer(); };
+  const row = (s) => {
+    const st = state.stems[s.id], open = mixOpen.has(s.id);
+    const more = h('div', { class: 'mxmore' });
+    const fill = () => more.replaceChildren(...(mixOpen.has(s.id) ? soundControls(s.id, st.params, () => { audioChanged(800); }) : []));
+    fill();
+    const adj = h('button', { type: 'button', class: 'icon-btn', title: 'Ajustes finos', 'aria-label': 'Ajustes de ' + s.name, 'aria-expanded': String(open),
+      onclick: () => { mixOpen.has(s.id) ? mixOpen.delete(s.id) : mixOpen.add(s.id); adj.setAttribute('aria-expanded', String(mixOpen.has(s.id))); fill(); } }, icon('ajustes'));
+    return h('div', { class: 'mxrow' },
+      h('span', { class: 'mxi', 'aria-hidden': 'true' }, s.icon), h('b', {}, s.name), adj,
+      h('button', { type: 'button', class: 'icon-btn', title: 'Desligar', 'aria-label': 'Desligar ' + s.name, onclick: () => off(s) }, '✕'),
+      slider('Volume de ' + s.name, st.vol, 0, 1, 0.01, (v) => setStemVol(s, v)), more);
+  };
+  const L = fmtTime(engine.loopSamples(state) / SR);
+  box.replaceChildren(
+    h('section', { class: 'card mixcard' }, h('h3', {}, 'Sua mistura', on.length ? h('span', { class: 'count' }, String(on.length)) : null),
+      on.length ? h('div', { class: 'mxlist' }, on.map(row)) : h('p', { class: 'hint' }, 'Toque num som da biblioteca para ele entrar aqui. Dá para misturar quantos quiser.'),
+      state.music.on ? h('button', { type: 'button', class: 'mxmus', onclick: () => showTab('musica') }, icon('musica'), h('span', {}, 'Música: ' + STYLES[state.music.style].name), h('i', {}, 'Ajustar')) : null,
+      h('button', { class: 'btn ghost small', type: 'button', title: 'Gera outra versão (gotas, ondas e pássaros em outros lugares), para não repetir o mesmo áudio entre vídeos', onclick: () => { state.seed = Math.floor(Math.random() * 1e9); audioChanged(); toast('Nova variação dos sons de natureza'); } }, icon('dado'), 'Nova variação dos sons')),
+    h('details', { class: 'fold', open: pref('sonsLoop', false), ontoggle: (e) => setPref('sonsLoop', e.currentTarget.open) }, h('summary', {}, 'Duração do loop', h('em', {}, L)),
+      state.music.on ? h('p', { class: 'hint' }, `Com a música ligada, o loop acompanha os compassos dela (${L}).`)
+        : select('Duração do loop', [30, 45, 60, 90, 120, 180, 240].map((v) => ({ v, t: fmtTime(v) })), state.loopSec, (v) => { state.loopSec = +v; audioChanged(); setTimeout(renderMixSide, 0); })),
+    h('details', { class: 'fold', open: pref('sonsTimer', false), ontoggle: (e) => setPref('sonsTimer', e.currentTarget.open) }, h('summary', {}, 'Timer para dormir', h('em', {}, state.timer ? (state.timer >= 60 ? state.timer / 60 + ' h' : state.timer + ' min') : 'desligado')), timerCard()),
+    editorCard('sons'));
+}
+function setStemVol(snd, v) {
+  state.stems[snd.id].vol = v;
+  if (engine.playing && engine.gains.get(snd.id)) engine.gains.get(snd.id).gain.setTargetAtTime(v, engine.ctx.currentTime, 0.05);
+  save(); audioChanged(500);
 }
 
 // ---------- Levar o que está tocando (Sons / Música) para o Editor (v1.39.1)
@@ -404,25 +452,24 @@ function freshToast(fresh, extra = '') {
     toast(`De volta ao projeto "${fresh.prev.name}".`);
   }, 9000);
 }
-/** Faixa do projeto aberto, no topo de cada tela: nome (troca de projeto) e o que há em cada parte. */
-function projStrip(tab) {
-  const tl = tlState(), m = curMeta();
+/** Situação de cada etapa do projeto, mostrada na navegação (v1.99: antes era uma faixa repetida no topo de cada tela). */
+function navStatus() {
+  const tl = tlState();
   const sons = SOUNDS.filter((x) => state.stems[x.id]?.on && state.stems[x.id].vol > 0).length;
   const projs = tl.clips.filter((c) => c.kind === 'proj').length;
-  const parts = [
-    ['mixer', '🌿', sons ? `${sons} ${sons === 1 ? 'som' : 'sons'}` : 'sem sons', 'Sons'],
-    ['musica', '🎹', state.music.on ? (STYLES[state.music.style]?.name || 'música') : 'sem música', 'Música'],
-    ['editor', '🎚️', tl.clips.length ? `${tl.clips.length} ${tl.clips.length === 1 ? 'bloco' : 'blocos'} · ${fmtTime(totalLen(tl))}` : 'vazio', 'Editor'],
-    ['video', '🎬', projs ? `${projs + 1} projetos` : videoSource() === 'timeline' ? 'som do Editor' : 'loop dos sons', 'Vídeo'],
-  ];
-  return h('section', { class: 'pstrip' + (state.link ? '' : ' unlinked') },
-    h('div', { class: 'prow' },
-      h('button', { type: 'button', class: 'pname', title: 'Projeto aberto: toque para trocar, criar ou renomear', 'aria-label': 'Projeto aberto: ' + (m?.name || 'Projeto') + '. Abrir Meus projetos', onclick: openProjects },
-        h('span', { class: 'pfold', 'aria-hidden': 'true' }, '📁'), h('span', { class: 'ptxt' }, h('small', {}, state.link ? 'Projeto aberto · tudo ligado' : 'Projeto aberto'), h('b', {}, m?.name || 'Projeto')), h('i', { 'aria-hidden': 'true' }, '▾')),
-      h('button', { type: 'button', class: 'btn ghost small pnew', title: 'Começar outro projeto (este fica salvo)', onclick: () => newProjectFromEditor(currentTab) }, '＋ Novo')),
-    h('div', { class: 'plinks' }, parts.map(([t, ic, txt, nm]) => h('button', { type: 'button', class: 'plink' + (t === tab ? ' on' : ''), title: nm + ': ' + txt, 'aria-label': nm + ': ' + txt, onclick: () => { if (t !== currentTab) showTab(t); } },
-      h('span', { class: 'pic', 'aria-hidden': 'true' }, ic), h('span', { class: 'pl' }, h('b', {}, nm), h('small', {}, txt))))),
-    state.link ? null : h('div', { class: 'punlink' },
+  return {
+    mixer: [sons ? `${sons} ${sons === 1 ? 'som' : 'sons'}` : 'nenhum som', !!sons],
+    musica: [state.music.on ? (STYLES[state.music.style]?.name || 'ligada') : 'desligada', !!state.music.on],
+    editor: [tl.clips.length ? `${tl.clips.length} ${tl.clips.length === 1 ? 'bloco' : 'blocos'}, ${fmtTime(totalLen(tl))}` : 'vazio', !!tl.clips.length],
+    video: [projs ? `${projs + 1} projetos` : videoSource() === 'timeline' ? 'som do Editor' : 'loop dos sons', !!(state.scene.bg.mediaId || state.scene.layers.length)],
+  };
+}
+let navT = 0;
+function navSoon() { if (!navT) navT = setTimeout(() => { navT = 0; if (state) drawNav(navStatus()); }, 120); }
+/** Aviso no topo da tela, só para projetos antigos que ainda têm Sons/Música separados do Editor. */
+function projStrip() {
+  return state.link ? null : h('section', { class: 'pstrip unlinked' },
+    h('div', { class: 'punlink' },
       h('small', {}, 'Este projeto é de uma versão anterior: Sons e Música ainda estão separados do Editor.'),
       h('button', { class: 'btn small', type: 'button', onclick: confirmEnableLink }, '🔗 Ligar tudo')));
 }
@@ -437,10 +484,9 @@ function editorCard(what) {
   if (state.link) {
     return h('section', { class: 'card toeditor linked' },
       h('div', { class: 'toeditor-row' },
-        h('div', { class: 'grow' }, h('b', {}, '🔗 Ligado ao Editor e ao Vídeo'),
-          h('small', {}, isMus ? 'A música já é uma faixa no Editor deste projeto. Mude aqui ou lá: os dois acompanham.'
-            : 'Cada som ligado aqui já é uma faixa no Editor deste projeto. Volume e ajustes mudam nos dois lados.')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { if (engine.playing) engine.stop(); showTab('editor'); } }, '🎚️ Ver no Editor')));
+        h('small', { class: 'grow' }, isMus ? 'A música já é uma faixa no Editor. O que você muda aqui muda lá.'
+          : 'Cada som ligado já é uma faixa no Editor. O que você muda aqui muda lá.'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => { if (engine.playing) engine.stop(); showTab('editor'); } }, 'Ver no Editor')));
   }
   return h('section', { class: 'card toeditor' },
     h('div', { class: 'toeditor-row' },
@@ -456,15 +502,22 @@ function soundTile(snd) {
   const tile = h('div', { class: 'sound' + (s.on ? ' on' : '') });
   const btn = h('button', { class: 'sicon', type: 'button', 'aria-pressed': s.on, onclick: () => {
     s.on = !s.on; tile.classList.toggle('on', s.on); btn.setAttribute('aria-pressed', s.on); state.presetName = null; audioChanged(150);
+    renderMixSide(); mixCount();
   } }, h('span', { class: 'emo' }, snd.icon), h('span', { class: 'nm' }, snd.name));
   const vol = slider('Volume', s.vol, 0, 1, 0.01, (v) => {
-    s.vol = v; if (!s.on && v > 0) { s.on = true; tile.classList.add('on'); }
-    if (engine.playing && engine.gains.get(snd.id)) engine.gains.get(snd.id).gain.setTargetAtTime(v, engine.ctx.currentTime, 0.05);
-    save(); audioChanged(500);
+    if (!s.on && v > 0) { s.on = true; tile.classList.add('on'); }
+    setStemVol(snd, v);
   });
-  const extra = soundControls(snd.id, s.params, () => audioChanged(800));
-  tile.append(btn, vol, h('details', {}, h('summary', {}, 'Ajustes'), ...extra));
+  // no celular o volume e os ajustes ficam no próprio som ligado; no PC, no painel "Sua mistura" (CSS)
+  const more = h('details', { ontoggle: () => { if (more.open && more.children.length === 1) more.append(...soundControls(snd.id, s.params, () => audioChanged(800))); } }, h('summary', {}, 'Ajustes'));
+  tile.append(btn, vol, more);
   return tile;
+}
+/** Atualiza só o contador "Ligados" (sem redesenhar a lista e perder a rolagem). */
+function mixCount() {
+  const n = mixOn().length, c = $('#tab-mixer .groupchips .chip'), o = $('#tab-mixer .groupsel option');
+  if (c) c.textContent = `Ligados ${n}`;
+  if (o) o.textContent = `Ligados (${n})`;
 }
 
 const FMT = {
@@ -576,57 +629,68 @@ function renderMusic() {
   const root = $('#tab-musica'); root.innerHTML = '';
   const m = state.music;
   const changed = (d = 700) => { state.presetName = null; audioChanged(d); };
-  root.append(projStrip('musica'));
-  root.append(card(null,
-    toggle('Música ligada', m.on, (v) => { m.on = v; changed(100); renderMusic(); renderMixer(); }, 'big'),
-    h('p', { class: 'hint' }, 'A música é composta por código a cada variação e renderizada em loop perfeito. Os instrumentos 🎙️ usam gravações reais em domínio público (CC0).')));
-  if (m.on) root.append(editorCard('musica'));
-  root.append(card('🎛️ Estúdio de instrumentos',
-    h('p', { class: 'hint' }, 'Crie seus próprios sons: escolha flauta, harpa, piano, baixo, ocarina e outros, toque as notas no piano roll e monte o ritmo em passos, com o BPM que quiser.'),
-    h('button', { class: 'btn primary', type: 'button', onclick: openStudioUI }, '🎛️ Abrir o estúdio')));
+  const nowTxt = () => `${KEYS[m.key]}, ${m.bars} compassos, ${fmtTime(loopSeconds(m))}`;
+  const now = h('small', {}, nowTxt());
+  const T = {}; // conteúdo de cada aba; só a aberta vai para a tela
   const styleBtn = ([id, st]) => h('button', { type: 'button', class: 'style' + (m.style === id ? ' on' : ''),
       onclick: () => { const keep = { vol: m.vol, on: true }; state.music = { ...defaultMusic(id), ...keep }; changed(100); renderMusic(); } },
     h('b', {}, st.name), h('small', {}, st.uso));
   const packOf = (id, st) => st.pack || (id === 'lofi' ? 'lofi' : '');
-  const packGroups = Object.entries(PACKS).flatMap(([pk, P]) => [
-    h('span', { class: 'wgroup' }, P.icon + ' Pacote ' + P.name),
-    h('div', { class: 'styles' }, Object.entries(STYLES).filter(([id, st]) => packOf(id, st) === pk).map(styleBtn))]);
-  root.append(card('Estilo', ...packGroups,
-    h('span', { class: 'wgroup' }, 'Outros estilos'),
-    h('div', { class: 'styles' }, Object.entries(STYLES).filter(([id, st]) => !PACKS[packOf(id, st)]).map(styleBtn))));
+  // um pacote de estilos por vez; começa no do estilo em uso
+  const packs = [...Object.entries(PACKS).map(([v, P]) => ({ v, t: P.icon + ' ' + P.name })), { v: '_', t: 'Outros estilos' }];
+  const curPack = PACKS[packOf(m.style, STYLES[m.style])] ? packOf(m.style, STYLES[m.style]) : '_';
+  if (musPack.style !== m.style) { musPack.style = m.style; musPack.v = curPack; }
+  T.estilo = () => card('Estilo',
+    chips(packs, musPack.v, (v) => { musPack.v = v; renderMusic(); }, 'small packchips'),
+    h('div', { class: 'styles' }, Object.entries(STYLES).filter(([id, st]) => (PACKS[packOf(id, st)] ? packOf(id, st) : '_') === musPack.v).map(styleBtn)));
   if (STYLES[m.style].drums && m.parts.drums) {
     const kitName = (k) => KITS[k]?.name || { lofi: 'Lo-fi sintetizado', boombap: 'Boom bap sintetizado', rnb: 'R&B', foco: 'Foco (bem leve)', transe: 'Transe', rock: 'Rock', trap: 'Trap', latino: 'Latino' }[k] || k;
     const packK = Object.keys(DRUMS).filter((k) => PACKS[KITS[k]?.style]);
-    root.append(card('🥁 Batida',
-      h('p', { class: 'hint' }, 'Troque o ritmo, a cor do som da bateria (vinil, fita, rádio…), a afinação e o balanço. O instrumento de cada parte você escolhe logo abaixo.'),
+    T.batida = () => card('Batida',
+      h('p', { class: 'hint' }, 'Troque o ritmo, a cor do som da bateria (vinil, fita, rádio…), a afinação e o balanço. O instrumento da bateria fica na aba Instrumentos.'),
       select('Ritmo', [{ v: '', t: 'Do estilo: ' + kitName(STYLES[m.style].drums) }, ...packK.map((k) => ({ v: k, t: PACKS[KITS[k].style].icon + ' ' + kitName(k) })), ...Object.keys(DRUMS).filter((k) => !packK.includes(k)).map((k) => ({ v: k, t: kitName(k) }))], m.drums || '', (v) => { if (v) m.drums = v; else delete m.drums; changed(); }),
       select('Cor do som da bateria', [{ v: '', t: 'Do ritmo' }, ...Object.entries(KIT_COLORS).map(([v, c]) => ({ v, t: c.name }))], m.kitColor ?? '', (v) => { if (v === '') delete m.kitColor; else m.kitColor = v; changed(); }),
       select('Afinação da bateria', [[-7, 'Bem grave'], [-5, 'Grave'], [-3, 'Um pouco grave'], [-1, 'Levemente grave'], [0, 'Original'], [2, 'Agudo'], [4, 'Bem agudo']].map(([v, t]) => ({ v, t })), m.kitPitch ?? 0, (v) => { m.kitPitch = +v; changed(); }),
-      slider('Balanço (swing)', m.swing ?? STYLES[m.style].swing ?? 0, 0, 0.8, 0.01, (v) => { m.swing = v; changed(900); }, (v) => (v < 0.05 ? 'reto' : v < 0.35 ? 'leve' : v < 0.6 ? 'médio' : 'forte'))));
-  }
-  root.append(card('Composição',
-    h('div', { class: 'row' },
-      h('button', { class: 'btn', type: 'button', onclick: () => { m.seed = Math.floor(Math.random() * 1e9); changed(50); toast('Nova variação: outros acordes, melodia e ritmo'); } }, '🎲 Nova variação'),
-      h('span', { class: 'hint' }, 'Semente ' + m.seed)),
-    slider('Velocidade (BPM)', m.bpm, 40, 140, 1, (v) => { m.bpm = v; changed(900); }, (v) => v + ' BPM'),
-    select('Tom', KEYS.map((k, i) => ({ v: i, t: k })), m.key, (v) => { m.key = +v; changed(); }),
-    select('Afinação', [{ v: 440, t: 'Lá = 440 Hz (padrão)' }, { v: 432, t: 'Lá = 432 Hz' }], m.tune || 440, (v) => { m.tune = +v; changed(); }),
-    select('Compassos no loop', (STYLES[m.style].fixedBars || [4, 8, 16, 32]).map((v) => ({ v, t: `${v} compassos` })), m.bars, (v) => { m.bars = +v; changed(); renderMixer(); }),
-    slider('Volume da música', m.vol, 0, 1, 0.01, (v) => { m.vol = v; if (engine.playing && engine.gains.get('music')) engine.gains.get('music').gain.setTargetAtTime(v, engine.ctx.currentTime, 0.05); save(); })));
-  root.append(card('Instrumentos',
-    h('div', { class: 'parts' }, Object.entries(m.parts).map(([k, p]) => h('div', { class: 'part' },
-      toggle(PART_NAMES[k], p.on, (v) => { p.on = v; changed(); }),
+      slider('Balanço (swing)', m.swing ?? STYLES[m.style].swing ?? 0, 0, 0.8, 0.01, (v) => { m.swing = v; changed(900); }, (v) => (v < 0.05 ? 'reto' : v < 0.35 ? 'leve' : v < 0.6 ? 'médio' : 'forte')));
+  } else T.batida = () => card('Batida', h('p', { class: 'hint' }, `O estilo ${STYLES[m.style].name} não usa bateria. Para ter batida, escolha um estilo com ritmo, como os dos pacotes Lo-fi ou Trap.`));
+  T.composicao = () => card('Tom e tamanho',
+    h('div', { class: 'grid2' },
+      select('Tom', KEYS.map((k, i) => ({ v: i, t: k })), m.key, (v) => { m.key = +v; now.textContent = nowTxt(); changed(); }),
+      select('Afinação', [{ v: 440, t: 'Lá = 440 Hz (padrão)' }, { v: 432, t: 'Lá = 432 Hz' }], m.tune || 440, (v) => { m.tune = +v; changed(); }),
+      select('Compassos no loop', (STYLES[m.style].fixedBars || [4, 8, 16, 32]).map((v) => ({ v, t: `${v} compassos` })), m.bars, (v) => { m.bars = +v; now.textContent = nowTxt(); changed(); renderMixer(); })),
+    h('p', { class: 'hint' }, 'Esta composição é a semente ' + m.seed + '. O botão Nova variação sorteia outra.'));
+  T.instrumentos = () => card('Instrumentos',
+    h('div', { class: 'parts' }, Object.entries(m.parts).map(([k, p]) => h('div', { class: 'part' + (p.on ? '' : ' off') },
+      toggle(PART_NAMES[k], p.on, (v) => { p.on = v; changed(); renderMusic(); }),
       p.inst ? select('Instrumento', Object.entries(INSTRUMENTS).map(([v, t]) => ({ v, t })), p.inst, (v) => { p.inst = v; musicPartSound(p, v); changed(); }) : null,
       p.inst ? h('button', { class: 'chip small sndmk', type: 'button', title: 'Descreva o som e a IA cria o instrumento',
         onclick: () => openSoundMaker({ label: 'Usar em ' + PART_NAMES[k], onUse: (d) => { p.inst = d.id; p.on = true; musicPartSound(p, d.id); changed(100); renderMusic(); toast(`"${d.name}" agora toca em ${PART_NAMES[k]}.`); } }) }, '✨ Criar som com IA') : null,
-      slider('Volume', p.vol, 0, 1, 0.01, (v) => { p.vol = v; changed(1000); }))))));
-  root.append(card('Efeito',
+      slider('Volume', p.vol, 0, 1, 0.01, (v) => { p.vol = v; changed(1000); })))));
+  T.efeito = () => card('Efeito',
     chips(Object.entries(FX_PRESETS).map(([v, f]) => ({ v, t: f.name })), m.fx.preset, (v) => { m.fx = { ...FX_PRESETS[v], preset: v }; changed(100); renderMusic(); }),
     slider('Lo-fi (vinil, fita, chiado)', m.fx.lofi, 0, 1, 0.01, (v) => { m.fx.lofi = v; m.fx.preset = null; changed(1000); }),
     slider('Espaço (reverb)', m.fx.space, 0, 1, 0.01, (v) => { m.fx.space = v; m.fx.preset = null; changed(1000); }),
     slider('Calor (saturação)', m.fx.warmth, 0, 1, 0.01, (v) => { m.fx.warmth = v; m.fx.preset = null; changed(1000); }),
-    slider('Brilho', m.fx.bright, 0, 1, 0.01, (v) => { m.fx.bright = v; m.fx.preset = null; changed(1000); })));
+    slider('Brilho', m.fx.bright, 0, 1, 0.01, (v) => { m.fx.bright = v; m.fx.preset = null; changed(1000); }));
+  const TABS = [['estilo', 'Estilo'], ['instrumentos', 'Instrumentos'], ['batida', 'Batida'], ['composicao', 'Tom e tamanho'], ['efeito', 'Efeito']];
+  const cur = T[pref('musica')] ? pref('musica') : 'estilo';
+  root.append(projStrip() || '', h('div', { class: 'split music' + (m.on ? '' : ' musoff') },
+    h('div', { class: 'smain' },
+      seg(TABS.map(([v, t]) => ({ v, t, n: v === 'instrumentos' ? Object.values(m.parts).filter((p) => p.on).length : 0 })), cur, (v) => { setPref('musica', v); renderMusic(); }, { label: 'Partes da música' }),
+      T[cur]()),
+    h('aside', { class: 'sside' },
+      h('section', { class: 'card muscard' },
+        toggle('Música ligada', m.on, (v) => { m.on = v; changed(100); renderMusic(); renderMixer(); }, 'big'),
+        h('div', { class: 'musnow' }, h('b', {}, STYLES[m.style].name), now),
+        h('button', { class: 'btn varbtn', type: 'button', onclick: () => { m.seed = Math.floor(Math.random() * 1e9); changed(50); renderMusic(); toast('Nova variação: outros acordes, melodia e ritmo'); } }, icon('dado'), 'Nova variação'),
+        slider('Velocidade (BPM)', m.bpm, 40, 140, 1, (v) => { m.bpm = v; now.textContent = nowTxt(); changed(900); }, (v) => v + ' BPM'),
+        slider('Volume da música', m.vol, 0, 1, 0.01, (v) => { m.vol = v; if (engine.playing && engine.gains.get('music')) engine.gains.get('music').gain.setTargetAtTime(v, engine.ctx.currentTime, 0.05); save(); })),
+      h('section', { class: 'card studiocard' }, h('h3', {}, 'Compor nota por nota'),
+        h('p', { class: 'hint' }, 'No Estúdio você escolhe os instrumentos, desenha as notas e monta o ritmo.'),
+        h('button', { class: 'btn', type: 'button', onclick: openStudioUI }, icon('estudio'), 'Abrir o estúdio')),
+      m.on ? editorCard('musica') : null)));
 }
+const musPack = { style: null, v: null };
 
 // ------------------------------------------------------------------ VÍDEO (editor estilo app de vídeo)
 let previewCanvas, previewCtx, previewStart = performance.now();
@@ -635,8 +699,19 @@ const VCATS = [['lista', '📋', 'No vídeo'], ['fundo', '🌄', 'Fundo'], ['edi
   ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos e cenas'], ['ajustes', '🎚️', 'Cor e luz'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados'], ['ia', '🪄', 'Assistente IA'], ['canal', '🐇', 'Canal']];
 // v1.72: um painel só. A barra de ferramentas escolhe o que o painel mostra; um item escolhido (na prévia,
 // na linha do tempo ou na lista "No vídeo") sempre abre os controles dele nesse mesmo painel.
-const ADD_CATS = ['texto', 'formas', 'imagens', 'efeitos', 'filtros', 'reativos', 'modelos', 'canal'];
-const SET_CATS = ['fundo', 'editar', 'movimento', 'ajustes', 'audio', 'usados'];
+// v1.99: 16 ferramentas viraram 8 lugares na barra; as parecidas dividem o mesmo painel, em abas no topo dele.
+const VNAV = [['lista', 'camadas', 'No vídeo', ['lista', 'usados']], ['fundo', 'imagem', 'Fundo', ['fundo', 'editar', 'movimento']], ['imagens', 'formas', 'Imagens', ['imagens', 'formas']],
+  ['texto', 'texto', 'Texto', ['texto']], ['efeitos', 'efeitos', 'Efeitos', ['efeitos', 'filtros', 'reativos', 'ajustes']], ['audio', 'som', 'Som', ['audio']],
+  ['modelos', 'modelos', 'Modelos', ['modelos', 'canal']], ['ia', 'ia', 'Assistente', ['ia']]];
+const VSUB = { lista: 'Tudo', usados: 'Só os efeitos', fundo: 'Escolher', editar: 'Editar', movimento: 'Movimento', imagens: 'Inserir imagem', formas: 'Formas',
+  efeitos: 'Efeitos', filtros: 'Filtros', reativos: 'Visualizador', ajustes: 'Cor e luz', modelos: 'Modelos e cenas', canal: 'Canal' };
+const vgroup = (cat = vid.cat) => VNAV.find((g) => g[3].includes(cat)) || VNAV[0];
+/** Abas do painel do Vídeo: as ferramentas do mesmo grupo. */
+function vsubs() {
+  const g = vgroup();
+  return g[3].length < 2 ? null : seg(g[3].map((v) => ({ v, t: VSUB[v] })), vid.cat, (v) => { vid.cat = v; vid.sel = null; vid.asel = null; vid.panel = true; renderVideo(); }, { label: g[2], cls: 'vsubs' });
+}
+const vopen = (g) => (g[3].includes(vid.last?.[g[0]]) ? vid.last[g[0]] : g[0]);
 const LAYER_ICONS = { imagem: '🖼️', forma: '🔷', barras: '📊', classico: '🎛️', onda: '〰️', circulo: '⭕', pulso: '💫', montanhas: '⛰️', formas: '🫧', mandala: '🏵️', particulas: '✨', chuva: '🌦️', texto: '🔤' };
 for (const [k, d] of Object.entries(LAYER_TYPES)) if (d.icon && !LAYER_ICONS[k]) LAYER_ICONS[k] = d.icon;
 const TEXT_STYLES = [
@@ -769,6 +844,7 @@ function renderVideo() {
   if ((vid.asel || null) !== (vid.lastAsel || null)) { vid.lastAsel = vid.asel || null; if (vid.asel) vid.panel = true; }
   loadOverlays();
   const wide = innerWidth >= 1200; vid.wide = wide;
+  (vid.last ||= {})[vgroup()[0]] = vid.cat;
   previewCanvas = h('canvas', { class: 'preview' + (sc.layers.some((l) => pvCanEdit(l)) ? ' edit' : ''), width: 640, height: 360 });
   previewCtx = previewCanvas.getContext('2d');
   setPreviewAspect();
@@ -780,7 +856,7 @@ function renderVideo() {
     h('button', { type: 'button', class: 'chip small srcchip', title: 'Trocar o som do vídeo', onclick: () => { vid.sel = null; vid.asel = null; vid.panel = true; vid.cat = 'audio'; renderVideo(); } }, src === 'timeline' ? (wide ? '🎚️ Som do Editor' : '🎚️ Editor') : (wide ? '🌿 Loop dos sons' : '🌿 Loop')),
     h('button', { type: 'button', class: 'chip small addimg', title: 'Inserir imagens, GIFs ou vídeos por cima (separado do fundo)', onclick: () => pickOverlayFiles() }, '＋🖼️', h('span', { class: 'bbtxt' }, ' Inserir imagem')),
     h('span', { class: 'grow' }),
-    h('button', { type: 'button', class: 'chip small' + (vid.guides ? ' on' : ''), title: 'Mostrar guias (terços e área segura)', 'aria-pressed': String(!!vid.guides), onclick: () => { vid.guides = !vid.guides; renderVideo(); } }, '⊞', h('span', { class: 'bbtxt' }, ' Guias')),
+    h('button', { type: 'button', class: 'chip small guidebtn' + (vid.guides ? ' on' : ''), title: 'Mostrar guias (terços e área segura)', 'aria-pressed': String(!!vid.guides), onclick: () => { vid.guides = !vid.guides; renderVideo(); } }, '⊞', h('span', { class: 'bbtxt' }, ' Guias')),
     h('button', { type: 'button', class: 'chip small bigbtn', title: vid.big ? 'Voltar (Esc)' : 'Ver a prévia em tela grande', 'aria-label': vid.big ? 'Sair da tela grande' : 'Tela grande', onclick: () => setBig(!vid.big) }, vid.big ? '✕' : '⛶', h('span', { class: 'bbtxt' }, vid.big ? ' Fechar' : ' Tela grande')));
   const stage = h('div', { class: 'ved-stage vstage' + (vid.big ? ' vbig' : '') },
     h('div', { class: 'ved-canvas' }, previewCanvas, countEffects() ? compareBtn() : null, wide && selItem() && !vid.big ? selBar(selItem()) : null),
@@ -799,9 +875,9 @@ function renderVideo() {
   const it = selItem();
   if (vid.cat !== 'efeitos' || it || ac) vid.fxFor = null;
   const editing = !!(it || ac);
-  const catName = (VCATS.find((x) => x[0] === vid.cat) || [, '🧰', 'Ferramentas']).slice(1).join(' ');
+  const catName = vgroup()[2];
   const itemCard = () => (it ? vInspector(it) : ac?.mix ? projSoundCard() : ac ? audioClipCard(ac) : null);
-  const lib = h('div', { class: 'ved-lib' }, catPanel());
+  const lib = h('div', { class: 'ved-lib' }, wide ? null : vsubs(), wide ? null : catPanel());
   const insp = h('div', { class: 'ved-insp' }, itemCard());
   // PC: UM painel ao lado da barra de ferramentas. Com um item escolhido ele mostra só os controles desse item;
   // "← Voltar" volta para a ferramenta que estava aberta.
@@ -809,7 +885,8 @@ function renderVideo() {
     h('div', { class: 'vphead' },
       editing ? h('button', { type: 'button', class: 'vpback', title: 'Voltar para ' + catName + ' (Esc)', onclick: () => { vid.sel = null; vid.asel = null; renderVideo(); } }, '← ', h('span', {}, catName)) : h('b', {}, catName),
       editing ? h('span', { class: 'vpedit' }, 'editando') : null),
-    editing ? itemCard() : catPanel()) : null;  if (wide) {
+    editing ? null : vsubs(), editing ? itemCard() : catPanel()) : null;
+  if (wide) {
     const rail = h('nav', { class: 'ved-rail', 'aria-label': 'Ferramentas do vídeo' }, ...railButtons(it, wide));
     root.append(top, stage, vtimelineCard(), pan, rail);
   } else {
@@ -860,16 +937,14 @@ function railButtons(it, wide) {
       h('button', { type: 'button', class: 'vrb', onclick: () => splitSel(it) }, h('span', {}, '✂️'), h('small', {}, 'Dividir')),
       h('button', { type: 'button', class: 'vrb danger', onclick: () => delSel(it) }, h('span', {}, '🗑'), h('small', {}, 'Excluir'))];
   }
-  const on = (v) => vid.cat === v;
-  const btn = ([v, ic, t]) => h('button', { type: 'button', class: 'vrb vcat' + (on(v) ? ' on' : '') + (on(v) && (it || vid.asel) ? ' behind' : ''), 'aria-pressed': String(on(v)),
-    onclick: () => { vid.cat = v; vid.sel = null; vid.asel = null; renderVideo(); } }, h('span', {}, ic), h('small', {}, t));
-  return [btn(VCATS[0]), btn(VCATS.find((x) => x[0] === 'ia')), h('b', { class: 'vrhead' }, 'Adicionar'), ...VCATS.filter((x) => ADD_CATS.includes(x[0])).map(btn),
-    h('b', { class: 'vrhead' }, 'Ajustar'), ...VCATS.filter((x) => SET_CATS.includes(x[0])).map(btn)];
+  const cur = vgroup();
+  return VNAV.map((g) => h('button', { type: 'button', class: 'vrb vcat' + (g === cur ? ' on' : '') + (g === cur && (it || vid.asel) ? ' behind' : ''), 'aria-pressed': String(g === cur),
+    title: g[3].map((v) => VSUB[v] || g[2]).join(', '), onclick: () => { vid.cat = vopen(g); vid.sel = null; vid.asel = null; renderVideo(); } }, h('span', {}, icon(g[1])), h('small', {}, g[2])));
 }
 /** Celular: painel que sobe de baixo com as ferramentas ou os ajustes do item escolhido. */
 function vSheet(it, ac, content) {
   const cat = VCATS.find((x) => x[0] === vid.cat);
-  const title = it ? elIcon(it.k, it.o) + ' ' + elName(it.k, it.o) : ac?.mix ? '🎵 Som do projeto' : ac ? '🎵 ' + clipName(ac) : vid.cat === 'mais' ? '🧰 Todas as ferramentas' : cat ? cat[1] + ' ' + cat[2] : 'Ferramentas';
+  const title = it ? elIcon(it.k, it.o) + ' ' + elName(it.k, it.o) : ac?.mix ? '🎵 Som do projeto' : ac ? '🎵 ' + clipName(ac) : cat ? vgroup()[2] : 'Ferramentas';
   const big = !!vid.panelBig;
   const setBigP = (v) => { vid.panelBig = v; renderVideo(); };
   return h('section', { class: 'ved-sheet' + (it || ac ? ' isel' : ''), 'aria-label': 'Painel de edição' },
@@ -881,7 +956,6 @@ function vSheet(it, ac, content) {
       h('button', { type: 'button', class: 'vsbtn', 'aria-label': 'Fechar o painel', title: 'Fechar o painel', onclick: () => { vid.panel = false; vid.panelBig = false; renderVideo(); } }, '✕')),
     content);
 }
-const MRAIL = ['fundo', 'imagens', 'texto', 'efeitos', 'filtros', 'audio', 'ia'];
 /** Celular: barra de baixo. Sem nada escolhido = ferramentas; com um item = ações dele. */
 function mobileRail(it, ac) {
   const b = (ic, t, fn, cls = '', extra = {}) => h('button', { type: 'button', class: 'vrb ' + cls, onclick: fn, ...extra }, h('span', { 'aria-hidden': 'true' }, ic), h('small', {}, t));
@@ -896,10 +970,9 @@ function mobileRail(it, ac) {
   if (ac) return [b('←', 'Voltar', () => { vid.asel = null; vid.panel = false; vid.panelBig = false; renderVideo(); }, 'back'), panelBtn(),
     b('🎚️', 'No Editor', () => { selClipId = ac.id; selTrackId = ac.track; vid.asel = null; showTab('editor'); }),
     b('⧉', 'Duplicar', () => dupAudioClip(ac)), b('🗑', 'Excluir', () => delAudioClip(ac), 'danger')];
-  const inMain = MRAIL.includes(vid.cat);
-  return [...MRAIL.map((v) => { const [, ic, t] = VCATS.find((x) => x[0] === v); const on = vid.panel && vid.cat === v;
-    return b(ic, v === 'imagens' ? 'Imagem' : v === 'ia' ? 'IA' : t, () => { if (on) { vid.panel = false; vid.panelBig = false; } else { vid.cat = v; vid.panel = true; } renderVideo(); }, 'vcat' + (on ? ' on' : ''), { 'aria-pressed': String(on) }); }),
-  b('▦', 'Mais', () => { const on = vid.panel && !inMain; if (on && vid.cat === 'mais') { vid.panel = false; vid.panelBig = false; } else { vid.cat = 'mais'; vid.panel = true; } renderVideo(); }, 'vcat' + (vid.panel && !inMain ? ' on' : ''), { 'aria-pressed': String(vid.panel && !inMain) })];
+  const cur = vgroup();
+  return VNAV.map((g) => { const on = vid.panel && g === cur;
+    return b(icon(g[1]), g[0] === 'ia' ? 'IA' : g[0] === 'lista' ? 'Itens' : g[2], () => { if (on) { vid.panel = false; vid.panelBig = false; } else { vid.cat = vopen(g); vid.panel = true; } renderVideo(); }, 'vcat' + (on ? ' on' : ''), { 'aria-pressed': String(on) }); });
 }
 function selArr(it) { return it.k === 'fx' ? state.scene.fx : state.scene.layers; }
 /** Guarda a ordem de trás para a frente (elementos e efeitos juntos) e deixa as listas na mesma ordem. */
@@ -2225,11 +2298,6 @@ function fxLibrary(sc) {
 }
 function catPanel(c = vid.cat) {
   const sc = state.scene;
-  const tile = ([v, ic, t]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => { vid.cat = v; vid.panel = true; renderVideo(); } }, h('span', {}, ic), h('small', {}, t));
-  if (c === 'mais') return h('section', { class: 'card vmore' },
-    h('div', { class: 'vmoregrid' }, tile(VCATS[0]), tile(VCATS.find((x) => x[0] === 'ia'))),
-    h('span', { class: 'wgroup' }, '＋ Adicionar ao vídeo'), h('div', { class: 'vmoregrid' }, VCATS.filter((x) => ADD_CATS.includes(x[0])).map(tile)),
-    h('span', { class: 'wgroup' }, '🎚️ Ajustar o vídeo'), h('div', { class: 'vmoregrid' }, VCATS.filter((x) => SET_CATS.includes(x[0])).map(tile)));
   if (c === 'lista') return projectCard();
   if (c === 'ia') return vaiPanel();
   if (c === 'modelos') return libraryPanel();
@@ -3235,6 +3303,20 @@ function tlState() {
   return tl;
 }
 
+/** PC: o Editor ocupa exatamente a altura livre da janela. */
+function fitEditor() {
+  const root = $('#tab-editor'); if (!root || currentTab !== 'editor') return;
+  root.style.setProperty('--edh', Math.max(460, innerHeight - (root.getBoundingClientRect().top + scrollY) - 14) + 'px');
+}
+addEventListener('resize', fitEditor);
+// tocar num bloco ou no nome de uma faixa abre os ajustes dele no painel ao lado (adicionar um som não troca de painel)
+$('#tab-editor').addEventListener('click', (e) => {
+  if (!e.target.closest('.clip, .trackhead') || e.target.closest('.ms, .tmore, .tcolor, .thandle, input, .cfxbtn')) return;
+  if (ed.pane === 'ajustar') return;
+  ed.pane = 'ajustar';
+  setTimeout(() => { if (currentTab === 'editor' && $('.edpan')?.dataset.pane !== 'ajustar') renderEditor(); }, 0);
+}, true);
+
 function setBusy(on) { $('#busy').classList.toggle('show', on || engine.busy > 0); }
 
 async function tlPlay(from = playhead) {
@@ -3273,7 +3355,8 @@ function renderEditor() {
   const root = $('#tab-editor'); if (!root) return;
   const tl = tlState();
   const scrollX = $('.tlscroll', root)?.scrollLeft || 0;
-  const listY = $('.blist', root)?.scrollTop || 0, panelY = $('.browser', root)?.scrollTop || 0;
+  const listY = $('.blist', root)?.scrollTop || 0, panelY = $('.edpan', root)?.scrollTop || 0, wasPane = $('.edpan', root)?.dataset.pane;
+  const laneY = $('.tlscroll', root)?.scrollTop || 0;
   // redesenhar esvazia a tela por um instante e o navegador volta a página ao topo: guarda a rolagem
   const pageY = currentTab === 'editor' ? scrollY : 0;
   root.style.minHeight = root.offsetHeight + 'px';
@@ -3281,27 +3364,29 @@ function renderEditor() {
   if (!selTrackId || !tl.tracks.find((t) => t.id === selTrackId)) selTrackId = tl.tracks[0]?.id;
   if (selClipId && !tl.clips.find((x) => x.id === selClipId)) selClipId = null;
   syncMulti();
-  const top = h('div', { class: 'sttop' }, timelineCard(tl, scrollX), projectBar(tl));
-  const insp = h('div', { class: 'stinsp' });
+  // v1.99: no PC o Editor cabe na tela (cada área rola por dentro). Um painel só ao lado da linha do tempo:
+  // "Sons" para adicionar, "Ajustar" para o bloco ou a faixa escolhida.
+  const top = h('div', { class: 'sttop' }, projectBar(tl), tl.clips.length ? null : startCard(tl), timelineCard(tl, scrollX, laneY));
   const c = tl.clips.find((x) => x.id === selClipId);
   if (timeline.bypassFx && timeline.bypassClip !== selClipId) endBypass();
   document.body.classList.toggle('clipsel', !!c || multiOn());
-  if (multiOn()) insp.append(multiCard());
-  else if (c) insp.append(inspector(c));
-  else {
-    if (!tl.clips.length) insp.append(startCard(tl));
-    if (selTrackId) insp.append(trackCard(tl));
-  }
-  // IA de mixagem sempre à vista no topo do Editor (pedido da Gênesis: no celular o botão da barra passava despercebido)
-  const mixCta = tl.clips.length >= 2 ? h('button', { type: 'button', class: 'mixcta', onclick: openMixReview, 'aria-label': 'Revisar e organizar a mixagem com IA' },
-    h('span', { class: 'mixcti', 'aria-hidden': 'true' }, toolIcon('🎚')),
-    h('span', { class: 'mixctt' }, h('b', {}, 'Revisar mixagem com IA'), h('small', {}, 'Organiza as faixas, equilibra volume, tempo, tom e graves/agudos')),
-    h('i', { 'aria-hidden': 'true' }, '›')) : null;
-  root.append(projStrip('editor'), mixCta, h('div', { class: 'studio' }, top, browserPanel(tl), insp));
+  // bloco escolhido na linha do tempo → painel "Ajustar"; som recém-adicionado → continua em "Adicionar sons"
+  const selKey = multiOn() ? 'multi' : selClipId;
+  if (selKey !== ed.selWas) { if (selKey && !ed.keepPane) ed.pane = 'ajustar'; ed.selWas = selKey; }
+  ed.keepPane = false;
+  if (!tl.tracks.length) ed.pane = 'sons'; // sem faixa não há o que ajustar
+  const pane = ed.pane === 'ajustar' ? 'ajustar' : 'sons';
+  const adjName = multiOn() ? 'Ajustar marcados' : c ? 'Ajustar bloco' : 'Ajustar faixa';
+  const insp = pane === 'ajustar' ? h('div', { class: 'stinsp' }, multiOn() ? multiCard() : c ? inspector(c) : selTrackId ? trackCard(tl) : null) : null;
+  const pan = h('div', { class: 'edpan', 'data-pane': pane },
+    seg([{ v: 'sons', t: 'Adicionar sons' }, { v: 'ajustar', t: adjName }], pane, (v) => { ed.pane = v; renderEditor(); }, { label: 'Painel do Editor' }),
+    insp || browserPanel(tl));
+  root.append(projStrip() || '', h('div', { class: 'studio' }, top, pan));
   root.style.minHeight = '';
   if (pageY && Math.abs(scrollY - pageY) > 2) window.scrollTo(0, pageY);
-  requestAnimationFrame(() => { const l = $('.blist', root); if (l) l.scrollTop = listY; const bp = $('.browser', root); if (bp) bp.scrollTop = panelY; });
+  requestAnimationFrame(() => { const l = $('.blist', root); if (l) l.scrollTop = listY; const bp = $('.edpan', root); if (bp && bp.dataset.pane === wasPane) bp.scrollTop = panelY; });
   updateTlButtons();
+  fitEditor();
   queueWaves(tl);
   initTimelineGestures();
 }
@@ -3816,19 +3901,14 @@ function editDock(tl) {
       h('span', { id: 'tlTime', class: 'tltime' }, `${fmtTime(playhead)} / ${fmtTime(T)}`),
       tool('🔁', 'Repetir', () => { tl.loopAll = !tl.loopAll; tlChanged(); }, { on: tl.loopAll, toggle: true, title: 'Repetir tudo ao chegar no fim' })),
     h('div', { class: 'dgrp' },
-      tool('🎚', 'Mixar', openMixReview, { cls: 'accent mixtool', disabled: !tl.clips.length, title: 'Revisar a mixagem com IA: volume, encaixe, tempo, tom e equalização para fone, carro e TV' })),
-    h('div', { class: 'dgrp' },
-      tool('↶', 'Desfazer', undo, { id: 'edUndo', disabled: !hist.past.length, title: 'Desfazer (Ctrl+Z)' }),
-      tool('↷', 'Refazer', redo, { id: 'edRedo', disabled: !hist.future.length, title: 'Refazer (Ctrl+Y)' })),
-    h('div', { class: 'dgrp' },
       tool('✂', 'Dividir', splitAtPlayhead, { title: 'Dividir o bloco no cursor (S)' }),
       tool('🧲', 'Ímã', () => { tl.snap = !snap; tlChanged(); toast(tl.snap ? 'Ímã ligado: blocos grudam nas bordas, no cursor e nas batidas' : 'Ímã desligado: movimento livre'); }, { on: snap, toggle: true, title: 'Ímã (grudar nas bordas e batidas)' }),
       tool('⏱', 'Passo ' + (STEPS.find((o) => o.v === (tl.step ?? 'auto'))?.s || 'Auto'), (e) => { const r = e.currentTarget.getBoundingClientRect(); stepMenu(r.left, r.bottom + 4); }, { cls: 'steptool', title: 'De quanto em quanto o bloco anda ao mover e aparar (1 s, ½ s, 0,1 s…)' }),
       tool('〰', 'Curvas', () => { ed.auto = ed.auto ? null : 'vol'; renderEditor(); }, { on: !!ed.auto, toggle: true, title: 'Automação: curvas de volume, filtro e reverb da faixa' })),
     // celular: zoom em botões grandes (no PC fica a barra deslizante)
     h('div', { class: 'dgrp dzoom', role: 'group', 'aria-label': 'Zoom da linha do tempo' },
-      tool('−', 'Afastar', () => zoomBy(1 / 1.6), { title: 'Diminuir o zoom (ou pinça com dois dedos)' }),
-      tool('＋', 'Aproximar', () => zoomBy(1.6), { title: 'Aumentar o zoom (ou pinça com dois dedos)' }),
+      tool('−', 'Menos', () => zoomBy(1 / 1.6), { title: 'Diminuir o zoom (ou pinça com dois dedos)' }),
+      tool('＋', 'Mais', () => zoomBy(1.6), { title: 'Aumentar o zoom (ou pinça com dois dedos)' }),
       tool('⤢', 'Tudo', () => { fitZoom(tl); save(); renderTimelineOnly(); const sc = $('#tab-editor .tlscroll'); if (sc) sc.scrollLeft = 0; }, { title: 'Ver a linha do tempo inteira' })),
     zoomBar(tl));
   // barra do bloco selecionado: tudo o que se faz com ele, logo acima das faixas
@@ -3852,10 +3932,8 @@ function editDock(tl) {
         grpOf(c).length ? tool('▣', 'Grupo', () => selectGroup(c), { title: 'Marcar o grupo inteiro deste bloco' }) : null,
         tool('☑', 'Vários', () => startSelMode(c), { title: 'Selecionar vários blocos (no PC: Ctrl ou Shift + clique)' }),
         tool('✕', 'Fechar', () => { selClipId = null; renderEditor(); }, { title: 'Tirar a seleção (Esc)' })))
-    : h('div', { class: 'clipbar empty' }, ...trackNoteBtns(tl, tl.tracks.find((t) => t.id === selTrackId), 'btn small'), h('span', { class: 'hint' }, tl.clips.length ? '👆 Toque num som da linha do tempo para editar, duplicar, apagar ou pôr efeitos.' : 'Adicione sons pelo painel "Sons" (toque ＋ ou arraste para uma faixa), ou deixe a IA montar tudo:'),
-      tl.clips.length > 1 ? h('button', { class: 'btn small ghost', type: 'button', title: 'Marcar vários blocos para apagar, mudar de faixa, de lado, volume ou mover juntos', onclick: () => startSelMode() }, '☑ Selecionar vários') : null,
-      tl.clips.length ? h('button', { class: 'btn small mixbtn', type: 'button', onclick: openMixReview, title: 'A IA ouve as faixas e equilibra volume, encaixe, tempo, tom e graves/agudos' }, '🎚 Revisar mixagem') : null,
-      h('button', { class: 'btn small composebtn', type: 'button', onclick: openComposer }, '✨ Compor com IA'));
+    : h('div', { class: 'clipbar empty' }, ...trackNoteBtns(tl, tl.tracks.find((t) => t.id === selTrackId), 'btn small'), h('span', { class: 'hint' }, tl.clips.length ? 'Toque num bloco para editar, duplicar ou pôr efeitos.' : 'Arraste um som para uma faixa, ou toque ＋ no som.'),
+      tl.clips.length > 1 ? h('button', { class: 'btn small ghost', type: 'button', title: 'Marcar vários blocos para apagar, mudar de faixa, de lado, volume ou mover juntos', onclick: () => startSelMode() }, '☑ Selecionar vários') : null);
   const extra = [];
   const instClips = tl.clips.filter((x) => x.kind === 'inst');
   if (ed.auto) extra.push(h('div', { class: 'row autobar' },
@@ -4606,16 +4684,22 @@ function openComposer() {
 
 // ---------- projeto (tom, andamento) e próximo passo, logo abaixo da linha do tempo
 function projectBar(tl) {
-  return h('section', { class: 'card projbar' },
+  const act = (ic, t, fn, title, cls = '') => h('button', { class: 'btn small edact ' + cls, type: 'button', onclick: fn, title }, icon(ic), h('span', {}, t));
+  const mv = h('input', { type: 'range', class: 'edvol', min: 0, max: 1, step: 0.01, value: state.master, 'aria-label': 'Volume geral', title: 'Volume geral',
+    oninput: (e) => { const g = $('#master'); g.value = e.target.value; g.dispatchEvent(new Event('input')); } });
+  return h('div', { class: 'projbar' },
     h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'Tom'),
       h('select', { 'aria-label': 'Tom do projeto', onchange: (e) => { tl.key = +e.target.value; tlChanged(); } }, KEYS.map((k, i) => h('option', { value: i, selected: i === tl.key }, k)))),
     h('label', { class: 'mini-ctl' }, h('span', { class: 'lbl' }, 'BPM'),
       h('input', { type: 'number', min: 40, max: 160, step: 1, value: tl.bpm, 'aria-label': 'Andamento do projeto', onchange: (e) => { tl.bpm = Math.max(40, Math.min(160, Math.round(+e.target.value || 70))); tlChanged(); } })),
+    h('label', { class: 'mini-ctl edvolbox' }, icon('som'), mv),
     h('span', { class: 'grow' }),
-    h('button', { class: 'btn small composebtn', type: 'button', onclick: openComposer, title: 'Descreva o que você quer e a IA monta a linha do tempo' }, '✨ Compor com IA'),
-    h('button', { class: 'btn small studiobtn', type: 'button', onclick: openStudioUI, title: 'Criar seus próprios sons: instrumentos, notas, ritmo e BPM' }, '🎛️ Estúdio'),
-    h('button', { class: 'btn ghost small newprojbtn', type: 'button', onclick: newProjectFromEditor, title: 'Começar um projeto vazio (este fica salvo em Meus projetos)' }, '＋ Novo projeto'),
-    h('button', { class: 'btn primary small', type: 'button', onclick: sendToVideo, title: 'Usar este som no vídeo (aba Vídeo)' }, '🎬 Usar no vídeo'));
+    h('div', { class: 'edacts' },
+      act('ia', 'Compor com IA', openComposer, 'Descreva o que você quer e a IA monta a linha do tempo', 'composebtn'),
+      // a revisão da mixagem fica sempre à vista, com nome (pedido da Gênesis)
+      act('mixagem', 'Revisar mixagem', () => (tl.clips.length ? openMixReview() : toast('Adicione sons na linha do tempo primeiro.')), 'A IA ouve as faixas e equilibra volume, encaixe, tempo, tom e graves/agudos', 'mixbtn'),
+      act('estudio', 'Estúdio', openStudioUI, 'Criar seus próprios sons: instrumentos, notas, ritmo e BPM', 'studiobtn'),
+      act('video', 'Usar no vídeo', sendToVideo, 'Usar este som no vídeo (aba Vídeo)', 'primary')));
 }
 
 function newProjectFromEditor(tab = 'editor') {
@@ -4730,7 +4814,7 @@ function trackHeadGestures(head, tl, tr, RH) {
   head.addEventListener('pointermove', cancel); head.addEventListener('pointerup', () => cancel()); head.addEventListener('pointercancel', () => cancel());
 }
 
-function timelineCard(tl, scrollX) {
+function timelineCard(tl, scrollX, scrollY0 = 0) {
   const T = totalLen(tl);
   const Z = tl.zoom, RH = rowH();
   const width = Math.max((T + 90) * Z, 900);
@@ -4780,11 +4864,14 @@ function timelineCard(tl, scrollX) {
     const k = Math.exp(-Math.max(-60, Math.min(60, e.deltaY)) * 0.006);
     zoomBy(k, x);
   }, { passive: false });
-  requestAnimationFrame(() => { scroll.scrollLeft = scrollX; });
+  requestAnimationFrame(() => { scroll.scrollLeft = scrollX; scroll.scrollTop = scrollY0; });
+  // PC: as faixas rolam para baixo dentro do quadro; os nomes acompanham
+  scroll.addEventListener('scroll', () => { if (heads.scrollTop !== scroll.scrollTop) heads.scrollTop = scroll.scrollTop; }, { passive: true });
+  heads.addEventListener('wheel', (e) => { if (scroll.scrollHeight > scroll.clientHeight + 1 && !e.ctrlKey) { scroll.scrollTop += e.deltaY; e.preventDefault(); } }, { passive: false });
   return h('section', { class: 'card tlcard' }, editDock(tl), h('div', { class: 'tlgrid' }, heads, scroll),
     h('p', { class: 'hint tlhint' }, tl.clips.length ? (matchMedia('(pointer: coarse)').matches
       ? 'Deslize para rolar. Toque num bloco para selecionar; toque e segure para mover. No bloco selecionado, puxe as bordas para aparar. Dois dedos (pinça) ou − ＋ dão zoom.'
-      : 'Clique num bloco para editar volume e efeitos. Arraste o meio para mover, as bordas para aparar, e as bolinhas no topo para o fade. Ctrl + roda dá zoom.') : 'Arraste sons do painel para uma faixa, ou toque ＋ num som.'));
+      : 'Clique num bloco para editar volume e efeitos. Arraste o meio para mover, as bordas para aparar, e as bolinhas no topo para o fade. Ctrl + roda dá zoom.') : 'Espaço toca e pausa. Ctrl + roda do mouse dá zoom.'));
 }
 
 function autoLane(tl, tr, width) {
@@ -4845,8 +4932,8 @@ function autoLane(tl, tr, width) {
 }
 
 function startCard(tl) {
-  return card('Comece por aqui',
-    h('p', { class: 'hint' }, 'Descreva o que você quer e a IA monta a composição inteira, ou arraste ambientes, efeitos e instrumentos do painel para as faixas.'),
+  return h('section', { class: 'card startcard' }, h('h3', {}, 'Como você quer começar?'),
+    h('p', { class: 'hint' }, 'A IA monta a música inteira a partir do que você descrever. Ou escolha sons no painel e arraste para as faixas.'),
     h('button', { class: 'btn primary', type: 'button', onclick: openComposer }, '✨ Compor com IA'),
     h('button', { class: 'btn', type: 'button', onclick: openStudioUI }, '🎛️ Criar no estúdio (notas, ritmo, BPM)'),
     h('button', { class: 'btn', type: 'button', onclick: () => {
@@ -4897,7 +4984,7 @@ function trackCard(tl) {
 }
 
 // ---------- painel de sons (navegador estilo estúdio)
-const ed = { instMode: 'tipo', itype: 'flautas', iinst: null, auto: null, cat: 'amb', group: 'Chuva', theme: 'meditacao', fxGroup: 'Meditação', q: '', options: [], optQ: '', optBusy: null, optSrc: '', sm: { q: '', opts: [], src: '', busy: null } };
+const ed = { pane: 'sons', instMode: 'tipo', itype: 'flautas', iinst: null, auto: null, cat: 'amb', group: 'Chuva', theme: 'meditacao', fxGroup: 'Meditação', q: '', options: [], optQ: '', optBusy: null, optSrc: '', sm: { q: '', opts: [], src: '', busy: null } };
 const libSeeds = new Map();
 const rowH = () => (innerWidth >= 1000 ? 84 : 66);
 
@@ -5207,7 +5294,7 @@ async function importAudio(blob, name, own = false) {
     const duration = await audioDuration(blob);
     if (duration > 1800) { toast('Use áudios de até 30 minutos.'); return; }
     pendingAudio = { blob, name: name.slice(0, 60), type: blob.type, duration, own };
-    ed.cat = 'meus'; ed.q = '';
+    ed.cat = 'meus'; ed.q = ''; ed.pane = 'sons';
     renderEditor(); if (currentTab !== 'editor') showTab('editor');
   } catch (e) { toast('Não consegui ler este áudio: ' + e.message, 6000); }
   finally { setBusy(false); }
@@ -5752,7 +5839,7 @@ function renderTimelineOnly() {
   const root = $('#tab-editor'); const card = root && $('.tlcard', root);
   if (!card) return renderEditor();
   const tl = tlState();
-  const fresh = timelineCard(tl, $('.tlscroll', card)?.scrollLeft || 0);
+  const fresh = timelineCard(tl, $('.tlscroll', card)?.scrollLeft || 0, $('.tlscroll', card)?.scrollTop || 0);
   $('.tlgrid', card).replaceWith($('.tlgrid', fresh));
   const rng = $('.zoombar input', card);
   if (rng && document.activeElement !== rng) rng.value = zToSlider(tl.zoom);
@@ -5828,7 +5915,7 @@ function trackEnd(trackId) {
 
 function addClip(c) {
   const tl = tlState();
-  tl.clips.push(c); selClipId = c.id; selTrackId = c.track;
+  tl.clips.push(c); selClipId = c.id; selTrackId = c.track; ed.keepPane = true;
   tlChanged();
   toast('Adicionado: ' + clipName(c) + ' (' + c.reps + '× ' + fmtTime(unitLen(c)) + ')');
 }
@@ -6685,7 +6772,7 @@ function renderExport() {
   const root = $('#tab-exportar'); root.innerHTML = '';
   root.classList.add('exp2');
   Object.assign(exp, state.exp || {});
-  root.append(projStrip('exportar'));
+  root.append(projStrip() || '');
   // v1.94: a tela é dividida em 3 abas (uma coisa de cada vez, sem rolar a tela toda) — nada foi tirado
   const ui = expUi();
   const fromTl = videoSource() === 'timeline';
@@ -8180,7 +8267,7 @@ function updUndo() { for (const id of ['#undo', '#edUndo']) { const u = $(id); i
 // ------------------------------------------------------------------ atalhos de teclado
 const SHORTCUTS = [
   ['Espaço', 'Tocar / pausar (no Editor, a linha do tempo)'], ['Ctrl+Z', 'Desfazer'], ['Ctrl+Shift+Z ou Ctrl+Y', 'Refazer'],
-  ['1 a 5', 'Trocar de aba'], ['Delete', 'Apagar o bloco selecionado'], ['Ctrl+D', 'Duplicar o bloco selecionado'],
+  ['Ctrl+K', 'Buscar qualquer ferramenta, som ou comando'], ['1 a 5', 'Trocar de aba'], ['Delete', 'Apagar o bloco selecionado'], ['Ctrl+D', 'Duplicar o bloco selecionado'],
   ['S', 'Dividir o bloco no cursor'], ['M', 'Silenciar o bloco selecionado'],
   ['Ctrl/Shift + clique', 'Marcar vários blocos (ou arraste no espaço vazio)'], ['Ctrl+A', 'Marcar todos os blocos'], ['Ctrl+G / Ctrl+Shift+G', 'Agrupar / desagrupar os marcados'], ['Botão direito', 'Opções do bloco ou da faixa'], ['← → ↑ ↓', 'Mover o bloco ou os marcados pelo passo (Shift: 0,1 s)'], ['Ctrl + roda do mouse', 'Zoom na linha do tempo'],
   ['+ / −', 'Zoom da linha do tempo'], ['Home', 'Voltar ao início'], ['Esc', 'Fechar janelas / tirar seleção'], ['?', 'Mostrar esta ajuda'],
@@ -8190,6 +8277,7 @@ function onKey(e) {
   const mod = e.ctrlKey || e.metaKey;
   if (mod && e.key.toLowerCase() === 'z' && !typing) { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
   if (mod && e.key.toLowerCase() === 'y' && !typing) { e.preventDefault(); redo(); return; }
+  if (mod && e.key.toLowerCase() === 'k' && !document.querySelector('.modal')) { e.preventDefault(); openSearch(); return; }
   if (typing || document.querySelector('.modal')) return;
   const tl = tlState();
   const sel = tl.clips.find((x) => x.id === selClipId);
@@ -8262,9 +8350,48 @@ function showHelp() {
   [{ t: 'Ver o tutorial de novo', fn: () => { setTimeout(() => startTour(0), 50); } }, { t: 'Fechar', primary: true }]);
 }
 
+// ------------------------------------------------------------------ buscar no app (Ctrl+K)
+function commands() {
+  const go = (t, fn) => () => { showTab(t); fn?.(); };
+  const vtool = (cat) => () => { vid.sel = null; vid.asel = null; vid.panel = true; vid.cat = cat; showTab('video'); };
+  const exportar = (tab, yt) => () => { const u = expUi(); if (tab) u.tab = tab; if (yt) u.yt = yt; showTab('exportar'); };
+  const c = (g, ic, t, run, x = {}) => ({ g, ic, t, run, ...x });
+  const playing = playerMode() === 'tl' ? timeline.playing : engine.playing;
+  return [
+    c('Ações', 'tocar', playing ? 'Pausar' : 'Tocar', () => playerClick(), { top: 1, key: 'Espaço', k: 'play ouvir parar' }),
+    c('Ações', 'ia', 'Compor com IA', go('editor', () => openComposer()), { top: 1, k: 'criar musica composicao pedir' }),
+    c('Ações', 'mixagem', 'Revisar mixagem com IA', go('editor', () => (tlState().clips.length ? openMixReview() : toast('Adicione sons na linha do tempo primeiro.'))), { top: 1, k: 'equilibrar volume masterizar' }),
+    c('Ações', 'estudio', 'Abrir o Estúdio (notas e ritmo)', go('musica', () => openStudioUI()), { top: 1, k: 'piano roll batida instrumento' }),
+    c('Ações', 'imagem', 'Inserir imagem no vídeo', go('video', () => pickOverlayFiles()), { top: 1, k: 'foto gif png logo' }),
+    c('Ações', 'exportar', 'Exportar vídeo', exportar('arquivo'), { top: 1, k: 'baixar mp4 mov salvar arquivo' }),
+    c('Ações', 'exportar', 'Exportar só a música', exportar('arquivo'), { k: 'baixar mp3 wav m4a audio' }),
+    c('Ações', 'imagem', 'Editar a capa', exportar('canal', 'capas'), { top: 1, k: 'thumbnail miniatura youtube' }),
+    c('Ações', 'exportar', 'Fila, licenças e backup', exportar('mais'), { k: 'copia seguranca sincronizar offline' }),
+    c('Projeto', 'projeto', 'Meus projetos', () => openProjects(), { top: 1, k: 'abrir trocar renomear apagar' }),
+    c('Projeto', 'mais', 'Novo projeto', () => newProjectFromEditor(currentTab), { top: 1, k: 'comecar criar vazio' }),
+    c('Projeto', 'desfazer', 'Desfazer', undo, { key: 'Ctrl+Z' }),
+    c('Projeto', 'desfazer', 'Refazer', redo, { key: 'Ctrl+Y' }),
+    c('Projeto', 'ajuda', 'Atalhos e ajuda', () => showHelp(), { top: 1, key: '?', k: 'tutorial teclado' }),
+    ...[['mixer', 'sons', 'Sons'], ['musica', 'musica', 'Música'], ['editor', 'editor', 'Editor'], ['video', 'video', 'Vídeo'], ['exportar', 'exportar', 'Exportar']].map(([t, ic, n], i) => c('Ir para', ic, n, go(t), { key: String(i + 1) })),
+    ...[['modelos', 'Modelos prontos para o YouTube'], ['presets', 'Presets prontos'], ['meus', 'Meus presets']].map(([v, t]) => c('Sons', 'sons', t, () => { setPref('sons', v); showTab('mixer'); })),
+    c('Sons', 'relogio', 'Timer para dormir', () => { setPref('sonsTimer', true); showTab('mixer'); }, { k: 'desligar sozinho' }),
+    ...[['estilo', 'Estilo da música'], ['instrumentos', 'Instrumentos da música'], ['batida', 'Batida'], ['composicao', 'Tom e tamanho da música'], ['efeito', 'Efeito da música (lo-fi, reverb)']].map(([v, t]) => c('Música', 'musica', t, () => { setPref('musica', v); showTab('musica'); })),
+    ...[['amb', 'Ambientes'], ['fx', 'Efeitos sonoros'], ['inst', 'Instrumentos'], ['mus', 'Músicas'], ['mundo', 'Sons do mundo'], ['meus', 'Meus áudios'], ['proj', 'Projetos'], ['ai', 'Criar som com IA']].map(([v, t]) => c('Adicionar no Editor', 'editor', t, () => { ed.cat = v; ed.q = ''; ed.pane = 'sons'; showTab('editor'); }, { k: 'faixa importar gravar' })),
+    ...VNAV.flatMap((g) => g[3].map((v) => c('Ferramentas do vídeo', g[1], VCATS.find((x) => x[0] === v)[2], vtool(v), { k: g[2] + ' ' + (VSUB[v] || '') }))),
+    c('Ferramentas do vídeo', 'texto', 'Legendas automáticas', () => { vid.capOpen = true; vtool('texto')(); setTimeout(() => document.querySelector('#tab-video .capbox')?.scrollIntoView({ block: 'center' }), 250); }, { k: 'legenda transcrever fala voz whisper' }),
+    c('Ferramentas do vídeo', 'imagem', 'Cortar, velocidade e estabilizar o fundo', vtool('editar'), { k: 'aparar camera lenta rapido tremida girar zoom' }),
+    c('Ferramentas do vídeo', 'imagem', 'Remover o fundo de uma imagem ou vídeo', () => { vtool('lista')(); toast('Toque na imagem que você inseriu e abra "Recorte": lá estão remover fundo e tela verde.'); }, { k: 'tela verde chroma recorte pessoa transparente' }),
+    c('Editar no Editor', 'editor', 'Separar partes de um áudio', () => { ed.cat = 'meus'; ed.q = ''; ed.pane = 'sons'; showTab('editor'); toast('Em Meus áudios, toque em ✂️ ao lado do áudio que você quer separar.'); }, { k: 'voz vocal bateria baixo stems isolar karaoke' }),
+    ...VSOUNDS.map((s) => ({ g: 'Ligar um som', em: s.icon, t: s.name, k: s.group, on: state.stems[s.id]?.on, run: () => {
+      const st = state.stems[s.id]; st.on = !st.on; state.presetName = null; mixGroup = s.group; setPref('sons', 'sons'); audioChanged(150); showTab('mixer'); toast(s.name + (st.on ? ' ligado' : ' desligado')); } })),
+    ...Object.entries(STYLES).map(([id, st]) => c('Trocar o estilo da música', 'musica', st.name, () => { state.music = { ...defaultMusic(id), vol: state.music.vol, on: true }; state.presetName = null; audioChanged(100); setPref('musica', 'estilo'); showTab('musica'); toast('Estilo: ' + st.name); }, { k: st.uso, on: state.music.on && state.music.style === id })),
+  ];
+}
+const openSearch = () => openPalette(commands());
+
 // ------------------------------------------------------------------ tutorial inicial
 const TOUR = [
-  { tab: 'mixer', t: 'Bem-vindo ao Brisa Lab Studio 🌿', d: 'Aqui você cria som e vídeo em loop para dormir, estudar e meditar. Comece por um "Modelo pronto para o YouTube" ou ligue os sons que quiser.' },
+  { tab: 'mixer', t: 'Bem-vindo ao Brisa Lab Studio 🌿', d: 'Aqui você cria som e vídeo em loop para dormir, estudar e meditar. Ligue os sons que quiser ou abra "Modelos prontos". O que está tocando aparece em "Sua mistura".' },
   { tab: 'musica', t: 'Música composta por código', d: 'Escolha um estilo (lo-fi, raga, orquestra, gótico…), o tom, a afinação (440 ou 432 Hz) e os instrumentos. Toda variação é original.' },
   { tab: 'editor', t: 'Editor de estúdio', d: 'Arraste ambientes, efeitos, instrumentos e seus próprios áudios para as faixas. Use Automação para o som "respirar" e 🎹 Editar notas para mudar a melodia.' },
   { tab: 'video', t: 'Vídeo com efeitos', d: 'Escolha um fundo (imagem, GIF ou clipe), um tema visual e efeitos como luz, filtros e câmera. Tudo reage ao som e fecha o loop.' },
@@ -8295,7 +8422,7 @@ function showTab(id) {
   if (id === 'exportar') renderExport();
   if (id === 'editor') renderEditor();
   if (expPill && exporting) expPill.classList.toggle('hidden', id === 'exportar');
-  updatePlayer();
+  updatePlayer(); drawNav(navStatus());
   window.scrollTo({ top: 0 });
 }
 
@@ -8304,7 +8431,7 @@ function renderAll() {
   if (currentTab === 'video') renderVideo();
   if (currentTab === 'exportar') renderExport();
   if (currentTab === 'editor') renderEditor();
-  updatePlayer();
+  updatePlayer(); drawNav(navStatus());
 }
 
 function migrate(s) {
@@ -8338,7 +8465,7 @@ async function init() {
   await loadProjects();
   linkLoad();
   startSync();
-  $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo); $('#help').addEventListener('click', showHelp);
+  $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo); $('#help').addEventListener('click', showHelp); $('#search').addEventListener('click', openSearch); $('#newProj').addEventListener('click', () => newProjectFromEditor(currentTab));
   hist.last = JSON.stringify(state); updUndo();
   renderAll();
   await loadBg();

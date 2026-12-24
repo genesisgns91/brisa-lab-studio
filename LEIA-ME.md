@@ -925,3 +925,15 @@ Exportar › Canal e YouTube › 🖼 Capa virou um editor de capa de verdade, p
 - O quadrado vermelho da prévia saiu; as guias (margem e terços) ficam desligadas por padrão.
 - No PC a prévia fica à esquerda (parada ao rolar) e os ajustes à direita.
 - Teste: `tests/t94-capas.mjs` atualizado.
+
+## Versão 1.99 (🧭 telas reorganizadas)
+
+- Nenhuma função saiu: elas foram agrupadas para aparecer só quando fazem sentido.
+- **Topo:** cada etapa (Sons, Música, Editor, Vídeo) mostra o que já tem dentro. O botão ＋ começa outro projeto.
+- **Buscar (Ctrl+K ou a lupa):** escreva o que quer fazer ("chuva", "legenda", "capa") e abra direto.
+- **Sons:** abas Sons, Modelos prontos, Presets e Meus presets. O que está ligado fica em **Sua mistura**, com volume, ajustes e desligar.
+- **Música:** abas Estilo, Instrumentos, Batida, Tom e tamanho e Efeito; variação, velocidade e volume ficam sempre ao lado.
+- **Editor:** no computador cabe inteiro na janela. O painel da esquerda alterna entre **Adicionar sons** e **Ajustar** (faixa, bloco ou marcados).
+- **Vídeo:** as 16 ferramentas ficam em 8 lugares; as parecidas viram abas no topo do mesmo painel.
+- Código: `js/shell.js` (ícones, abas, menu, busca) e `css/layout.css` (carregado depois de `app.css`).
+- Testes: `tests/t99-layout.mjs`; `t66` e `t67` atualizados.

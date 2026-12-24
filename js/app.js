@@ -397,7 +397,7 @@ function renderMixSide() {
     fill();
     const adj = h('button', { type: 'button', class: 'icon-btn', title: 'Ajustes finos', 'aria-label': 'Ajustes de ' + s.name, 'aria-expanded': String(open),
       onclick: () => { mixOpen.has(s.id) ? mixOpen.delete(s.id) : mixOpen.add(s.id); adj.setAttribute('aria-expanded', String(mixOpen.has(s.id))); fill(); } }, icon('ajustes'));
-    return h('div', { class: 'mxrow' },
+    return h('div', { class: 'mxrow', 'data-sid': s.id },
       h('span', { class: 'mxi', 'aria-hidden': 'true' }, s.icon), h('b', {}, s.name), adj,
       h('button', { type: 'button', class: 'icon-btn', title: 'Desligar', 'aria-label': 'Desligar ' + s.name, onclick: () => off(s) }, '✕'),
       slider('Volume de ' + s.name, st.vol, 0, 1, 0.01, (v) => setStemVol(s, v)), more);
@@ -416,6 +416,11 @@ function renderMixSide() {
 }
 function setStemVol(snd, v) {
   state.stems[snd.id].vol = v;
+  // o mesmo volume aparece no som e em "Sua mistura" (no tablet os dois ficam à vista): um acompanha o outro
+  document.querySelectorAll(`#tab-mixer [data-sid="${snd.id}"] > .ctl`).forEach((c) => {
+    const i = c.querySelector('input'); if (i === document.activeElement && +i.value === v) return;
+    i.value = v; c.querySelector('.val').textContent = Math.round(v * 100) + '%';
+  });
   if (engine.playing && engine.gains.get(snd.id)) engine.gains.get(snd.id).gain.setTargetAtTime(v, engine.ctx.currentTime, 0.05);
   save(); audioChanged(500);
 }
@@ -558,13 +563,13 @@ function editorCard(what) {
 
 function soundTile(snd) {
   const s = state.stems[snd.id];
-  const tile = h('div', { class: 'sound' + (s.on ? ' on' : '') });
+  const tile = h('div', { class: 'sound' + (s.on ? ' on' : ''), 'data-sid': snd.id });
   const btn = h('button', { class: 'sicon', type: 'button', 'aria-pressed': s.on, onclick: () => {
     s.on = !s.on; tile.classList.toggle('on', s.on); btn.setAttribute('aria-pressed', s.on); state.presetName = null; audioChanged(150);
     renderMixSide(); mixCount();
   } }, h('span', { class: 'emo' }, snd.icon), h('span', { class: 'nm' }, snd.name));
   const vol = slider('Volume', s.vol, 0, 1, 0.01, (v) => {
-    if (!s.on && v > 0) { s.on = true; tile.classList.add('on'); }
+    if (!s.on && v > 0) { s.on = true; tile.classList.add('on'); btn.setAttribute('aria-pressed', true); renderMixSide(); mixCount(); }
     setStemVol(snd, v);
   });
   // no celular o volume e os ajustes ficam no próprio som ligado; no PC, no painel "Sua mistura" (CSS)
@@ -8752,7 +8757,7 @@ function commands() {
     ...Object.entries(STYLES).map(([id, st]) => c('Trocar o estilo da música', 'musica', st.name, () => { state.music = { ...defaultMusic(id), vol: state.music.vol, on: true }; state.presetName = null; audioChanged(100); setPref('musica', 'estilo'); showTab('musica'); toast('Estilo: ' + st.name); }, { k: st.uso, on: state.music.on && state.music.style === id })),
   ];
 }
-const openSearch = () => openPalette(commands());
+const openSearch = () => { if (vid.big) setBig(false); openPalette(commands()); };
 
 // ------------------------------------------------------------------ tutorial inicial
 const TOUR = [
@@ -8777,6 +8782,7 @@ let currentTab = 'mixer';
 function showTab(id) {
   if (id !== 'video' && mplay.playing) previewPause();
   currentTab = id;
+  if (vid.big && id !== 'video') { vid.big = false; document.body.classList.remove('vbig-open'); } // sai da tela grande (senão o menu continuava escondido)
   document.body.classList.toggle('on-video', id === 'video');
   document.body.classList.toggle('on-editor', id === 'editor');
   document.querySelectorAll('.tab').forEach((t) => t.classList.toggle('active', t.id === 'tab-' + id));
@@ -8807,6 +8813,7 @@ function migrate(s) {
   out.stems = { ...d.stems };
   for (const [k, v] of Object.entries(s.stems || {})) if (out.stems[k]) out.stems[k] = { ...out.stems[k], ...v, params: { ...out.stems[k].params, ...(v.params || {}) } };
   out.music = { ...d.music, ...(s.music || {}) };
+  if (!STYLES[out.music.style] || !out.music.parts) out.music = { ...defaultMusic('ambiente'), vol: out.music.vol ?? 0.8, on: false }; // estilo que este app não conhece
   out.mastering = { ...MASTER_DEFAULTS, ...(s.mastering || {}) };
   out.pub = s.pub || {};
   out.timeline = s.timeline && Array.isArray(s.timeline.tracks) && s.timeline.tracks.length ? s.timeline : emptyTimeline();

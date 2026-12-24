@@ -300,3 +300,7 @@ canvas.drawing { cursor: crosshair !important; touch-action: none; }
 @media (max-width: 1199px) { body > .drawbar { position: fixed; top: auto; bottom: 84px; z-index: 60; }
   .ved:not(.wide) .vthead:has([aria-label^="Põe um marcador"]) { gap: 3px; } .ved:not(.wide) .vthead:has([aria-label^="Põe um marcador"]) .addproj .bbtxt { display: none; }
   .ved:not(.wide) .vthead:has(.cutbtn) .chip, .ved:not(.wide) .vthead:has(.cutbtn) .vzoom .chip.small.vz { min-width: 34px; padding: 2px 5px; } .ved:not(.wide) .vthead:has(.cutbtn) .vstep { width: 32px; } }
+/* v2.1.1 */
+@media (min-width: 1360px) { #tab-editor .theads { width: 224px; } } /* o nome da faixa cabe */
+.edpan .inspcard > .grid2:has(> .ctl) { grid-template-columns: minmax(0, 1fr); } /* painel estreito: um controle por linha, sem quebrar o nome em 3 */
+@media (max-width: 700px) { .packchips .chip { overflow-wrap: anywhere; hyphens: auto; } }

@@ -972,6 +972,15 @@ Nada foi removido: tudo abaixo é novo.
 - **Estilos**: 18 estilos novos no gerador, 29 ritmos e 40 instrumentos (pop, disco, funk soul, funk brasileiro, sertanejo, modão, piseiro, axé, reggaeton, salsa, EDM, trance, dubstep, metal, country), mais 4 objetivos no Assistente do Estúdio (canção, festa, treino, trilha). Código: `js/audio/popular.js`. Tudo sintetizado ou derivado das gravações CC0 que já estavam no app.
 - Formato: `inst.spb`/`inst.sig` = compasso (ausente = 4/4); notas `s` e `d` podem ter fração; instrumento `smp~<áudio>~<nota>~<início>~<fim>~<modo>~<nome>` = áudio da pessoa.
 
+## Versão 2.1.1 (🔎 revisão do layout novo)
+
+- **Modelo "Contemplação gnóstica"** (preset e modelo de 1 h) não abria: apontava para um estilo que não existe. Um projeto com estilo desconhecido também não trava mais a tela.
+- **Duas músicas preparadas ao mesmo tempo** (trocar de preset ou de estilo rápido enquanto toca) davam "Erro no áudio" e podiam estragar o som seguinte. Agora a montagem espera a vez (`toneOffline` em `js/audio/samples.js`); a renderização continua em paralelo.
+- **Tela grande da prévia:** a busca aparecia escondida atrás, e trocar de aba pelo teclado deixava o app sem menu.
+- **Sons:** o volume do som e o de "Sua mistura" andam juntos; subir o volume de um som desligado já o mostra na mistura.
+- **Editor no computador:** o nome da faixa aparece inteiro na maioria dos casos e o painel Ajustar faixa não quebra os nomes dos controles.
+- Testes: `t100-musicas-juntas.mjs`, `t100-layout-uso.mjs`, `t100-busca.mjs`, `crawl.mjs` (percorre as telas) e `monkey.mjs` (cliques aleatórios com semente).
+
 ## Versão 2.2 (🎬 vídeo: montagem por cenas e ferramentas de edição)
 
 O vídeo em loop com o som do projeto continua igual. Agora também dá para montar um vídeo de qualquer assunto, com começo, meio e fim. Nada foi removido.

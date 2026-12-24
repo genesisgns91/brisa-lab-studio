@@ -6662,10 +6662,25 @@ function estExportSec(W, H, frames) {
 const fmtSize = (mb) => mb >= 1024 ? (mb / 1024).toFixed(1).replace('.', ',') + ' GB' : Math.max(1, Math.round(mb)) + ' MB';
 let exporting = null;
 
+// v1.94: estado da navegação da tela Exportar (aba, painel do canal, etapa do canal) guardado neste aparelho
+const EXP_UI_KEY = 'brisa-exportar-ui';
+let expUiCache = null;
+function expUi() {
+  if (!expUiCache) { try { expUiCache = JSON.parse(localStorage.getItem(EXP_UI_KEY) || '{}') || {}; } catch { expUiCache = {}; } }
+  if (!['arquivo', 'canal', 'mais'].includes(expUiCache.tab)) expUiCache.tab = 'arquivo';
+  return expUiCache;
+}
+function expUiSave(rerender = true) {
+  try { localStorage.setItem(EXP_UI_KEY, JSON.stringify(expUiCache || {})); } catch {}
+  if (rerender) { renderExport(); const t = $('#tab-exportar .exptabs'); if (t && t.getBoundingClientRect().top < 0) t.scrollIntoView({ block: 'start' }); }
+}
 function renderExport() {
   const root = $('#tab-exportar'); root.innerHTML = '';
+  root.classList.add('exp2');
   Object.assign(exp, state.exp || {});
   root.append(projStrip('exportar'));
+  // v1.94: a tela é dividida em 3 abas (uma coisa de cada vez, sem rolar a tela toda) — nada foi tirado
+  const ui = expUi();
   const fromTl = videoSource() === 'timeline';
   const tlT = totalLen(tlState());
   const L = fromTl ? tlT : engine.loopSamples(state) / SR;
@@ -6678,30 +6693,28 @@ function renderExport() {
   const fmtSel = FORMATS[state.aspect || '16:9'];
   if (!fmtSel.sizes[exp.res]) exp.res = '1080p';
 
-  root.append(card('O que exportar',
+  const cWhat = card('1. O que exportar e por quanto tempo',
     chips([{ v: 'mixer', t: '🌿 Loop dos Sons + Música' }, { v: 'timeline', t: '🎚️ Linha do tempo do projeto (Editor)' }], fromTl ? 'timeline' : 'mixer', (v) => { exp.source = v; ch(); }),
     h('p', { class: 'hint' }, fromTl ? 'Tudo o que está no Editor (e os projetos que você colocou no Vídeo) entra no arquivo.' : 'Um loop perfeito dos sons e da música, repetido até a duração escolhida (dá para variar a música).'),
     fromTl && !tlT ? h('p', { class: 'warn' }, 'A linha do tempo está vazia. Monte seu som na aba Editor.') : null,
-    fromTl && tlT > 1200 ? h('p', { class: 'warn' }, `A linha do tempo tem ${fmtTime(tlT)}: no vídeo, cada quadro dela é desenhado, então demora. Para vídeos de horas, prefira repetir um trecho menor.`) : null));
-  root.append(card('Duração',
-    select('Duração final', [{ v: 0, t: fromTl ? `A linha do tempo uma vez (${fmtTime(block)})` : `Só 1 loop (${fmtTime(block)})` }, ...[3, 10, 30, 60, 120, 180, 480, 600].map((v) => ({ v, t: v >= 60 ? v / 60 + ' hora' + (v > 60 ? 's' : '') : v + ' minutos' }))], exp.durMin, (v) => { exp.durMin = +v; ch(); }),
-    !fromTl && state.music.on ? select('Variações da música', [1, 2, 3, 4, 6, 8].map((v) => ({ v, t: v === 1 ? '1 (repete o mesmo loop)' : `${v} variações (${fmtTime(L * v)} sem repetir)` })), exp.variations, (v) => { exp.variations = +v; ch(); }) : null,
+    fromTl && tlT > 1200 ? h('p', { class: 'warn' }, `A linha do tempo tem ${fmtTime(tlT)}: no vídeo, cada quadro dela é desenhado, então demora. Para vídeos de horas, prefira repetir um trecho menor.`) : null,
+    h('div', { class: 'grid2' }, select('Duração final', [{ v: 0, t: fromTl ? `A linha do tempo uma vez (${fmtTime(block)})` : `Só 1 loop (${fmtTime(block)})` }, ...[3, 10, 30, 60, 120, 180, 480, 600].map((v) => ({ v, t: v >= 60 ? v / 60 + ' hora' + (v > 60 ? 's' : '') : v + ' minutos' }))], exp.durMin, (v) => { exp.durMin = +v; ch(); }),
+    !fromTl && state.music.on ? select('Variações da música', [1, 2, 3, 4, 6, 8].map((v) => ({ v, t: v === 1 ? '1 (repete o mesmo loop)' : `${v} variações (${fmtTime(L * v)} sem repetir)` })), exp.variations, (v) => { exp.variations = +v; ch(); }) : null),
     h('p', { class: 'hint' }, `Resultado: ${fmtTime(total)} — ${repeats}× um bloco de ${fmtTime(block)}. O fim emenda no começo sem corte.`),
     !fromTl && state.music.on && K === 1 && total > 600 ? h('p', { class: 'warn' }, 'Dica para o YouTube: em vídeos longos use 4 ou mais variações para o áudio não ficar repetitivo.') : null,
-    select('Entrada e saída suave (fade)', [{ v: '0/0', t: 'Sem fade (loop perfeito)' }, { v: '3/8', t: 'Entrada 3 s / saída 8 s' }, { v: '5/30', t: 'Entrada 5 s / saída 30 s' }], `${exp.fadeIn}/${exp.fadeOut}`, (v) => { const [a, b] = v.split('/').map(Number); exp.fadeIn = a; exp.fadeOut = b; ch(); })));
+    select('Entrada e saída suave (fade)', [{ v: '0/0', t: 'Sem fade (loop perfeito)' }, { v: '3/8', t: 'Entrada 3 s / saída 8 s' }, { v: '5/30', t: 'Entrada 5 s / saída 30 s' }], `${exp.fadeIn}/${exp.fadeOut}`, (v) => { const [a, b] = v.split('/').map(Number); exp.fadeIn = a; exp.fadeOut = b; ch(); }));
 
   // v1.79: a barra de progresso é sempre a mesma (redesenhar a tela durante a exportação não a apaga mais)
   const prog = expProg ||= h('div', { class: 'progress hidden' }, h('div', { class: 'pbar' }, h('i')), h('div', { class: 'ptext' }), h('div', { class: 'pdet hint' }), h('button', { class: 'btn ghost pcancel', type: 'button', onclick: () => exporting?.abort() }, 'Cancelar'));
   const afmt = exp.afmt === 'wav' ? 'wav' + exp.bits : exp.afmt === 'mp3' ? 'mp3' : 'm4a';
   const audMB = { mp3: total * 320000 / 8 / 1048576, m4a: total * 256000 / 8 / 1048576, wav24: total * SR * 6 / 1048576, wav16: total * SR * 4 / 1048576 };
-  root.append(card('Música (só o som)',
-    select('Formato', [
+  const audFmt = select('Formato da música', [
       { v: 'm4a', t: `M4A · ~${fmtSize(audMB.m4a)}` },
       { v: 'mp3', t: `MP3 320 kbps · ~${fmtSize(audMB.mp3)}` },
       { v: 'wav24', t: `WAV 24 bits · ~${fmtSize(audMB.wav24)}` },
-      { v: 'wav16', t: `WAV 16 bits · ~${fmtSize(audMB.wav16)}` }], afmt, (v) => { if (v === 'm4a' || v === 'mp3') exp.afmt = v; else { exp.afmt = 'wav'; exp.bits = +v.slice(3); } ch(); }),
-    h('p', { class: 'hint' }, afmt === 'mp3' ? 'MP3 abre em qualquer celular, computador ou programa e fica cerca de 8× menor que o WAV.' : afmt === 'm4a' ? 'M4A (AAC 256 kbps) tem qualidade de streaming e fica cerca de 10× menor que o WAV. Use WAV só se for editar o som em outro programa ou enviar a uma distribuidora que exija.' : 'WAV é sem perda e fica bem grande; no celular demora mais para salvar.'),
-    h('button', { class: 'btn primary', type: 'button', onclick: () => doWav(repeats, K, prog) }, '⬇ Salvar música (' + (afmt === 'mp3' ? 'MP3' : afmt === 'm4a' ? 'M4A' : 'WAV') + ')')));
+      { v: 'wav16', t: `WAV 16 bits · ~${fmtSize(audMB.wav16)}` }], afmt, (v) => { if (v === 'm4a' || v === 'mp3') exp.afmt = v; else { exp.afmt = 'wav'; exp.bits = +v.slice(3); } ch(); });
+  const audHint = h('p', { class: 'hint' }, afmt === 'mp3' ? 'MP3 abre em qualquer celular, computador ou programa e fica cerca de 8× menor que o WAV.' : afmt === 'm4a' ? 'M4A (AAC 256 kbps) tem qualidade de streaming e fica cerca de 10× menor que o WAV. Use WAV só se for editar o som em outro programa ou enviar a uma distribuidora que exija.' : 'WAV é sem perda e fica bem grande; no celular demora mais para salvar.');
+  const audBtn = h('button', { class: 'btn', type: 'button', onclick: () => doWav(repeats, K, prog) }, '⬇ Salvar só a música (' + (afmt === 'mp3' ? 'MP3' : afmt === 'm4a' ? 'M4A' : 'WAV') + ')');
 
   const sizes = Object.keys(fmtSel.sizes).map((v) => ({ v, t: `${v} (${fmtSel.sizes[v].join('×')})` }));
   const [vW, vH] = fmtSel.sizes[exp.res];
@@ -6713,7 +6726,7 @@ function renderExport() {
   const eta = estExportSec(vW, vH, drawFrames);
   const custom = exp.quality === 'personalizada';
   benchBox ||= h('div', { class: 'bench' });
-  root.append(card('Vídeo MP4',
+  const cVideo = card('2. Imagem e som do vídeo',
     h('p', { class: 'hint' }, `Formato ${state.aspect} — mude na aba Vídeo.`),
     h('div', { class: 'grid2' },
       select('Resolução', sizes, exp.res, (v) => { exp.res = v; ch(); }),
@@ -6729,22 +6742,47 @@ function renderExport() {
     vlOpts.length ? select('Imagem do vídeo (linha do tempo longa)', [{ v: 0, t: `Desenhar tudo (${fmtTime(block)} de imagem)` }, ...vlOpts.map((v) => ({ v, t: `Repetir a imagem a cada ${v < 60 ? v + ' s' : v / 60 + ' min'} (bem mais rápido)` }))], exp.vloop || 0, (v) => { exp.vloop = +v; ch(); }) : null,
     vl ? h('p', { class: 'hint' }, `O som toca inteiro (${fmtTime(block)}). A imagem é desenhada por ${fmtTime(vl)} e se repete sem emenda: ${drawFrames.toLocaleString('pt-BR')} quadros em vez de ${Math.round(block * exp.fps).toLocaleString('pt-BR')}. Os visualizadores reagem ao som desse primeiro trecho.`) : null,
     fromTl && tlT > 60 && !vlOpts.length && (seq || vEnd >= tlT - 1) ? h('p', { class: 'hint' }, seq ? 'Com vários fundos em sequência a imagem é desenhada inteira.' : 'Há textos ou efeitos marcados até o fim: a imagem é desenhada inteira.') : null,
-    eta ? h('p', { class: 'hint eta' }, `⏱ Tempo estimado: ~${fmtTime(Math.round(eta))} (pela última exportação neste aparelho).`) : null,
-    'showSaveFilePicker' in window ? toggle('Salvar direto no disco (ideal para vídeos longos)', exp.direct, (v) => { exp.direct = v; ch(); }) : h('p', { class: 'hint' }, 'Neste navegador o vídeo fica na memória até baixar; para vídeos de horas use o Chrome/Edge no computador.'),
-    h('input', { type: 'text', class: 'title', placeholder: 'Nome do arquivo', value: state.presetName || 'brisa-lab', id: 'vidName' }),
-    h('button', { class: 'btn primary', type: 'button', onclick: () => askMp4(repeats, K, prog, benchBox, { W: vW, H: vH, block, total, drawFrames, vlOpts, fromTl }) }, exp.asom === 'aac' ? '🎬 Exportar MP4' : '🎬 Exportar vídeo (.mov)'),
+    'showSaveFilePicker' in window ? toggle('Salvar direto no disco (ideal para vídeos longos)', exp.direct, (v) => { exp.direct = v; ch(); }) : h('p', { class: 'hint' }, 'Neste navegador o vídeo fica na memória até baixar; para vídeos de horas use o Chrome/Edge no computador.'));
+  const vidBtn = h('button', { class: 'btn primary big', type: 'button', onclick: () => askMp4(repeats, K, prog, benchBox, { W: vW, H: vH, block, total, drawFrames, vlOpts, fromTl }) }, exp.asom === 'aac' ? '🎬 Exportar MP4' : '🎬 Exportar vídeo (.mov)');
+  const qual = custom ? `${(exp.mbps || 8).toFixed(1).replace('.', ',')} Mbps` : (VQ[exp.quality] || VQ.equilibrada)[1];
+  const sumRow = (k, v, tab) => h('div', { class: 'srow' }, h('span', {}, k), h('b', {}, v), tab ? h('button', { class: 'linkbtn', type: 'button', onclick: () => { ui.tab = 'arquivo'; expUiSave(); $(tab)?.scrollIntoView({ behavior: 'smooth', block: 'center' }); } }, 'mudar') : null);
+  const cSum = h('section', { class: 'card expsum' },
+    h('h3', {}, 'Resumo e exportar'),
+    h('div', { class: 'srows' },
+      sumRow('Som', fromTl ? 'Linha do tempo do Editor' : 'Loop dos Sons + Música'),
+      sumRow('Duração', `${fmtTime(total)}${repeats > 1 ? ` (${repeats}× ${fmtTime(block)})` : ''}`),
+      sumRow('Vídeo', `${state.aspect} · ${vW}×${vH} · ${exp.fps} fps · ${qual}`),
+      sumRow('Arquivo', `${exp.asom === 'aac' ? '.mp4 (som AAC)' : '.mov (som sem perda)'} · até ${fmtSize(estMB(vW, vH, exp.fps, total) + (exp.asom === 'aac' ? 0 : total * 288000 / 1048576))}`),
+      eta ? sumRow('Tempo estimado', `~${fmtTime(Math.round(eta))}`) : null),
+    h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Nome do arquivo'), h('input', { type: 'text', class: 'title', placeholder: 'Nome do arquivo', value: state.presetName || 'brisa-lab', id: 'vidName' })),
+    vidBtn,
     benchBox,
     h('p', { class: 'hint' }, total >= JOB_MIN_SEC ? 'Pode trocar de aba ou minimizar: a exportação segue e o progresso aparece no título da aba. Se a página recarregar ou fechar, ao abrir de novo o app continua de onde parou.' : 'Pode trocar de aba ou minimizar: a exportação segue e o progresso aparece no título da aba.'),
     globalThis.Notification && Notification.permission === 'default' ? h('button', { class: 'btn ghost', type: 'button', onclick: async () => { try { await Notification.requestPermission(); } catch {} renderExport(); } }, '🔔 Avisar quando terminar (notificação do sistema)') : null,
-    h('p', { class: 'hint' }, vl ? `Desenha ${drawFrames.toLocaleString('pt-BR')} quadros e repete a imagem já codificada.` : fromTl ? `Desenha ${Math.round(block * exp.fps).toLocaleString('pt-BR')} quadros (a linha do tempo inteira${repeats > 1 ? `, depois repete ${repeats}×` : ''}).` : `Desenha ${Math.round(block * exp.fps).toLocaleString('pt-BR')} quadros uma vez e repete o bloco já codificado.`)));
-  root.append(prog);
-  root.append(card('Antes de publicar no YouTube', h('ul', { class: 'tips' },
+    h('p', { class: 'hint' }, vl ? `Desenha ${drawFrames.toLocaleString('pt-BR')} quadros e repete a imagem já codificada.` : fromTl ? `Desenha ${Math.round(block * exp.fps).toLocaleString('pt-BR')} quadros (a linha do tempo inteira${repeats > 1 ? `, depois repete ${repeats}×` : ''}).` : `Desenha ${Math.round(block * exp.fps).toLocaleString('pt-BR')} quadros uma vez e repete o bloco já codificado.`),
+    h('details', { class: 'expaud', open: ui.aud || null, ontoggle: (e) => { ui.aud = e.target.open; expUiSave(false); } }, h('summary', {}, '🎵 Só a música (sem vídeo)'), audFmt, audHint, audBtn));
+  const cTips = card('Antes de publicar no YouTube', h('ul', { class: 'tips' },
     h('li', {}, 'Faça cada vídeo diferente: nova variação de música e de sons, outro fundo e outros efeitos.'),
     h('li', {}, 'Use 4+ variações em vídeos longos; evite subir o mesmo loop com títulos diferentes.'),
     h('li', {}, 'Use só imagens e clipes seus ou CC0, e guarde a origem (veja LICENCAS.md).'),
     h('li', {}, 'Título, descrição e capa feitos por você, explicando o propósito (dormir, estudar…).'),
-    h('li', {}, 'Veja o LEIA-ME para o guia completo de monetização.'))));
-  root.append(masterCard(), canalCapasCard(), canalCard(), pubCard(), queueCard(), licensesCard(), syncCard(), backupCard(), offlineCard());
+    h('li', {}, 'Veja o LEIA-ME para o guia completo de monetização.')));
+  // abas
+  const TABS = [['arquivo', '🎬', 'Criar o arquivo'], ['canal', '🐇', 'Canal e YouTube'], ['mais', '🗂', 'Fila, backup e mais']];
+  root.append(h('nav', { class: 'exptabs', role: 'tablist' }, TABS.map(([k, ic, t]) => h('button', { type: 'button', role: 'tab', class: 'exptab' + (ui.tab === k ? ' on' : ''), 'aria-selected': String(ui.tab === k), onclick: () => { ui.tab = k; expUiSave(); } }, h('span', { class: 'ic' }, ic), h('span', {}, t)))));
+  root.append(prog);
+  if (ui.tab === 'canal') {
+    const PANES = [['capas', '🖼 Capas'], ['canal', '🐇 Título, prompt e conto'], ['kit', '📝 Kit de publicação'], ['dicas', '✅ Antes de publicar']];
+    const pane = PANES.some(([k]) => k === ui.yt) ? ui.yt : 'capas';
+    root.append(h('div', { class: 'exppane' },
+      h('div', { class: 'chips expsub' }, PANES.map(([k, t]) => h('button', { type: 'button', class: 'chip' + (pane === k ? ' on' : ''), 'aria-pressed': String(pane === k), onclick: () => { ui.yt = k; expUiSave(); } }, t))),
+      pane === 'capas' ? canalCapasCard() : pane === 'canal' ? canalCard() : pane === 'kit' ? pubCard() : cTips));
+  } else if (ui.tab === 'mais') {
+    root.append(h('div', { class: 'exppane expgrid' }, queueCard(), licensesCard(), syncCard(), backupCard(), offlineCard()));
+  } else {
+    root.append(h('div', { class: 'exppane expmain' }, h('div', { class: 'expcol' }, cWhat, cVideo, masterCard()), h('div', { class: 'expside' }, cSum)));
+  }
+
 }
 
 // Variações da música: compõe em segundo plano (com folga) enquanto a pessoa ajusta a
@@ -7314,7 +7352,7 @@ function canalCard() {
   const checks = CN.CHECKLIST.filter(([k]) => c.check[k]).length;
   const vIssues = CN.videoIssues(state, { VFX_TYPES, LAYER_TYPES, MOTIONS });
 
-  return h('section', { class: 'card canal' },
+  return canalSteps(h('section', { class: 'card canal' },
     h('h3', {}, '🐇 Canal · The Rabbit Hole Radio'),
     h('p', { class: 'hint' }, 'Cada vídeo é um capítulo do mesmo livro de contos. Monte aqui o título, o prompt da pintura, o conto do narrador, a descrição bilíngue e a capa no formato do canal. A abertura, o final e os movimentos sutis ficam na aba Vídeo, em 🐇 Canal.'),
     // 1. categoria
@@ -7387,14 +7425,14 @@ function canalCard() {
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { descOut.value = CN.description(c, durT); } }, '↻ Refazer descrição')),
     // 6. capa: desde a v1.93 fica no cartão próprio "Capas no padrão do canal", no alto da tela Exportar
     h('span', { class: 'wgroup' }, '6. Capa (thumbnail 1280×720)'),
-    h('div', { class: 'row' }, h('p', { class: 'hint' }, 'A capa do vídeo e a capa do canal ficam no cartão 🖼 Capas no padrão do canal, logo acima. Ela usa o título e a linha de função que você montou aqui.'),
-      h('button', { class: 'btn ghost', type: 'button', onclick: () => $('#canalCapas')?.scrollIntoView({ behavior: 'smooth', block: 'start' }) }, '↑ Ir para as capas')),
+    h('div', { class: 'row' }, h('p', { class: 'hint' }, 'A capa do vídeo e a capa do canal ficam em 🖼 Capas, no alto desta aba. Ela usa o título e a linha de função que você montou aqui.'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { const u = expUi(); u.tab = 'canal'; u.yt = 'capas'; expUiSave(); } }, '🖼 Ir para as capas')),
     // 7. checklist
     h('span', { class: 'wgroup' }, `7. Checklist antes de postar (${checks}/${CN.CHECKLIST.length})`),
     h('div', { class: 'canalcheck' }, CN.CHECKLIST.map(([k, t]) => toggle(t, !!c.check[k], (v) => { c.check[k] = v; save(); renderExport(); }))),
     h('span', { class: 'lbl' }, 'Conferência automática do vídeo'),
     canalIssuesBox(vIssues.map((x) => x[1])),
-    checks === CN.CHECKLIST.length && !vIssues.length && !CN.titleIssues(c).length ? h('p', { class: 'canalok' }, '✓ Pronto para postar.') : null);
+    checks === CN.CHECKLIST.length && !vIssues.length && !CN.titleIssues(c).length ? h('p', { class: 'canalok' }, '✓ Pronto para postar.') : null));
 }
 
 // v1.93: capas no padrão do manual da marca, num cartão próprio no alto da tela Exportar.
@@ -7534,6 +7572,28 @@ function canalCapasCard() {
         if (!b) { toast('Não consegui gerar o arquivo.'); return; }
         download(b, fname() + (b.type === 'image/png' ? '.png' : '.jpg'));
       } }, tab === 'video' ? '⬇ Salvar capa do vídeo' : '⬇ Salvar capa do canal')));
+}
+
+// v1.94: o cartão do canal mostra uma etapa de cada vez (1 a 7), com "Próxima" no fim — nada fica escondido para sempre:
+// todas as etapas continuam no mesmo cartão e a etapa escolhida fica guardada neste aparelho.
+function canalSteps(sec) {
+  const kids = [...sec.children], groups = [];
+  let cur = null;
+  for (const el of kids) {
+    if (el.matches?.('span.wgroup')) { cur = { title: el.textContent, els: [el] }; groups.push(cur); }
+    else if (cur) cur.els.push(el);
+  }
+  if (groups.length < 2) return sec;
+  const ui = expUi();
+  const i0 = Math.max(0, Math.min(groups.length - 1, ui.canalStep | 0));
+  const nav = h('div', { class: 'chips canalsteps' }, groups.map((g, i) => h('button', { type: 'button', class: 'chip' + (i === i0 ? ' on' : ''), 'aria-pressed': String(i === i0), title: g.title, onclick: () => { ui.canalStep = i; expUiSave(); } }, g.title.replace(/\s*\(.*$/, '').replace(/^(\d+)\.\s*/, '$1 · '))));
+  groups[0].els[0].before(nav);
+  groups.forEach((g, i) => { if (i !== i0) for (const el of g.els) el.classList.add('stephide'); });
+  const last = groups[i0].els[groups[i0].els.length - 1];
+  last.after(h('div', { class: 'row stepnav' },
+    i0 > 0 ? h('button', { class: 'btn ghost', type: 'button', onclick: () => { ui.canalStep = i0 - 1; expUiSave(); } }, '← Anterior') : null,
+    i0 < groups.length - 1 ? h('button', { class: 'btn', type: 'button', onclick: () => { ui.canalStep = i0 + 1; expUiSave(); } }, 'Próxima: ' + groups[i0 + 1].title.replace(/^\d+\.\s*/, '').replace(/\s*\(.*$/, '') + ' →') : null));
+  return sec;
 }
 
 // Painel 🐇 Canal na aba Vídeo: abertura, final e movimentos sutis (cada um separado, com padrões calmos)

@@ -886,3 +886,12 @@ Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de 
 - Salva em JPG dentro do limite do YouTube (2 MB a capa do vídeo, 6 MB a do canal) ou em PNG. As guias aparecem só na tela, não vão no arquivo.
 - A capa que ficava no fim do cartão 🐇 Canal mudou para esse cartão (mesmas opções, nada foi tirado). O Kit de publicação continua com a capa dele.
 - Teste: `tests/t94-capas.mjs` (W=390|1280).
+
+## Versão 1.94 (🗂 tela Exportar organizada em abas)
+
+- A tela Exportar agora tem **3 abas** no alto, que ficam à vista ao rolar: **🎬 Criar o arquivo**, **🐇 Canal e YouTube** e **🗂 Fila, backup e mais**. Nada foi tirado: todos os cartões continuam, cada um na aba do seu assunto.
+- **Criar o arquivo**: à esquerda, os ajustes em ordem (1. o que exportar e por quanto tempo, 2. imagem e som do vídeo, masterização); à direita (no celular, no alto), o **Resumo e exportar** com o que vai sair (som, duração, vídeo, tamanho, tempo estimado), o nome do arquivo e o botão **🎬 Exportar vídeo**, sempre à vista no PC. "Só a música" fica no mesmo resumo.
+- **Canal e YouTube**: Capas, Título/prompt/conto, Kit de publicação e Antes de publicar, um de cada vez. O cartão do canal mostra uma etapa por vez (1 a 7) com "Próxima →".
+- A aba, o painel e a etapa escolhidos ficam guardados neste aparelho.
+- Rolagem da tela: no PC caiu de ~6.300 px para ~1.900 px; no celular, de ~12.500 px para ~3.300 px na aba mais longa.
+- Teste: `tests/t95-exportar-ui.mjs` (W=390|1280); `t93-canal-ui.mjs` e `t94-capas.mjs` atualizados.

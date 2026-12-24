@@ -1439,10 +1439,15 @@ function vtimelineCard() {
 const filterName = (p) => VFX_TYPES.filtro.controls[1].options.find((x) => x.v === p)?.t || p;
 
 // ---------- painel de propriedades do item selecionado
-function ctrlFor(c, obj, onCh = vchanged) {
+// v1.97: os mesmos controles servem a peças da capa (Exportar › Capa): quem é dono do objeto decide o que redesenhar
+const CTL_OWNER = new WeakMap();
+function ctrlFor(c, obj, onCh) {
+  const own = CTL_OWNER.get(obj);
+  onCh ||= own?.ch || vchanged;
+  const rerender = own?.re || renderVideo;
   if (c.type === 'color') return color(c.label, obj[c.key], (v) => { obj[c.key] = v; onCh(); });
   if (c.type === 'check') return toggle(c.label, !!obj[c.key], (v) => { obj[c.key] = v; onCh(); });
-  if (c.type === 'select') return select(c.label, c.options, obj[c.key], (v) => { obj[c.key] = v; onCh(); renderVideo(); });
+  if (c.type === 'select') return select(c.label, c.options, obj[c.key], (v) => { obj[c.key] = v; onCh(); rerender(); });
   if (c.type === 'text') return h('label', { class: 'ctl wide' }, h('span', { class: 'lbl' }, c.label), h('textarea', { rows: 2, value: obj[c.key] || '', oninput: (e) => { obj[c.key] = e.target.value; onCh(); } }));
   if (c.type === 'time') {
     const L = previewLen() || 30;
@@ -1484,7 +1489,7 @@ function elFxEditor(o) {
 }
 function groupBox(title, ctrls, o, open = false, onChFor) {
   return h('details', { class: 'pgroup pdet', open: open || vid.open?.[title] || null, ontoggle: (e) => { (vid.open ||= {})[title] = e.target.open; } },
-    h('summary', { class: 'wgroup' }, title), h('div', { class: 'grid2' }, ctrls.map((c) => ctrlFor(c, o, onChFor?.(c) || vchanged))));
+    h('summary', { class: 'wgroup' }, title), h('div', { class: 'grid2' }, ctrls.map((c) => ctrlFor(c, o, onChFor?.(c)))));
 }
 /** Tamanho de imagem/vídeo por cima: de bem pequeno (3%) até cobrir a tela toda. */
 const IMG_SIZE = { key: 'size', label: 'Tamanho', min: 0.03, max: 8, step: 0.01 };
@@ -2045,7 +2050,7 @@ function styleSection(o, rr) {
 }
 // ---------- prévia ao testar: a imagem anda sozinha por alguns segundos (sem som), mostrando o efeito em movimento
 function demoPreview(name, it) {
-  if (previewPlaying()) return;
+  if (previewPlaying() || currentTab !== 'video') return;
   const L = previewLen() || 30; let a = vid.scrub ?? previewTime(), b = L;
   if (it && (it.t0 || it.t1 != null)) { a = it.t0 || 0; b = it.t1 ?? L; }
   if (b - a < 0.5) { a = 0; b = L; }
@@ -7445,35 +7450,89 @@ async function capaBase(bg, kind) {
   if (img) return { img };
   return { img: null, msg: bg.src === 'fundo' ? 'O fundo do vídeo não é uma imagem (ou ainda não foi escolhido).' : 'Ponha a imagem da capa' };
 }
+const capaBind = (c) => (b) => (b === 'title' ? CN.chapterTitle(c) : b === 'sub' ? CN.functionLine(c) : b === 'name' ? CN.CANAL.name : b === 'tagline' ? CAPA_TAGLINE : '');
+/** Painel de texto/forma da capa: os mesmos controles do editor de vídeo (fontes, estilos rápidos, Estilo, fundo do texto). */
+function capaItemPanel(o, hk) {
+  CTL_OWNER.set(o, { ch: hk.changed, re: hk.rerender });
+  const rr = hk.rerender;
+  const tbtn = (on, label, tip, fn) => h('button', { type: 'button', class: 'tbtn' + (on ? ' on' : ''), 'aria-pressed': String(!!on), title: tip, onclick: () => { fn(); rr(); } }, label);
+  const out = [];
+  if (o.type === 'texto') {
+    out.push(hk.sec('Letra',
+      h('div', { class: 'row tstyle' },
+        tbtn(o.bold, h('b', {}, 'N'), 'Negrito', () => { o.bold = !o.bold; }), tbtn(o.italic, h('i', {}, 'I'), 'Itálico', () => { o.italic = !o.italic; }), tbtn(o.upper, 'AA', 'Tudo maiúsculo', () => { o.upper = !o.upper; }),
+        ...[['left', '⇤', 'Alinhar à esquerda'], ['center', '↔', 'Centralizar'], ['right', '⇥', 'Alinhar à direita']].map(([v, ic, tip]) => tbtn((o.align || 'center') === v, ic, tip, () => { o.align = v; }))),
+      h('div', { class: 'fontpick' }, (TEXT_GROUPS[0][1].find((c) => c.key === 'font').options).map((f) => h('button', { type: 'button', class: 'fontbtn' + (o.font === f.v ? ' on' : ''), title: f.t, style: `font-family:${fontCss(f.v)}`, onclick: () => { o.font = f.v; rr(); } }, 'Aa', h('small', {}, f.t)))),
+      h('div', { class: 'grid2' }, [{ key: 'size', label: 'Tamanho', min: 0.05, max: 6, step: 0.01, unit: '×' }, ...TEXT_GROUPS[0][1].filter((c) => c.key === 'spacing' || c.key === 'lineH'), { key: 'rot', label: 'Girar (graus)', min: -180, max: 180, step: 1 }].map((c) => ctrlFor(c, o)))));
+    out.push(h('details', { class: 'ced-sec ced-det' }, h('summary', {}, h('h4', {}, 'Estilos prontos do Vídeo')),
+      h('div', { class: 'vfxgrid ced-styles' }, TEXT_STYLES.map((st) => h('button', { type: 'button', class: 'vfxtile txttile', title: 'Usar este estilo (mantém o texto, o lugar e o tamanho)', onclick: () => {
+        const keep = { text: o.text, x: o.x, y: o.y, size: o.size, bind: o.bind, name: o.name, id: o.id };
+        const look = JSON.parse(JSON.stringify(st.o)); for (const k of ['x', 'y', 'size', 'text', 'anIn', 'anOut', 'anDur', 'fx']) delete look[k];
+        Object.assign(o, { ...newLayer('texto'), t0: 0, t1: null, anIn: 'nenhuma', anOut: 'nenhuma', fx: [], intensity: 0 }, look, keep); o.autoInk = false; rr();
+      } }, h('span', { style: `font-family:${fontCss(st.o.font)};${st.o.bold ? 'font-weight:700;' : ''}${st.o.italic ? 'font-style:italic;' : ''}` }, 'Aa'), h('small', {}, st.t))))));
+  } else {
+    out.push(hk.sec('Forma',
+      h('div', { class: 'vfxgrid small' }, [...Object.entries(SHAPES), ['faixaSuave', { icon: '🌫', name: 'Faixa suave' }]].map(([k, sh]) => h('button', { type: 'button', class: 'vfxtile' + (o.shape === k ? ' on' : ''), onclick: () => { o.shape = k; rr(); } }, h('span', {}, sh.icon), h('small', {}, sh.name)))),
+      o.shape === 'faixaSuave' ? h('div', { class: 'grid2' }, [{ key: 'color', label: 'Cor da faixa', type: 'color' }, { key: 'opacity', label: 'Transparência', min: 0, max: 1, step: 0.01 }].map((c) => ctrlFor(c, o)))
+        : h('div', { class: 'grid2' }, [...SHAPE_GROUPS[0][1].filter((c) => c.key !== 'shape' && (c.key !== 'ring' || o.shape === 'anel') && (c.key !== 'radius' || ['quadrado', 'retangulo'].includes(o.shape))), { key: 'size', label: 'Tamanho', min: 0.05, max: 6, step: 0.01, unit: '×' }, { key: 'rot', label: 'Girar (graus)', min: -180, max: 180, step: 1 }].map((c) => ctrlFor(c, o)))));
+  }
+  if (o.shape !== 'faixaSuave') {
+    out.push(h('section', { class: 'ced-sec ced-vstyle' }, h('h4', {}, 'Estilo (o mesmo do editor de vídeo)'), ...styleSection(o, rr)));
+    if (o.type === 'texto') out.push(groupBox('▭ ' + BOX_GROUP[0], BOX_GROUP[1], o, o.box > 0.01));
+    out.push(h('div', { class: 'grid2' }, ctrlFor({ key: 'blend', label: 'Mistura com o fundo', type: 'select', options: BLENDS }, o)));
+  }
+  return out;
+}
+/** Imagens "dentro das letras" das peças da capa (Estilo › Imagem dentro) precisam estar carregadas para desenhar. */
+async function capaLoadFills(items) {
+  for (const o of items) {
+    if (!o.fillImg || OVERLAY_IMAGES.get(o.fillImg)) continue;
+    const it = await getMedia(o.fillImg).catch(() => null);
+    if (it?.blob) try { OVERLAY_IMAGES.set(o.fillImg, await createImageBitmap(it.blob)); } catch { /* imagem quebrada: desenha sem ela */ }
+  }
+}
 function canalCapasCard() {
   const c = canalState();
   const kind = c.capaTab === 'canal' ? 'canal' : 'video';
   const pub = (state.pub ||= {});
-  const doc = capaDoc(c, kind, pub);
+  const bindText = capaBind(c);
+  const doc = capaDoc(c, kind, pub, bindText);
   let pT;
   capaEd = capaEditor({
-    ui: { h, slider, select, toggle }, doc, c, pub,
-    bindText: (b) => (b === 'title' ? CN.chapterTitle(c) : b === 'sub' ? CN.functionLine(c) : b === 'name' ? CN.CANAL.name : b === 'tagline' ? CAPA_TAGLINE : ''),
+    ui: { h, slider }, doc, c, pub, bindText,
     getBase: capaBase,
     storeImage: async (f) => { const id = 'm' + Date.now() + '_capa'; await db.set('media', id, { name: f.name || 'imagem-colada.png', type: f.type || 'image/png', blob: f, added: Date.now() }); return id; },
-    listImages: async () => (await db.all('media')).filter(([, m]) => m?.blob && /^image\//.test(m.type || m.blob.type || '')).sort((a, b) => (b[1].added || 0) - (a[1].added || 0)).slice(0, 12).map(([id, m]) => ({ id, name: m.name, blob: m.blob })),
+    listImages: async () => (await db.all('media')).filter(([id, m]) => m?.blob && !/_capafinal$/.test(id) && /^image\//.test(m.type || m.blob.type || '')).sort((a, b) => (b[1].added || 0) - (a[1].added || 0)).slice(0, 12).map(([id, m]) => ({ id, name: m.name, blob: m.blob })),
+    listSaved: async (k) => (await db.all('media')).filter(([id, m]) => /_capafinal$/.test(id) && m?.blob && m.capa === k).sort((a, b) => (b[1].added || 0) - (a[1].added || 0)).slice(0, 8).map(([id, m]) => ({ id, name: m.name, blob: m.blob })),
+    redownload: (m) => { download(m.blob, m.name); toast(`Baixado de novo: ${m.name}`); },
     persist: () => { clearTimeout(pT); pT = setTimeout(save, 250); },
     setKind: (k) => { c.capaTab = k; save(); renderExport(); },
     save: async (d, base) => {
-      const cv = renderCapa(h('canvas'), d, base, (b) => (b === 'title' ? CN.chapterTitle(c) : b === 'sub' ? CN.functionLine(c) : b === 'name' ? CN.CANAL.name : b === 'tagline' ? CAPA_TAGLINE : ''));
+      await capaLoadFills(d.items);
+      const cv = renderCapa(h('canvas'), d, base, bindText);
       const b = await capaBlob(cv, d.fmt, kind === 'video' ? 2 : 6);
       if (!b) { toast('Não consegui gerar o arquivo.'); return; }
-      const t = d.items.find((x) => x.type === 'text' && !x.hidden);
-      const nm = kind === 'video' ? safeName((t && (t.text || (t.bind === 'title' ? CN.chapterTitle(c) : ''))) || CN.chapterTitle(c)) + '-capa-1280x720' : safeName(CN.CANAL.name) + '-capa-do-canal-2560x1440';
-      download(b, nm + (b.type === 'image/png' ? '.png' : '.jpg'));
+      const t = d.items.find((x) => x.type === 'texto' && !x.hidden);
+      const nm = (kind === 'video' ? safeName((t && CAPA_TEXT(t, bindText)) || CN.chapterTitle(c)) + '-capa-1280x720' : safeName(CN.CANAL.name) + '-capa-do-canal-2560x1440') + (b.type === 'image/png' ? '.png' : '.jpg');
+      download(b, nm);
+      // guarda uma cópia no app (as 8 últimas de cada tipo) para baixar de novo depois
+      try {
+        await db.set('media', 'm' + Date.now() + '_capafinal', { name: nm, type: b.type, blob: b, added: Date.now(), capa: kind });
+        const old = (await db.all('media')).filter(([id, m]) => /_capafinal$/.test(id) && m?.capa === kind).sort((x, y) => (y[1].added || 0) - (x[1].added || 0)).slice(8);
+        for (const [id] of old) await db.del?.('media', id);
+      } catch { /* sem espaço: o arquivo já foi baixado */ }
+      toast(`✓ Capa baixada: ${nm}. Está na pasta Downloads do aparelho (e fica também em ✨ Modelos › Capas que você já baixou).`, 7000);
     },
-    toast, toastAct, fontsReady: CN.loadCanalFonts(),
+    toast, toastAct, fontsReady: CN.loadCanalFonts(), fontCss,
+    videoTexts: () => state.scene.layers.filter((l) => l.type === 'texto' && String(l.text || '').trim()),
+    itemPanel: capaItemPanel, loadFills: capaLoadFills,
   });
   const card = h('section', { class: 'card capas ced-card', id: 'canalCapas' }, capaEd.root);
   // no computador, a capa abre encaixada na tela (barra de cima, prévia, texto e painel sem rolar)
   if (innerWidth >= 1000) setTimeout(() => { const r = card.getBoundingClientRect(); if (r.top > 140 && card.isConnected) scrollBy({ top: r.top - 122 }); }, 60);
   return card;
 }
+const CAPA_TEXT = (t, bindText) => (String(t.text || '').trim() || (t.bind ? bindText(t.bind) : '')).split('\n')[0];
 // mudou o título/função no cartão 🐇 Canal: a capa acompanha (textos ligados ao canal)
 canalThumbHook = () => { if (capaEd?.root.isConnected) capaEd.refresh(); };
 

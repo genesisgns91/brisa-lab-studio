@@ -242,7 +242,7 @@ function fxState(list, t, L, fd) {
       case 'piscar': { const ph = (q(sp) * t) % 1; s.alpha *= ph < 0.5 ? 1 : 1 - a; break; }
       case 'tremer': { const k = a * 0.02 * Math.max(snd, re < 0.05 ? 0.4 : 0); s.dx += k * Math.sin(t * 91.7); s.dy += k * Math.cos(t * 77.3); break; }
       case 'brilho': s.glow = Math.max(s.glow, a * (0.6 + 0.8 * snd)); s.glowColor = f.color || '#9fe8ff'; break;
-      case 'arcoiris': s.hue += 360 * Math.max(1, Math.round(sp * L / 20)) * (t / L) * a; break;
+      case 'arcoiris': { const n = Math.max(1, Math.round(sp * L / 20)); s.hue += a > 0.99 ? 360 * n * (t / L) : 360 * a * (0.5 - 0.5 * Math.cos(TAU * n * t / L)); break; } // volta parcial: vai e volta para fechar o loop
       case 'desfoque': s.blur += a * 12 * (1 - re) + a * 14 * snd; break;
       case 'sombraViva': s.shX += a * 0.6 * Math.cos(TAU * q(sp * 0.3) * t); s.shY += a * 0.6 * Math.sin(TAU * q(sp * 0.3) * t); s.shColor = f.color; break;
       case 'zoomLento': s.sc *= 1 + a * 0.3 * (0.5 - 0.5 * Math.cos(TAU * q(sp * 0.05) * t)); break;
@@ -257,7 +257,7 @@ function fxState(list, t, L, fd) {
       case 'contraste': s.f.push(`contrast(${(1 + a * 1.2).toFixed(2)})`); break;
       case 'negativo': s.f.push(`invert(${a.toFixed(2)})`); break;
       case 'luzPulsa': s.f.push(`brightness(${(1 + a * 0.5 * (0.5 + 0.5 * Math.sin(TAU * q(sp * 0.5) * t)) * (1 - re) + a * 0.8 * snd).toFixed(3)})`); break;
-      case 'vela': { const n = 0.5 + 0.5 * Math.sin(t * 23.3 * sp) * Math.sin(t * 7.7 * sp + 1.3); s.f.push(`brightness(${(1 - a * 0.35 * n).toFixed(3)})`); s.alpha *= 1 - a * 0.15 * n; break; }
+      case 'vela': { const n = 0.5 + 0.5 * Math.sin(TAU * q(3.7 * sp) * t) * Math.sin(TAU * q(1.23 * sp) * t + 1.3); s.f.push(`brightness(${(1 - a * 0.35 * n).toFixed(3)})`); s.alpha *= 1 - a * 0.15 * n; break; }
       case 'orbitar': s.dx += a * 0.06 * Math.cos(TAU * q(sp * 0.3) * t); s.dy += a * 0.06 * Math.sin(TAU * q(sp * 0.3) * t); break;
       case 'batimento': { const u = (q(sp) * t) % 1, g = (x) => Math.exp(-x * x); s.sc *= 1 + a * 0.14 * (g((u - 0.06) / 0.045) + 0.7 * g((u - 0.24) / 0.045)); break; }
       case 'gelatina': { const w = a * (0.12 * Math.sin(TAU * q(sp) * t) * (1 - re) + 0.18 * snd); s.sx *= 1 + w; s.sy *= 1 - w; break; }

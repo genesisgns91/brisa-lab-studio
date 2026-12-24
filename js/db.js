@@ -11,9 +11,16 @@ function open() {
       const db = req.result;
       for (const s of ['kv', 'presets', 'media', 'audio', 'render']) if (!db.objectStoreNames.contains(s)) db.createObjectStore(s);
     };
-    req.onsuccess = () => resolve(req.result);
+    req.onsuccess = () => {
+      const db = req.result;
+      // outra aba com versão mais nova, ou o navegador fechou o banco: abre de novo no próximo uso
+      db.onversionchange = () => { db.close(); dbp = null; };
+      db.onclose = () => { dbp = null; };
+      resolve(db);
+    };
     req.onerror = () => reject(req.error);
   });
+  dbp.catch(() => { dbp = null; }); // falhou ao abrir: tenta de novo na próxima vez
   return dbp;
 }
 
@@ -24,7 +31,8 @@ async function tx(store, mode, fn) {
     const s = t.objectStore(store);
     const r = fn(s);
     t.oncomplete = () => resolve(r && 'result' in r ? r.result : undefined);
-    t.onerror = () => reject(t.error);
+    t.onerror = () => reject(t.error || r?.error);
+    t.onabort = () => reject(t.error || new Error('Gravação cancelada (memória do aparelho cheia?)')); // sem espaço só dispara "abort"
   });
 }
 

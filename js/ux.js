@@ -171,7 +171,7 @@ export async function offlineStatus() {
 /** Baixa os arquivos que faltam (4 por vez). O service worker guarda cada um no cache de amostras. */
 export async function downloadAllSamples(onProgress, signal) {
   const st = await offlineStatus();
-  const todo = st.missing || [];
+  const todo = [...(st.missing || [])], total = todo.length;
   const c = 'caches' in self ? await caches.open(SAMPLES_CACHE) : null;
   let done = 0, bytes = 0, fail = 0;
   const totalB = todo.reduce((a, [, b]) => a + b, 0);
@@ -186,7 +186,7 @@ export async function downloadAllSamples(onProgress, signal) {
         if (c && !navigator.serviceWorker?.controller) await c.put(url, res.clone());
         await res.arrayBuffer();
       } catch (e) { if (signal?.aborted) break; fail++; }
-      done++; bytes += b; onProgress?.(done, st.missing.length, bytes, totalB);
+      done++; bytes += b; onProgress?.(done, total, bytes, totalB);
     }
   };
   await Promise.all([work(), work(), work(), work()]);

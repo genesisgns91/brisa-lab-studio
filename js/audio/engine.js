@@ -23,7 +23,14 @@ class WorkerPool {
         if (e.data.ok) p.resolve([e.data.l, e.data.r]); else p.reject(new Error(e.data.error));
         this.next();
       };
-      w.onerror = (e) => { console.error(e); };
+      w.onerror = (e) => {
+        // o worker caiu: avisa quem esperava (antes ficava "gerando…" para sempre) e abre outro no lugar
+        console.error(e); e.preventDefault?.();
+        try { w.terminate(); } catch {}
+        this.workers = this.workers.filter((x) => x !== w); this.busy.delete(w);
+        for (const [id, p] of this.pending) if (p.w === w) { this.pending.delete(id); p.reject(new Error(e.message || 'o gerador de sons parou')); }
+        this.next();
+      };
     });
     return w;
   }
@@ -42,7 +49,7 @@ class WorkerPool {
     if (!free) return;
     const { job, resolve, reject } = this.queue.shift();
     const reqId = ++this.seq;
-    this.pending.set(reqId, { resolve, reject });
+    this.pending.set(reqId, { resolve, reject, w: free });
     this.busy.add(free);
     free.postMessage({ reqId, ...job });
   }
@@ -159,6 +166,7 @@ export class AudioEngine {
     const lengthChanged = this.lastN && this.lastN !== this.n;
     this.lastN = this.n;
     this.master.gain.setTargetAtTime(state.master ?? 0.9, ctx.currentTime, 0.05);
+    if (lengthChanged && this.playing) this.t0 = ctx.currentTime + 0.03; // antes de ligar as camadas: todas (e a barra) contam do mesmo ponto
     const wanted = new Set(layers.map((l) => l.layer));
     // remove camadas desligadas
     for (const [layer, src] of this.sources) {
@@ -176,7 +184,6 @@ export class AudioEngine {
         g.gain.setTargetAtTime(l.vol, ctx.currentTime, 0.06);
       }
     }
-    if (lengthChanged && this.playing) { this.t0 = ctx.currentTime + 0.05; }
     this.layers = layers;
     this.emit('applied', layers);
     return layers;
@@ -212,26 +219,35 @@ export class AudioEngine {
   musicReady(state) { return !state.music?.on || !!this.ready?.has(this.musicKey(state.music)); }
 
   async play(state, fadeIn = 2) {
+    const token = (this.playTok = {});
     const ctx = this.ensureCtx();
     await ctx.resume();
     // se a música ainda está sendo gerada, os sons começam já e a música entra suavemente depois
     const late = !this.musicReady(state) && Object.values(state.stems).some((s) => s.on && s.vol > 0);
     await this.apply(state, { skipMusic: late });
+    if (this.playTok !== token) return; // parou (ou tocou de novo) enquanto os sons eram gerados
+    if (!this.layers) await this.apply(state, { skipMusic: late }); // um ajuste no meio do caminho cancelou o primeiro preparo
+    if (this.playTok !== token) return;
     if (late) {
       this.emit('musicLater');
       setTimeout(() => { if (this.playing) this.apply(state).catch((e) => console.warn(e)); }, 0);
     }
     if (this.playing) return;
-    this.playing = true;
+    this.playing = true; this.pausedAt = (this.pausedAt || 0) % this.L;
     this.t0 = ctx.currentTime + 0.08 - (this.pausedAt || 0);
     this.fade.gain.cancelScheduledValues(ctx.currentTime);
     this.fade.gain.setValueAtTime(0, ctx.currentTime);
     this.fade.gain.linearRampToValueAtTime(1, ctx.currentTime + fadeIn);
-    for (const l of this.layers) this.startLayer(l.layer, this.buffers.get(l.layer).buf, this.gains.get(l.layer), l.vol, false);
+    for (const l of this.layers || []) if (this.buffers.has(l.layer)) this.startLayer(l.layer, this.buffers.get(l.layer).buf, this.gains.get(l.layer), l.vol, false);
+    this.playTok = null;
     this.emit('play');
   }
 
+  /** Está gerando os sons para tocar (▶ já foi apertado, mas ainda não soa). */
+  get starting() { return !!this.playTok; }
+
   stop(fadeOut = 1.2) {
+    this.playTok = null; // cancela um ▶ que ainda estava gerando
     if (!this.playing) return;
     const ctx = this.ctx;
     this.pausedAt = this.position();
@@ -252,14 +268,14 @@ export class AudioEngine {
     this.timer = { end, id: setInterval(() => {
       const left = (end - Date.now()) / 1000;
       this.emit('timer', Math.max(0, left));
-      if (left <= fadeSec && !this.timer.fading && this.playing) {
+      if (left <= fadeSec && this.timer && !this.timer.fading && this.playing) {
         this.timer.fading = true;
         const t = this.ctx.currentTime;
         this.fade.gain.cancelScheduledValues(t);
         this.fade.gain.setValueAtTime(this.fade.gain.value, t);
         this.fade.gain.linearRampToValueAtTime(0, t + Math.max(1, left));
       }
-      if (left <= 0) { this.stop(0.2); }
+      if (left <= 0) { this.clearTimer(); this.stop(0.2); }
     }, 1000) };
   }
 

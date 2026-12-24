@@ -140,7 +140,43 @@ function fmtTime(s) {
 
 // ------------------------------------------------------------------ estado
 let saveT;
-function save() { pvDirty(); const pm = curMeta(); if (pm) pm.touched = 1; linkSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; db.set('kv', 'state', state).catch(console.warn); pushHistory(); saveProject(); }, 400); }
+// Durante a fila (ou ao retomar uma exportação de outro projeto) `state` é, por um tempo, o do item exportado.
+// O projeto aberto fica guardado aqui e é ELE que vai para o disco e para a sincronização, nunca o do item.
+let swapped = null; // { state, proj: id do projeto do item (null = desconhecido), warned }
+const projState = () => (swapped ? swapped.state : state);
+let storeBad = false; // não deu para LER os projetos: não grava nada por cima deles
+let saveErrAt = 0;
+function saveFailed(e) {
+  console.warn('salvar', e);
+  if (Date.now() - saveErrAt < 60000) return;
+  saveErrAt = Date.now();
+  toast(e?.name === 'QuotaExceededError' || /quota|cheia/i.test(e?.message || '') ? '⚠️ Não consegui salvar: a memória do aparelho está cheia. Libere espaço ou baixe um backup em Exportar.' : '⚠️ Não consegui salvar agora. Vou tentar de novo na próxima mudança.', 9000);
+}
+const saveState = () => (storeBad ? Promise.resolve() : db.set('kv', 'state', projState()).catch(saveFailed));
+function save() {
+  pvDirty();
+  if (swapped) {
+    if (!swapped.warned) { swapped.warned = true; toast('Exportando a fila: o que mudar agora não fica guardado no projeto. Espere terminar para editar.', 7000); }
+    return;
+  }
+  const pm = curMeta(); if (pm) pm.touched = 1; linkSync(); clearTimeout(saveT); saveT = setTimeout(() => { saveT = null; saveState(); pushHistory(); saveProject(); }, 400);
+}
+/** Grava já o que estava esperando (sair da aba, fechar, começar a fila). */
+function flushNow() {
+  if (saveT) { clearTimeout(saveT); saveT = null; saveState(); pushHistory(); }
+  return flushProject().catch(saveFailed);
+}
+function beginSwap(proj = null) { flushNow(); swapped = { state, proj }; }
+function endSwap() { if (swapped) { state = swapped.state; swapped = null; } }
+const exportBusy = () => !!(exporting || queueRunning || swapped);
+/** Trocar de projeto no meio da exportação misturaria os dois: avisa e interrompe o que ia ser feito. */
+function needIdle() {
+  if (!exportBusy()) return;
+  const msg = 'Espere a exportação terminar (ou cancele) para trocar de projeto.';
+  toast(msg, 5000); throw Object.assign(new Error(msg), { quiet: true });
+}
+const exportIdle = async () => { while (exportBusy()) await new Promise((ok) => setTimeout(ok, 500)); };
+addEventListener('unhandledrejection', (e) => { if (e.reason?.quiet) e.preventDefault(); }); // o aviso já apareceu na tela
 
 // ---------- projeto único: Sons + Música ⇄ Editor (v1.43, js/project-link.js)
 let linkSig = null;
@@ -242,7 +278,7 @@ async function playerClick() {
 
 async function togglePlay() {
   try {
-    if (engine.playing) { engine.stop(); }
+    if (engine.playing || engine.starting) { engine.stop(); } // tocar de novo enquanto prepara = cancelar
     else {
       if (timeline.playing) tlStop();
       stopPreviews();
@@ -349,7 +385,7 @@ async function sendToEditor(what = 'tudo') {
   }
   tl.clips.push(...made);
   selClipId = made[0].id; selTrackId = made[0].track; playhead = start;
-  if (engine.playing) engine.stop();
+  engine.stop();
   fitZoom(tl); save();
   showTab('editor');
   const msg = `${made.length} ${made.length === 1 ? 'bloco levado' : 'blocos levados'} para o Editor${start ? ' (depois do que já existia)' : ''}. Toque ▶ Tocar.`;
@@ -440,7 +476,7 @@ function editorCard(what) {
         h('div', { class: 'grow' }, h('b', {}, '🔗 Ligado ao Editor e ao Vídeo'),
           h('small', {}, isMus ? 'A música já é uma faixa no Editor deste projeto. Mude aqui ou lá: os dois acompanham.'
             : 'Cada som ligado aqui já é uma faixa no Editor deste projeto. Volume e ajustes mudam nos dois lados.')),
-        h('button', { class: 'btn primary', type: 'button', onclick: () => { if (engine.playing) engine.stop(); showTab('editor'); } }, '🎚️ Ver no Editor')));
+        h('button', { class: 'btn primary', type: 'button', onclick: () => { engine.stop(); showTab('editor'); } }, '🎚️ Ver no Editor')));
   }
   return h('section', { class: 'card toeditor' },
     h('div', { class: 'toeditor-row' },
@@ -543,7 +579,7 @@ function userPresetsCard() {
     if (!items.length) list.append(h('p', { class: 'hint' }, 'Nenhum preset salvo ainda.'));
     for (const [name, data] of items) {
       list.append(h('div', { class: 'urow' },
-        h('button', { class: 'chip', type: 'button', onclick: () => { state = { ...data, presetName: name }; afterLoad(); toast('Preset carregado'); } }, name),
+        h('button', { class: 'chip', type: 'button', onclick: () => { loadUserPreset(name, data); } }, name),
         h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Apagar ' + name, onclick: async () => { if (confirmInline(name)) { await db.del('presets', name); renderMixer(); } } }, '✕')));
     }
   });
@@ -553,6 +589,17 @@ function userPresetsCard() {
     const copy = JSON.parse(JSON.stringify(state));
     await db.set('presets', name, copy); toast('Preset salvo: ' + name); renderMixer();
   } }, 'Salvar')), list);
+}
+/** Preset salvo (pode ser de uma versão antiga do app): entra atualizado e sem apagar o que já está no Editor. */
+function loadUserPreset(name, data) {
+  const keepTl = tlState().clips.length > 0;
+  const next = migrate(JSON.parse(JSON.stringify(data)));
+  next.presetName = name; next.pub = state.pub || {};
+  if (state.exp) next.exp = state.exp;
+  if (keepTl) { next.timeline = state.timeline; next.link = state.link; }
+  state = next;
+  linkLoad(); afterLoad(); loadBg().then(() => { if (currentTab === 'video') renderVideo(); });
+  toast('Preset carregado' + (keepTl ? '. A linha do tempo do projeto foi mantida.' : ''));
 }
 const pendingDelete = new Set();
 function confirmInline(name) {
@@ -683,14 +730,14 @@ function previewPos() { return videoSource() === 'timeline' ? timeline.position(
 async function previewPlayFrom(t) {
   vid.demo = null;
   const L = previewLen() || 30; if (!(t >= 0) || t >= L - 0.15) t = 0;
-  if (videoSource() === 'timeline') { if (engine.playing) { engine.stop(); updatePlayer(); } await tlPlay(t); }
-  else { if (timeline.playing) tlStop(); if (!engine.playing) { engine.pausedAt = t; await togglePlay(); } }
+  if (videoSource() === 'timeline') { if (engine.playing || engine.starting) { engine.stop(); updatePlayer(); } await tlPlay(t); }
+  else { if (timeline.playing) tlStop(); if (!engine.playing && !engine.starting) { engine.pausedAt = t; await togglePlay(); } }
   updateVidPlay();
 }
 /** Pausa e deixa o cursor parado onde estava. */
 function previewPause() {
   vid.scrub = previewTime();
-  if (videoSource() === 'timeline') { if (timeline.playing) tlStop(); } else if (engine.playing) { engine.stop(); updatePlayer(); }
+  if (videoSource() === 'timeline') { if (timeline.playing) tlStop(); } else if (engine.playing || engine.starting) { engine.stop(); updatePlayer(); }
   updateVidPlay();
 }
 async function previewToggle() {
@@ -987,7 +1034,10 @@ function splitSel(it) {
   const arr = selArr(it), c = { ...JSON.parse(JSON.stringify(it.o)), id: uid7() };
   (c.fx || []).forEach((f) => { f.id = uid7(); });
   it.o.t1 = t; it.o.anOut = 'nenhuma'; c.t0 = t; c.anIn = 'nenhuma';
-  arr.splice(arr.indexOf(it.o) + 1, 0, c); placeAfter(it.o, c); vid.sel = { k: it.k, id: c.id }; vchanged(); renderVideo(); toast('Dividido em ' + fmtTime(t) + '. Agora são duas partes que você pode editar separadas.');
+  arr.splice(arr.indexOf(it.o) + 1, 0, c); placeAfter(it.o, c);
+  // os efeitos presos só a este item valem nas duas partes (como no Duplicar)
+  if (it.k === 'layer') for (const f of fxOf(it.o.id)) state.scene.fx.push({ ...JSON.parse(JSON.stringify(f)), id: uid7(), only: c.id });
+  vid.sel = { k: it.k, id: c.id }; vchanged(); renderVideo(); toast('Dividido em ' + fmtTime(t) + '. Agora são duas partes que você pode editar separadas.');
 }
 /** Bloco de som escolhido na linha do tempo do vídeo (é o mesmo bloco do Editor). */
 function audioClipCard(c) {
@@ -2324,7 +2374,7 @@ function catPanel(c = vid.cat) {
     h('div', { class: 'srcgrid' },
       h('button', { type: 'button', class: 'srcopt' + (src === 'mixer' ? ' on' : ''), onclick: () => { exp.source = 'mixer'; state.exp = { ...(state.exp || {}), source: 'mixer' }; if (timeline.playing) tlStop(); previewAn = null; save(); renderVideo(); updatePlayer(); schedulePreviewAnalysis(50); } },
         h('b', {}, '🌿 Loop dos Sons + Música'), h('small', {}, 'Loop perfeito de ' + fmtTime(engine.loopSamples(state) / SR) + ', repetido na exportação')),
-      h('button', { type: 'button', class: 'srcopt' + (src === 'timeline' ? ' on' : ''), disabled: !tl.clips.length, onclick: () => { exp.source = 'timeline'; state.exp = { ...(state.exp || {}), source: 'timeline' }; if (engine.playing) { engine.stop(); updatePlayer(); } previewAn = null; save(); renderVideo(); updatePlayer(); schedulePreviewAnalysis(50); } },
+      h('button', { type: 'button', class: 'srcopt' + (src === 'timeline' ? ' on' : ''), disabled: !tl.clips.length, onclick: () => { exp.source = 'timeline'; state.exp = { ...(state.exp || {}), source: 'timeline' }; if (engine.playing || engine.starting) { engine.stop(); updatePlayer(); } previewAn = null; save(); renderVideo(); updatePlayer(); schedulePreviewAnalysis(50); } },
         h('b', {}, '🎚️ Linha do tempo do projeto'), h('small', {}, tl.clips.length ? `${tl.clips.length} blocos · ${fmtTime(totalLen(tl))}` : 'Vazia: monte o som na aba Editor'))),
     h('span', { class: 'wgroup' }, '📁 Vários projetos num vídeo'),
     h('p', { class: 'hint' }, 'Junte outros projetos seus: o som inteiro de cada um entra como um bloco na linha do tempo (faixa 📁 Projetos). Arraste os blocos para montar a sequência ou sobrepor.'),
@@ -2539,7 +2589,7 @@ function colorPanel() {
 let vlib = null, vlibLoading = null;
 function libNow() {
   if (vlib) return vlib;
-  vlibLoading ||= VLIB.loadLib(db).then((l) => { vlib = l; if (currentTab === 'video') renderVideo(); });
+  vlibLoading ||= VLIB.loadLib(db).then((l) => { vlib = l; if (currentTab === 'video') renderVideo(); }).catch((e) => { console.warn('biblioteca', e); vlibLoading = null; });
   return null;
 }
 const libSave = () => VLIB.saveLib(db, vlib).catch((e) => toast('Não consegui guardar: ' + e.message));
@@ -2580,7 +2630,7 @@ function libraryPanel() {
   const sc = state.scene, lib = libNow();
   const builtIn = h('div', { class: 'vfxgrid' }, Object.keys(VISUAL_THEMES).map((v) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
     const old = JSON.parse(JSON.stringify(sc));
-    const th = VISUAL_THEMES[v](); state.scene = { bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}) }, layers: th.layers, fx: th.fx || [], react: sc.react }; vid.sel = null; save(); renderVideo();
+    const th = VISUAL_THEMES[v](); state.scene = { bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}) }, layers: th.layers, fx: th.fx || [], react: sc.react, ...(sc.canal ? { canal: sc.canal } : {}) }; vid.sel = null; save(); renderVideo();
     toastAct('Modelo aplicado: ' + themeName(v), 'Desfazer', () => { state.scene = old; syncOrder(); save(); renderVideo(); });
   } }, h('span', {}, THEME_ICONS[v] || '🎬'), h('small', {}, themeName(v)))));
   if (!lib) return card('Modelos e cenas', h('p', { class: 'hint' }, 'Abrindo a sua biblioteca…'), h('span', { class: 'wgroup' }, '🧩 Modelos prontos'), builtIn);
@@ -2777,7 +2827,7 @@ function bgCard() {
       const b = h('button', { type: 'button', class: 'media' + (cur === id ? ' on' : used.has(id) ? ' used' : ''), title: it.name, onclick: async () => { if (vid.addMode) await appendBgMedia(id); else setBgMedia(id); save(); await loadBg(); renderVideo(); } },
         h('span', {}, (it.type || '').startsWith('video') ? '🎞️' : /gif/.test(it.type) ? '🌀' : '🖼️'), h('small', {}, it.name.slice(0, 18)));
       const del = h('button', { type: 'button', class: 'icon-btn', 'aria-label': 'Remover', onclick: async (e) => {
-        e.stopPropagation(); if (!confirmInline(it.name)) return; await db.del('media', id); if (bg.perMedia) delete bg.perMedia[id]; if (isSeq()) { for (const c of [...bg.clips]) if (c.mediaId === id && isSeq()) removeClip(c); if (bg.clips?.length === 1) removeClip(bg.clips[0]); await loadBg(); } else if (bg.mediaId === id) { setBgMedia(null); await loadBg(); } save(); renderVideo(); } }, '✕');
+        e.stopPropagation(); if (!confirmInline(it.name)) return; await db.del('media', id); if (bg.perMedia) delete bg.perMedia[id]; if (isSeq()) { for (const c of [...bg.clips]) if (c.mediaId === id && isSeq()) removeClip(c); if (bg.clips?.length === 1) removeClip(bg.clips[0]); if (!isSeq() && bg.mediaId === id) setBgMedia(null); await loadBg(); } else if (bg.mediaId === id) { setBgMedia(null); await loadBg(); } save(); renderVideo(); } }, '✕');
       lib.append(h('div', { class: 'mwrap' }, b, del));
     }
   });
@@ -3240,7 +3290,7 @@ function setBusy(on) { $('#busy').classList.toggle('show', on || engine.busy > 0
 async function tlPlay(from = playhead) {
   const tl = tlState();
   if (!tl.clips.length) { toast('Adicione sons ou músicas na linha do tempo primeiro.'); return; }
-  if (engine.playing) engine.stop(0.3);
+  if (engine.playing || engine.starting) engine.stop(0.3);
   stopPreviews();
   const btn = $('#tlPlay'); btn?.classList.add('loading');
   setBusy(true);
@@ -4315,7 +4365,7 @@ async function runCompose(desc, useAi, ui, pre = null, opts = {}) {
   }
   if (ctl.signal.aborted) throw new DOMException('Cancelado', 'AbortError');
   if (timeline.playing) tlStop();
-  if (engine.playing) { engine.stop(); updatePlayer(); }
+  if (engine.playing || engine.starting) { engine.stop(); updatePlayer(); }
   state.timeline = res.tl; playhead = 0; selClipId = null; selTrackId = res.tl.tracks[0]?.id; ed.auto = null;
   fitZoom(res.tl); save(); renderEditor();
   const datas = await timeline.prepare(res.tl, (k, n, c) => {
@@ -4876,8 +4926,8 @@ function trackCard(tl) {
     h('div', { class: 'insphead', style: `--tc:${trackColor(tl, tr)}` }, h('i', { class: 'dot' }), h('h3', {}, 'Faixa: ' + tr.name), h('span', { class: 'grow' }), h('small', { class: 'hint' }, n + (n === 1 ? ' bloco' : ' blocos'))),
     h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Nome'), h('input', { type: 'text', value: tr.name, maxlength: 24, onchange: (e) => { tr.name = e.target.value || tr.name; tlChanged(); } })),
     h('div', { class: 'grid2' },
-      slider('Volume da faixa', tr.vol, 0, 1.5, 0.01, (v) => { tr.vol = v; save(); redrawWaves(); }, volFmt),
-      slider('Pan (esquerda ↔ direita)', tr.pan || 0, -1, 1, 0.01, (v) => { tr.pan = Math.abs(v) < 0.02 ? 0 : v; save(); }, panFmt)),
+      slider('Volume da faixa', tr.vol, 0, 1.5, 0.01, (v) => { tr.vol = v; save(); redrawWaves(); replaySoon(600); }, volFmt),
+      slider('Pan (esquerda ↔ direita)', tr.pan || 0, -1, 1, 0.01, (v) => { tr.pan = Math.abs(v) < 0.02 ? 0 : v; save(); replaySoon(600); }, panFmt)),
     h('div', { class: 'row' },
       toggle('Silenciar (M)', !!tr.mute, (v) => { tr.mute = v; tlChanged(); replay(); }),
       toggle('Solo (S)', !!tr.solo, (v) => { tr.solo = v; tlChanged(); replay(); })),
@@ -5031,7 +5081,7 @@ async function audition(btn, clip) {
     // espera a geração começar a tocar
     await new Promise((r) => setTimeout(r, 30));
     const done = p.then(() => { if (auditionBtn === btn) { btn.textContent = '▶'; auditionBtn = null; } });
-    timeline.data(clip).then(() => { setBusy(false); if (auditionBtn === btn) btn.textContent = '■'; });
+    timeline.data(clip).then(() => { setBusy(false); if (auditionBtn === btn) btn.textContent = '■'; }).catch(() => {}); // o erro aparece pelo `done`
     await done;
   } catch (e) { console.error(e); toast('Não consegui gerar a prévia: ' + e.message); btn.textContent = '▶'; auditionBtn = null; }
   setBusy(false);
@@ -5213,8 +5263,11 @@ async function importAudio(blob, name, own = false) {
   finally { setBusy(false); }
 }
 
+let recAsking = false;
 async function toggleRec() {
-  if (rec) { rec.mr.stop(); return; }
+  if (rec) { if (rec.mr.state !== 'inactive') rec.mr.stop(); return; }
+  if (recAsking) return; // já está pedindo o microfone
+  recAsking = true;
   try {
     const stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } });
     const mr = new MediaRecorder(stream);
@@ -5230,6 +5283,7 @@ async function toggleRec() {
     mr.start(1000);
     renderEditor();
   } catch (e) { toast('Não consegui usar o microfone: ' + e.message, 6000); }
+  finally { recAsking = false; }
 }
 
 function licenseForm() {
@@ -5248,7 +5302,8 @@ function licenseForm() {
       h('button', { class: 'btn', type: 'button', onclick: async () => {
         if (lic.v === 'cc0' && !/\S{4,}/.test(src.value)) { toast('Para CC0, informe a origem (link da página do arquivo).'); return; }
         const id = 'a' + Date.now();
-        await db.set('audio', id, { name: nm.value.trim() || p.name, type: p.type, blob: p.blob, duration: p.duration, license: lic.v, source: src.value.trim(), author: au.value.trim(), added: Date.now() });
+        try { await db.set('audio', id, { name: nm.value.trim() || p.name, type: p.type, blob: p.blob, duration: p.duration, license: lic.v, source: src.value.trim(), author: au.value.trim(), added: Date.now() }); }
+        catch (e) { toast('Não consegui salvar o áudio: ' + quotaMsg(e), 7000); return; }
         pendingAudio = null; toast('Áudio salvo com a licença registrada.'); renderEditor();
       } }, 'Salvar áudio'),
       h('button', { class: 'btn ghost', type: 'button', onclick: () => { pendingAudio = null; renderEditor(); } }, 'Descartar')));
@@ -5271,6 +5326,11 @@ function myAudioPanel() {
         extra: { icon: '✂️', title: 'Separar partes (voz, bateria…)', fn: () => openSeparate({ audioId: id }) },
         onDelete: async () => {
           if (tlState().clips.some((c) => c.ref === id)) { toast('Este áudio está na linha do tempo. Apague os blocos primeiro.'); return; }
+          if (!pendingDelete.has(it.name)) { // outros projetos podem estar usando este áudio
+            const used = [];
+            for (const p of projIndex) if (p.id !== curProj && (await db.get('kv', projKey(p.id)).catch(() => null))?.timeline?.clips?.some((c) => c.ref === id)) used.push(p.name);
+            if (used.length) { confirmInline(it.name); toast(`Este áudio é usado em: ${used.slice(0, 3).join(', ')}${used.length > 3 ? '…' : ''}. Se apagar, ele some de lá também. Toque de novo em ✕ para apagar.`, 7000); return; }
+          }
           if (!confirmInline(it.name)) return;
           await db.del('audio', id); renderEditor();
         } }));
@@ -5433,6 +5493,13 @@ function usesRealSamples() {
   const realKits = Object.entries(KITS).filter(([, k]) => /^r[A-Z]/.test(Object.keys(k.p[0])[0])).map(([id]) => id);
   return /"inst":"r[A-Z]|"ref":"s[A-Z]/.test(js) || realKits.some((k) => js.includes(`"kit":"${k}"`)) || /"style":"(mantra|jazzReal|bluesReal|reggae|classica)"/.test(js);
 }
+/** Gravações reais de natureza, cantos e ambientes (sons 🎙️ do mixer ou da linha do tempo). */
+function usesRealNature() {
+  const real = new Set(SOUNDS.flatMap((s) => (s.real ? [s.id] : [])));
+  return Object.entries(state.stems).some(([id, v]) => v.on && v.vol > 0 && real.has(id)) || (state.timeline?.clips || []).some((c) => (c.kind === 'som' && real.has(c.ref)) || (c.kind === 'mix' && [...real].some((id) => c.mix?.stems?.[id]?.on || c.stems?.[id]?.on)));
+}
+const usesOwnAudio = () => (state.timeline?.clips || []).some((c) => c.kind === 'audio');
+const NATURE_NOTE = 'Gravações reais de natureza, cantos e ambientes 🎙️: domínio público ou CC0 (lista completa em LICENCAS.md do Brisa Lab Studio) — uso livre, inclusive comercial.';
 const SAMPLES_NOTE = 'Gravações de instrumentos 🎙️: bibliotecas CC0 (domínio público) VCSL e VSCO 2 CE (Versilian Studios) e FreePats — uso livre, inclusive comercial, sem atribuição obrigatória.';
 
 async function licenseText() {
@@ -5440,9 +5507,10 @@ async function licenseText() {
   const lines = ['REGISTRO DE LICENÇAS — ' + (state.presetName || 'Projeto Brisa Lab'), '',
     'Música, instrumentos, sons de natureza e efeitos: gerados por síntese no Brisa Lab Studio (código original).', ''];
   if (usesRealSamples()) lines.push(SAMPLES_NOTE, '');
+  if (usesRealNature()) lines.push(NATURE_NOTE, '');
   if (items.length) lines.push('Áudios gravados ou importados:');
   for (const [, it] of items) lines.push(`- "${it.name}" (${fmtTime(it.duration)}) — ${LICENSES[it.license] || it.license}; origem: ${it.source || '—'}; autor: ${it.author || '—'}; adicionado em ${new Date(it.added).toLocaleDateString('pt-BR')}`);
-  const media = await db.all('media');
+  const media = (await db.all('media')).filter(([id]) => !/_capafinal$/.test(id)); // as capas são feitas no próprio app
   if (media.length) { lines.push('', 'Imagens e clipes de fundo (confirme que são seus ou CC0):'); for (const [, m] of media) lines.push(`- ${m.name}`); }
   return lines.join('\n');
 }
@@ -5926,7 +5994,7 @@ async function pumpWaves() {
     const c = tlState().clips.find((x) => x.id === id);
     if (!c) continue;
     if (!timeline.peek(c)) { try { await timeline.data(c); } catch (e) { console.warn('forma de onda', e); } }
-    redrawClip(id);
+    try { redrawClip(id); } catch (e) { console.warn('forma de onda', e); }
     await new Promise((r) => setTimeout(r, 20));
   }
   waveQ.busy = false;
@@ -6005,6 +6073,8 @@ function replaySoon(delay = 600) {
 }
 
 let clipTapAt = 0; // o toque que seleciona um bloco redesenha a tela; o "click" que vem depois não pode cair na faixa
+// nem num botão da barra do bloco, que acabou de aparecer debaixo do dedo (antes o bloco andava sozinho ao ser tocado)
+document.addEventListener('click', (e) => { if (e.detail > 0 && Date.now() - clipTapAt < 300 && e.target.closest?.('.clipbar')) { e.preventDefault(); e.stopPropagation(); } }, true);
 function clipEl(c, trackIdx) {
   const tl = tlState(), Z = tl.zoom;
   const tip = h('span', { class: 'dragtip' });
@@ -6148,7 +6218,7 @@ function clipEl(c, trackIdx) {
   el.addEventListener('dblclick', () => auditionToggle(c));
   return el;
 }
-const fmtPrecise = (s) => { const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); };
+const fmtPrecise = (s) => { s = Math.round(s * 10) / 10; const m = Math.floor(s / 60), r = s - m * 60; return m + ':' + (r < 10 ? '0' : '') + r.toFixed(1); };
 
 // ---------- painel do bloco selecionado (abas: Bloco · Efeitos · Som)
 const KIND_NAMES = { som: 'Ambiente', inst: 'Instrumento', efeito: 'Efeito pontual', musica: 'Música', mix: 'Mistura', audio: 'Meu áudio', proj: 'Outro projeto' };
@@ -6605,7 +6675,7 @@ function planMusic(p) {
 function applyPlan(p, target) {
   const m = planMusic(p);
   if (m) state.music = m;
-  if (p.visual && VISUAL_THEMES[p.visual]) { const th = VISUAL_THEMES[p.visual](); state.scene = { bg: { ...th.bg, mediaId: state.scene.bg.mediaId }, layers: th.layers, fx: th.fx || [] }; }
+  if (p.visual && VISUAL_THEMES[p.visual]) { const th = VISUAL_THEMES[p.visual](); const sc = state.scene; state.scene = { ...(sc.canal ? { canal: sc.canal } : {}), ...(sc.react ? { react: sc.react } : {}), bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}) }, layers: th.layers, fx: th.fx || [] }; }
   const paramsFor = (id, s) => ({ ...defaultParams(id), amt: s.intensidade ?? 0.5, pitch: s.altura || 0, bass: s.graves || 0, treble: s.agudos || 0 });
   if (target === 'mixer') {
     for (const v of Object.values(state.stems)) v.on = false;
@@ -6759,7 +6829,7 @@ function renderExport() {
       sumRow('Som', fromTl ? 'Linha do tempo do Editor' : 'Loop dos Sons + Música'),
       sumRow('Duração', `${fmtTime(total)}${repeats > 1 ? ` (${repeats}× ${fmtTime(block)})` : ''}`),
       sumRow('Vídeo', `${state.aspect} · ${vW}×${vH} · ${exp.fps} fps · ${qual}`),
-      sumRow('Arquivo', `${exp.asom === 'aac' ? '.mp4 (som AAC)' : '.mov (som sem perda)'} · até ${fmtSize(estMB(vW, vH, exp.fps, total) + (exp.asom === 'aac' ? 0 : total * 288000 / 1048576))}`),
+      sumRow('Arquivo', `${exp.asom === 'aac' ? '.mp4 (som AAC)' : '.mov (som sem perda)'} · até ${fmtSize(estMB(vW, vH, exp.fps, total))}`),
       eta ? sumRow('Tempo estimado', `~${fmtTime(Math.round(eta))}`) : null),
     h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Nome do arquivo'), h('input', { type: 'text', class: 'title', placeholder: 'Nome do arquivo', value: state.presetName || 'brisa-lab', id: 'vidName' })),
     vidBtn,
@@ -6812,6 +6882,8 @@ function warmVariations(K) {
 
 async function buildBlocks(K, onPhase, signal) {
   let blocks;
+  const phase = onPhase, stopIf = () => { if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError'); };
+  onPhase = (t) => { stopIf(); phase(t); }; // cancelar vale também enquanto o som é preparado
   if (videoSource() === 'timeline') {
     const tl = tlState();
     if (!tl.clips.length) throw new Error('A linha do tempo está vazia.');
@@ -6898,7 +6970,7 @@ async function doWav(repeats, K, prog, fname, resume = null) {
   exporting = new AbortController();
   if (!resume) await autoSnapshot('exportação do WAV');
   // v1.78: se a página recarregar no meio, o app refaz a música sozinho ao abrir (o som é rápido de refazer)
-  const job = resume || (exportPlan().total >= JOB_MIN_SEC ? { id: 'j' + Date.now(), kind: 'wav', name: fname || state.presetName, repeats, K, queueId: curQueueId, created: Date.now(), state: JSON.parse(JSON.stringify(state)), exp: { ...exp, direct: false } } : null);
+  const job = resume || (exportPlan().total >= JOB_MIN_SEC ? { id: 'j' + Date.now(), kind: 'wav', name: fname || state.presetName, repeats, K, queueId: curQueueId, proj: swapped ? swapped.proj : curProj, created: Date.now(), state: JSON.parse(JSON.stringify(state)), exp: { ...exp, direct: false } } : null);
   if (job && !resume) await saveJob(job).catch(() => {});
   try { return await withExportLock(async () => { try {
     const t0 = performance.now();
@@ -7035,7 +7107,7 @@ async function doMp4(repeats, K, prog, fname, resume = null) {
     }
     if (useJob && !job) {
       await dropJob(null); // sobras de trabalhos antigos
-      job = { id: 'j' + Date.now(), kind: 'mp4', name, repeats, K, handle, queueId: curQueueId, created: Date.now(), state: JSON.parse(JSON.stringify(state)), exp: { ...exp } };
+      job = { id: 'j' + Date.now(), kind: 'mp4', name, repeats, K, handle, queueId: curQueueId, proj: swapped ? swapped.proj : curProj, created: Date.now(), state: JSON.parse(JSON.stringify(state)), exp: { ...exp } };
       await saveJob(job);
     }
     // sem "salvar direto": grava num arquivo temporário do app (não enche a memória do celular)
@@ -7121,22 +7193,23 @@ async function resumeExportJob() {
   job.tries = (job.tries || 0) + 1;
   if (job.tries > 3) { await dropJob(job); toast('A exportação de "' + job.name + '" foi interrompida várias vezes e foi cancelada. Tente uma resolução menor ou "Leve".', 9000); return; }
   await saveJob(job);
-  const orig = state, origExp = { ...exp };
+  const origExp = { ...exp };
   const swap = JSON.stringify(state) !== JSON.stringify(job.state);
   showTab('exportar');
   toast(`Continuando a exportação de "${job.name}" de onde parou…`, 6000);
   let ok = false;
   try {
-    if (swap) state = migrate(JSON.parse(JSON.stringify(job.state)));
+    if (swap) { beginSwap(job.proj || null); state = migrate(JSON.parse(JSON.stringify(job.state))); }
     Object.assign(exp, job.exp, job.kind === 'mp4' ? {} : { direct: false });
+    if (swap) state.exp = { ...(state.exp || {}), ...exp }; // abrir a tela Exportar relê daqui
     if (!job.exp?.asom) exp.asom = 'aac'; // trabalho de antes da v1.85: o som já saiu em AAC
     if (swap) await loadBg();
     if (!$('#tab-exportar .progress')) renderExport();
     const prog = $('#tab-exportar .progress');
     ok = job.kind === 'mp4' ? await doMp4(job.repeats, job.K, prog, job.name, job) : await doWav(job.repeats, job.K, prog, job.name, job);
   } finally {
-    if (swap) { state = orig; await loadBg(); }
     Object.assign(exp, origExp);
+    if (swap) { endSwap(); await loadBg(); renderAll(); }
   }
   const it = job.queueId && queue.find((x) => x.id === job.queueId);
   if (it) { it.status = ok ? 'pronto ✓' : 'erro'; saveQueue(); renderExportList(); if (queue.some((x) => x.status !== 'pronto ✓' && x.status !== 'erro')) runQueue(); }
@@ -7217,6 +7290,7 @@ function chapters() {
   return clean.length >= 3 ? clean.map(([t, n]) => `${hms(t)} ${n}`).join('\n') : '';
 }
 
+const ptJoin = (a) => (a.length > 1 ? a.slice(0, -1).join(', ') + ' e ' + a[a.length - 1] : a[0] || '');
 function descriptionText() {
   const pub = state.pub || {};
   const p = exportPlan();
@@ -7231,7 +7305,7 @@ function descriptionText() {
     (Object.entries(state.stems).some(([id, v]) => v.on && /binaural|isocronico/.test(id)) || /fones/i.test(pub.purpose || '')) ? '🎧 Use fones de ouvido para o efeito binaural.' : null,
     ch ? '\n📍 Capítulos\n' + ch : null,
     '',
-    usesRealSamples() ? '🎼 Música criada no Brisa Lab Studio com síntese original e gravações de instrumentos em domínio público (CC0).' : '🎼 Música e sons criados por síntese original (sem samples de terceiros) no Brisa Lab Studio.',
+    usesRealSamples() || usesRealNature() || usesOwnAudio() ? '🎼 Música criada no Brisa Lab Studio com ' + ptJoin(['síntese original', usesRealSamples() ? 'gravações de instrumentos em domínio público (CC0)' : '', usesRealNature() ? 'gravações reais de natureza e ambientes em domínio público (CC0)' : '', usesOwnAudio() ? 'áudios próprios ou CC0' : ''].filter(Boolean)) + '.' : '🎼 Música e sons criados por síntese original (sem samples de terceiros) no Brisa Lab Studio.',
     '',
     tags.slice(0, 3).map((t) => '#' + t.replace(/\s+/g, '')).join(' '),
   ].filter((x) => x !== null).join('\n');
@@ -7368,6 +7442,7 @@ function canalCard() {
     h('div', { class: 'row' }, h('button', { class: 'btn', type: 'button', onclick: async (e) => {
       const b = e.currentTarget; b.disabled = true; b.textContent = 'Escrevendo…';
       try {
+        const { ask } = await import('./ai.js');
         const r = CN.parseNarrator(await ask(CN.narratorAskPrompt(c), { timeout: 35000 }));
         if (!r) throw new Error('a resposta veio fora do formato');
         c.taleEn = r.en; c.talePt = r.pt; if (r.ptTitle) c.ptTitle = r.ptTitle; save(); renderExport(); toast('Conto escrito. Revise antes de publicar.');
@@ -7662,7 +7737,7 @@ function queueCard() {
     h('button', { class: 'icon-btn', type: 'button', 'aria-label': 'Remover da fila', onclick: () => { queue.splice(i, 1); saveQueue(); renderExport(); } }, '✕'))));
   const add = (kind) => {
     const name = ($('#vidName')?.value || state.presetName || 'brisa-lab').trim();
-    queue.push({ id: newId(), kind, name, state: JSON.parse(JSON.stringify(state)), exp: { ...exp, direct: false }, status: 'na fila' });
+    queue.push({ id: newId(), kind, name, proj: curProj, state: JSON.parse(JSON.stringify(state)), exp: { ...exp, direct: false }, status: 'na fila' });
     saveQueue(); toast('Adicionado à fila: ' + name); renderExport();
   };
   return card('Fila de exportação',
@@ -7677,13 +7752,16 @@ function queueCard() {
 async function runQueue() {
   if (queueRunning || exporting) return;
   queueRunning = true;
-  const orig = state, origExp = { ...exp };
+  const origExp = { ...exp };
+  beginSwap();
   const prog = $('#tab-exportar .progress');
   try {
     for (const it of queue.filter((x) => x.status !== 'pronto ✓')) {
       it.status = 'exportando…'; saveQueue(); renderExportList();
-      state = migrate(it.state); Object.assign(exp, it.exp, { direct: false });
+      swapped.proj = it.proj || null;
+      state = migrate(JSON.parse(JSON.stringify(it.state))); Object.assign(exp, it.exp, { direct: false });
       if (!it.exp.afmt) exp.afmt = 'wav'; // itens antigos da fila eram WAV
+      state.exp = { ...(state.exp || {}), ...exp }; // abrir a tela Exportar relê daqui
       await loadBg();
       const p = exportPlan();
       curQueueId = it.id;
@@ -7692,8 +7770,11 @@ async function runQueue() {
       it.status = ok ? 'pronto ✓' : 'erro'; saveQueue(); renderExportList();
     }
   } finally {
-    state = orig; Object.assign(exp, origExp); await loadBg();
-    queueRunning = false; renderExport();
+    curQueueId = null;
+    Object.assign(exp, origExp); endSwap();
+    queueRunning = false;
+    await loadBg(); renderAll();
+    if (currentTab !== 'exportar') renderExport();
   }
 }
 function renderExportList() { const q = $('#tab-exportar .qlist'); if (!q) return; q.querySelectorAll('.qrow small').forEach((el, i) => { el.textContent = queue[i]?.status || ''; }); }
@@ -7706,30 +7787,62 @@ let projIndex = [], curProj = null, projT = null, lastJson = { id: null, j: '' }
 const projKey = (id) => 'proj:' + id;
 const curMeta = () => projIndex.find((p) => p.id === curProj) || null;
 function projStats(s) { const tl = s?.timeline; return { dur: tl ? totalLen(tl) : 0, clips: tl?.clips?.length || 0, loop: s ? Math.round(engine.loopSamples(s) / SR * 100) / 100 : 0, sons: s ? Object.values(s.stems || {}).filter((x) => x.on && x.vol > 0).length : 0, mus: !!s?.music?.on }; }
-async function saveIndex() { await db.set('kv', 'projIndex', projIndex); await db.set('kv', 'curProj', curProj); schedulePush(); }
+async function saveIndex() { if (storeBad) return; await db.set('kv', 'projIndex', projIndex); await db.set('kv', 'curProj', curProj); schedulePush(); }
 async function flushProject() {
   clearTimeout(projT); projT = null;
-  const p = curMeta(); if (!p) return;
-  const j = JSON.stringify(state);
+  const p = curMeta(); if (!p || storeBad) return;
+  const st = projState(), j = JSON.stringify(st);
   if (lastJson.id === p.id && lastJson.j === j) return; // nada mudou: não marca como editado (evita "editar" só por abrir)
-  lastJson = { id: p.id, j };
-  await db.set('kv', projKey(p.id), JSON.parse(j));
-  Object.assign(p, { updated: Date.now() }, projStats(state));
-  await saveIndex();
+  const mark = lastJson = { id: p.id, j };
+  const stats = projStats(st);
+  try {
+    await db.set('kv', projKey(p.id), JSON.parse(j));
+    Object.assign(p, { updated: Date.now() }, stats);
+    await saveIndex();
+  } catch (e) { if (lastJson === mark) lastJson = { id: null, j: '' }; throw e; } // não gravou: tenta de novo na próxima
   schedulePush();
 }
-function saveProject() { clearTimeout(projT); projT = setTimeout(() => flushProject().catch(console.warn), 700); }
+function saveProject() { clearTimeout(projT); projT = setTimeout(() => flushProject().catch(saveFailed), 700); }
 function updProjBtn() { const n = $('#projName'); if (n) n.textContent = curMeta()?.name || 'Projeto'; document.title = (curMeta()?.name ? curMeta().name + ' · ' : '') + 'Brisa Lab Studio'; }
-async function loadProjects() {
-  projIndex = (await db.get('kv', 'projIndex').catch(() => null)) || [];
-  curProj = await db.get('kv', 'curProj').catch(() => null);
+/** Lê do disco com novas tentativas (o banco pode estar ocupado logo ao abrir). */
+async function readKv(key) {
+  for (let k = 0; ; k++) {
+    try { return await db.get('kv', key); } catch (e) { if (k >= 2) throw e; await new Promise((ok) => setTimeout(ok, 300)); }
+  }
+}
+async function loadProjects(hasState = true) {
+  try {
+    projIndex = (await readKv('projIndex')) || [];
+    curProj = await readKv('curProj');
+    if (!projIndex.length) { // lista perdida, mas os projetos ainda estão no aparelho: monta a lista de novo
+      const keys = (await db.keys('kv')).filter((k) => String(k).startsWith('proj:'));
+      const sent = (await db.get('kv', 'syncMeta').catch(() => null))?.pushed || {}; // data do último envio: uma versão mais nova na conta continua ganhando
+      for (const k of keys) {
+        const st = await db.get('kv', k); if (!st) continue;
+        projIndex.push({ id: k.slice(5), name: uniqueName(st.presetName || 'Projeto recuperado'), created: Date.now(), updated: sent[k.slice(5)] + 1 || Date.now(), touched: 1, ...projStats(migrate(st)) });
+      }
+      if (projIndex.length) await saveIndex();
+    }
+  } catch (e) {
+    storeBad = true; console.error(e);
+    projIndex = [{ id: newId(), name: 'Meu projeto', created: Date.now(), updated: Date.now() }]; curProj = projIndex[0].id;
+    toast('⚠️ Não consegui ler os projetos guardados neste aparelho. Nada foi apagado. Feche outras abas do Brisa Lab e recarregue; o que você criar agora não será salvo.', 15000);
+    updProjBtn(); return;
+  }
   if (!projIndex.length) {
     const p = { id: newId(), name: 'Meu projeto', created: Date.now(), updated: Date.now(), ...projStats(state) };
     projIndex.push(p); curProj = p.id;
     await db.set('kv', projKey(p.id), JSON.parse(JSON.stringify(state)));
     await saveIndex();
-  } else if (!curMeta()) { curProj = [...projIndex].sort((a, b) => b.updated - a.updated)[0].id; await saveIndex(); }
-  else lastJson = { id: curProj, j: JSON.stringify(state) };
+  } else {
+    const known = !!curMeta();
+    if (!known) curProj = [...projIndex].sort((a, b) => b.updated - a.updated)[0].id;
+    const saved = await db.get('kv', projKey(curProj)).catch(() => null);
+    // sem projeto aberto conhecido, o que está na memória pode ser de outro: abre o guardado
+    if ((!known || !hasState) && saved) { state = migrate(JSON.parse(JSON.stringify(saved))); Object.assign(exp, { source: undefined }, state.exp || {}); saveState(); }
+    if (!known) await saveIndex();
+    lastJson = { id: curProj, j: saved ? JSON.stringify(migrate(JSON.parse(JSON.stringify(saved)))) : '' }; // se fechou antes de gravar o projeto, grava agora
+  }
   updProjBtn();
 }
 function uniqueName(base) {
@@ -7738,9 +7851,10 @@ function uniqueName(base) {
   for (let i = 2; ; i++) if (!names.has(`${base} ${i}`)) return `${base} ${i}`;
 }
 async function switchTo(id, newState) {
+  needIdle();
   await flushProject();
   if (timeline.playing) tlStop();
-  if (engine.playing) engine.stop();
+  engine.stop();
   const data = newState || (await db.get('kv', projKey(id)));
   if (!data) { toast('Não encontrei esse projeto.'); return; }
   state = migrate(JSON.parse(JSON.stringify(data)));
@@ -7751,8 +7865,8 @@ async function switchTo(id, newState) {
   Object.assign(exp, { source: undefined }, state.exp || {});
   linkLoad(); refreshProjClips();
   hist.past = []; hist.future = []; hist.last = JSON.stringify(state); updUndo();
-  await db.set('kv', 'state', state);
-  await flushProject();
+  await saveState();
+  await flushProject().catch(saveFailed);
   await loadBg();
   renderAll(); updatePlayer(); updProjBtn();
   if (currentTab === 'video') { renderVideo(); schedulePreviewAnalysis(50); }
@@ -7766,6 +7880,7 @@ function emptyProject() {
   return s;
 }
 async function newProject(name, fromState = null) {
+  needIdle();
   await flushProject();
   const p = { id: newId(), name: uniqueName(name || 'Novo projeto'), created: Date.now(), updated: Date.now() };
   const s = fromState ? JSON.parse(JSON.stringify(fromState)) : emptyProject();
@@ -7776,6 +7891,7 @@ async function newProject(name, fromState = null) {
   return p;
 }
 async function deleteProject(id, fromSync = false) {
+  if (id === curProj) { if (fromSync) await exportIdle(); else needIdle(); }
   projIndex = projIndex.filter((p) => p.id !== id);
   await db.del('kv', projKey(id));
   if (!fromSync) markDeleted(id);
@@ -7798,7 +7914,7 @@ async function renderProjectAudio(id, stack) {
   const key = id + '|' + meta.updated;
   if (projAudioMem.has(key)) return projAudioMem.get(key);
   const job = (async () => {
-    const raw = id === curProj ? state : await db.get('kv', projKey(id));
+    const raw = id === curProj ? projState() : await db.get('kv', projKey(id));
     if (!raw) throw new Error('não encontrei o projeto salvo');
     const s = migrate(JSON.parse(JSON.stringify(raw)));
     const sub = new Timeline(engine); // instância própria: não mexe no cache da linha do tempo aberta
@@ -7819,7 +7935,7 @@ async function renderProjectAudio(id, stack) {
   return job;
 }
 const projWarned = new Set();
-async function projAudioFor(c, stack = new Set([curProj])) {
+async function projAudioFor(c, stack = new Set([swapped ? swapped.proj : curProj])) {
   const warn = (msg) => { if (projWarned.has(c.ref + msg)) return; projWarned.add(c.ref + msg); toast(msg, 6000); };
   if (stack.has(c.ref)) { warn(`"${c.name}" não pode tocar dentro dele mesmo; o bloco fica em silêncio.`); return null; }
   try {
@@ -7884,6 +8000,7 @@ function addProjectClip(meta, where = 'fim', at = null) {
 // ------------------------------------------------------------------ sincronização entre aparelhos (Firebase)
 // Recebe uma versão mais nova de um projeto vinda de outro aparelho.
 async function syncWrite(m, st) {
+  if (m.id === curProj) await exportIdle(); // no meio da exportação não dá para trocar o projeto aberto
   m = { ...m, touched: 1 };
   const i = projIndex.findIndex((p) => p.id === m.id);
   if (i >= 0) projIndex[i] = { ...projIndex[i], ...m }; else projIndex.push(m);
@@ -7892,14 +8009,14 @@ async function syncWrite(m, st) {
     // troca o projeto aberto sem salvar por cima (o salvamento marcaria a hora de agora e reenviaria)
     clearTimeout(saveT); clearTimeout(projT); projT = null;
     if (timeline.playing) tlStop();
-    if (engine.playing) engine.stop();
+    engine.stop();
     state = migrate(JSON.parse(JSON.stringify(st)));
     lastJson = { id: m.id, j: JSON.stringify(state) };
     selClipId = null; selTrackId = null; composeLast = null; previewAn = null;
     Object.assign(exp, { source: undefined }, state.exp || {});
     linkLoad();
     hist.past = []; hist.future = []; hist.last = JSON.stringify(state); updUndo();
-    await db.set('kv', 'state', state);
+    await saveState();
     await loadBg();
     renderAll(); updatePlayer();
     if (currentTab === 'video') { renderVideo(); schedulePreviewAnalysis(50); }
@@ -7910,13 +8027,13 @@ async function syncWrite(m, st) {
 // "Meu projeto" vazio criado sozinho num aparelho novo: não vai para a nuvem e some quando chegam os projetos de verdade.
 const isPristine = (p) => p && !p.touched && !p.clips && p.name === 'Meu projeto';
 async function dropPristine() {
+  await exportIdle();
   const p = curMeta();
   if (!isPristine(p) || projIndex.length < 2) return;
   const next = [...projIndex].filter((x) => x.id !== p.id).sort((a, b) => b.updated - a.updated)[0];
+  const st = await db.get('kv', projKey(next.id)); if (!st) return;
   clearTimeout(saveT); clearTimeout(projT); projT = null;
   projIndex = projIndex.filter((x) => x.id !== p.id); await db.del('kv', projKey(p.id));
-  curProj = null;
-  const st = await db.get('kv', projKey(next.id));
   curProj = next.id;
   await syncWrite(next, st);
   await saveIndex();
@@ -7927,14 +8044,14 @@ async function syncRemove(id) {
   document.dispatchEvent(new Event('brisa-projects'));
 }
 async function syncSnapshot(id, why) {
-  const st = id === curProj ? state : await db.get('kv', projKey(id));
+  const st = id === curProj ? projState() : await db.get('kv', projKey(id));
   if (!st) return;
   const snaps = ((await db.get('kv', 'snaps').catch(() => null)) || []).slice(0, 4);
   snaps.unshift({ id: newId(), proj: id, name: projIndex.find((p) => p.id === id)?.name || 'Projeto', why, date: Date.now(), state: JSON.parse(JSON.stringify(st)) });
   await db.set('kv', 'snaps', snaps);
 }
 function startSync() {
-  initSync({ db, list: () => projIndex, pristine: isPristine, read: async (id) => { if (id === curProj) { await flushProject(); return state; } return db.get('kv', projKey(id)); },
+  initSync({ db, list: () => projIndex, pristine: isPristine, read: async (id) => { if (id === curProj) { await flushProject(); return projState(); } return db.get('kv', projKey(id)); },
     write: syncWrite, remove: syncRemove, snapshot: syncSnapshot, toast, afterPull: dropPristine }).catch(console.warn);
   sync.listeners.add(updSyncBadge);
 }
@@ -7979,7 +8096,7 @@ function askName(title, value, ok) {
 const fmtDate = (t) => { const d = new Date(t), now = new Date(); const hm = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); return d.toDateString() === now.toDateString() ? 'hoje, ' + hm : d.toLocaleDateString('pt-BR') + ', ' + hm; };
 
 async function openProjects() {
-  await flushProject();
+  await flushProject().catch(saveFailed);
   document.querySelector('.modal.projects')?.remove();
   const list = h('div', { class: 'projlist' });
   const fileIn = h('input', { type: 'file', accept: '.json,application/json', class: 'hidden', onchange: async (e) => {
@@ -8001,12 +8118,12 @@ async function openProjects() {
         h('div', { class: 'projacts' },
           h('button', { type: 'button', class: 'icon-btn', title: 'Renomear', 'aria-label': 'Renomear ' + p.name, onclick: () => askName('Renomear projeto', p.name, async (v) => { p.name = v; p.updated = Date.now(); await saveIndex(); schedulePush(1000); updProjBtn(); draw(); }) }, '✏️'),
           h('button', { type: 'button', class: 'icon-btn', title: 'Duplicar (fazer uma cópia)', 'aria-label': 'Duplicar ' + p.name, onclick: async () => {
-            const s = cur ? state : await db.get('kv', projKey(p.id));
+            const s = cur ? projState() : await db.get('kv', projKey(p.id));
             const c = { id: newId(), name: uniqueName(p.name + ' (cópia)'), created: Date.now(), updated: Date.now(), ...projStats(s) };
             projIndex.push(c); await db.set('kv', projKey(c.id), JSON.parse(JSON.stringify(s))); await saveIndex(); draw(); toast('Cópia criada: ' + c.name);
           } }, '⧉'),
           h('button', { type: 'button', class: 'icon-btn', title: 'Baixar como arquivo', 'aria-label': 'Baixar ' + p.name, onclick: async () => {
-            const s = cur ? state : await db.get('kv', projKey(p.id));
+            const s = cur ? projState() : await db.get('kv', projKey(p.id));
             download(new Blob([JSON.stringify({ app: 'brisa-lab-studio', v: 1, name: p.name, date: new Date().toISOString(), project: s })], { type: 'application/json' }), safeName(p.name) + '.brisa.json');
           } }, '⬇'),
           h('button', { type: 'button', class: 'icon-btn danger', title: 'Apagar', 'aria-label': 'Apagar ' + p.name, onclick: () => modal('Apagar projeto?', h('p', {}, `"${p.name}" será apagado deste aparelho e não dá para desfazer. Os seus áudios e imagens importados continuam guardados.`),
@@ -8032,7 +8149,7 @@ async function openProjects() {
       syncLine,
       h('div', { class: 'row projtop' },
         h('button', { class: 'btn primary small', type: 'button', onclick: () => askName('Novo projeto', uniqueName('Novo projeto'), async (v) => { close(); await newProject(v); toast('Projeto criado: ' + v); }) }, '＋ Novo projeto'),
-        h('button', { class: 'btn small', type: 'button', onclick: () => askName('Salvar uma cópia com outro nome', uniqueName((curMeta()?.name || 'Projeto') + ' (cópia)'), async (v) => { close(); await newProject(v, state); toast('Agora você está editando a cópia "' + v + '"'); }) }, '💾 Salvar como…'),
+        h('button', { class: 'btn small', type: 'button', onclick: () => askName('Salvar uma cópia com outro nome', uniqueName((curMeta()?.name || 'Projeto') + ' (cópia)'), async (v) => { close(); needIdle(); await newProject(v, state); toast('Agora você está editando a cópia "' + v + '"'); }) }, '💾 Salvar como…'),
         h('button', { class: 'btn ghost small', type: 'button', onclick: () => fileIn.click() }, '⬆ Abrir arquivo'), fileIn),
       list,
       h('p', { class: 'hint' }, 'Dica: "⬇" baixa o projeto como arquivo para guardar ou levar a outro aparelho (áudios e imagens importados ficam no backup completo, na aba Exportar).')));
@@ -8044,11 +8161,12 @@ async function openProjects() {
 }
 
 // ------------------------------------------------------------------ backup
-function toB64(blob) { return new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(blob); }); }
+function toB64(blob) { return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result); r.onerror = () => rej(r.error || new Error('arquivo ilegível')); r.readAsDataURL(blob); }); }
 async function fromB64(url) { return (await fetch(url)).blob(); }
 
 // cópia automática do projeto antes de cada exportação (guarda as 5 últimas, aqui no aparelho)
 async function autoSnapshot(why) {
+  if (swapped) return; // item da fila: o projeto aberto não mudou
   try {
     await flushProject();
     const snaps = ((await db.get('kv', 'snaps').catch(() => null)) || []).slice(0, 4);
@@ -8057,20 +8175,94 @@ async function autoSnapshot(why) {
   } catch (e) { console.warn('snapshot', e); }
 }
 
+/** O que a pessoa guardou fora dos projetos: Meus sons, Meus efeitos, biblioteca do vídeo e LUTs. */
+async function readExtras(withLuts) {
+  const x = { customInst: await db.get('kv', 'customInst'), vlib: await db.get('kv', 'vlib'), fxMine: fxMine() };
+  if (withLuts) {
+    x.lutIndex = (await db.get('kv', 'lutIndex')) || []; x.luts = {};
+    for (const { id } of x.lutIndex) x.luts[id] = await db.get('kv', 'lut:' + id);
+  }
+  return x;
+}
+async function restoreExtras(x) {
+  if (!x) return;
+  const join = (now, old) => { const seen = new Set((now || []).map((o) => o.id)); return [...(now || []), ...(old || []).filter((o) => o?.id && !seen.has(o.id))]; }; // nada do que já existe é trocado
+  if (Array.isArray(x.customInst)) { await db.set('kv', 'customInst', join(await db.get('kv', 'customInst'), x.customInst)); await loadCustom(db); }
+  if (x.vlib) {
+    const now = (await db.get('kv', 'vlib')) || {}, out = {};
+    for (const k of ['models', 'scenes', 'anims']) out[k] = join(now[k], x.vlib[k]);
+    await db.set('kv', 'vlib', out); vlib = null;
+  }
+  if (Array.isArray(x.lutIndex)) {
+    for (const { id } of x.lutIndex) if (x.luts?.[id]) await db.set('kv', 'lut:' + id, x.luts[id]);
+    await db.set('kv', 'lutIndex', join(await db.get('kv', 'lutIndex'), x.lutIndex));
+  }
+  if (Array.isArray(x.fxMine)) {
+    const now = fxMine(), seen = new Set(now.map((o) => JSON.stringify(o)));
+    localStorage.setItem(FX_MINE_KEY, JSON.stringify([...now, ...x.fxMine.filter((o) => !seen.has(JSON.stringify(o)))].slice(0, 40)));
+  }
+}
+const BK_MEDIA = ',"media":[', BK_AUDIO = '],"audio":[';
+/** Arquivo em linhas (uma por mídia): continua sendo um JSON comum, mas não precisa caber inteiro na memória. */
 async function downloadBackup(withMedia = true) {
   setBusy(true);
   try {
     await flushProject();
-    const projects = await Promise.all(projIndex.map(async (p) => ({ meta: p, state: p.id === curProj ? state : await db.get('kv', projKey(p.id)) })));
-    const data = { app: 'brisa-lab-studio', v: 2, date: new Date().toISOString(), state, projects, curProj, presets: await db.all('presets'), queue };
+    const projects = await Promise.all(projIndex.map(async (p) => ({ meta: p, state: p.id === curProj ? projState() : await db.get('kv', projKey(p.id)) })));
+    const data = { app: 'brisa-lab-studio', v: 2, date: new Date().toISOString(), state: projState(), projects, curProj, presets: await db.all('presets'), queue, extras: await readExtras(withMedia) };
+    const head = JSON.stringify(data), parts = [];
+    let lost = 0;
     if (withMedia) {
-      data.media = await Promise.all((await db.all('media')).map(async ([id, m]) => ({ id, meta: { ...m, blob: undefined }, data: await toB64(m.blob) })));
-      data.audio = await Promise.all((await db.all('audio')).map(async ([id, a]) => ({ id, meta: { ...a, blob: undefined }, data: await toB64(a.blob) })));
-    }
-    download(new Blob([JSON.stringify(data)], { type: 'application/json' }), 'brisa-backup-' + new Date().toISOString().slice(0, 10) + '.json');
+      const add = async (store) => {
+        let first = true;
+        for (const id of await db.keys(store)) {
+          const m = await db.get(store, id);
+          if (!m?.blob) continue;
+          let b64; try { b64 = await toB64(m.blob); } catch (e) { console.warn('backup', id, e); lost++; continue; }
+          parts.push(new Blob([(first ? '' : ',') + '\n' + JSON.stringify({ id, meta: { ...m, blob: undefined }, data: b64 })])); first = false;
+        }
+      };
+      parts.push(head.slice(0, -1) + BK_MEDIA); await add('media');
+      parts.push('\n' + BK_AUDIO); await add('audio');
+      parts.push('\n]}');
+    } else parts.push(head);
+    download(new Blob(parts, { type: 'application/json' }), 'brisa-backup-' + new Date().toISOString().slice(0, 10) + '.json');
     await db.set('kv', 'lastBackup', Date.now());
+    if (lost) toast(`Backup feito, mas ${lost} arquivo(s) não puderam ser lidos e ficaram de fora.`, 7000);
   } catch (err) { toast('Erro no backup: ' + err.message); }
   setBusy(false);
+}
+/** Lê o backup. onMedia(store, item) recebe cada imagem/áudio, um por vez. */
+async function readBackup(f, onMedia) {
+  const check = (d) => { if (d?.app !== 'brisa-lab-studio') throw new Error('Este arquivo não é um backup do Brisa Lab.'); return d; };
+  const rd = f.stream().pipeThrough(new TextDecoderStream()).getReader();
+  let buf = [], data = null, store = 'media', any = false;
+  const line = async (s) => {
+    if (!data) { if (!s.endsWith(BK_MEDIA)) return false; data = check(JSON.parse(s.slice(0, -BK_MEDIA.length) + '}')); return true; }
+    if (s === BK_AUDIO) { store = 'audio'; return true; }
+    if (s === ']}' || !s) return true;
+    await onMedia(store, JSON.parse(s.endsWith(',') ? s.slice(0, -1) : s)); return true;
+  };
+  for (;;) {
+    const { done, value } = await rd.read();
+    if (done) break;
+    let i, from = 0;
+    while ((i = value.indexOf('\n', from)) >= 0) {
+      buf.push(value.slice(from, i)); from = i + 1; any = true;
+      if (!(await line(buf.join('')))) { rd.cancel().catch(() => {}); data = null; return whole(); } // arquivo antigo, reformatado
+      buf = [];
+    }
+    buf.push(value.slice(from));
+  }
+  if (!any) return whole(buf.join(''));
+  if (!data || buf.join('') !== ']}') throw new Error('o arquivo está incompleto');
+  return data;
+  async function whole(txt) { // backups de antes: um JSON só
+    const d = check(JSON.parse(txt ?? await f.text()));
+    for (const m of d.media || []) await onMedia('media', m);
+    for (const a of d.audio || []) await onMedia('audio', a);
+    return d;
+  }
 }
 
 function backupCard() {
@@ -8078,21 +8270,25 @@ function backupCard() {
   const file = h('input', { type: 'file', accept: '.json,application/json', class: 'hidden', onchange: async (e) => {
     const f = e.target.files[0]; if (!f) return;
     try {
-      const data = JSON.parse(await f.text());
-      if (data.app !== 'brisa-lab-studio') throw new Error('Este arquivo não é um backup do Brisa Lab.');
+      needIdle();
+      setBusy(true);
+      await flushNow(); // o que estava esperando para salvar não pode cair por cima do projeto restaurado
+      const data = await readBackup(f, async (store, m) => { if (m?.id && m.data) await db.set(store, m.id, { ...m.meta, blob: await fromB64(m.data) }); });
       for (const [k, v] of data.presets || []) await db.set('presets', k, v);
-      for (const m of data.media || []) await db.set('media', m.id, { ...m.meta, blob: await fromB64(m.data) });
-      for (const a of data.audio || []) await db.set('audio', a.id, { ...a.meta, blob: await fromB64(a.data) });
+      await restoreExtras(data.extras);
       if (Array.isArray(data.queue)) { queue = data.queue; saveQueue(); }
       if (Array.isArray(data.projects) && data.projects.length) {
         for (const { meta, state: ps } of data.projects) { if (!meta?.id || !ps) continue; projIndex = projIndex.filter((p) => p.id !== meta.id); projIndex.push(meta); await db.set('kv', projKey(meta.id), ps); }
-        await saveIndex();
+        curProj = null; // o aberto pode ter sido trocado pelo do backup: não salvar por cima
+        await db.set('kv', 'projIndex', projIndex);
         await switchTo(data.curProj && projIndex.some((p) => p.id === data.curProj) ? data.curProj : data.projects[0].meta.id);
+        await saveIndex();
         toast('Backup restaurado com ' + data.projects.length + ' projeto(s).'); return;
       }
       if (data.state) { state = migrate(data.state); await loadBg(); }
       afterLoad(); toast('Backup restaurado.');
-    } catch (err) { toast('Não consegui restaurar: ' + err.message, 7000); }
+    } catch (err) { if (!curMeta() && projIndex.length) curProj = projIndex[0].id; if (!err.quiet) toast('Não consegui restaurar: ' + err.message, 7000); }
+    finally { setBusy(false); e.target.value = ''; }
   } });
   const snapsBox = h('div', { class: 'snaps' });
   db.get('kv', 'snaps').then((snaps) => {
@@ -8158,6 +8354,7 @@ function nichesCard() {
 // ------------------------------------------------------------------ desfazer / refazer
 const hist = { past: [], future: [], last: null };
 function pushHistory() {
+  if (swapped) return;
   const snap = JSON.stringify(state);
   if (snap === hist.last) return;
   if (hist.last) { hist.past.push(hist.last); if (hist.past.length > 80) hist.past.shift(); }
@@ -8169,12 +8366,13 @@ function restoreSnap(snap) {
   const before = sig(state);
   state = migrate(JSON.parse(snap)); hist.last = snap; linkLoad();
   if (sig(state) !== before || isSeq()) loadBg().then(() => { if (currentTab === 'video') renderVideo(); });
-  db.set('kv', 'state', state).catch(console.warn);
-  renderAll(); if (engine.playing) audioChanged(100);
+  Object.assign(exp, { source: undefined }, state.exp || {});
+  saveState();
+  renderAll(); if (engine.playing) audioChanged(100); replaySoon(200);
   updUndo();
 }
-function undo() { if (!hist.past.length) { toast('Nada para desfazer'); return; } hist.future.push(hist.last); restoreSnap(hist.past.pop()); toast('Desfeito'); }
-function redo() { if (!hist.future.length) { toast('Nada para refazer'); return; } hist.past.push(hist.last); restoreSnap(hist.future.pop()); toast('Refeito'); }
+function undo() { if (swapped) { toast('Espere a exportação terminar para desfazer.'); return; } if (!hist.past.length) { toast('Nada para desfazer'); return; } hist.future.push(hist.last); restoreSnap(hist.past.pop()); toast('Desfeito'); }
+function redo() { if (swapped) { toast('Espere a exportação terminar para refazer.'); return; } if (!hist.future.length) { toast('Nada para refazer'); return; } hist.past.push(hist.last); restoreSnap(hist.future.pop()); toast('Refeito'); }
 function updUndo() { for (const id of ['#undo', '#edUndo']) { const u = $(id); if (u) u.disabled = !hist.past.length; } for (const id of ['#redo', '#edRedo']) { const r = $(id); if (r) r.disabled = !hist.future.length; } }
 
 // ------------------------------------------------------------------ atalhos de teclado
@@ -8193,7 +8391,7 @@ function onKey(e) {
   if (typing || document.querySelector('.modal')) return;
   const tl = tlState();
   const sel = tl.clips.find((x) => x.id === selClipId);
-  if (e.code === 'Space' && e.target.tagName !== 'BUTTON') { e.preventDefault(); if (currentTab === 'editor') (timeline.playing ? tlStop() : tlPlay()); else if (currentTab === 'video') previewToggle(); else togglePlay(); return; }
+  if (e.code === 'Space' && !/^(BUTTON|SUMMARY)$/.test(e.target.tagName)) { e.preventDefault(); if (currentTab === 'editor') (timeline.playing ? tlStop() : tlPlay()); else if (currentTab === 'video') previewToggle(); else togglePlay(); return; }
   if (!mod && /^[1-5]$/.test(e.key)) { showTab(['mixer', 'musica', 'editor', 'video', 'exportar'][+e.key - 1]); return; }
   if (e.key === '?') { showHelp(); return; }
   if (currentTab === 'video') {
@@ -8319,7 +8517,7 @@ function migrate(s) {
   out.timeline = s.timeline && Array.isArray(s.timeline.tracks) && s.timeline.tracks.length ? s.timeline : emptyTimeline();
   // projeto único (v1.43): projetos antigos com algo no Editor ficam como estavam até a pessoa ligar
   out.link = typeof s.link === 'boolean' ? s.link : !out.timeline.clips?.length;
-  out.scene = { bg: { ...BG_DEFAULTS, ...(s.scene?.bg || {}) }, layers: (s.scene?.layers || d.scene.layers).filter((l) => LAYER_TYPES[l.type]).map((l) => ({ ...LAYER_TYPES[l.type].def, ...(l.type === 'texto' && l.italic === undefined ? { italic: l.font === 'serif' } : {}), ...l, fx: Array.isArray(l.fx) ? l.fx : [] })),
+  out.scene = { ...(s.scene?.canal ? { canal: s.scene.canal } : {}), bg: { ...BG_DEFAULTS, ...(s.scene?.bg || {}) }, layers: (s.scene?.layers || d.scene.layers).filter((l) => LAYER_TYPES[l.type]).map((l) => ({ ...LAYER_TYPES[l.type].def, ...(l.type === 'texto' && l.italic === undefined ? { italic: l.font === 'serif' } : {}), ...l, fx: Array.isArray(l.fx) ? l.fx : [] })),
     fx: (s.scene?.fx || d.scene.fx || []).filter((x) => VFX_TYPES[x.type]).map((x) => ({ ...VFX_TYPES[x.type].def, ...x })),
     react: { gain: 1, band: 'graves', ...(s.scene?.react || {}) }, ...(Array.isArray(s.scene?.order) ? { order: s.scene?.bgMoved || s.scene.order[0] === '__bg' || !s.scene.order.includes('__bg') ? s.scene.order : ['__bg', ...s.scene.order.filter((id) => id !== '__bg')] } : {}), ...(s.scene?.bgMoved ? { bgMoved: true } : {}) };
   return out;
@@ -8327,7 +8525,8 @@ function migrate(s) {
 
 async function init() {
   await loadCustom(db); // v1.59: Meus sons (criados por texto) antes de qualquer renderização
-  state = migrate(await db.get('kv', 'state').catch(() => null));
+  const stored = await readKv('state').catch(() => null);
+  state = migrate(stored);
   Object.assign(exp, state.exp || {});
   document.querySelectorAll('nav.tabs button').forEach((b) => b.addEventListener('click', () => showTab(b.dataset.tab)));
   $('#play').addEventListener('click', playerClick);
@@ -8335,7 +8534,7 @@ async function init() {
   $('#master').addEventListener('input', (e) => { state.master = parseFloat(e.target.value); if (engine.master) engine.master.gain.setTargetAtTime(state.master, engine.ctx.currentTime, 0.05); save(); });
   document.addEventListener('keydown', onKey);
   $('#projBtn').addEventListener('click', openProjects);
-  await loadProjects();
+  await loadProjects(!!stored);
   linkLoad();
   startSync();
   $('#undo').addEventListener('click', undo); $('#redo').addEventListener('click', redo); $('#help').addEventListener('click', showHelp);
@@ -8347,13 +8546,12 @@ async function init() {
   requestAnimationFrame(tickTimeline);
   persist();
   // v1.78: ao trocar de aba, minimizar ou fechar, grava na hora o que estava esperando para salvar
-  const flushNow = () => { if (saveT) { clearTimeout(saveT); saveT = null; db.set('kv', 'state', state).catch(() => {}); pushHistory(); } flushProject().catch(() => {}); };
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') flushNow(); });
   addEventListener('pagehide', flushNow);
   setTimeout(() => resumeExportJob().catch((e) => console.warn('[exportação] não deu para continuar', e)), 1500);
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.setActionHandler('play', () => { if (!engine.playing) togglePlay(); });
-    navigator.mediaSession.setActionHandler('pause', () => { if (engine.playing) togglePlay(); });
+    navigator.mediaSession.setActionHandler('play', () => { if (!engine.playing && !timeline.playing) playerClick(); });
+    navigator.mediaSession.setActionHandler('pause', () => { if (timeline.playing) { tlStop(); updatePlayer(); updateVidPlay(); } else if (engine.playing) togglePlay(); });
   }
   setupUpdates({ beforeReload: flushProject });
   setupGlossary();

@@ -37,7 +37,7 @@ async function sdk() {
     auth = m.initializeAuth(app, { persistence: [m.indexedDBLocalPersistence, m.browserLocalPersistence], popupRedirectResolver: m.browserPopupRedirectResolver });
     fs = m.getFirestore(app);
     return m;
-  });
+  }).catch((e) => { sdkP = null; throw e; }); // sem internet agora: a próxima tentativa carrega de novo
   return sdkP;
 }
 async function loadMeta() { meta ||= (await api.db.get('kv', 'syncMeta').catch(() => null)) || { pushed: {}, pulledAt: 0, media: {}, del: [] }; return meta; }
@@ -65,6 +65,13 @@ export async function initSync(a) {
   sync.on = !!(await api.db.get('kv', 'syncOn').catch(() => false));
   sync.withMedia = (await api.db.get('kv', 'syncMedia').catch(() => null)) !== false;
   if (!sync.on) { emit(); return; }
+  await connect();
+}
+let connecting = false, connected = false;
+/** Abre a conta que já estava ligada (ao abrir o app ou quando a internet volta). */
+async function connect() {
+  if (connected || connecting) return;
+  connecting = true;
   setStatus('starting');
   try {
     await sdk();
@@ -74,7 +81,9 @@ export async function initSync(a) {
       if (u) { if (meta.uid && meta.uid !== u.uid) { meta = { pushed: {}, pulledAt: 0, media: {}, del: [], uid: u.uid }; saveMeta(); } meta.uid = u.uid; syncNow(); startPulling(); }
       else setStatus('signedout');
     });
+    connected = true;
   } catch (e) { console.warn('sync', e); setStatus('error', navigator.onLine ? 'Não consegui carregar o Firebase.' : 'Sem internet: sincroniza quando voltar.'); }
+  connecting = false;
 }
 
 export async function signIn() {
@@ -125,7 +134,7 @@ function startPulling() {
 }
 function stopPulling() { clearInterval(pullTimer); pullTimer = null; }
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && sync.user) syncNow(); else if (sync.user) schedulePush(0); });
-addEventListener('online', () => { if (sync.user) syncNow(); });
+addEventListener('online', () => { if (sync.user) syncNow(); else if (sync.on && api) connect(); });
 
 /** Chamado sempre que um projeto é salvo no aparelho. */
 export function schedulePush(ms = 4000) {
@@ -199,12 +208,14 @@ async function push() {
   for (const p of api.list()) {
     if (meta.pushed[p.id] === p.updated || api.pristine?.(p)) continue;
     const st = await api.read(p.id); if (!st) continue;
+    // a data desta cópia: se o projeto for editado durante o envio, ele continua marcado para enviar de novo
+    const updated = p.updated;
     if (sync.withMedia) await pushMedia(st);
     const { enc, bytes } = await gzip(JSON.stringify(st));
     if (bytes.length > 950 * 1024) { sync.skipped = [...new Set([...sync.skipped, p.name])]; continue; }
-    await fb.setDoc(userDoc('projects', p.id), { name: p.name, created: p.created || p.updated, updated: p.updated, clips: p.clips || 0, dur: p.dur || 0,
+    await fb.setDoc(userDoc('projects', p.id), { name: p.name, created: p.created || updated, updated, clips: p.clips || 0, dur: p.dur || 0,
       deleted: false, enc, data: fb.Bytes.fromUint8Array(bytes), size: bytes.length, srv: fb.serverTimestamp() });
-    meta.pushed[p.id] = p.updated; await saveMeta();
+    meta.pushed[p.id] = updated; await saveMeta();
   }
 }
 
@@ -213,9 +224,10 @@ function mediaRefs(st) {
   const out = [];
   if (st?.scene?.bg?.mediaId) out.push(['media', st.scene.bg.mediaId]);
   for (const c of st?.scene?.bg?.clips || []) if (c.mediaId && c.mediaId !== st.scene.bg.mediaId) out.push(['media', c.mediaId]);
-  for (const l of st?.scene?.layers || []) if (l.type === 'imagem' && l.mediaId) out.push(['media', l.mediaId]);
+  for (const l of st?.scene?.layers || []) { if (l.type === 'imagem' && l.mediaId) out.push(['media', l.mediaId]); if (l.fillImg) out.push(['media', l.fillImg]); } // imagem na tela e imagem dentro do texto/forma
   for (const c of st?.timeline?.clips || []) if (c.kind === 'audio' && c.ref) out.push(['audio', c.ref]);
-  for (const id of [st?.canal?.thumb?.mediaId, st?.canal?.banner?.mediaId]) if (id && !out.some((x) => x[1] === id)) out.push(['media', id]); // capas do canal (v1.93)
+  const capas = Object.values(st?.canal?.capa || {}); // editor de capa (v1.96)
+  for (const id of [st?.canal?.thumb?.mediaId, st?.canal?.banner?.mediaId, ...capas.flatMap((d) => [d?.bg?.mediaId, ...(d?.items || []).map((x) => x.fillImg)])]) if (id && !out.some((x) => x[1] === id)) out.push(['media', id]); // capas do canal (v1.93)
   return out;
 }
 async function pushMedia(st) {

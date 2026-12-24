@@ -246,7 +246,7 @@ export function applyActions(scene, acts, ctx = {}) {
   scene.order ||= sceneStack(scene).map(([k, o]) => (k === 'bg' ? BG_ID : o.id));
   const find = (id) => (id === BG_ID ? { k: 'bg', o: scene.bg } : scene.layers.find((l) => l.id === id) ? { k: 'layer', o: scene.layers.find((l) => l.id === id) } : scene.fx.find((f) => f.id === id) ? { k: 'fx', o: scene.fx.find((f) => f.id === id) } : null);
   const front = (id) => { scene.order = scene.order.filter((x) => x !== id); scene.order.push(id); };
-  const setTime = (o, a, b) => { o.t0 = a || 0; o.t1 = b ?? null; };
+  const setTime = (o, a, b) => { o.t0 = a || 0; o.t1 = b != null && b > o.t0 + 0.2 ? b : null; };
   for (const a of acts) {
     if (a.tipo === 'texto') {
       const n = newLayer('texto');

@@ -2,6 +2,7 @@
 // largura estéreo, pan, reverso e voz: tom/timbre). Processamento circular: o fim emenda no começo,
 // então o clipe continua repetindo sem corte. Roda no worker para não travar a tela.
 import { biquadCoefs, reverb } from './dsp.js';
+import { denoise } from './warp.js';
 import { VOICE_DEF, voiceOn, voiceShift } from './voice.js';
 import { MORE_DEF, cleanMore, stageMore, eqMore, saturate, exciter, crush, pingPong, PULSE_DIVS, DRIVE_TYPES } from './fxmore.js';
 
@@ -11,6 +12,7 @@ export const CLIP_FX_DEF = {
   phase: false, // inverte o lado direito (corrige estéreo em fase invertida, que some em som mono)
   // v1.80: compatível com mono (TV/celular) só nos trechos com problema — lista [{t0, t1, gl, gr, inv, w}] em segundos do áudio
   ms: null, bassMono: 0, // bassMono: Hz abaixo do qual os graves ficam no centro
+  clean: 0, // v2.1: tirar ruído de fundo (warp.js)
   ...VOICE_DEF, // voz: tom, timbre e entonação (voice.js)
   ...MORE_DEF, // v1.68: dinâmica, movimento, ritmo, lo-fi, espaço e cor (fxmore.js)
 };
@@ -270,6 +272,7 @@ export function applyClipFx(l, r, fx0, sr) {
   const fx = { ...CLIP_FX_DEF, ...(fx0 || {}) };
   const n = l.length;
   let a = l, b = r;
+  if (fx.clean > 0) [a, b] = denoise(a, b, fx.clean, sr);
   if (voiceOn(fx)) [a, b] = voiceShift([a, b], sr, fx); // antes de tudo: precisa da voz "limpa"
   if (fx.reverse) { a = a.slice().reverse(); b = b.slice().reverse(); }
   if (fx.phase) b = b.map((x) => -x);

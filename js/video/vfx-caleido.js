@@ -63,7 +63,7 @@ export function installCaleido(TYPES, FX, h) {
     for (let i = 0; i < 6; i++) {
       g.save(); g.rotate(i * TAU / 6); if (i % 2) g.scale(1, -1);
       g.beginPath(); g.moveTo(0, 0); g.arc(0, 0, Rh * 1.02, -Math.PI / 6 - 0.012, Math.PI / 6 + 0.012); g.closePath(); g.clip();
-      g.rotate(da * 0.5 * dr); g.scale(k, k); g.drawImage(src, -sx, -sy, W, H);
+      g.rotate(Math.sin(da) * 1.2 * dr); g.scale(k, k); g.drawImage(src, -sx, -sy, W, H);
       g.restore();
     }
     g.restore();

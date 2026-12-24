@@ -609,6 +609,7 @@ async function exportMp3(blocks, opts) {
   mp3Ready ||= (async () => {
     if (!(await MB.canEncodeAudio('mp3'))) (await import('../../vendor/mediabunny-mp3-encoder.min.mjs')).registerMp3Encoder();
   })();
+  mp3Ready.catch(() => { mp3Ready = null; }); // falhou (ex.: sem internet): tenta de novo na próxima vez
   await mp3Ready;
   const bitrate = opts.bitrate || 320000;
   const target = opts.writable ? new MB.StreamTarget(opts.writable, { chunked: true }) : new MB.BufferTarget();

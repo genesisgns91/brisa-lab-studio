@@ -13,7 +13,7 @@ const uid = () => Math.random().toString(36).slice(2, 9);
 const LIMIT = 300; // itens por tipo
 
 export async function loadLib(db) {
-  const v = await db.get('kv', KEY).catch(() => null);
+  const v = await db.get('kv', KEY); // se a leitura falhar, quem chama tenta de novo (vazio seria gravado por cima)
   return { models: v?.models || [], scenes: v?.scenes || [], anims: v?.anims || [] };
 }
 export async function saveLib(db, lib) {

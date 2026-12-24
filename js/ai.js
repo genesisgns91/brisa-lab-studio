@@ -108,7 +108,7 @@ export function parsePlan(text) {
   if (a < 0 || b <= a) throw new Error('O assistente não devolveu um plano válido.');
   let j;
   try { j = JSON.parse(text.slice(a, b + 1)); } catch { throw new Error('O assistente devolveu um plano com erro de formato. Tente de novo.'); }
-  const clamp = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
+  const clamp = (v, lo, hi, d) => (v !== null && v !== '' && Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d); // a IA às vezes manda null: vale o padrão
   const ids = new Set(SOUNDS.map((s) => s.id));
   const plan = {
     titulo: String(j.titulo || 'Criação do assistente').slice(0, 60),
@@ -119,10 +119,10 @@ export function parsePlan(text) {
     instrumentos: Object.fromEntries(Object.entries(j.instrumentos || {}).filter(([k, v]) => ['chords', 'melody', 'pad', 'extra'].includes(k) && INSTRUMENTS[v])),
     partes: Object.fromEntries(Object.entries(j.partes || {}).filter(([k]) => ['drums', 'bass', 'chords', 'melody', 'pad', 'extra'].includes(k)).map(([k, v]) => [k, !!v])),
     volume_musica: clamp(j.volume_musica, 0, 1, 0.8),
-    sons: (Array.isArray(j.sons) ? j.sons : []).filter((s) => ids.has(s.id)).slice(0, 8).map((s) => ({
+    sons: (Array.isArray(j.sons) ? j.sons : []).filter((s) => ids.has(s?.id)).slice(0, 8).map((s) => ({
       id: s.id, volume: clamp(s.volume, 0, 1, 0.4), altura: Math.round(clamp(s.altura, -12, 12, 0)),
       graves: Math.round(clamp(s.graves, -12, 12, 0)), agudos: Math.round(clamp(s.agudos, -12, 12, 0)), intensidade: clamp(s.intensidade, 0, 1, 0.5) })),
-    linha: (Array.isArray(j.linha_do_tempo) ? j.linha_do_tempo : []).slice(0, 16).filter((c) => c.tipo === 'musica' || ids.has(c.id)).map((c) => ({
+    linha: (Array.isArray(j.linha_do_tempo) ? j.linha_do_tempo : []).slice(0, 16).filter((c) => c && (c.tipo === 'musica' || ids.has(c.id))).map((c) => ({
       tipo: c.tipo === 'musica' ? 'musica' : 'som', id: c.id, faixa: Math.round(clamp(c.faixa, 1, 6, 1)), inicio: clamp(c.inicio, 0, 3600, 0),
       repeticoes: Math.round(clamp(c.repeticoes, 1, 60, 2)), duracao_loop: clamp(c.duracao_loop, 10, 120, 30),
       fade_in: clamp(c.fade_in, 0, 20, 2), fade_out: clamp(c.fade_out, 0, 20, 3), volume: clamp(c.volume, 0, 1.5, 0.7) })),
@@ -161,9 +161,10 @@ export function parseOptions(text, project) {
   if (a < 0 || b <= a) throw new Error('O assistente não devolveu opções válidas.');
   let j;
   try { j = JSON.parse(text.slice(a, b + 1)); } catch { throw new Error('O assistente devolveu opções com erro de formato.'); }
-  const clamp = (v, lo, hi, d) => (Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d);
+  const clamp = (v, lo, hi, d) => (v !== null && v !== '' && Number.isFinite(+v) ? Math.min(hi, Math.max(lo, +v)) : d); // a IA às vezes manda null: vale o padrão
   const out = [];
   for (const o of (Array.isArray(j.opcoes) ? j.opcoes : []).slice(0, 6)) {
+    if (!o || typeof o !== 'object') continue;
     const kit = o.instrumento === 'kit' || KITS[o.kit] && !INSTRUMENTS[o.instrumento];
     if (!kit && !INSTRUMENTS[o.instrumento]) continue;
     const theme = THEMES[o.tema] ? o.tema : 'meditacao';

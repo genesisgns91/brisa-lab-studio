@@ -13,10 +13,11 @@ const FILES = [
   'js/video/analysis.js', 'js/video/ai-tools.js', 'js/video/asr-worker.js', 'js/video/background.js', 'js/video/visuals.js', 'js/video/viz-som.js', 'js/video/vfx-caleido.js', 'js/video/elements.js', 'js/video/export.js', 'js/video/export-job.js', 'js/video/gl-grade.js', 'js/video/gl-fx.js', 'js/video/vfx-cine.js', 'js/video/library.js', 'js/video/formats.js', 'js/video/assist.js',
 ];
 
+// cache: 'reload' = sempre do servidor: o cache comum do navegador (10 min no GitHub Pages) podia misturar arquivos da versão antiga com a nova.
 // Primeira instalação: ativa na hora. Atualização: espera a pessoa tocar em "Atualizar" (mensagem 'skip'),
 // assim a página aberta nunca mistura arquivos de duas versões.
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => { if (!self.registration.active) return self.skipWaiting(); }));
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => { if (!self.registration.active) return self.skipWaiting(); }));
 });
 self.addEventListener('message', (e) => { if (e.data === 'skip') self.skipWaiting(); });
 
@@ -40,6 +41,6 @@ self.addEventListener('fetch', (e) => {
     caches.match(req, { ignoreSearch: true }).then((hit) => hit || fetch(req).then((res) => {
       if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
       return res;
-    }).catch(() => caches.match('index.html')))
+    }).catch((err) => { if (req.mode === 'navigate') return caches.match('index.html'); throw err; })) // sem internet: a tela do app só no lugar de páginas, nunca no lugar de um arquivo
   );
 });

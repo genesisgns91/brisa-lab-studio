@@ -156,6 +156,7 @@ function stereoWidth(chs, w) {
 export function masterBlocks(blocks, sr, opt = MASTER_DEFAULTS) {
   const o = { ...MASTER_DEFAULTS, ...opt };
   const before = measureLufs(blocks, sr);
+  if (before <= -70) return { before, after: before, peak: truePeak(blocks), gain: 0 }; // silêncio: não amplifica o ruído
   if (!o.on) {
     // só acerta o volume (sem processar)
     const g = Math.pow(10, (o.target - before) / 20);

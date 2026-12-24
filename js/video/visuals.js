@@ -245,9 +245,9 @@ function drawMediaLayers(ctx, W, H, t, L, fd, bg, bgLayers) {
   const S = Math.min(W, H) / 1080;
   {
     const zoom = 1 + bg.zoom * 0.08 * (0.5 - 0.5 * Math.cos(ph)) + bg.pulse * 0.035 * fd.bass;
-    const qShake = Math.max(1, Math.round(L * 5)) / L;
+    const qShake = Math.max(1, Math.round(L * 5)) / L, qShake2 = Math.max(1, Math.round(L * 6.5)) / L; // ciclos inteiros por loop
     const sx = bg.zoom * 0.015 * W * Math.sin(ph) + bg.shake * 0.006 * W * fd.bass * Math.sin(TAU * qShake * t);
-    const sy = bg.zoom * 0.01 * H * Math.sin(2 * ph) + bg.shake * 0.006 * H * fd.bass * Math.cos(TAU * qShake * 1.3 * t);
+    const sy = bg.zoom * 0.01 * H * Math.sin(2 * ph) + bg.shake * 0.006 * H * fd.bass * Math.cos(TAU * qShake2 * t);
     const canF = supportsFilter(ctx);
     const colorF = (bg.bright ?? 1) !== 1 || (bg.contrast ?? 1) !== 1 || (bg.sat ?? 1) !== 1 || (bg.hue || 0) !== 0
       ? `brightness(${bg.bright ?? 1}) contrast(${bg.contrast ?? 1}) saturate(${bg.sat ?? 1}) hue-rotate(${bg.hue || 0}deg)` : '';
@@ -455,12 +455,14 @@ const DRAW = {
       const rr = R * (0.35 + 0.65 * (k + 1) / o.rings);
       const e = fd.bands[(k * 11 + 4) % 64] * o.intensity;
       const petals = P + k * 2;
-      ctx.save(); ctx.rotate((k % 2 ? -1 : 1) * ph * (k + 1) * 0.5 + k);
+      // meia volta só fecha o loop se as pétalas forem pares e iguais duas a duas; senão, volta inteira
+      const half = petals % 2 ? petals : petals / 2, turns = petals % 2 ? Math.ceil((k + 1) / 2) : (k + 1) * 0.5;
+      ctx.save(); ctx.rotate((k % 2 ? -1 : 1) * ph * turns + k);
       const col = mixHex(o.color, o.color2, k / Math.max(1, o.rings - 1), o.opacity * (0.55 + 0.45 * Math.min(1, e + 0.2)));
       ctx.strokeStyle = col; ctx.shadowColor = col;
       for (let i = 0; i < petals; i++) {
         ctx.rotate(TAU / petals);
-        const len = rr * (0.55 + 0.25 * e + 0.05 * Math.sin(ph * 3 + i));
+        const len = rr * (0.55 + 0.25 * e + 0.05 * Math.sin(ph * 3 + (i % half)));
         const wid = rr * (0.12 + 0.08 * e) * (6 / Math.max(6, petals) + 0.5);
         ctx.beginPath(); ctx.moveTo(0, rr - len);
         ctx.quadraticCurveTo(wid, rr - len / 2, 0, rr); ctx.quadraticCurveTo(-wid, rr - len / 2, 0, rr - len); ctx.stroke();
@@ -902,7 +904,7 @@ Object.assign(DRAW, {
     for (let k = 0; k < N; k++) {
       const n = sides[k % sides.length], r = R * (1 - k / (N + 0.5)), e = fd.bands[(k * 7 + 2) % 64] * o.intensity;
       const c = pal(o, k / Math.max(1, N - 1), o.opacity * (0.5 + 0.5 * Math.min(1, e + 0.2)), t, L);
-      ctx.save(); ctx.rotate((k % 2 ? -1 : 1) * a0 / n);
+      ctx.save(); ctx.rotate((k % 2 ? -1 : 1) * a0 * (n >= 5 && n % 2 === 0 ? 2 : 1) / n); // a estrela de lados pares só se repete a cada 2 pontas
       ctx.strokeStyle = c; ctx.lineWidth = (1 + e * 3) * S;
       polyPath(ctx, n, r); gstroke(ctx);
       // estrela ligando vértices alternados
@@ -1081,9 +1083,10 @@ Object.assign(DRAW, {
     ctx.save(); ctx.translate(W * o.x, H * o.y); ctx.scale(1, o.tilt ?? 0.55); ctx.globalCompositeOperation = 'lighter';
     const core = ctx.createRadialGradient(0, 0, 0, 0, 0, R * (0.3 + b * 0.12)); core.addColorStop(0, rgba('#ffffff', o.opacity * (0.6 + b * 0.4))); core.addColorStop(0.3, rgba(o.color, o.opacity * 0.4)); core.addColorStop(1, rgba(o.color2, 0));
     ctx.fillStyle = core; ctx.beginPath(); ctx.arc(0, 0, R * 0.42, 0, TAU); ctx.fill();
-    for (let i = 0; i < n; i++) {
-      const [a, bb, c, d, e, f] = P[i];
-      const r = Math.pow(a, 0.7) * R, arm = Math.floor(bb * arms), spread = (c - 0.5) * (0.25 + 0.9 * (1 - r / R)) * (d < 0.15 ? 3 : 1);
+    const per = Math.ceil(n / arms); // braços iguais: girar um braço por loop fecha sem pulo
+    for (let i = 0; i < per * arms; i++) {
+      const [a, , c, d, e, f] = P[i % per];
+      const r = Math.pow(a, 0.7) * R, arm = Math.floor(i / per), spread = (c - 0.5) * (0.25 + 0.9 * (1 - r / R)) * (d < 0.15 ? 3 : 1);
       const th = rot + arm * TAU / arms + (r / R) * 3.4 + spread;
       const tw = 0.55 + 0.45 * Math.sin(TAU * Math.max(1, Math.round(L * (0.2 + e * 0.5))) * t / L + f * 9);
       ctx.fillStyle = mixHex(o.color, o.color2, r / R, o.opacity * tw * (0.55 + 0.45 * lv) * (d < 0.15 ? 0.6 : 1));
@@ -1123,8 +1126,10 @@ Object.assign(DRAW, {
   raiosSol(ctx, W, H, t, L, fd, o, S) {
     const n = o.count | 0, v = sampleBands(fd.bands, Math.ceil(n / 2)), R = Math.hypot(W, H) * 0.5 * o.size, rot = cycA(t, L, 0.01 * (o.speed ?? 1)) / n;
     ctx.save(); ctx.translate(W * o.x, H * o.y); ctx.rotate(rot); ctx.globalCompositeOperation = 'lighter';
+    const fr = ((rot * n / TAU) % 1 + 1) % 1; // o comprimento segue o ângulo na tela, não o raio: o giro fecha o loop
+    const at = (q) => v[Math.max(0, Math.min(v.length - 1, q % n < n / 2 ? q % n : n - 1 - (q % n)))];
     for (let i = 0; i < n; i++) {
-      const k = i < n / 2 ? i : n - 1 - i, len = R * (0.35 + Math.min(1.2, v[Math.min(v.length - 1, k)] * o.intensity * 1.4)), wd = TAU / n * 0.32;
+      const len = R * (0.35 + Math.min(1.2, (at(i) * (1 - fr) + at(i + 1) * fr) * o.intensity * 1.4)), wd = TAU / n * 0.32;
       const g = ctx.createRadialGradient(0, 0, 0, 0, 0, len); g.addColorStop(0, rgba(o.color, o.opacity * 0.7)); g.addColorStop(0.5, rgba(o.color2, o.opacity * 0.25)); g.addColorStop(1, rgba(o.color2, 0));
       ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, len, i / n * TAU - wd, i / n * TAU + wd); ctx.closePath(); ctx.fill();
     }

@@ -4,6 +4,9 @@
 // fechando o loop sem emenda.
 import { personMask } from './ai-tools.js';
 
+import { easeOf } from './anima.js';
+import { MORE_SHAPES, morePath, shapeTime, drawRegion, counterText, textMove } from './elements-mais.js';
+
 const TAU = Math.PI * 2;
 
 export const FONTS = [
@@ -34,6 +37,7 @@ export const SHAPES = {
   linha: { name: 'Linha', icon: '➖' }, seta: { name: 'Seta', icon: '➡️' }, lua: { name: 'Lua', icon: '🌙' },
   balao: { name: 'Balão de fala', icon: '💬' }, nuvem: { name: 'Nuvem', icon: '☁️' }, gota: { name: 'Gota', icon: '💧' }, raio: { name: 'Raio', icon: '⚡' },
   mais: { name: 'Mais (cruz)', icon: '➕' }, flor: { name: 'Flor', icon: '🌼' }, sol: { name: 'Sol', icon: '☀️' }, folha: { name: 'Folha', icon: '🍃' },
+  ...MORE_SHAPES, // v2.0
 };
 
 // estilo comum de texto e formas
@@ -70,7 +74,7 @@ export function poseAt(o, t, L) {
     if (!loop) return pick(kf[a]);
     const A = kf[a], B = kf[0], span = B.t + L - A.t; u = span > 0 ? (t - A.t) / span : 0; a = A; b = B;
   } else { const A = kf[a], B = kf[a + 1]; u = (t - A.t) / Math.max(1e-6, B.t - A.t); a = A; b = B; }
-  const e = easeIO(Math.max(0, Math.min(1, u))), pa = pick(a), pb = pick(b);
+  const x = Math.max(0, Math.min(1, u)), e = a.e ? easeOf(a.e)(x) : easeIO(x), pa = pick(a), pb = pick(b);
   return Object.fromEntries(KF_KEYS.map((n) => [n, pa[n] + (pb[n] - pa[n]) * e]));
 }
 /** O elemento com a pose do tempo t aplicada (sem quadros-chave devolve o próprio objeto). */
@@ -429,7 +433,8 @@ export function drawText(ctx, W, H, t, L, fd, o, S) {
   ctx.font = `${o.italic ? 'italic ' : ''}${o.bold ? '700' : '500'} ${px}px ${fontCss(o.font)}`;
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${((o.spacing || 0) * px).toFixed(1)}px`;
   ctx.textAlign = o.align || 'center'; ctx.textBaseline = 'middle';
-  let text = String(o.text); if (o.upper) text = text.toUpperCase();
+  const [ta, tb] = span(o, L);
+  let text = String(counterText(o, t, ta, tb)); if (o.upper) text = text.toUpperCase();
   let lines = text.split('\n');
   if (st.fs.type < 1) { // letra por letra
     const total = text.replace(/\n/g, '').length; let left = Math.floor(total * st.fs.type);
@@ -446,10 +451,13 @@ export function drawText(ctx, W, H, t, L, fd, o, S) {
     ctx.save(); ctx.globalAlpha *= o.box; ctx.fillStyle = o.boxColor || '#000000';
     rrect(ctx, ax - pad, top - lh / 2 - pad * 0.6, maxW + pad * 2, lh * lines.length + pad * 1.2, r); ctx.fill(); ctx.restore();
   }
-  const glyph = (c, style) => { c.fillStyle = style; lines.forEach((ln, i) => c.fillText(ln, lx, top + i * lh)); };
-  const outline = (c, w, style) => { c.lineJoin = 'round'; c.miterLimit = 2; c.lineWidth = w; c.strokeStyle = style; lines.forEach((ln, i) => c.strokeText(ln, lx, top + i * lh)); };
+  const mv = o.tx ? textMove(ctx, o, lines, { top, lh, px, t, a: ta, b: tb }) : null; // v2.0: palavra por palavra, karaokê…
+  const glyph = mv ? mv.glyph : (c, style) => { c.fillStyle = style; lines.forEach((ln, i) => c.fillText(ln, lx, top + i * lh)); };
+  const outline = mv ? mv.outline : (c, w, style) => { c.lineJoin = 'round'; c.miterLimit = 2; c.lineWidth = w; c.strokeStyle = style; lines.forEach((ln, i) => c.strokeText(ln, lx, top + i * lh)); };
+  mv?.under(ctx);
   const prep = (c) => { c.font = ctx.font; c.textAlign = ctx.textAlign; c.textBaseline = ctx.textBaseline; if ('letterSpacing' in c) c.letterSpacing = ctx.letterSpacing; };
   renderStyled(ctx, o, S, st, M, t, L, [ax, top - lh / 2, ax + maxW, top + lh * (lines.length - 0.5)], px * 0.12, glyph, outline, prep);
+  mv?.over(ctx);
 }
 function rrect(ctx, x, y, w, h, r) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -460,6 +468,7 @@ function rrect(ctx, x, y, w, h, r) {
 // ------------------------------------------------------------------ formas
 function poly(ctx, n, rx, ry, rot = -Math.PI / 2) { ctx.beginPath(); for (let i = 0; i < n; i++) { const a = rot + (i / n) * TAU; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rx, Math.sin(a) * ry); } ctx.closePath(); }
 export function shapePath(ctx, o, w, h) {
+  if (morePath(ctx, o, w, h)) return;
   const rx = w / 2, ry = h / 2;
   switch (o.shape) {
     case 'quadrado': { const s = Math.min(w, h); rrect(ctx, -s / 2, -s / 2, s, s, (o.radius || 0) * s / 2); break; }
@@ -501,6 +510,8 @@ export function drawShape(ctx, W, H, t, L, fd, o, S) {
   const w = (o.w ?? 0.35) * k, h = (o.h ?? 0.35) * k;
   if (o.fill === false) o = { ...o, fillMode: 'nenhum' };
   const line = o.shape === 'linha' || o.shape === 'anel';
+  const [sa, sb] = span(o, L); o = shapeTime(o, t, sa, sb, M);
+  if (o.reg) { drawRegion(ctx, o, w, h, S, (c) => shapePath(c, o, w, h)); if (!(o.stroke > 0.01 || o.glow > 0.01)) return; } // v2.0: desfocar, lupa, holofote… com esta forma
   const glyph = (c, style) => { shapePath(c, o, w, h); c.fillStyle = style; c.fill('evenodd'); };
   const outline = (c, lw, style) => { shapePath(c, o, w, h); c.lineJoin = 'round'; c.lineWidth = Math.max(1, lw); c.strokeStyle = style; c.stroke(); };
   if (line && fillModeOf(o) === 'nenhum') o = { ...o, fillMode: o.grad ? 'degrade' : 'cor' };

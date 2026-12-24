@@ -226,6 +226,10 @@ function mediaRefs(st) {
   for (const c of st?.scene?.bg?.clips || []) if (c.mediaId && c.mediaId !== st.scene.bg.mediaId) out.push(['media', c.mediaId]);
   for (const l of st?.scene?.layers || []) { if (l.type === 'imagem' && l.mediaId) out.push(['media', l.mediaId]); if (l.fillImg) out.push(['media', l.fillImg]); } // imagem na tela e imagem dentro do texto/forma
   for (const c of st?.timeline?.clips || []) if (c.kind === 'audio' && c.ref) out.push(['audio', c.ref]);
+  const mont = st?.scene?.bg?.mont; // montagem por cenas (v2.0): narração/áudios e o que ficou guardado do outro modo
+  for (const x of mont?.aud || []) if (x.ref && !out.some((y) => y[1] === x.ref)) out.push(['audio', x.ref]);
+  for (const c of [...(mont?.clips || []), ...(mont?.loop?.clips || []), mont?.loop]) if (c?.mediaId && !out.some((y) => y[1] === c.mediaId)) out.push(['media', c.mediaId]);
+  for (const l of [...(mont?.over?.layers || []), ...(mont?.loop?.over?.layers || [])]) for (const id of [l.type === 'imagem' && l.mediaId, l.fillImg]) if (id && !out.some((y) => y[1] === id)) out.push(['media', id]);
   const capas = Object.values(st?.canal?.capa || {}); // editor de capa (v1.96)
   for (const id of [st?.canal?.thumb?.mediaId, st?.canal?.banner?.mediaId, ...capas.flatMap((d) => [d?.bg?.mediaId, ...(d?.items || []).map((x) => x.fillImg)])]) if (id && !out.some((x) => x[1] === id)) out.push(['media', id]); // capas do canal (v1.93)
   return out;

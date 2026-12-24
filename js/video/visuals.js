@@ -4,6 +4,7 @@
 import { rng } from '../audio/dsp.js';
 import { applyVfx } from './vfx.js';
 import { SOM_TYPES, SOM_DRAW } from './viz-som.js';
+import { animated } from './anima.js';
 import { TEXT_DEF, SHAPE_DEF, IMAGE_DEF, drawText, drawShape, drawImageEl, wrapLayer, timing } from './elements.js';
 
 const TAU = Math.PI * 2;
@@ -230,7 +231,9 @@ function drawBackground(ctx, W, H, t, L, fd, bg, bgLayers, frameIdx) {
         if (tr.blur) ob.blur = Math.max(ob.blur || 0, tr.blur * 0.8);
         if (tr.fl) flash = tr.fl;
       }
-      drawMediaLayers(ctx, W, H, t, L, fd, ob, bgLayers.slice(i, j));
+      // v2.0: na montagem por cenas o movimento corre no tempo da própria cena
+      const sl = bgLayers[i].len ? bgLayers[i] : null;
+      drawMediaLayers(ctx, W, H, sl ? sl.u : t, sl ? sl.len : L, fd, ob, bgLayers.slice(i, j));
       if (tr) ctx.restore();
       i = j;
     }
@@ -280,7 +283,7 @@ function drawMediaLayers(ctx, W, H, t, L, fd, bg, bgLayers) {
     const m0 = mt ? motionAt(mt, A, p, q, L, msp) : { z: 1, x: 0, y: 0, r: 0 };
     pass(m0, 1);
     // nos movimentos de um sentido só, o fim do ciclo se funde com o começo do próximo
-    if (mt && MOTIONS[mt]?.oneWay && p > 0.85) pass(motionAt(mt, A, p - 1, q, L, msp), Math.sin(((p - 0.85) / 0.15) * Math.PI / 2) ** 2);
+    if (mt && MOTIONS[mt]?.oneWay && p > 0.85 && !(bg.mont && cyc === 1)) pass(motionAt(mt, A, p - 1, q, L, msp), Math.sin(((p - 0.85) / 0.15) * Math.PI / 2) ** 2);
   }
 }
 
@@ -580,6 +583,7 @@ export function sceneStack(scene) {
 
 function fxNow(x, t, L) {
   if (!x.on) return null;
+  x = animated(x, t); // v2.0: controles com quadros-chave
   if (x.t0 || x.t1 != null) { const tm = timing({ anIn: 'fade', anOut: 'fade', anDur: 0.6, ...x }, t, L); if (!tm) return null; return tm.vis < 0.999 ? { ...x, amount: (x.amount ?? 1) * tm.vis } : x; }
   return x;
 }
@@ -629,6 +633,7 @@ export function drawScene(ctx, W, H, t, L, fd, scene, bgLayers) {
       if (i === lastL) drawPost(ctx, W, H, scene.bg, fd.f); return;
     }
     if (o.on && DRAW[o.type]) {
+      o = animated(o, t);
       const draw = (c) => {
         c.save();
         if (o.type === 'texto' || o.type === 'forma' || o.type === 'imagem') DRAW[o.type](c, W, H, t, L, fd, o, S);

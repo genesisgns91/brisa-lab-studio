@@ -4,6 +4,9 @@
 // fechando o loop sem emenda.
 import { personMask } from './ai-tools.js';
 
+import { easeOf } from './anima.js';
+import { MORE_SHAPES, morePath, shapeTime, drawRegion, counterText, textMove } from './elements-mais.js';
+
 const TAU = Math.PI * 2;
 
 export const FONTS = [
@@ -51,10 +54,11 @@ export const SHAPES = {
   linha: { name: 'Linha', icon: '➖' }, seta: { name: 'Seta', icon: '➡️' }, lua: { name: 'Lua', icon: '🌙' },
   balao: { name: 'Balão de fala', icon: '💬' }, nuvem: { name: 'Nuvem', icon: '☁️' }, gota: { name: 'Gota', icon: '💧' }, raio: { name: 'Raio', icon: '⚡' },
   // v2.0: formas para capas, anúncios e thumbnails
-  selo: { name: 'Selo (oferta)', icon: '✹' }, fita: { name: 'Fita', icon: '🎀' }, moldura: { name: 'Moldura', icon: '🔲' }, cantos: { name: 'Cantos (enquadrar)', icon: '⛶' },
-  play: { name: 'Play', icon: '▶️' }, check: { name: 'Certo', icon: '✔️' }, xis: { name: 'Errado', icon: '✖️' }, setaCurva: { name: 'Seta curva', icon: '⤵️' },
-  circulado: { name: 'Círculo à mão', icon: '◯' }, sublinhado: { name: 'Sublinhado à mão', icon: '〰️' }, onda: { name: 'Onda', icon: '🌊' }, diagonal: { name: 'Faixa inclinada', icon: '▰' },
+  selo: { name: 'Selo (oferta)', icon: '✹' }, fita: { name: 'Fita', icon: '🎀' }, moldura: { name: 'Moldura', icon: '🔲' },
+  check: { name: 'Certo', icon: '✔️', hidden: true }, xis: { name: 'Errado', icon: '✖️', hidden: true },
+  circulado: { name: 'Círculo à mão', icon: '◯', hidden: true }, onda: { name: 'Onda', icon: '🌊' }, diagonal: { name: 'Faixa inclinada', icon: '▰' },
   mais: { name: 'Mais (cruz)', icon: '➕' }, flor: { name: 'Flor', icon: '🌼' }, sol: { name: 'Sol', icon: '☀️' }, folha: { name: 'Folha', icon: '🍃' },
+  ...MORE_SHAPES, // v2.0
 };
 
 // estilo comum de texto e formas
@@ -91,7 +95,7 @@ export function poseAt(o, t, L) {
     if (!loop) return pick(kf[a]);
     const A = kf[a], B = kf[0], span = B.t + L - A.t; u = span > 0 ? (t - A.t) / span : 0; a = A; b = B;
   } else { const A = kf[a], B = kf[a + 1]; u = (t - A.t) / Math.max(1e-6, B.t - A.t); a = A; b = B; }
-  const e = easeIO(Math.max(0, Math.min(1, u))), pa = pick(a), pb = pick(b);
+  const x = Math.max(0, Math.min(1, u)), e = a.e ? easeOf(a.e)(x) : easeIO(x), pa = pick(a), pb = pick(b);
   return Object.fromEntries(KF_KEYS.map((n) => [n, pa[n] + (pb[n] - pa[n]) * e]));
 }
 /** O elemento com a pose do tempo t aplicada (sem quadros-chave devolve o próprio objeto). */
@@ -450,7 +454,8 @@ export function drawText(ctx, W, H, t, L, fd, o, S) {
   ctx.font = `${o.italic ? 'italic ' : ''}${o.bold ? '700' : '500'} ${px}px ${fontCss(o.font)}`;
   if ('letterSpacing' in ctx) ctx.letterSpacing = `${((o.spacing || 0) * px).toFixed(1)}px`;
   ctx.textAlign = o.align || 'center'; ctx.textBaseline = 'middle';
-  let text = String(o.text); if (o.upper) text = text.toUpperCase();
+  const [ta, tb] = span(o, L);
+  let text = String(counterText(o, t, ta, tb)); if (o.upper) text = text.toUpperCase();
   let lines = text.split('\n');
   if (st.fs.type < 1) { // letra por letra
     const total = text.replace(/\n/g, '').length; let left = Math.floor(total * st.fs.type);
@@ -468,13 +473,16 @@ export function drawText(ctx, W, H, t, L, fd, o, S) {
     rrect(ctx, ax - pad, top - lh / 2 - pad * 0.6, maxW + pad * 2, lh * lines.length + pad * 1.2, r); ctx.fill(); ctx.restore();
   }
   // v2.0: texto em curva (o.arc de −1 a 1): cada letra anda num arco com o centro no meio do bloco
-  const curved = Math.abs(o.arc || 0) > 0.01 ? lines.map((ln, i) => arcGlyphs(ctx, ln, o.arc, ax + maxW / 2, top + i * lh, maxW)) : null;
+  const mv = o.tx ? textMove(ctx, o, lines, { top, lh, px, t, a: ta, b: tb }) : null; // palavra por palavra, karaokê… (com movimento o texto fica reto)
+  const curved = !mv && Math.abs(o.arc || 0) > 0.01 ? lines.map((ln, i) => arcGlyphs(ctx, ln, o.arc, ax + maxW / 2, top + i * lh, maxW)) : null;
   const letters = (c, m) => { const al = c.textAlign, sp = 'letterSpacing' in c ? c.letterSpacing : null; c.textAlign = 'center'; if (sp) c.letterSpacing = '0px'; for (const g of curved) for (const [ch, x, y, a] of g) { c.save(); c.translate(x, y); c.rotate(a); c[m](ch, 0, 0); c.restore(); } c.textAlign = al; if (sp) c.letterSpacing = sp; };
-  const glyph = (c, style) => { c.fillStyle = style; if (curved) letters(c, 'fillText'); else lines.forEach((ln, i) => c.fillText(ln, lx, top + i * lh)); };
-  const outline = (c, w, style) => { c.lineJoin = 'round'; c.miterLimit = 2; c.lineWidth = w; c.strokeStyle = style; if (curved) letters(c, 'strokeText'); else lines.forEach((ln, i) => c.strokeText(ln, lx, top + i * lh)); };
+  const glyph = mv ? mv.glyph : (c, style) => { c.fillStyle = style; if (curved) letters(c, 'fillText'); else lines.forEach((ln, i) => c.fillText(ln, lx, top + i * lh)); };
+  const outline = mv ? mv.outline : (c, w, style) => { c.lineJoin = 'round'; c.miterLimit = 2; c.lineWidth = w; c.strokeStyle = style; if (curved) letters(c, 'strokeText'); else lines.forEach((ln, i) => c.strokeText(ln, lx, top + i * lh)); };
+  mv?.under(ctx);
   const prep = (c) => { c.font = ctx.font; c.textAlign = ctx.textAlign; c.textBaseline = ctx.textBaseline; if ('letterSpacing' in c) c.letterSpacing = ctx.letterSpacing; };
   const bow = curved ? arcSag(o.arc, maxW) / 2 : 0;
   renderStyled(ctx, o, S, st, M, t, L, [ax, top - lh / 2 - bow, ax + maxW, top + lh * (lines.length - 0.5) + bow], px * 0.12, glyph, outline, prep);
+  mv?.over(ctx);
 }
 const arcAngle = (arc) => Math.max(-1, Math.min(1, arc)) * Math.PI * 1.7;
 /** Quanto a curva sobe (altura extra do bloco) para uma linha de largura w. */
@@ -500,6 +508,7 @@ function brushPath(at, wid, n = 28) {
   return [...a, ...b];
 }
 export function shapePath(ctx, o, w, h) {
+  if (morePath(ctx, o, w, h)) return;
   const rx = w / 2, ry = h / 2;
   switch (o.shape) {
     case 'quadrado': { const s = Math.min(w, h); rrect(ctx, -s / 2, -s / 2, s, s, (o.radius || 0) * s / 2); break; }
@@ -553,6 +562,8 @@ export function drawShape(ctx, W, H, t, L, fd, o, S) {
   const w = (o.w ?? 0.35) * k, h = (o.h ?? 0.35) * k;
   if (o.fill === false) o = { ...o, fillMode: 'nenhum' };
   const line = o.shape === 'linha' || o.shape === 'anel';
+  const [sa, sb] = span(o, L); o = shapeTime(o, t, sa, sb, M);
+  if (o.reg) { drawRegion(ctx, o, w, h, S, (c) => shapePath(c, o, w, h)); if (!(o.stroke > 0.01 || o.glow > 0.01)) return; } // v2.0: desfocar, lupa, holofote… com esta forma
   const glyph = (c, style) => { shapePath(c, o, w, h); c.fillStyle = style; c.fill('evenodd'); };
   const outline = (c, lw, style) => { shapePath(c, o, w, h); c.lineJoin = 'round'; c.lineWidth = Math.max(1, lw); c.strokeStyle = style; c.stroke(); };
   if (line && fillModeOf(o) === 'nenhum') o = { ...o, fillMode: o.grad ? 'degrade' : 'cor' };

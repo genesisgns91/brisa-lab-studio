@@ -6,6 +6,7 @@
 // v2.0: a mesma tela virou editor de imagens: artes em qualquer tamanho, várias imagens em camadas, ajustes de foto,
 // efeitos, fundos desenhados e transparência (motor em js/imagem/).
 import { FONTS, fontCss, drawText, drawShape, drawImageEl, elementBox, OVERLAY_FRAMES } from './video/elements.js';
+import { counterText } from './video/elements-mais.js';
 import { applyAdj, hasAdj, perspective, srcW, srcH } from './imagem/ajustes.js';
 import { drawGradient, drawPattern, artTemplate, isArtTemplate } from './imagem/artes.js';
 import { newLayer } from './video/visuals.js';
@@ -42,6 +43,8 @@ export const bgDef = (o = {}) => ({ src: 'video', mediaId: null, t: 0.37, zoom: 
 /** Um texto do editor de vídeo vira peça da capa (parado: sem animação de entrada/saída). */
 export function fromVideoLayer(l, name) {
   const o = { ...newLayer(l.type === 'forma' ? 'forma' : 'texto'), ...JSON.parse(JSON.stringify(l)) };
+  if (o.cnt) { const a = o.t0 || 0, b = o.t1 ?? a + 10; o.text = counterText(o, o.cnt === 'numero' ? b : a, a, b); }
+  for (const k of ['tx', 'cnt', 'ak', 'trace']) delete o[k]; // v2.0: a capa é parada: nada de palavra por palavra, contador ou traço que se desenha
   return { ...o, ...STILL, fx: (o.fx || []).filter(() => false), id: uid(), name: name || (o.type === 'texto' ? 'Texto do vídeo' : 'Forma do vídeo'), bind: null, hidden: false };
 }
 
@@ -327,7 +330,7 @@ export function drawItems(ctx, doc, { sc = 1, bindText, L = layout(doc, bindText
       const pic = PICS.get(it.mediaId);
       if (pic) { ctx.imageSmoothingQuality = 'high'; const im = treated(it.id, pic, it.adj, it.persH, it.persV, cap); withPic(it, im, () => drawImageEl(ctx, W, H, 0, 10, null, it, S)); }
       else { ctx.setLineDash([12, 8]); ctx.lineWidth = 3; ctx.strokeStyle = 'rgba(140,150,170,0.9)'; ctx.strokeRect(b.x, b.y, b.w, b.h); }
-    } else if (it.type === 'forma') drawShape(ctx, W, H, 0, 10, null, it, S);
+    } else if (it.type === 'forma') drawShape(ctx, W, H, /^progresso/.test(it.shape) ? 6 : 0, 10, null, it, S); // barra de progresso: parada em 60%
     else if (!b.empty) {
       let o = { ...it, text: textOf(it, bindText) };
       if (it.autoInk) {

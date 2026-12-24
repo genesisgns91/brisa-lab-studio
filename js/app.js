@@ -13,7 +13,13 @@ import { VFX_TYPES, VFX_GROUPS, VFX_GROUP_ICONS, newVfx, applyVfx, LUTS, parseCu
 import { CINE_WORDS } from './video/vfx-cine.js';
 import * as VLIB from './video/library.js';
 import { FONTS, SHAPES, imageSize, ELFX_TYPES, ELFX_GROUPS, newElFx, TEXT_GROUPS, SHAPE_GROUPS, STYLE_GROUPS, BOX_GROUP, TIME_GROUP, span as elSpan, fontCss, elementBox, isSquareShape, BLENDS, KF_KEYS, posed, keyAt, OVERLAY_IMAGES, OVERLAY_FRAMES, MASKS, RMBG, overlaySrc, FILL_MODES, LOOK_GROUPS, fillModeOf, drawText, drawShape } from './video/elements.js';
-import { Background, BgSeq } from './video/background.js';
+import { Background } from './video/background.js';
+import { Montage, total as montTotal, spans as montSpans } from './video/montagem.js';
+import { parts as montSceneParts, baseEnv, render as montRender, MontPlayer } from './video/mont-som.js';
+import { createMontUI } from './video/mont-ui.js';
+import { animated, setPoint, EASES } from './video/anima.js';
+import { createExtras } from './video/extras-ui.js';
+import { REGIONS } from './video/elements-mais.js';
 import { FORMATS } from './video/formats.js';
 import * as CN from './canal.js';
 import { capaDoc, renderCapa, dims as capaDims, isArt, newArt, resizeArt } from './capa-editor.js';
@@ -47,9 +53,10 @@ const $ = (s, el = document) => el.querySelector(s);
 const engine = new AudioEngine();
 const background = new Background();
 Object.defineProperty(background, 'opts', { get: () => state?.scene?.bg });
-const bgSeq = new BgSeq();
+const bgSeq = new Montage(); // sequência do loop ou, com bg.mont.on, a montagem por cenas (v2.0)
 const CLIP_KEYS = () => [...MEDIA_EDIT_KEYS, 'fit', 'zoom', 'pulse', 'shake'];
-const isSeq = () => (state?.scene?.bg?.clips?.length || 0) >= 2;
+const isMont = () => !!(state?.scene?.bg?.mont?.on && state.scene.bg.clips?.length);
+const isSeq = () => (state?.scene?.bg?.clips?.length || 0) >= 2 || isMont();
 const bgSource = () => (isSeq() ? bgSeq : background);
 /** Clip escolhido da sequência (ou o primeiro). */
 function selBgClip() { const cl = state.scene.bg.clips || []; return cl.find((c) => c.id === vid.clip) || cl[0] || null; }
@@ -61,6 +68,7 @@ function newClip(mediaId, from) { const o = { id: Math.random().toString(36).sli
 /** Adiciona uma mídia depois das outras (vira sequência). */
 async function appendBgMedia(id) {
   const bg = state.scene.bg;
+  if (isMont()) { await montUI.addMedia([id]); return; }
   if (!isSeq()) {
     if (!bg.mediaId) { setBgMedia(id); return; }
     bg.clips = [newClip(bg.mediaId, bg)];
@@ -72,6 +80,7 @@ async function appendBgMedia(id) {
 /** Tira uma mídia da sequência; se sobrar uma só, volta ao fundo único com a edição dela. */
 function removeClip(c) {
   const bg = state.scene.bg;
+  if (isMont()) { montUI.dropScene(c); return; }
   bg.clips = bg.clips.filter((x) => x !== c);
   if (bg.clips.length === 1) { const last = bg.clips[0]; for (const k of CLIP_KEYS()) bg[k] = last[k] ?? BG_DEFAULTS[k]; bg.mediaId = last.mediaId; delete bg.clips; vid.clip = null; }
   else if (!bg.clips.length) { delete bg.clips; bg.mediaId = null; }
@@ -242,7 +251,12 @@ function schedulePreviewAnalysis(delay = 900) {
     if (currentTab !== 'video') return;
     try {
       let mix;
-      if (videoSource() === 'timeline') {
+      if (isMont()) {
+        const sig = ++monAn, S = Math.min(PREVIEW_MAX, montTotal(state.scene.bg.clips)), [a, b] = await Promise.all([montParts(), montBase()]);
+        if (sig !== monAn || !isMont()) return;
+        mix = await montRender([...a, ...b], S);
+        if (sig !== monAn) return;
+      } else if (videoSource() === 'timeline') {
         mix = await timeline.mixdown(tlState(), null, PREVIEW_MAX);
       } else mix = await engine.mixdown(state);
       previewAn = analyze(mix, SR, 30);
@@ -254,13 +268,14 @@ function schedulePreviewAnalysis(delay = 900) {
 // a barra de baixo segue a tela: no Editor (e no Vídeo com som do Editor) ela toca a linha do tempo
 function playerMode() {
   if (currentTab === 'editor') return 'tl';
+  if (currentTab === 'video' && isMont()) return 'mont';
   if (currentTab === 'video' && videoSource() === 'timeline') return 'tl';
   return 'mix';
 }
 function updatePlayer() {
   const btn = $('#play');
   const mode = playerMode();
-  const on = mode === 'tl' ? timeline.playing : engine.playing;
+  const on = mode === 'tl' ? timeline.playing : mode === 'mont' ? mplay.playing : engine.playing;
   document.body.classList.toggle('player-tl', mode === 'tl');
   btn.classList.toggle('on', on);
   btn.setAttribute('aria-label', on ? 'Pausar' : 'Tocar');
@@ -272,11 +287,13 @@ function updatePlayer() {
     $('#nowSub').textContent = tl.clips.length ? `${fmtTime(playhead)} / ${fmtTime(totalLen(tl))} · ${tl.clips.length} ${tl.clips.length > 1 ? 'blocos' : 'bloco'}` : 'Linha do tempo vazia';
     return;
   }
+  if (mode === 'mont') { const n = state.scene.bg.clips.length; $('#nowTitle').textContent = '🎬 Montagem do vídeo'; $('#nowSub').textContent = `${fmtTime(previewLen())} · ${n} ${n === 1 ? 'cena' : 'cenas'}`; return; }
   $('#nowTitle').textContent = state.presetName || 'Minha mistura';
   const L = engine.loopSamples(state) / SR;
   $('#nowSub').textContent = `Loop de ${fmtTime(L)}${state.music.on ? ' · ' + STYLES[state.music.style].name : ''}`;
 }
 async function playerClick() {
+  if (playerMode() === 'mont') return previewToggle();
   if (playerMode() === 'tl') {
     if (timeline.playing) tlStop(); else await tlPlay();
     updatePlayer(); updateVidPlay();
@@ -310,7 +327,7 @@ engine.on((ev, data) => {
 
 function tickProgress() {
   // parado, a barrinha de progresso não precisa ser recalculada 60×/s (v1.73)
-  const idle = !engine.playing && !timeline.playing, now = performance.now();
+  const idle = !engine.playing && !timeline.playing && !mplay.playing, now = performance.now();
   if (document.hidden || (idle && now - (tickProgress.at || 0) < 300)) { requestAnimationFrame(tickProgress); return; }
   tickProgress.at = now;
   let p = 0;
@@ -318,7 +335,8 @@ function tickProgress() {
     const T = totalLen(tlState()); const pos = timeline.playing ? timeline.position() : playhead;
     p = T > 0 ? Math.min(1, Math.max(0, (pos ?? 0) / T)) : 0;
     if (timeline.playing && (tickProgress.n = (tickProgress.n || 0) + 1) % 15 === 0) { const sub = $('#nowSub'); if (sub) sub.textContent = `${fmtTime(pos ?? 0)} / ${fmtTime(T)}`; }
-  } else {
+  } else if (playerMode() === 'mont') p = previewTime() / Math.max(0.1, previewLen());
+  else {
     const L = engine.n / SR;
     p = engine.playing ? engine.position() / L : 0;
   }
@@ -511,7 +529,7 @@ function navStatus() {
     mixer: [sons ? `${sons} ${sons === 1 ? 'som' : 'sons'}` : 'nenhum som', !!sons],
     musica: [state.music.on ? (STYLES[state.music.style]?.name || 'ligada') : 'desligada', !!state.music.on],
     editor: [tl.clips.length ? `${tl.clips.length} ${tl.clips.length === 1 ? 'bloco' : 'blocos'}, ${fmtTime(totalLen(tl))}` : 'vazio', !!tl.clips.length],
-    video: [projs ? `${projs + 1} projetos` : videoSource() === 'timeline' ? 'som do Editor' : 'loop dos sons', !!(state.scene.bg.mediaId || state.scene.layers.length)],
+    video: [isMont() ? `${state.scene.bg.clips.length} ${state.scene.bg.clips.length === 1 ? 'cena' : 'cenas'}` : projs ? `${projs + 1} projetos` : videoSource() === 'timeline' ? 'som do Editor' : 'loop dos sons', !!(state.scene.bg.mediaId || isMont() || state.scene.layers.length)],
     imagem: [arts ? `${arts} ${arts === 1 ? 'arte' : 'artes'}` : 'capas e artes', !!arts],
   };
 }
@@ -756,16 +774,49 @@ const musPack = { style: null, v: null };
 
 // ------------------------------------------------------------------ VÍDEO (editor estilo app de vídeo)
 let previewCanvas, previewCtx, previewStart = performance.now();
+// ---------- v2.0: som da montagem por cenas (cenas + narração/áudios + música do projeto, que abaixa na fala)
+const mplay = new MontPlayer(() => engine.ensureCtx());
+let monRun = 0, monAn = 0, monBaseMem = null, monReplay = 0;
+async function audioFile(id) { const it = (await db.get('audio', id)) || ((await fetchMissingMedia('audio', id)) ? await db.get('audio', id) : null); return it ? new File([it.blob], it.name || 'audio', { type: it.type || it.blob.type }) : null; }
+const montParts = () => montSceneParts(state.scene.bg.clips, state.scene.bg.mont, { media: mediaFile, audio: async (id) => (await audioFile(id)) || (onMissingAudio(state.scene.bg.mont.aud.find((a) => a.ref === id) || {}), null) });
+/** A música e os sons do projeto como uma parte da montagem ([] = sem som no projeto ou desligado). */
+async function montBase() {
+  const mont = state.scene.bg.mont, clips = state.scene.bg.clips, S = montTotal(clips), tl = videoSource() === 'timeline';
+  if (mont.baseOn === false || (tl ? !tlState().clips.length : !state.music.on && !Object.values(state.stems).some((x) => x.on))) return [];
+  const T = tl ? totalLen(tlState()) : 0, max = tl && T > S ? Math.ceil(S / 30) * 30 : null;
+  const { scene, exp: e0, pub, canal, aspect, mastering, master, timer, ...snd } = state, { zoom, snap, metro, ruler, region, marks, ...music } = tl ? tlState() : {}, sig = JSON.stringify([tl, max, tl ? music : snd]); // zoom, metrônomo e marcadores não mudam o som
+  if (monBaseMem?.sig !== sig) { const m = (monBaseMem = { sig, p: tl ? timeline.mixdown(tlState(), null, max || undefined) : engine.mixdown(state) }); m.p.catch(() => { if (monBaseMem === m) monBaseMem = null; }); }
+  const mem = monBaseMem, miss = tlMiss, data = await mem.p;
+  if (tl && tlMiss !== miss && monBaseMem === mem) monBaseMem = null; // faltou um áudio: monta de novo quando ele chegar
+  return [{ k: 'base', t: 0, d: mont.baseLoop === false ? Math.min(S, data[0].length / SR) : S, data, env: baseEnv(clips, mont, S), loop: mont.baseLoop !== false }];
+}
+async function montPlay(t) {
+  if (engine.playing || engine.starting) engine.stop(); if (timeline.playing) tlStop(); stopPreviews();
+  const run = ++monRun, S = previewLen(); let got = 0; const list = [], add = (l) => { got++; if (run !== monRun) return; list.push(...l); if (mplay.playing) l.forEach((p) => mplay.add(p)); };
+  const jobs = [montParts(), montBase()].map((p) => p.then(add).catch((e) => { got++; console.warn('som da montagem', e); }));
+  $('#vidPlay')?.classList.add('loading');
+  await Promise.race([Promise.all(jobs), new Promise((r) => setTimeout(r, 1500))]); // o que demorar entra depois, no ponto certo
+  $('#vidPlay')?.classList.remove('loading'); if (run !== monRun || currentTab !== 'video' || !isMont()) return;
+  await mplay.play(list.slice(), S, t, () => { vid.scrub = Math.max(0, S - 0.04); updatePlayer(); updateVidPlay(); });
+  if (got < 2) toast('Tocando. A música do projeto entra assim que ficar pronta (só na primeira vez).');
+  updatePlayer();
+}
+function montStop() { monRun++; mplay.stop(); $('#vidPlay')?.classList.remove('loading'); updatePlayer(); }
+/** O som da montagem mudou: refaz a análise e, se estava tocando, continua do mesmo ponto com o som novo. */
+function montSound() {
+  schedulePreviewAnalysis(700); if (!mplay.playing) return;
+  clearTimeout(monReplay); monReplay = setTimeout(() => { if (mplay.playing && isMont()) montPlay(Math.min(mplay.position() ?? 0, previewLen() - 0.1)); }, 250);
+}
 const vid = { cat: 'lista', fxGroup: 'Todos', sel: null };
-const VCATS = [['lista', '📋', 'No vídeo'], ['fundo', '🌄', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🖼️', 'Inserir imagem'],
+const VCATS = [['lista', '📋', 'No vídeo'], ['cenas', '🎬', 'Cenas'], ['msom', '🎙️', 'Narração e áudios'], ['auto', '⚡', 'Automático'], ['fundo', '🌄', 'Fundo'], ['editar', '✂️', 'Editar mídia'], ['movimento', '🎥', 'Movimento'], ['texto', '🔤', 'Texto'], ['formas', '🔷', 'Formas'], ['imagens', '🖼️', 'Inserir imagem'],
   ['efeitos', '✨', 'Efeitos'], ['filtros', '🎨', 'Filtros'], ['reativos', '〰️', 'Visualizador'], ['modelos', '🧩', 'Modelos e cenas'], ['ajustes', '🎚️', 'Cor e luz'], ['audio', '🎵', 'Áudio'], ['usados', '🧾', 'Usados'], ['ia', '🪄', 'Assistente IA'], ['canal', '🐇', 'Canal']];
 // v1.72: um painel só. A barra de ferramentas escolhe o que o painel mostra; um item escolhido (na prévia,
 // na linha do tempo ou na lista "No vídeo") sempre abre os controles dele nesse mesmo painel.
 // v1.99: 16 ferramentas viraram 8 lugares na barra; as parecidas dividem o mesmo painel, em abas no topo dele.
-const VNAV = [['lista', 'camadas', 'No vídeo', ['lista', 'usados']], ['fundo', 'imagem', 'Fundo', ['fundo', 'editar', 'movimento']], ['imagens', 'formas', 'Imagens', ['imagens', 'formas']],
+const VNAV = [['lista', 'camadas', 'No vídeo', ['lista', 'usados']], ['cenas', 'video', 'Cenas', ['cenas', 'msom', 'auto']], ['fundo', 'imagem', 'Fundo', ['fundo', 'editar', 'movimento']], ['imagens', 'formas', 'Imagens', ['imagens', 'formas']],
   ['texto', 'texto', 'Texto', ['texto']], ['efeitos', 'efeitos', 'Efeitos', ['efeitos', 'filtros', 'reativos', 'ajustes']], ['audio', 'som', 'Som', ['audio']],
   ['modelos', 'modelos', 'Modelos', ['modelos', 'canal']], ['ia', 'ia', 'Assistente', ['ia']]];
-const VSUB = { lista: 'Tudo', usados: 'Só os efeitos', fundo: 'Escolher', editar: 'Editar', movimento: 'Movimento', imagens: 'Inserir imagem', formas: 'Formas',
+const VSUB = { cenas: 'Montar cenas', msom: 'Narração e áudios', auto: 'Automático', lista: 'Tudo', usados: 'Só os efeitos', fundo: 'Escolher', editar: 'Editar', movimento: 'Movimento', imagens: 'Inserir imagem', formas: 'Formas',
   efeitos: 'Efeitos', filtros: 'Filtros', reativos: 'Visualizador', ajustes: 'Cor e luz', modelos: 'Modelos e cenas', canal: 'Canal' };
 const vgroup = (cat = vid.cat) => VNAV.find((g) => g[3].includes(cat)) || VNAV[0];
 /** Abas do painel do Vídeo: as ferramentas do mesmo grupo. */
@@ -813,13 +864,14 @@ function videoSource() {
   if (exp.source === 'timeline') return 'timeline';
   return state.link && tl.clips.some((c) => !c.link) ? 'timeline' : 'mixer';
 }
-function previewLen() { return videoSource() === 'timeline' ? totalLen(tlState()) : engine.loopSamples(state) / SR; }
-function previewPlaying() { return videoSource() === 'timeline' ? timeline.playing : engine.playing; }
-function previewPos() { return videoSource() === 'timeline' ? timeline.position() : engine.position(); }
+function previewLen() { if (isMont()) return montTotal(state.scene.bg.clips); return videoSource() === 'timeline' ? totalLen(tlState()) : engine.loopSamples(state) / SR; }
+function previewPlaying() { if (isMont()) return mplay.playing; return videoSource() === 'timeline' ? timeline.playing : engine.playing; }
+function previewPos() { if (isMont()) return mplay.position(); return videoSource() === 'timeline' ? timeline.position() : engine.position(); }
 /** Toca a partir do cursor (linha rosa), como no Editor. */
 async function previewPlayFrom(t) {
   vid.demo = null;
   const L = previewLen() || 30; if (!(t >= 0) || t >= L - 0.15) t = 0;
+  if (isMont()) { await montPlay(t); updateVidPlay(); return; }
   if (videoSource() === 'timeline') { if (engine.playing || engine.starting) { engine.stop(); updatePlayer(); } await tlPlay(t); }
   else { if (timeline.playing) tlStop(); if (!engine.playing && !engine.starting) { engine.pausedAt = t; await togglePlay(); } }
   updateVidPlay();
@@ -827,6 +879,7 @@ async function previewPlayFrom(t) {
 /** Pausa e deixa o cursor parado onde estava. */
 function previewPause() {
   vid.scrub = previewTime();
+  if (isMont()) { montStop(); updateVidPlay(); return; }
   if (videoSource() === 'timeline') { if (timeline.playing) tlStop(); } else if (engine.playing || engine.starting) { engine.stop(); updatePlayer(); }
   updateVidPlay();
 }
@@ -914,7 +967,7 @@ function renderVideo() {
   const src = videoSource();
   const top = h('div', { class: 'ved-top' },
     h('select', { class: 'fmtsel', 'aria-label': 'Formato do vídeo', title: 'Formato do vídeo', onchange: (e) => { state.aspect = e.target.value; save(); setPreviewAspect(); renderVideo(); } },
-      Object.keys(FORMATS).map((v) => h('option', { value: v, selected: v === (state.aspect || '16:9') }, (wide ? { '16:9': '▭ 16:9 YouTube', '9:16': '▯ 9:16 Shorts', '1:1': '◻ 1:1' } : { '16:9': '▭ 16:9', '9:16': '▯ 9:16', '1:1': '◻ 1:1' })[v] || v))),
+      Object.keys(FORMATS).map((v) => h('option', { value: v, selected: v === (state.aspect || '16:9') }, FORMATS[v].ic + ' ' + v + (wide ? ' ' + FORMATS[v].use : '')))),
     h('button', { type: 'button', class: 'chip small srcchip', title: 'Trocar o som do vídeo', onclick: () => { vid.sel = null; vid.asel = null; vid.panel = true; vid.cat = 'audio'; renderVideo(); } }, src === 'timeline' ? (wide ? '🎚️ Som do Editor' : '🎚️ Editor') : (wide ? '🌿 Loop dos sons' : '🌿 Loop')),
     h('button', { type: 'button', class: 'chip small addimg', title: 'Inserir imagens, GIFs ou vídeos por cima (separado do fundo)', onclick: () => pickOverlayFiles() }, '＋🖼️', h('span', { class: 'bbtxt' }, ' Inserir imagem')),
     h('span', { class: 'grow' }),
@@ -935,7 +988,7 @@ function renderVideo() {
       ...(wide ? [] : [top]),
       ...(vid.big ? [h('button', { type: 'button', class: 'chip small', onclick: () => setBig(false) }, '✕ Fechar')] : [])));
   const it = selItem();
-  if (vid.cat !== 'efeitos' || it || ac) vid.fxFor = null;
+  if (vid.cat !== 'efeitos' || it || ac) { vid.fxFor = null; vid.fxScene = null; }
   const editing = !!(it || ac);
   const catName = vgroup()[2];
   const itemCard = () => (it ? vInspector(it) : ac?.mix ? projSoundCard() : ac ? audioClipCard(ac) : null);
@@ -1199,7 +1252,7 @@ function projectCard() {
     items.length ? h('div', { class: 'ellist2' }, items.map(row)) : null,
     h('p', { class: 'hint' }, 'Também dá para escolher tocando no item na prévia ou na linha do tempo. Atalhos no PC: Delete exclui, Ctrl+D duplica, Esc volta.'),
     h('div', { class: 'row' }, h('button', { class: 'btn ghost', type: 'button', onclick: () => pickProjects('Juntar um projeto ao vídeo', (p, where) => { const c = addProjectClip(p, where); vid.asel = c.id; renderVideo(); schedulePreviewAnalysis(300); }) }, '📁 Juntar outro projeto'),
-      h('button', { class: 'btn ghost danger', type: 'button', onclick: resetVideo }, '↺ Recomeçar')));
+      h('button', { class: 'btn ghost danger', type: 'button', onclick: resetVideo }, '↺ Recomeçar'), h('button', { class: 'btn ghost', type: 'button', onclick: () => vExtras.snapshot() }, '📸 Salvar este quadro')));
 }
 
 function setBig(on) {
@@ -1212,8 +1265,10 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && vid.big 
 // ---------- linha do tempo do vídeo: uma faixa por elemento (de cima para baixo, como no vídeo final)
 const uid7 = () => Math.random().toString(36).slice(2, 9);
 function elName(k, o) {
+  if (k === 'bg' && isMont()) { const n = state.scene.bg.clips.length; return `Cenas · ${n}`; }
   if (k === 'bg') return 'Fundo' + (isSeq() ? ' · sequência' : background.kind !== 'none' ? ' · ' + (background.name || '').replace(/\.[a-z0-9]+$/i, '').slice(0, 20) : ' · degradê');
   if (k === 'fx') { const d = VFX_TYPES[o.type]; return d.name + (o.type === 'filtro' ? ' · ' + filterName(o.preset) : '') + (o.only ? ' → só ' + onlyName(o.only) : ''); }
+  if (o.type === 'forma' && o.reg) return (REGIONS.find((r) => r.v === o.reg)?.t || 'Área') + ' · ' + (SHAPES[o.shape]?.name || 'área').toLowerCase();
   if (o.type === 'texto') return '“' + (o.text || '').replace(/\n/g, ' ').slice(0, 24) + '”';
   if (o.type === 'forma') return (SHAPES[o.shape]?.name || 'Forma');
   if (o.type === 'imagem') return o.name || (OVERLAY_BGS.get(o.id)?.bg?.kind === 'video' ? 'Vídeo por cima' : 'Imagem');
@@ -1276,6 +1331,8 @@ function vtGrab(el, { start, tap, now }) {
   };
   el.addEventListener('pointerup', fin); el.addEventListener('pointercancel', fin);
 }
+/** Vídeo comprido precisa aproximar mais para cortar no quadro certo. */
+const vtMaxZ = () => Math.max(24, Math.round((previewLen() || 30) / 4));
 /** Pinça (dois dedos) para zoom na linha do tempo do vídeo. */
 function vtPinch(scroll, grid) {
   let p = null;
@@ -1290,7 +1347,7 @@ function vtPinch(scroll, grid) {
   scroll.addEventListener('touchmove', (e) => {
     if (!p || e.touches.length !== 2) return;
     e.preventDefault();
-    p.nz = Math.max(1, Math.min(24, p.z * dist(e.touches) / Math.max(10, p.d)));
+    p.nz = Math.max(1, Math.min(vtMaxZ(), p.z * dist(e.touches) / Math.max(10, p.d)));
     grid.style.setProperty('--z', p.nz);
     scroll.scrollLeft = p.frac * scroll.scrollWidth - p.x;
   }, { passive: false });
@@ -1341,14 +1398,14 @@ function rowReorder(name, rowEl, k, o) {
   });
 }
 /** Abre a edição do fundo (mídia ou degradê). */
-function openBgPanel() { vid.sel = null; vid.asel = null; vid.panel = true; vid.cat = background.kind !== 'none' ? 'editar' : 'fundo'; renderVideo(); }
+function openBgPanel() { vid.sel = null; vid.asel = null; vid.panel = true; if (isMont()) { vid.cat = 'cenas'; renderVideo(); return; } vid.cat = background.kind !== 'none' ? 'editar' : 'fundo'; renderVideo(); }
 function orderToast(o) { const [p, n] = stackPos(o); const m = p === 1 ? 'Agora está na frente de tudo.' : p === n ? 'Agora está atrás de tudo.' : `Agora é o ${p}º de ${n} (contando da frente).`; return hiddenByBg(o) ? m + ' Está atrás do fundo: só aparece se você deixar o fundo transparente ou menor.' : m; }
 function vtimelineCard() {
   const sc = state.scene;
   const L = previewLen() || 30;
   const z = vid.tz || 1;
   const rows = [];
-  const snapEdges = (self) => { const e = [0, L, previewTime()]; for (const o of [...sc.layers, ...sc.fx]) { if (o === self) continue; const [a, b] = elSpan(o, L); e.push(a, b); } return e; };
+  const snapEdges = (self) => { const e = [0, L, previewTime()]; for (const o of [...sc.layers, ...sc.fx]) { if (o === self) continue; const [a, b] = elSpan(o, L); e.push(a, b); } if (isMont()) e.push(...montUI.edges()); return e; };
   const bar = (k, o) => {
     const [a, b] = elSpan(o, L);
     const el = h('div', { class: 'vtbar' + (k === 'fx' ? ' fx' : ''), style: `left:${(a / L) * 100}%;width:${Math.max(0.5, ((b - a) / L) * 100)}%`, title: 'Arraste para mudar quando aparece; puxe as pontas para mudar a duração (no celular: toque e segure para mover)' },
@@ -1387,6 +1444,7 @@ function vtimelineCard() {
   };
   // ---- faixas de áudio do projeto (a linha do tempo do Editor), com outros projetos como blocos
   const audioRows = () => {
+    if (isMont()) return montUI.audioRows(L);
     const out = [];
     if (videoSource() !== 'timeline') {
       out.push(h('div', { class: 'vtrow vtaudio' },
@@ -1452,7 +1510,7 @@ function vtimelineCard() {
   const row = (k, o) => {
     const selected = vid.sel?.k === k && vid.sel.id === o.id;
     const canLock = k === 'layer' && pvCanEdit(o);
-    const track = h('div', { class: 'vttrack' }, bar(k, o), ...(o.kf || []).map((kf) => h('i', { class: 'vtkf', style: `left:${(kf.t / L) * 100}%`, title: 'Quadro-chave em ' + fmtTime(kf.t), onpointerdown: (e) => { e.stopPropagation(); vid.scrub = kf.t; vid.sel = { k, id: o.id }; renderVideo(); } })));
+    const track = h('div', { class: 'vttrack' }, bar(k, o), ...Object.values(o.ak || {}).flat().map((p) => h('i', { class: 'vtkf ak', style: `left:${(p.t / L) * 100}%`, title: 'Controle animado em ' + fmtTime(p.t) })), ...(o.kf || []).map((kf) => h('i', { class: 'vtkf', style: `left:${(kf.t / L) * 100}%`, title: 'Quadro-chave em ' + fmtTime(kf.t), onpointerdown: (e) => { e.stopPropagation(); vid.scrub = kf.t; vid.sel = { k, id: o.id }; renderVideo(); } })));
     const name = h('div', { class: 'vtname', title: 'Toque para editar. Segure e arraste para cima ou para baixo para mudar o que fica na frente.' },
         h('button', { type: 'button', class: 'eye', 'aria-label': o.on ? 'Esconder' : 'Mostrar', title: o.on ? 'Esconder' : 'Mostrar', onclick: () => { o.on = !o.on; vchanged(); renderVideo(); } }, o.on ? '👁' : '◌'),
         canLock ? h('button', { type: 'button', class: 'eye lk' + (o.lock ? ' on' : ''), 'aria-label': o.lock ? 'Destravar' : 'Travar', title: o.lock ? 'Travado: não mexe ao tocar na prévia' : 'Travar (não mexe ao tocar na prévia)', onclick: () => { o.lock = !o.lock; vchanged(); renderVideo(); } }, o.lock ? '🔒' : '🔓') : null,
@@ -1474,6 +1532,7 @@ function vtimelineCard() {
     return r;
   };
   const bgRow = () => {
+    if (isMont()) return montUI.sceneRow(L, bgWrap);
     if (isSeq()) {
       const segs = bgSeq.segs(L), track = h('div', { class: 'vttrack vtseq' });
       segs.forEach((g, i) => {
@@ -1503,11 +1562,11 @@ function vtimelineCard() {
   };
   for (let i = stack.length - 1; i >= 0; i--) rows.push(stack[i][0] === 'bg' ? bgRow() : row(stack[i][0], stack[i][1]));
   rows.push(h('div', { class: 'vtsep' }, h('span', {}, '🔊 Som'), h('i')), ...audioRows());
-  const step = [0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => L / x <= 8 * z) || 600;
+  const step = [0.1, 0.2, 0.5, 1, 2, 5, 10, 15, 30, 60, 120, 300].find((x) => L / x <= 8 * z) || 600;
   const ticks = []; for (let x = 0; x <= L + 0.001; x += step) ticks.push(h('span', { class: 'vttick', style: `left:${(x / L) * 100}%` }, fmtTime(x)));
   const t0 = vid.scrub ?? previewTime();
   // marquinhas menores entre os números (5 por intervalo) para ver o tempo com precisão
-  const ruler = h('div', { class: 'vtruler', title: 'Toque ou arraste para mover o cursor (linha rosa)', style: `--minor:${((step / 5) / L) * 100}%` }, ...ticks, h('i', { class: 'vtknob', id: 'vtKnob', style: `left:${(t0 / L) * 100}%` }, fmtTimeP(t0)));
+  const ruler = h('div', { class: 'vtruler', title: 'Toque ou arraste para mover o cursor (linha rosa)', style: `--minor:${((step / 5) / L) * 100}%` }, ...ticks, ...(isMont() ? montUI.marks(L) : []), h('i', { class: 'vtknob', id: 'vtKnob', style: `left:${(t0 / L) * 100}%` }, fmtTimeP(t0)));
   // cursor como no Editor: tocar ou arrastar na régua (ou, no PC, num espaço vazio de uma faixa) move a linha rosa;
   // se estava tocando, continua tocando do ponto novo ao soltar
   const tAt = (x) => { const r = ruler.getBoundingClientRect(); return Math.max(0, Math.min(L - 0.01, ((x - r.left) / r.width) * L)); };
@@ -1521,7 +1580,7 @@ function vtimelineCard() {
   ruler.addEventListener('pointerdown', (e) => scrubStart(e, ruler));
   ruler.addEventListener('pointermove', scrubMove); ruler.addEventListener('pointerup', scrubEnd); ruler.addEventListener('pointercancel', scrubEnd);
   const it = selItem();
-  const zoomBy = (f) => { vid.tz = Math.max(1, Math.min(24, Math.round((vid.tz || 1) * f * 100) / 100)); vid.zoomAt = previewTime() / L; renderVideo(); };
+  const zoomBy = (f) => { vid.tz = Math.max(1, Math.min(vtMaxZ(), Math.round((vid.tz || 1) * f * 100) / 100)); vid.zoomAt = previewTime() / L; renderVideo(); };
   const grid = h('div', { class: 'vtgrid', style: `--z:${z}` },
     h('div', { class: 'vtrow vtrulerrow' }, h('div', { class: 'vtname' }, h('small', { class: 'hint' }, 'Tempo')), h('div', { class: 'vttrack' }, ruler)),
     ...rows, h('div', { class: 'vtplayhead', id: 'vtPlay', style: `--p:${(t0 / L).toFixed(5)}`, title: 'Arraste a linha rosa para ver outro ponto do vídeo' }));
@@ -1540,6 +1599,7 @@ function vtimelineCard() {
     const t = tAt(e.clientX); if (previewPlaying()) previewPlayFrom(t); else setT(t);
   });
   vtPinch(scroll, grid);
+  if (isMont()) montUI.strips(scroll, grid);
   // PC: Ctrl + rodinha do mouse = zoom na linha do tempo (sem Ctrl a rodinha rola normalmente)
   let wz = 1, wzT = 0;
   scroll.addEventListener('wheel', (e) => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); wz *= e.deltaY < 0 ? 1.15 : 1 / 1.15; clearTimeout(wzT); wzT = setTimeout(() => { const f = wz; wz = 1; zoomBy(f); }, 70); }, { passive: false });
@@ -1552,7 +1612,7 @@ function vtimelineCard() {
   // mantém a rolagem de cima para baixo entre as atualizações e mostra a faixa do item escolhido
   requestAnimationFrame(() => {
     if (vid.tlScrollY) scroll.scrollTop = vid.tlScrollY;
-    const sr = grid.querySelector('.vtrow.sel, .vtbar.abar.on'), rr = sr?.closest('.vtrow') || sr; if (!rr) return;
+    const sr = grid.querySelector('.vtrow.sel, .vtbar.abar.on, .vtscene.on'), rr = sr?.closest('.vtrow') || sr; if (!rr) return;
     const top = rr.offsetTop, ruler = grid.firstChild.offsetHeight;
     if (top - ruler < scroll.scrollTop) scroll.scrollTop = top - ruler - 2;
     else if (top + rr.offsetHeight > scroll.scrollTop + scroll.clientHeight) scroll.scrollTop = top + rr.offsetHeight - scroll.clientHeight + 2;
@@ -1564,13 +1624,14 @@ function vtimelineCard() {
       ...(vid.wide ? [] : [stepBtn(-1), stepBtn(1)]),
       h('span', { id: 'vtTime', class: 'vttime' }),
       h('span', { class: 'grow' }),
+      ...(isMont() ? montUI.headButtons(it) : []),
       it && vid.wide ? h('button', { class: 'chip small', type: 'button', title: 'Dividir o item escolhido no cursor', onclick: () => splitSel(it) }, '✂️', h('span', { class: 'bbtxt' }, ' Dividir')) : null,
       it && vid.wide && it.k === 'layer' && pvCanEdit(it.o) ? h('button', { class: 'chip small', type: 'button', title: 'Marcar um quadro-chave (◆) neste ponto', onclick: () => { const t = previewTime(); keyAt(it.o, t, L); vid.scrub = t; vid.sec = 'anim'; vchanged(); renderVideo(); toast('◆ Quadro-chave em ' + fmtTime(t) + '. Mude posição/tamanho/giro em outro ponto e marque de novo.'); } }, '◆', h('span', { class: 'bbtxt' }, ' Marcar')) : null,
       h('button', { class: 'chip small addproj', type: 'button', title: 'Juntar outro projeto seu ao vídeo (o som dele entra como um bloco)', onclick: () => pickProjects('Juntar um projeto ao vídeo', (p, where) => { const c = addProjectClip(p, where); vid.asel = c.id; vid.sel = null; renderVideo(); schedulePreviewAnalysis(300); }) }, '📁', h('span', { class: 'bbtxt' }, ' ＋ Projeto')),
       h('div', { class: 'vzoom', role: 'group', 'aria-label': 'Zoom da linha do tempo' },
         h('button', { class: 'chip small vz', type: 'button', title: 'Afastar (ou pinça com dois dedos)', 'aria-label': 'Afastar: diminuir o zoom da linha do tempo', disabled: z <= 1, onclick: () => zoomBy(1 / 1.6) }, '−'),
         h('button', { class: 'chip small vz vzfit', type: 'button', title: 'Ver o vídeo inteiro', 'aria-label': 'Ver o vídeo inteiro na linha do tempo', disabled: z <= 1, onclick: () => { vid.tz = 1; vid.tlScroll = 0; renderVideo(); } }, z > 1 ? Math.round(z * 10) / 10 + '×' : '⤢'),
-        h('button', { class: 'chip small vz', type: 'button', title: 'Aproximar (ou pinça com dois dedos)', 'aria-label': 'Aproximar: aumentar o zoom da linha do tempo', disabled: z >= 24, onclick: () => zoomBy(1.6) }, '＋'))),
+        h('button', { class: 'chip small vz', type: 'button', title: 'Aproximar (ou pinça com dois dedos)', 'aria-label': 'Aproximar: aumentar o zoom da linha do tempo', disabled: z >= vtMaxZ(), onclick: () => zoomBy(1.6) }, '＋'))),
     scroll);
 }
 
@@ -1582,6 +1643,10 @@ const CTL_OWNER = new WeakMap();
 function ctrlFor(c, obj, onCh) {
   const own = CTL_OWNER.get(obj);
   onCh ||= own?.ch || vchanged;
+  if (obj.ak?.[c.key] && !own) { // v2.0: controle animado: mostra o valor deste ponto e mexer aqui marca ◆ no cursor
+    const T = previewTime(), keep = onCh; obj = new Proxy(obj, { get: (o, k) => (k === c.key ? animated(o, previewTime())[k] : o[k]), set: (o, k, v) => { if (k === c.key) { if (!previewPlaying()) vid.scrub = T; setPoint(o, k, previewPlaying() ? previewTime() : T, v); } else o[k] = v; return true; } });
+    onCh = () => keep(); c = { ...c, label: '◆ ' + c.label };
+  }
   const rerender = own?.re || renderVideo;
   if (c.type === 'color') return color(c.label, obj[c.key], (v) => { obj[c.key] = v; onCh(); });
   if (c.type === 'check') return toggle(c.label, !!obj[c.key], (v) => { obj[c.key] = v; onCh(); });
@@ -1760,6 +1825,14 @@ function compareBtn() {
   b.addEventListener('keyup', (e) => { if (e.key === ' ' || e.key === 'Enter') on(false)(e); });
   return b;
 }
+const d0 = (o) => LAYER_TYPES[o.type];
+/** v2.0: quadros-chave em qualquer controle deslizante ou cor deste item (além de posição, tamanho e giro). */
+function akFor(o, ctrls) {
+  const seen = new Set(pvCanEdit(o) ? KF_KEYS : []), list = [];
+  for (const c of ctrls) if (c && !seen.has(c.key) && ((c.type === 'color' && o[c.key]) || (c.min != null && (!c.type || c.type === 'range')))) { seen.add(c.key); list.push([c.key, c.label, c.min, c.max, c.step]); }
+  return list.length ? h('details', { class: 'pgroup pdet', open: !!o.ak || vid.open?.ak || null, ontoggle: (e) => { (vid.open ||= {}).ak = e.target.open; } }, h('summary', { class: 'wgroup' }, '◆ Mudar um controle ao longo do tempo' + (o.ak ? ' · ligado' : '')),
+    montUI.akBlock(o, list, previewTime(), (t) => { previewPause(); vid.scrub = t; renderVideo(); }, () => vchanged())) : '';
+}
 function vInspector(it) {
   const sc = state.scene, o = it.o, L = previewLen() || 30;
   const sec = curSec(it), ss = sectionsFor(it);
@@ -1775,6 +1848,7 @@ function vInspector(it) {
     if (o.only && !targets.some((x) => x.v === o.only)) targets.push({ v: o.only, t: '(item apagado)' });
     body.push(h('div', { class: 'grid2 onlyrow' }, select('Onde este efeito vale', targets, o.only || '', (v) => { if (v) o.only = v; else delete o.only; vchanged(); renderVideo(); })),
       h('div', { class: 'grid2' }, ctrls.map((c) => ctrlFor(c, o))),
+      akFor(o, ctrls),
       h('div', { class: 'row fxreset' },
         h('button', { type: 'button', class: 'btn ghost small', title: 'Volta todos os controles deste efeito ao padrão', onclick: () => { Object.assign(o, JSON.parse(JSON.stringify(d.def))); rr(); } }, '↺ Voltar ao padrão'),
         h('button', { type: 'button', class: 'btn ghost small', title: 'Mostra o efeito na metade, mais forte ou no máximo', onclick: () => { const st = [0.25, 0.5, 0.75, 1]; o.amount = st.find((x) => x > (o.amount ?? 0) + 0.01) ?? 0.25; rr(); toast('Intensidade: ' + Math.round(o.amount * 100) + '%'); } }, '◐ Intensidade ' + Math.round((o.amount ?? 1) * 100) + '%')));
@@ -1788,9 +1862,9 @@ function vInspector(it) {
         tbtn(o.flipH, '⇋', 'Espelhar (inverter)', () => { o.flipH = !o.flipH; }), tbtn(o.flipV, '⇅', 'Virar de cabeça para baixo', () => { o.flipV = !o.flipV; })),
       h('span', { class: 'wgroup' }, 'Fonte'),
       h('div', { class: 'fontpick' }, (TEXT_GROUPS[0][1].find((c) => c.key === 'font').options).map((f) => h('button', { type: 'button', class: 'fontbtn' + (o.font === f.v ? ' on' : ''), style: `font-family:${fontCss(f.v)}`, onclick: () => { o.font = f.v; rr(); } }, 'Aa', h('small', {}, f.t)))),
-      h('div', { class: 'grid2' }, [STYLE_GROUPS[3][1].find((c) => c.key === 'size'), ...TEXT_GROUPS[0][1].filter((c) => c.key === 'spacing' || c.key === 'lineH')].map((c) => ctrlFor(c, o))));
+      h('div', { class: 'grid2' }, [STYLE_GROUPS[3][1].find((c) => c.key === 'size'), ...TEXT_GROUPS[0][1].filter((c) => c.key === 'spacing' || c.key === 'lineH')].map((c) => ctrlFor(c, o))), ...vExtras.textBox(o));
   } else if (sec === 'forma') {
-    body.push(h('div', { class: 'vfxgrid small' }, Object.entries(SHAPES).map(([k, sh]) => h('button', { type: 'button', class: 'vfxtile' + (o.shape === k ? ' on' : ''), onclick: () => { o.shape = k; rr(); } }, h('span', {}, sh.icon), h('small', {}, sh.name)))),
+    body.push(h('div', { class: 'vfxgrid small' }, (o.shape === 'livre' ? [] : Object.entries(SHAPES).filter(([, sh]) => !sh.hidden)).map(([k, sh]) => h('button', { type: 'button', class: 'vfxtile' + (o.shape === k ? ' on' : ''), onclick: () => { o.shape = k; rr(); } }, h('span', {}, sh.icon), h('small', {}, sh.name)))), ...vExtras.shapeBox(o),
       h('div', { class: 'grid2' }, SHAPE_GROUPS[0][1].filter((c) => c.key !== 'shape' && (c.key !== 'ring' || ['anel', 'moldura'].includes(o.shape)) && (c.key !== 'radius' || ['quadrado', 'retangulo'].includes(o.shape))).map((c) => ctrlFor(c, o, c.key === 'w' || c.key === 'h' ? () => {
         if ((o.shape === 'quadrado' || o.shape === 'circulo') && Math.abs((o.w ?? 0.35) - (o.h ?? 0.35)) > 0.005) { o.shape = o.shape === 'quadrado' ? 'retangulo' : 'elipse'; toast(o.shape === 'retangulo' ? 'Virou retângulo para mudar só um lado' : 'Virou elipse para mudar só um lado'); }
         vchanged();
@@ -1836,7 +1910,8 @@ function vInspector(it) {
     body.push(ownFxBox(o.id), h('span', { class: 'wgroup' }, '🎞️ Animações do próprio item (pulsar, brilho, tremer…)'), elFxEditor(o));
   } else if (sec === 'anim') {
     body.push(h('div', { class: 'grid2' }, TIME_GROUP[1].map((c) => ctrlFor(c, o))));
-    if (pvCanEdit(o)) body.push(kfBlock(o, L));
+    if (pvCanEdit(o)) body.push(kfBlock(o, L), vExtras.trackBox(o));
+    body.push(akFor(o, [...(d0(o)?.extra || []), ...COMMON_CONTROLS, ...(o.type === 'forma' ? SHAPE_GROUPS[0][1] : []), ...(pvCanEdit(o) ? [...STYLE_GROUPS.slice(0, 3).flatMap((g) => g[1]), ...(o.reg ? [{ key: 'regAmt', label: 'Força da área', min: 0.05, max: 1, step: 0.01 }] : []), ...(o.type === 'imagem' ? [['bright', 'Brilho', 0.2, 3], ['contrast', 'Contraste', 0.3, 2], ['sat', 'Saturação (cor viva)', 0, 2]].map(([key, label, min, max]) => ({ key, label, min, max, step: 0.01 })) : [])] : [])]));
     body.push(animLibBox(o));
   } else if (sec === 'pos') {
     const T = previewTime(), kfOn = !!o.kf?.length;
@@ -1882,6 +1957,7 @@ function kfBlock(o, L) {
     kf.length ? h('div', { class: 'chips' }, kf.map((k) => h('span', { class: 'chip small kfchip' + (Math.abs(k.t - T) < 0.05 ? ' on' : '') },
       h('button', { type: 'button', class: 'kfgo', title: 'Ir para este ponto', onclick: () => { if (previewPlaying()) previewToggle(); vid.scrub = k.t; renderVideo(); } }, '◆ ' + fmtTime(k.t) + (k.t % 1 ? ',' + Math.round((k.t % 1) * 10) : '')),
       h('button', { type: 'button', class: 'kfx', 'aria-label': 'Apagar este ponto', onclick: () => { o.kf = kf.filter((x) => x !== k); if (!o.kf.length) delete o.kf; vchanged(); renderVideo(); } }, '✕')))) : null,
+    kf.length > 1 ? select('Como anda entre os pontos', EASES, kf[0].e || 'suave', (v) => { for (const k of kf) k.e = v; vchanged(); }) : null,
     kf.length > 1 ? toggle('Voltar ao primeiro ◆ no fim do loop (sem emenda)', o.kfLoop !== false, (v) => { o.kfLoop = v; vchanged(); }) : null);
 }
 
@@ -2271,6 +2347,7 @@ function fxThumbCanvas(key, list) {
 function addFxType(type) {
   const sc = state.scene, n = newVfx(type);
   if (vid.fxAt === 'cursor') { const T = previewLen() || 30, t0 = Math.round(previewTime() * 10) / 10; n.t0 = t0; n.t1 = Math.min(T, t0 + FX_DROP_LEN) >= T - 0.05 ? null : t0 + FX_DROP_LEN; }
+  if (vid.fxScene && vid.cat === 'efeitos' && isMont()) { const g = montSpans(sc.bg.clips).find((x) => x.id === vid.fxScene); if (g) { n.t0 = Math.round(g.s * 1000) / 1000; n.t1 = Math.round(g.e * 1000) / 1000; } }
   if (vid.fxFor && vid.cat === 'efeitos' && onlyTarget(vid.fxFor)) { n.only = vid.fxFor; delete n.t0; delete n.t1; }
   sc.fx.push(n); vid.sel = { k: 'fx', id: n.id }; fxRemember(type); return n;
 }
@@ -2364,6 +2441,10 @@ function fxLibrary(sc) {
 function catPanel(c = vid.cat) {
   const sc = state.scene;
   if (c === 'lista') return projectCard();
+  if (c === 'cenas') return montUI.scenesPanel();
+  if (c === 'msom') return montUI.soundPanel();
+  if (c === 'auto') return montUI.autoPanel();
+  if (isMont() && (c === 'fundo' || c === 'editar')) return montUI.lookPanel();
   if (c === 'ia') return vaiPanel();
   if (c === 'modelos') return libraryPanel();
   if (c === 'canal') return canalPanel();
@@ -2396,7 +2477,7 @@ function catPanel(c = vid.cat) {
         sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; vchanged(); renderVideo();
         setTimeout(() => { const t = $('.propcard .txtedit'); t?.focus(); t?.select(); }, 60);
       } }, h('span', { style: `font-family:${fontCss(st.o.font)};${st.o.bold ? 'font-weight:700;' : ''}${st.o.italic ? 'font-style:italic;' : ''}` }, 'Aa'), h('small', {}, st.t)))),
-      captionsBox(sc),
+      captionsBox(sc), vExtras.capTools(CAP_STYLES[vid.cap?.style]?.o || CAP_STYLES.baixo.o),
       texts.length ? h('div', { class: 'ellist' }, h('span', { class: 'wgroup' }, `Seus textos (${texts.length})`), texts.map((l) => h('button', { type: 'button', class: 'elrow' + (vid.sel?.id === l.id ? ' on' : ''), onclick: () => { vid.sel = { k: 'layer', id: l.id }; renderVideo(); } },
         h('span', { style: `font-family:${fontCss(l.font)}` }, 'Aa'), h('b', {}, (l.text || '(vazio)').replace(/\n/g, ' ').slice(0, 40)), h('small', {}, (l.fx?.length ? '✨' + l.fx.length + ' · ' : '') + 'editar')))) : null);
   }
@@ -2406,13 +2487,14 @@ function catPanel(c = vid.cat) {
     return card('Formas',
       h('p', { class: 'hint' }, 'Escolha o jeito e toque numa forma para adicionar. Depois mude cor, tamanho, contorno, sombra, tempo e efeitos.'),
       chips(Object.entries(SHAPE_STYLES).map(([v, x]) => ({ v, t: x.t })), vid.shapeStyle, (v) => { vid.shapeStyle = v; renderVideo(); }, 'small'),
-      h('div', { class: 'vfxgrid' }, Object.entries(SHAPES).map(([k, sh]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
+      h('div', { class: 'vfxgrid' }, Object.entries(SHAPES).filter(([, sh]) => !sh.hidden).map(([k, sh]) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
         const n = { ...newLayer('forma'), shape: k, ...JSON.parse(JSON.stringify(SHAPE_STYLES[vid.shapeStyle].o)) };
         if (k === 'retangulo' || k === 'linha' || k === 'seta') { n.w = k === 'linha' ? 0.6 : 0.5; n.h = k === 'linha' ? 0.3 : 0.28; }
         if (k === 'elipse') { n.w = 0.5; n.h = 0.3; }
-        n.x = 0.5 + ((shapes.length % 3) - 1) * 0.12;
+        if (sh.w) { n.w = sh.w; n.h = sh.h; } if (k === 'progresso') { const [aw, ah] = FORMATS[state.aspect || '16:9'].ar; n.w = Math.max(1, aw / ah); n.h = 0.014; n.y = 0.99; n.anIn = n.anOut = 'nenhuma'; }
+        n.x = k === 'progresso' ? 0.5 : 0.5 + ((shapes.length % 3) - 1) * 0.12;
         sc.layers.push(n); vid.sel = { k: 'layer', id: n.id }; vchanged(); renderVideo();
-      } }, h('span', {}, sh.icon), h('small', {}, sh.name)))),
+      } }, h('span', {}, sh.icon), h('small', {}, sh.name)))), ...vExtras.specialTiles(),
       shapes.length ? h('div', { class: 'ellist' }, h('span', { class: 'wgroup' }, `Suas formas (${shapes.length})`), shapes.map((l) => h('button', { type: 'button', class: 'elrow' + (vid.sel?.id === l.id ? ' on' : ''), onclick: () => { vid.sel = { k: 'layer', id: l.id }; renderVideo(); } },
         h('span', {}, SHAPES[l.shape]?.icon || '🔷'), h('b', {}, SHAPES[l.shape]?.name || 'Forma'), h('small', {}, (l.fx?.length ? '✨' + l.fx.length + ' · ' : '') + 'editar')))) : null);
   }
@@ -2426,7 +2508,7 @@ function catPanel(c = vid.cat) {
     return card('Imagens e vídeos por cima',
       h('p', { class: 'hint' }, 'Separado do fundo: ponha quantas quiser (PNG, JPG, GIF animado ou vídeo). Cada uma pode ficar bem pequena ou cobrir a tela toda: arraste na prévia para mover, puxe os cantos para o tamanho (ou use Pequena / Média / Grande / Tela cheia), ↻ para girar, e em ✨ Efeitos ponha efeitos só nela.'),
       h('div', { class: 'row' }, h('button', { class: 'btn primary', type: 'button', onclick: () => pickOverlayFiles() }, '＋ Adicionar imagens (pode escolher várias)')),
-      h('span', { class: 'wgroup' }, 'Suas mídias (toque para pôr no vídeo)'), lib,
+      vExtras.splitBox(), h('span', { class: 'wgroup' }, 'Suas mídias (toque para pôr no vídeo)'), lib,
       imgs.length ? h('div', { class: 'ellist' }, h('span', { class: 'wgroup' }, `No vídeo (${imgs.length})`), imgs.map((l) => h('button', { type: 'button', class: 'elrow', onclick: () => { vid.sel = { k: 'layer', id: l.id }; renderVideo(); } }, h('span', {}, OVERLAY_BGS.has(l.id) ? '🎞️' : '🖼️'), h('b', {}, elName('layer', l)), h('small', {}, (l.fx?.length ? '✨' + l.fx.length + ' · ' : '') + 'editar')))) : null,
       h('p', { class: 'hint' }, 'Use só imagens suas ou de licença livre (CC0).'));
   }
@@ -2661,6 +2743,7 @@ function colorPanel() {
   const on = sc.fx.filter((x) => COLOR_STEPS.some(([, ts]) => ts.includes(x.type)) && x.on).length;
   return card('Cor e luz do vídeo',
     h('p', { class: 'hint' }, 'Cada ajuste é separado: abra, mexa e ele liga sozinho. Use só os que quiser. Vale para o vídeo inteiro (para pôr só numa imagem, use Efeitos dentro dela).' + (on ? ` Ligados agora: ${on}.` : '')),
+    vExtras.scopesBox(),
     ...COLOR_STEPS.flatMap(([title, ts]) => [h('span', { class: 'wgroup cpgroup' }, title), ...ts.map(sect)]),
     h('span', { class: 'wgroup cpgroup' }, 'Bordas e grão do fundo'),
     h('div', { class: 'grid2' },
@@ -2698,7 +2781,9 @@ async function useModel(m, keepBg) {
   const sc = state.scene, old = JSON.parse(JSON.stringify(sc));
   const bgSig = (x) => JSON.stringify([x?.bg?.mediaId, (x?.bg?.clips || []).map((c) => c.id + c.mediaId)]);
   const before = bgSig(sc);
-  state.scene = VLIB.applyModel(m, sc, { keepBg });
+  if (!keepBg && isMont() && !m.scene?.bg?.mont?.on) await montUI.stop(true); // o modelo é do fundo em loop: as cenas ficam guardadas
+  const keptMont = state.scene.bg.mont;
+  state.scene = VLIB.applyModel(m, state.scene, { keepBg }); if (keptMont && !state.scene.bg.mont) state.scene.bg.mont = keptMont;
   if (m.aspect && !keepBg && m.aspect !== state.aspect) { state.aspect = m.aspect; setPreviewAspect(); }
   vid.sel = null; syncOrder(); save();
   if (bgSig(state.scene) !== before) await loadBg();
@@ -2713,7 +2798,7 @@ function libraryPanel() {
   const sc = state.scene, lib = libNow();
   const builtIn = h('div', { class: 'vfxgrid' }, Object.keys(VISUAL_THEMES).map((v) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
     const old = JSON.parse(JSON.stringify(sc));
-    const th = VISUAL_THEMES[v](); state.scene = { bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}) }, layers: th.layers, fx: th.fx || [], react: sc.react, ...(sc.canal ? { canal: sc.canal } : {}) }; vid.sel = null; save(); renderVideo();
+    const th = VISUAL_THEMES[v](); state.scene = { bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}), ...(sc.bg.mont ? { mont: sc.bg.mont } : {}) }, layers: th.layers, fx: th.fx || [], react: sc.react, ...(sc.canal ? { canal: sc.canal } : {}) }; vid.sel = null; save(); renderVideo();
     toastAct('Modelo aplicado: ' + themeName(v), 'Desfazer', () => { state.scene = old; syncOrder(); save(); renderVideo(); });
   } }, h('span', {}, THEME_ICONS[v] || '🎬'), h('small', {}, themeName(v)))));
   if (!lib) return card('Modelos e cenas', h('p', { class: 'hint' }, 'Abrindo a sua biblioteca…'), h('span', { class: 'wgroup' }, '🧩 Modelos prontos'), builtIn);
@@ -3063,7 +3148,7 @@ function themeName(v) { return { chuva: 'Chuva', calmo: 'Calmo', lofi: 'Lo-fi', 
 const PVQ = { auto: ['Automática', 1280, 'Nítida e se ajusta ao aparelho'], alta: ['Alta', 1920, 'Sempre no tamanho cheio (pode pesar)'], leve: ['Leve', 640, 'Menos detalhe, mais fluida'] };
 vid.pvq = (() => { try { const v = localStorage.getItem('brisa-pvq'); return PVQ[v] ? v : 'auto'; } catch { return 'auto'; } })();
 function pvSize() {
-  const [aw, ah] = { '16:9': [16, 9], '9:16': [9, 16], '1:1': [1, 1] }[state.aspect || '16:9'];
+  const [aw, ah] = (FORMATS[state.aspect] || FORMATS['16:9']).ar;
   const css = parseFloat(previewCanvas?.style.width || '0'), dpr = Math.min(2, globalThis.devicePixelRatio || 1);
   const shown = css ? css * dpr * Math.max(1, ah / aw) : 960;
   const long = Math.round(Math.max(480, Math.min(PVQ[vid.pvq]?.[1] || 1280, shown || 960)) / 16) * 16;
@@ -3112,7 +3197,7 @@ function drawPreview() {
   if (exporting) { if (!drawPreview.exp) { drawPreview.exp = true; Background.pauseAll(); } return; }
   if (drawPreview.exp) { drawPreview.exp = false; pvDirty(); }
   const Lsrc = previewLen() || 30;
-  const L = previewAn?.L || Lsrc;
+  const L = isMont() ? Lsrc : previewAn?.L || Lsrc;
   const playing = playing0;
   const pos = playing ? previewPos() : null;
   if (playing) vid.scrub = null;
@@ -3132,7 +3217,7 @@ function drawPreview() {
   const now = performance.now(), key = td.toFixed(4) + '|' + L + '|' + (vid.compare ? 1 : 0) + '|' + state.aspect + '|' + (previewAn ? 1 : 0);
   if (!playing && !demo && key === pvLastKey && now > pvDirtyUntil && now - pvLastDraw < 500) { placeSelBar(); return; }
   pvLastKey = key; pvLastDraw = now;
-  const fd = previewAn && Math.abs(previewAn.L - Math.min(Lsrc, PREVIEW_MAX)) < 0.05 ? frameAt(previewAn, td) : EMPTY_FD;
+  const fd = previewAn && Math.abs(previewAn.L - Math.min(Lsrc, PREVIEW_MAX)) < 0.05 ? frameAt(previewAn, td % previewAn.L) : EMPTY_FD;
   if (!exporting) updateOverlayFrames(td, L);
   const scn = vid.compare ? { ...state.scene, fx: [], layers: state.scene.layers.map((l) => (l.fx?.length ? { ...l, fx: [] } : l)) } : state.scene;
   // v1.73: tocando num aparelho que não dá conta, a prévia desenha menor (e amplia) para não engasgar.
@@ -3178,6 +3263,7 @@ function captionsBox(sc) {
   if (!CAPTIONS_ON && !globalThis.__capTest) return null;
   const cap = (vid.cap ||= { src: 'arquivo', lang: 'portuguese', model: 'rapido', style: 'baixo', file: null, busy: false, msg: '' });
   const bgVideo = !!state.scene.bg.mediaId;
+  if (isMont() ? !cap.touched : cap.src === 'montagem') cap.src = isMont() ? 'montagem' : 'arquivo';
   const sel = (label, opts, v, on) => h('label', { class: 'field' }, h('span', {}, label), h('select', { onchange: (e) => { on(e.target.value); } }, Object.entries(opts).map(([k, t]) => h('option', { value: k, selected: v === k }, t))));
   const fileIn = h('input', { type: 'file', accept: 'audio/*,video/*', onchange: (e) => { cap.file = e.target.files[0] || null; } });
   const msg = h('p', { class: 'hint capmsg' }, cap.msg || '');
@@ -3186,7 +3272,7 @@ function captionsBox(sc) {
     h('summary', { class: 'wgroup' }, '🎙️ Legendas automáticas da sua voz'),
     h('p', { class: 'hint' }, 'A IA escuta a fala e cria os textos no tempo certo. Roda no seu aparelho, grátis e sem conta. Na 1ª vez baixa o modelo (precisa de internet); depois funciona mais rápido.'),
     h('div', { class: 'grid2' },
-      sel('De onde vem a voz', { arquivo: 'Um arquivo de áudio ou vídeo', ...(bgVideo ? { fundo: 'O vídeo de fundo' } : {}) }, cap.src, (v) => { cap.src = v; renderVideo(); }),
+      sel('De onde vem a voz', { arquivo: 'Um arquivo de áudio ou vídeo', ...(isMont() ? { montagem: 'As cenas e a narração da montagem' } : bgVideo ? { fundo: 'O vídeo de fundo' } : {}) }, cap.src, (v) => { cap.src = v; cap.touched = true; renderVideo(); }),
       sel('Idioma da fala', { portuguese: 'Português', english: 'Inglês', spanish: 'Espanhol', auto: 'Detectar sozinho' }, cap.lang, (v) => { cap.lang = v; }),
       sel('Qualidade', { rapido: 'Rápida (~40 MB, boa no celular)', preciso: 'Mais precisa (~80 MB, mais lenta)' }, cap.model, (v) => { cap.model = v; }),
       sel('Estilo da legenda', Object.fromEntries(Object.entries(CAP_STYLES).map(([k, x]) => [k, x.t])), cap.style, (v) => { cap.style = v; })),
@@ -3199,13 +3285,14 @@ function captionsBox(sc) {
 async function runCaptions(sc, cap, msgEl) {
   const say = (t) => { cap.msg = t; const el = document.querySelector('.capmsg'); if (el) el.textContent = t; };
   try {
-    let file = cap.src === 'fundo' ? await mediaFile(state.scene.bg.mediaId) : cap.file;
-    if (!file) { say('Escolha primeiro o arquivo com a voz.'); return; }
+    const L = previewLen() || engine.loopSamples(state) / SR; let mpcm = null;
+    if (cap.src === 'montagem' && isMont()) { say('Juntando a fala das cenas…'); const [l, r] = await montRender(await montParts(), Math.min(L, 1800), 16000); mpcm = l.map((v, i) => (v + r[i]) / 2); }
+    let file = mpcm || cap.src === 'fundo' ? await mediaFile(state.scene.bg.mediaId) : cap.file;
+    if (!file && !mpcm) { say('Escolha primeiro o arquivo com a voz.'); return; }
     cap.busy = true; renderVideo();
     say('Preparando o áudio…');
     const ai = await import('./video/ai-tools.js');
-    const L = previewLen() || engine.loopSamples(state) / SR;
-    const { pcm } = await ai.decodeTo16k(file, Math.min(600, Math.max(L, 5)));
+    const { pcm } = mpcm ? { pcm: mpcm } : await ai.decodeTo16k(file, Math.min(600, Math.max(L, 5)));
     const chunks = await ai.transcribe(pcm, { model: cap.model, lang: cap.lang, onProgress: (e) => {
       if (e.phase === 'baixando') say(`Baixando a IA de voz (só na 1ª vez): ${Math.round(e.p * 100)}%${e.mb ? ' de ' + Math.round(e.mb) + ' MB' : ''}`);
       else say('Ouvindo e escrevendo as legendas… (pode levar uns minutos no celular)');
@@ -3324,6 +3411,7 @@ async function loadBg() {
   if (isSeq()) {
     background.dispose();
     await bgSeq.sync(state.scene.bg.clips, mediaFile, () => state.scene.bg);
+    if (isMont()) { if (bgSeq.missing?.length) toast('Estas mídias ainda não estão neste aparelho: ' + [...new Set(bgSeq.missing)].slice(0, 3).join(', '), 7000); pvDirty(); montSound(); }
     return;
   }
   bgSeq.dispose();
@@ -3365,7 +3453,8 @@ function missingAudioMsg() {
     : `Abra o Brisa Lab (versão nova) no aparelho onde você importou, com internet, para ele enviar o arquivo (até ${MEDIA_MAX / 1048576} MB). Depois toque de novo aqui.`;
   return `⚠️ Tocando sem ${names}: ${missingNow.size > 1 ? 'esses áudios ainda não chegaram' : 'esse áudio ainda não chegou'} neste aparelho. ${why}`;
 }
-timeline.onMissing = onMissingAudio;
+let tlMiss = 0;
+timeline.onMissing = (c) => { tlMiss++; onMissingAudio(c); };
 let selClipId = null, selTrackId = null, playhead = 0;
 
 function tlState() {
@@ -5450,11 +5539,12 @@ function myAudioPanel() {
         make: (t, s) => newAudioClip(it, id, t, s),
         extra: { icon: '✂️', title: 'Separar partes (voz, bateria…)', fn: () => openSeparate({ audioId: id }) },
         onDelete: async () => {
+          if ((state.scene.bg.mont?.aud || []).some((a) => a.ref === id)) { toast('Este áudio está na montagem do Vídeo. Tire de lá primeiro.'); return; }
           if (tlState().clips.some((c) => c.ref === id)) { toast('Este áudio está na linha do tempo. Apague os blocos primeiro.'); return; }
           if (smpRefs([tlState().clips, state.studio?.patterns]).includes(id)) { toast('Este áudio é o som de um instrumento seu neste projeto. Troque o instrumento antes de apagar.', 6000); return; }
           if (!pendingDelete.has(it.name)) { // outros projetos podem estar usando este áudio
             const used = [];
-            for (const p of projIndex) { if (p.id === curProj) continue; const o = await db.get('kv', projKey(p.id)).catch(() => null); if (o?.timeline?.clips?.some((c) => c.ref === id) || smpRefs([o?.timeline?.clips, o?.studio?.patterns]).includes(id)) used.push(p.name); }
+            for (const p of projIndex) { if (p.id === curProj) continue; const o = await db.get('kv', projKey(p.id)).catch(() => null); if ([...(o?.timeline?.clips || []), ...(o?.scene?.bg?.mont?.aud || [])].some((c) => c.ref === id) || smpRefs([o?.timeline?.clips, o?.studio?.patterns]).includes(id)) used.push(p.name); }
             if (used.length) { confirmInline(it.name); toast(`Este áudio é usado em: ${used.slice(0, 3).join(', ')}${used.length > 3 ? '…' : ''}. Se apagar, ele some de lá também. Toque de novo em ✕ para apagar.`, 7000); return; }
           }
           if (!confirmInline(it.name)) return;
@@ -6803,7 +6893,7 @@ function planMusic(p) {
 function applyPlan(p, target) {
   const m = planMusic(p);
   if (m) state.music = m;
-  if (p.visual && VISUAL_THEMES[p.visual]) { const th = VISUAL_THEMES[p.visual](); const sc = state.scene; state.scene = { ...(sc.canal ? { canal: sc.canal } : {}), ...(sc.react ? { react: sc.react } : {}), bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}) }, layers: th.layers, fx: th.fx || [] }; }
+  if (p.visual && VISUAL_THEMES[p.visual]) { const th = VISUAL_THEMES[p.visual](); const sc = state.scene; state.scene = { ...(sc.canal ? { canal: sc.canal } : {}), ...(sc.react ? { react: sc.react } : {}), bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}), ...(sc.bg.mont ? { mont: sc.bg.mont } : {}) }, layers: th.layers, fx: th.fx || [] }; }
   const paramsFor = (id, s) => ({ ...defaultParams(id), amt: s.intensidade ?? 0.5, pitch: s.altura || 0, bass: s.graves || 0, treble: s.agudos || 0 });
   if (target === 'mixer') {
     for (const v of Object.values(state.stems)) v.on = false;
@@ -6852,7 +6942,7 @@ function visualEnd(sc = state.scene) {
   let e = 0;
   for (const o of [...sc.layers, ...(sc.fx || [])]) {
     if (o.t1 != null) e = Math.max(e, o.t1); else if (o.t0) e = Math.max(e, o.t0 + 1);
-    for (const k of o.kf || []) e = Math.max(e, k.t);
+    for (const k of [...(o.kf || []), ...Object.values(o.ak || {}).flat()]) e = Math.max(e, k.t);
   }
   return e;
 }
@@ -6886,12 +6976,14 @@ function renderExport() {
   root.append(projStrip() || '');
   // v1.94: a tela é dividida em 3 abas (uma coisa de cada vez, sem rolar a tela toda) — nada foi tirado
   const ui = expUi();
+  const mont = isMont(); // v2.0: montagem por cenas toca uma vez (ou repete, se a pessoa quiser)
   const fromTl = videoSource() === 'timeline';
   const tlT = totalLen(tlState());
-  const L = fromTl ? tlT : engine.loopSamples(state) / SR;
-  const K = !fromTl && state.music.on ? exp.variations : 1;
+  const L = mont ? montTotal(state.scene.bg.clips) : fromTl ? tlT : engine.loopSamples(state) / SR;
+  const K = !mont && !fromTl && state.music.on ? exp.variations : 1;
   const block = L * K;
-  const repeats = exp.durMin === 0 ? 1 : Math.max(1, Math.round((exp.durMin * 60) / block));
+  const durMin = mont ? exp.montMin || 0 : exp.durMin;
+  const repeats = durMin === 0 ? 1 : Math.max(1, Math.round((durMin * 60) / block));
   const total = repeats * block;
   const ch = () => { state.exp = { ...exp }; save(); if (!benchBusy) benchBox?.replaceChildren(); renderExport(); };
   if (K > 1 && !exporting) warmVariations(K);
@@ -6900,13 +6992,13 @@ function renderExport() {
 
   const cWhat = card('1. O que exportar e por quanto tempo',
     chips([{ v: 'mixer', t: '🌿 Loop dos Sons + Música' }, { v: 'timeline', t: '🎚️ Linha do tempo do projeto (Editor)' }], fromTl ? 'timeline' : 'mixer', (v) => { exp.source = v; ch(); }),
-    h('p', { class: 'hint' }, fromTl ? 'Tudo o que está no Editor (e os projetos que você colocou no Vídeo) entra no arquivo.' : 'Um loop perfeito dos sons e da música, repetido até a duração escolhida (dá para variar a música).'),
-    fromTl && !tlT ? h('p', { class: 'warn' }, 'A linha do tempo está vazia. Monte seu som na aba Editor.') : null,
-    fromTl && tlT > 1200 ? h('p', { class: 'warn' }, `A linha do tempo tem ${fmtTime(tlT)}: no vídeo, cada quadro dela é desenhado, então demora. Para vídeos de horas, prefira repetir um trecho menor.`) : null,
-    h('div', { class: 'grid2' }, select('Duração final', [{ v: 0, t: fromTl ? `A linha do tempo uma vez (${fmtTime(block)})` : `Só 1 loop (${fmtTime(block)})` }, ...[3, 10, 30, 60, 120, 180, 480, 600].map((v) => ({ v, t: v >= 60 ? v / 60 + ' hora' + (v > 60 ? 's' : '') : v + ' minutos' }))], exp.durMin, (v) => { exp.durMin = +v; ch(); }),
-    !fromTl && state.music.on ? select('Variações da música', [1, 2, 3, 4, 6, 8].map((v) => ({ v, t: v === 1 ? '1 (repete o mesmo loop)' : `${v} variações (${fmtTime(L * v)} sem repetir)` })), exp.variations, (v) => { exp.variations = +v; ch(); }) : null),
-    h('p', { class: 'hint' }, `Resultado: ${fmtTime(total)} — ${repeats}× um bloco de ${fmtTime(block)}. O fim emenda no começo sem corte.`),
-    !fromTl && state.music.on && K === 1 && total > 600 ? h('p', { class: 'warn' }, 'Dica para o YouTube: em vídeos longos use 4 ou mais variações para o áudio não ficar repetitivo.') : null,
+    mont ? h('p', { class: 'hint expmont' }, `🎬 Seu vídeo é uma montagem com ${state.scene.bg.clips.length} cenas (${fmtTime(L)}). O som das cenas, a narração e os áudios entram junto; a escolha acima é só a música de fundo.`) : h('p', { class: 'hint' }, fromTl ? 'Tudo o que está no Editor (e os projetos que você colocou no Vídeo) entra no arquivo.' : 'Um loop perfeito dos sons e da música, repetido até a duração escolhida (dá para variar a música).'),
+    !mont && fromTl && !tlT ? h('p', { class: 'warn' }, 'A linha do tempo está vazia. Monte seu som na aba Editor.') : null,
+    !mont && fromTl && tlT > 1200 ? h('p', { class: 'warn' }, `A linha do tempo tem ${fmtTime(tlT)}: no vídeo, cada quadro dela é desenhado, então demora. Para vídeos de horas, prefira repetir um trecho menor.`) : null,
+    h('div', { class: 'grid2' }, select('Duração final', [{ v: 0, t: mont ? `O vídeo uma vez (${fmtTime(block)})` : fromTl ? `A linha do tempo uma vez (${fmtTime(block)})` : `Só 1 loop (${fmtTime(block)})` }, ...[3, 10, 30, 60, 120, 180, 480, 600].map((v) => ({ v, t: v >= 60 ? v / 60 + ' hora' + (v > 60 ? 's' : '') : v + ' minutos' }))], durMin, (v) => { if (mont) exp.montMin = +v; else exp.durMin = +v; ch(); }),
+    !mont && !fromTl && state.music.on ? select('Variações da música', [1, 2, 3, 4, 6, 8].map((v) => ({ v, t: v === 1 ? '1 (repete o mesmo loop)' : `${v} variações (${fmtTime(L * v)} sem repetir)` })), exp.variations, (v) => { exp.variations = +v; ch(); }) : null),
+    h('p', { class: 'hint' }, `Resultado: ${fmtTime(total)} — ${repeats}× um bloco de ${fmtTime(block)}. ${mont ? '' : 'O fim emenda no começo sem corte.'}`),
+    !mont && !fromTl && state.music.on && K === 1 && total > 600 ? h('p', { class: 'warn' }, 'Dica para o YouTube: em vídeos longos use 4 ou mais variações para o áudio não ficar repetitivo.') : null,
     select('Entrada e saída suave (fade)', [{ v: '0/0', t: 'Sem fade (loop perfeito)' }, { v: '3/8', t: 'Entrada 3 s / saída 8 s' }, { v: '5/30', t: 'Entrada 5 s / saída 30 s' }], `${exp.fadeIn}/${exp.fadeOut}`, (v) => { const [a, b] = v.split('/').map(Number); exp.fadeIn = a; exp.fadeOut = b; ch(); }));
 
   // v1.79: a barra de progresso é sempre a mesma (redesenhar a tela durante a exportação não a apaga mais)
@@ -6924,7 +7016,7 @@ function renderExport() {
   const sizes = Object.keys(fmtSel.sizes).map((v) => ({ v, t: `${v} (${fmtSel.sizes[v].join('×')})` }));
   const [vW, vH] = fmtSel.sizes[exp.res];
   // imagem em loop (só para a linha do tempo longa): opções que não cortam nada marcado no tempo
-  const vEnd = visualEnd(), seq = (state.scene.bg.clips || []).length >= 2;
+  const vEnd = visualEnd(), seq = isSeq();
   const vlOpts = fromTl && tlT > 60 && !seq ? [30, 60, 120, 300].filter((v) => v < tlT - 1 && v >= vEnd && (vBitrate(vW, vH, exp.fps) / 8) * v < 600e6) : [];
   if (!vlOpts.includes(exp.vloop)) exp.vloop = 0;
   const vl = exp.vloop, drawFrames = vl ? Math.round(vl * exp.fps) + (Math.round(block * exp.fps) % Math.round(vl * exp.fps)) : Math.round(block * exp.fps);
@@ -6946,7 +7038,7 @@ function renderExport() {
     h('p', { class: 'hint' }, exp.asom === 'aac' ? 'O AAC do navegador no Windows vai só até 192 kbps. Para o som sair impecável no YouTube, prefira "Sem perda".' : `O som entra exatamente como saiu do app, sem compressão nenhuma (igual ao WAV 24 bits): ~${fmtSize(total * 288000 / 1048576)} a mais no arquivo. O YouTube aceita .mov; não deixa a exportação mais lenta.`),
     vlOpts.length ? select('Imagem do vídeo (linha do tempo longa)', [{ v: 0, t: `Desenhar tudo (${fmtTime(block)} de imagem)` }, ...vlOpts.map((v) => ({ v, t: `Repetir a imagem a cada ${v < 60 ? v + ' s' : v / 60 + ' min'} (bem mais rápido)` }))], exp.vloop || 0, (v) => { exp.vloop = +v; ch(); }) : null,
     vl ? h('p', { class: 'hint' }, `O som toca inteiro (${fmtTime(block)}). A imagem é desenhada por ${fmtTime(vl)} e se repete sem emenda: ${drawFrames.toLocaleString('pt-BR')} quadros em vez de ${Math.round(block * exp.fps).toLocaleString('pt-BR')}. Os visualizadores reagem ao som desse primeiro trecho.`) : null,
-    fromTl && tlT > 60 && !vlOpts.length && (seq || vEnd >= tlT - 1) ? h('p', { class: 'hint' }, seq ? 'Com vários fundos em sequência a imagem é desenhada inteira.' : 'Há textos ou efeitos marcados até o fim: a imagem é desenhada inteira.') : null,
+    !mont && fromTl && tlT > 60 && !vlOpts.length && (seq || vEnd >= tlT - 1) ? h('p', { class: 'hint' }, seq ? 'Com vários fundos em sequência a imagem é desenhada inteira.' : 'Há textos ou efeitos marcados até o fim: a imagem é desenhada inteira.') : null,
     'showSaveFilePicker' in window ? toggle('Salvar direto no disco (ideal para vídeos longos)', exp.direct, (v) => { exp.direct = v; ch(); }) : h('p', { class: 'hint' }, 'Neste navegador o vídeo fica na memória até baixar; para vídeos de horas use o Chrome/Edge no computador.'));
   const vidBtn = h('button', { class: 'btn primary big', type: 'button', onclick: () => askMp4(repeats, K, prog, benchBox, { W: vW, H: vH, block, total, drawFrames, vlOpts, fromTl }) }, exp.asom === 'aac' ? '🎬 Exportar MP4' : '🎬 Exportar vídeo (.mov)');
   const qual = custom ? `${(exp.mbps || 8).toFixed(1).replace('.', ',')} Mbps` : (VQ[exp.quality] || VQ.equilibrada)[1];
@@ -6954,7 +7046,7 @@ function renderExport() {
   const cSum = h('section', { class: 'card expsum' },
     h('h3', {}, 'Resumo e exportar'),
     h('div', { class: 'srows' },
-      sumRow('Som', fromTl ? 'Linha do tempo do Editor' : 'Loop dos Sons + Música'),
+      sumRow('Som', mont ? 'Cenas, narração e música' : fromTl ? 'Linha do tempo do Editor' : 'Loop dos Sons + Música'),
       sumRow('Duração', `${fmtTime(total)}${repeats > 1 ? ` (${repeats}× ${fmtTime(block)})` : ''}`),
       sumRow('Vídeo', `${state.aspect} · ${vW}×${vH} · ${exp.fps} fps · ${qual}`),
       sumRow('Arquivo', `${exp.asom === 'aac' ? '.mp4 (som AAC)' : '.mov (som sem perda)'} · até ${fmtSize(estMB(vW, vH, exp.fps, total))}`),
@@ -7012,7 +7104,13 @@ async function buildBlocks(K, onPhase, signal) {
   let blocks;
   const phase = onPhase, stopIf = () => { if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError'); };
   onPhase = (t) => { stopIf(); phase(t); }; // cancelar vale também enquanto o som é preparado
-  if (videoSource() === 'timeline') {
+  if (isMont()) {
+    onPhase('Juntando o som das cenas, da narração e da música…'); missingNow.clear();
+    for (const c of state.scene.bg.clips) if (c.mediaId && !(await getMedia(c.mediaId).catch(() => null))) throw new Error(`A cena "${c.name || 'sem nome'}" ainda não está neste aparelho. Abra o Brisa Lab no aparelho onde você importou ou troque a mídia.`);
+    const [a, b] = await Promise.all([montParts(), montBase()]); stopIf();
+    if (missingNow.size) { clearTimeout(missingT); throw new Error(missingAudioMsg().replace(/^⚠️ Tocando sem/, 'Faltam')); }
+    blocks = [await montRender([...a, ...b], montTotal(state.scene.bg.clips))];
+  } else if (videoSource() === 'timeline') {
     const tl = tlState();
     if (!tl.clips.length) throw new Error('A linha do tempo está vazia.');
     missingNow.clear();
@@ -7042,6 +7140,7 @@ async function buildBlocks(K, onPhase, signal) {
       for (let c = 0; c < 2; c++) { const d = (bl[c] = Float32Array.from(bl[c])), v = va[c]; for (let i = 0; i < d.length; i++) d[i] += v[i]; }
     }
   }
+  if (isMont() && !blocks.some((b) => b[0].some((v) => Math.abs(v) > 1e-5))) return blocks; // vídeo sem som: nada para masterizar
   onPhase('Masterizando (compressor, limitador e volume final)…');
   await new Promise((r) => setTimeout(r, 0));
   lastMaster = masterBlocks(blocks, SR, { ...MASTER_DEFAULTS, ...(state.mastering || {}), target: exp.loud ?? -14 });
@@ -7208,6 +7307,7 @@ async function doMp4(repeats, K, prog, fname, resume = null) {
   if (exporting) return;
   const ui = progUI(prog);
   exporting = new AbortController();
+  if (mplay.playing) previewPause();
   if (!resume) await autoSnapshot('exportação do vídeo');
   const signal = exporting.signal;
   const vext = exp.asom === 'aac' ? 'mp4' : 'mov';
@@ -7221,7 +7321,7 @@ async function doMp4(repeats, K, prog, fname, resume = null) {
     const ex = await import('./video/export.js');
     const ej = await import('./video/export-job.js');
     // pedaços desenhados + arquivo final (se não for direto para o disco) precisam caber no espaço do app
-    const drawSec = plan.fromTl && exp.vloop ? exp.vloop : plan.block;
+    const drawSec = !plan.mont && plan.fromTl && exp.vloop ? exp.vloop : plan.block;
     let useJob = !!resume;
     if (!useJob && plan.total >= JOB_MIN_SEC && ej.jobSupported()) {
       let free = Infinity;
@@ -7252,7 +7352,7 @@ async function doMp4(repeats, K, prog, fname, resume = null) {
       width: W, height: H, fps: exp.fps, repeats, scene: state.scene, background: bgSource(), sr: SR, overlays: overlayReaders,
       fadeIn: exp.fadeIn, fadeOut: exp.fadeOut, onProgress: ui, signal, writable, title: state.presetName, quality: exp.quality === 'personalizada' ? 'equilibrada' : exp.quality,
       bitrate: exp.quality === 'personalizada' ? vBitrate(W, H, exp.fps) : undefined, codec: VCODECS[exp.codec] ? exp.codec : 'avc',
-      visualLoop: videoSource() === 'timeline' && exp.vloop ? exp.vloop : 0,
+      visualLoop: !isMont() && videoSource() === 'timeline' && exp.vloop ? exp.vloop : 0,
       bookends: CN.bookendsForExport(state.scene),
       hw: HWMODE[exp.hw] || null, lossless: exp.asom !== 'aac',
     };
@@ -7347,11 +7447,12 @@ async function resumeExportJob() {
 // ------------------------------------------------------------------ plano de exportação
 function exportPlan() {
   const fromTl = videoSource() === 'timeline';
-  const L = fromTl ? totalLen(tlState()) : engine.loopSamples(state) / SR;
-  const K = !fromTl && state.music.on ? exp.variations : 1;
+  const mont = isMont(), durMin = mont ? exp.montMin || 0 : exp.durMin;
+  const L = mont ? montTotal(state.scene.bg.clips) : fromTl ? totalLen(tlState()) : engine.loopSamples(state) / SR;
+  const K = !mont && !fromTl && state.music.on ? exp.variations : 1;
   const block = L * K;
-  const repeats = exp.durMin === 0 ? 1 : Math.max(1, Math.round((exp.durMin * 60) / Math.max(1, block)));
-  return { fromTl, L, K, block, repeats, total: repeats * block };
+  const repeats = durMin === 0 ? 1 : Math.max(1, Math.round((durMin * 60) / Math.max(1, block)));
+  return { mont, fromTl, L, K, block, repeats, total: repeats * block };
 }
 
 // ------------------------------------------------------------------ masterização
@@ -7394,7 +7495,10 @@ const hms = (s) => { s = Math.round(s); const hh = Math.floor(s / 3600), mm = Ma
 function chapters() {
   const p = exportPlan();
   const out = [];
-  if (p.fromTl) {
+  if (p.mont) { // capítulos = marcadores com nome da montagem
+    for (const m of state.scene.bg.mont.marks || []) out.push([m.t, m.n || 'Parte']); out.sort((a, b) => a[0] - b[0]);
+    if (out.length && out[0][0] >= 10) out.unshift([0, 'Início']); if (out.length) out[0][0] = 0;
+  } else if (p.fromTl) {
     const tl = tlState();
     const starts = new Map();
     for (const c of [...tl.clips].sort((a, b) => a.start - b.start)) {
@@ -7677,7 +7781,7 @@ function capaItemPanel(o, hk) {
       } }, h('span', { style: `font-family:${fontCss(st.o.font)};${st.o.bold ? 'font-weight:700;' : ''}${st.o.italic ? 'font-style:italic;' : ''}` }, 'Aa'), h('small', {}, st.t))))));
   } else {
     out.push(hk.sec('Forma',
-      h('div', { class: 'vfxgrid small' }, [...Object.entries(SHAPES), ['faixaSuave', { icon: '🌫', name: 'Faixa suave' }]].map(([k, sh]) => h('button', { type: 'button', class: 'vfxtile' + (o.shape === k ? ' on' : ''), onclick: () => { o.shape = k; rr(); } }, h('span', {}, sh.icon), h('small', {}, sh.name)))),
+      h('div', { class: 'vfxgrid small' }, [...Object.entries(SHAPES).filter(([, x]) => !x.hidden), ['faixaSuave', { icon: '🌫', name: 'Faixa suave' }]].map(([k, sh]) => h('button', { type: 'button', class: 'vfxtile' + (o.shape === k ? ' on' : ''), onclick: () => { o.shape = k; rr(); } }, h('span', {}, sh.icon), h('small', {}, sh.name)))),
       o.shape === 'faixaSuave' ? h('div', { class: 'grid2' }, [{ key: 'color', label: 'Cor da faixa', type: 'color' }, { key: 'opacity', label: 'Transparência', min: 0, max: 1, step: 0.01 }].map((c) => ctrlFor(c, o)))
         : h('div', { class: 'grid2' }, [...SHAPE_GROUPS[0][1].filter((c) => c.key !== 'shape' && (c.key !== 'ring' || o.shape === 'anel') && (c.key !== 'radius' || ['quadrado', 'retangulo'].includes(o.shape))), { key: 'size', label: 'Tamanho', min: 0.05, max: 6, step: 0.01, unit: '×' }, { key: 'rot', label: 'Girar (graus)', min: -180, max: 180, step: 1 }].map((c) => ctrlFor(c, o)))));
   }
@@ -7725,8 +7829,8 @@ function canalCapasCard(where = 'capaTab') {
     toVideo: async (d, base, how) => {
       await capaLoadFills(d.items); const b = await artBlob(renderCapa(h('canvas'), d, base, bindText), { fmt: 'png', toast }); if (!b) { toast('Não consegui gerar a imagem.'); return; }
       const id = 'm' + Date.now() + '_arte', name = (d.name || 'Capa') + '.png'; await db.set('media', id, { name, type: 'image/png', blob: b, added: Date.now() });
-      if (how === 'camada') { await addOverlayImage(id, name, false); await loadOverlays(); } else { setBgMedia(id); await loadBg(); vid.sel = null; }
-      vchanged(); showTab('video'); toast(how === 'camada' ? 'Imagem posta por cima do vídeo.' : 'Imagem posta como fundo do vídeo.');
+      if (how === 'camada') { await addOverlayImage(id, name, false); await loadOverlays(); } else { if (isMont()) await montUI.swapMedia(selBgClip(), id); else setBgMedia(id); await loadBg(); vid.sel = null; }
+      vchanged(); showTab('video'); toast(how === 'camada' ? 'Imagem posta por cima do vídeo.' : isMont() ? 'Imagem posta na cena escolhida.' : 'Imagem posta como fundo do vídeo.');
     },
     save: async (d, base) => {
       await capaLoadFills(d.items);
@@ -8554,7 +8658,7 @@ const SHORTCUTS = [
   ['S', 'Dividir o bloco no cursor'], ['M', 'Silenciar o bloco selecionado'],
   ['Ctrl/Shift + clique', 'Marcar vários blocos (ou arraste no espaço vazio)'], ['Ctrl+A', 'Marcar todos os blocos'], ['Ctrl+G / Ctrl+Shift+G', 'Agrupar / desagrupar os marcados'], ['Botão direito', 'Opções do bloco ou da faixa'], ['← → ↑ ↓', 'Mover o bloco ou os marcados pelo passo (Shift: 0,1 s)'], ['Ctrl + roda do mouse', 'Zoom na linha do tempo'],
   ['X', 'Mesa de mixagem'], ['L', 'Repetir só um trecho'], ['C', 'Metrônomo'], ['R', 'Gravar por cima da música'],
-  ['+ / −', 'Zoom da linha do tempo'], ['Home', 'Voltar ao início'], ['Esc', 'Fechar janelas / tirar seleção'], ['?', 'Mostrar esta ajuda'],
+  ['+ / −', 'Zoom da linha do tempo'], ['J / K / L', 'No Vídeo por cenas: voltar, pausar e avançar'], ['[ e ]', 'No Vídeo por cenas: cortar a cena do cursor até o começo ou até o fim'], ['Home', 'Voltar ao início'], ['Esc', 'Fechar janelas / tirar seleção'], ['?', 'Mostrar esta ajuda'],
 ];
 function onKey(e) {
   const typing = /INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && e.target.type !== 'range' && e.target.type !== 'checkbox';
@@ -8574,6 +8678,7 @@ function onKey(e) {
       if (e.key === 'Escape') { vid.asel = null; renderVideo(); } else if (c && (e.key === 'Delete' || e.key === 'Backspace')) { e.preventDefault(); delAudioClip(c); }
       return;
     }
+    if (isMont() && montUI.onKey(e, mod)) { e.preventDefault(); return; }
     const it = selItem();
     // setas sem nada para mover = andar com o cursor (1 quadro; Shift = 1 s); Home/End = começo/fim
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && !mod && (!it || it.k === 'bg' || !('x' in it.o))) { e.preventDefault(); stepCursor((e.key === 'ArrowLeft' ? -1 : 1) * (e.shiftKey ? 1 : FRAME)); return; }
@@ -8582,6 +8687,7 @@ function onKey(e) {
     if (!it || it.k === 'bg') return;
     const arr = it.k === 'fx' ? state.scene.fx : state.scene.layers;
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); delSel(it); }
+    else if (!mod && e.key.toLowerCase() === 's') { e.preventDefault(); splitSel(it); }
     else if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); dupSel(it); }
     else if (mod && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) { e.preventDefault(); const d = e.key === 'ArrowUp' ? (e.shiftKey ? 'top' : 1) : (e.shiftKey ? 'bottom' : -1); if (moveInStack(it.o, d)) { vchanged(); renderVideo(); } }
     else if (e.key.startsWith('Arrow') && 'x' in it.o) { e.preventDefault(); const st = e.shiftKey ? 0.05 : 0.01; if (e.key === 'ArrowLeft') it.o.x -= st; if (e.key === 'ArrowRight') it.o.x += st; if (e.key === 'ArrowUp') it.o.y -= st; if (e.key === 'ArrowDown') it.o.y += st; it.o.x = Math.round(it.o.x * 1000) / 1000; it.o.y = Math.round(it.o.y * 1000) / 1000; clearTimeout(onKey.t); onKey.t = setTimeout(vchanged, 400); }
@@ -8666,6 +8772,18 @@ function commands() {
       ['Transformar notas (encaixar, arpejo, dedilhar…)', 'notes', 'quantizar humanizar legato strum acorde arpejador'], ['Mudar o compasso da música (3/4, 6/8…)', 'sig', 'valsa tempo']].map(([t, w, k]) => c('Música profissional', 'estudio', t, go('musica', () => openStudioUI(w)), { k })),
     c('Ações', 'estudio', 'Abrir o Estúdio (notas e ritmo)', go('musica', () => openStudioUI()), { top: 1, k: 'piano roll batida instrumento' }),
     c('Ações', 'imagem', 'Inserir imagem no vídeo', go('video', () => pickOverlayFiles()), { top: 1, k: 'foto gif png logo' }),
+    c('Ações', 'video', 'Montar vídeo por cenas', vtool('cenas'), { top: 1, k: 'cortar aparar clipes juntar videos timeline montagem edicao velocidade reverso congelar' }),
+    c('Vídeo', 'video', 'Pôr vídeos e fotos como cenas', go('video', () => montUI.pickFiles()), { k: 'importar adicionar clipe' }),
+    c('Vídeo', 'som', 'Gravar narração', go('video', () => (isMont() ? montUI.record('voz') : vtool('msom')())), { k: 'voz microfone locucao dublagem' }),
+    c('Vídeo', 'video', 'Gravar a câmera ou a tela', vtool('cenas'), { k: 'webcam screen captura' }),
+    c('Vídeo', 'ajustes', 'Tirar pausas, achar cenas e cortar no ritmo', vtool('auto'), { k: 'silencio automatico batida beat jump cut' }),
+    c('Vídeo', 'modelos', 'Modelos de montagem (vlog, aula, propaganda…)', vtool('cenas'), { k: 'template convite receita podcast trailer noticia' }),
+    c('Vídeo', 'formas', 'Desfocar rosto, lupa, holofote', vtool('formas'), { k: 'censura pixel borrar area destaque' }),
+    c('Vídeo', 'formas', 'Desenhar à mão na tela', go('video', () => vExtras.draw()), { k: 'rabisco caneta' }),
+    c('Vídeo', 'imagem', 'Dividir a tela', vtool('imagens'), { k: 'split screen lado a lado colagem' }),
+    c('Vídeo', 'texto', 'Legendas: importar ou baixar SRT', vtool('texto'), { k: 'subtitle vtt karaoke' }),
+    c('Vídeo', 'imagem', 'Salvar este quadro como imagem', go('video', () => vExtras.snapshot()), { k: 'png foto frame print captura' }),
+    c('Vídeo', 'ajustes', 'Medidores de cor e luz', vtool('ajustes'), { k: 'histograma vetorscopio waveform scopes' }),
     c('Ações', 'exportar', 'Exportar vídeo', exportar('arquivo'), { top: 1, k: 'baixar mp4 mov salvar arquivo' }),
     c('Ações', 'exportar', 'Exportar só a música', exportar('arquivo'), { k: 'baixar mp3 wav m4a audio' }),
     c('Ações', 'imagem', 'Editar a capa', exportar('canal', 'capas'), { top: 1, k: 'thumbnail miniatura youtube' }),
@@ -8718,6 +8836,7 @@ function startTour(i = 0) {
 // ------------------------------------------------------------------ navegação
 let currentTab = 'mixer';
 function showTab(id) {
+  if (id !== 'video' && mplay.playing) previewPause();
   currentTab = id;
   if (vid.big && id !== 'video') { vid.big = false; document.body.classList.remove('vbig-open'); } // sai da tela grande (senão o menu continuava escondido)
   document.body.classList.toggle('on-video', id === 'video');
@@ -8765,6 +8884,16 @@ function migrate(s) {
   return out;
 }
 
+const vExtras = createExtras({
+  h, slider, select, toggle, color, modal, toast, toastAct, fmtTime, db, vid, get state() { return state; }, newLayer, vchanged, renderVideo: () => renderVideo(), previewPause, previewTime, previewLen, seekTo, elSpan, posed, drawScene, EMPTY_FD, FORMATS, bgSource, imageSize, pickOverlayFiles, download, loadOverlays,
+  canvas: () => previewCanvas, frameNow: (t) => (previewAn ? frameAt(previewAn, t % previewAn.L) : EMPTY_FD),
+});
+const montUI = createMontUI({
+  h, slider, select, toggle, color, chips, card, seg, icon, modal, toast, toastAct, fmtTime, fmtTimeP, db, vid, get state() { return state; }, bgSeq, CLIP_KEYS, BG_DEFAULTS,
+  isMont, newClip, newLayer, newVfx, newElFx, mediaFile, audioFile, mediaIcon, vtGrab, trGrid, TRANSITIONS, RAMPS, MOTIONS, groupBox, ownFxBox, bgLayerBox, elSpan, ctrlFor, EASES, setAspect: () => setPreviewAspect(), FORMATS, SR,
+  previewTime, previewLen, previewPlaying, previewPause, previewPlayFrom, seekTo, loadBg, loadOverlays, vchanged, renderVideo: () => renderVideo(), montSound, setSource: (v) => { exp.source = v; state.exp = { ...(state.exp || {}), source: v }; }, montParts, montBase, montRender, videoSource, syncOrder, pushHistory: () => pushHistory(), undo: () => undo(),
+  pick: (o) => Object.assign(vid, { sel: null, asel: null, panel: true }, o), schedule: (d) => schedulePreviewAnalysis(d), canvas: () => previewCanvas, showTab: (t) => showTab(t), FX_NAMES: (t) => VFX_TYPES[t], MEDIA_MB: 2000,
+});
 async function init() {
   await loadCustom(db); // v1.59: Meus sons (criados por texto) antes de qualquer renderização
   const stored = await readKv('state').catch(() => null);
@@ -8810,7 +8939,7 @@ async function init() {
 init().catch((e) => { console.error(e); document.body.prepend(h('p', { class: 'warn' }, 'Erro ao iniciar: ' + e.message)); });
 
 // para testes automatizados
-globalThis.__brisa = { renderEditor: () => renderEditor(), engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, get lastExportStats() { return lastExportStats; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, renderVideo: () => renderVideo(), newVfx, newLayer, sceneStack, save: () => save(), hist };
+globalThis.__brisa = { renderEditor: () => renderEditor(), engine, timeline, get state() { return state; }, background, buildBlocks, exp, undo, redo, get queue() { return queue; }, runQueue, get lastMaster() { return lastMaster; }, get lastExportStats() { return lastExportStats; }, startTour, bgSeq, loadOverlays, overlayReaders, get vid() { return vid; }, mplay, montParts, montBase, get montUI() { return montUI; }, get vExtras() { return vExtras; }, exportPlan, renderVideo: () => renderVideo(), newVfx, newLayer, sceneStack, save: () => save(), hist };
 globalThis.__brisaTest = {
   names: () => projIndex.map((p) => p.name),
   rename: async (n) => { const p = curMeta(); p.name = n; p.updated = Date.now(); p.touched = 1; await flushProject(); await saveIndex(); updProjBtn(); },

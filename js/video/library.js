@@ -8,6 +8,7 @@
 // Este arquivo só transforma dados (sem tela); a interface fica em app.js.
 
 const KEY = 'vlib';
+import { shiftPoints } from './anima.js';
 const clone = (x) => JSON.parse(JSON.stringify(x));
 const uid = () => Math.random().toString(36).slice(2, 9);
 const LIMIT = 300; // itens por tipo
@@ -56,6 +57,7 @@ export function makeScene(scene, ids, { name, L, thumb }) {
     if (o.t0 != null) o.t0 = +(o.t0 - t0).toFixed(3);
     if (o.t1 != null) o.t1 = +(o.t1 - t0).toFixed(3);
     if (o.kf) for (const k of o.kf) k.t = +(k.t - t0).toFixed(3);
+    shiftPoints(o, -t0);
   }
   // "até o fim" vira uma duração fixa (a cena vai para outro ponto, com outro fim)
   for (const l of layers) if (l.t1 == null) l.t1 = +(end - t0).toFixed(3);
@@ -70,6 +72,7 @@ export function placeScene(sc, scn, at, L) {
     if (o.t0 != null) o.t0 = Math.min(L - 0.2, +(o.t0 + at).toFixed(3));
     if (o.t1 != null) { o.t1 = +(o.t1 + at).toFixed(3); if (o.t1 >= L - 0.05) o.t1 = null; }
     if (o.kf) for (const k of o.kf) k.t = +(k.t + at).toFixed(3);
+    shiftPoints(o, at);
   };
   layers.forEach(fit); fx.forEach(fit);
   sc.layers.push(...layers); sc.fx.push(...fx);

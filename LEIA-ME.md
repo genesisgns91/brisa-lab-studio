@@ -981,6 +981,21 @@ Nada foi removido: tudo abaixo é novo.
 - **Editor no computador:** o nome da faixa aparece inteiro na maioria dos casos e o painel Ajustar faixa não quebra os nomes dos controles.
 - Testes: `t100-musicas-juntas.mjs`, `t100-layout-uso.mjs`, `t100-busca.mjs`, `crawl.mjs` (percorre as telas) e `monkey.mjs` (cliques aleatórios com semente).
 
+## Versão 2.2 (🎬 vídeo: montagem por cenas e ferramentas de edição)
+
+O vídeo em loop com o som do projeto continua igual. Agora também dá para montar um vídeo de qualquer assunto, com começo, meio e fim. Nada foi removido.
+
+- **Cenas** (`js/video/montagem.js`, `mont-ui.js`): vários vídeos, fotos e cartelas na linha do tempo. Cortar no cursor (S), aparar pelas pontas, trocar a ordem, apagar puxando o resto junto (Delete), velocidade, ao contrário, congelar, e transição com duração própria em cada cena. "Voltar ao fundo em loop" troca de modo sem perder nada: cada modo guarda os seus textos, formas e efeitos.
+- **Som** (`mont-som.js`): volume de cada cena, separar o som do vídeo, narração gravada no app, áudios em qualquer ponto e música do projeto que abaixa sozinha quando alguém fala.
+- **Automático** (`mont-analise.js`): tirar as pausas da fala, achar trocas de cena, cortar no ritmo da música e espalhar fotos.
+- **14 modelos** (`mont-modelos.js`): vlog, aula, propaganda, notícia, podcast, receita, convite, álbum, letra de música, trailer, depoimento, top 5, antes e depois e contagem regressiva.
+- **Gravar** voz, câmera ou tela. Marcadores (M) e teclas J, K, L, [ e ].
+- **Texto** (`elements-mais.js`, `extras-ui.js`): aparecer por palavra ou letra, karaokê, contadores e cronômetros, importar e baixar SRT/VTT, lista de legendas editável, legenda automática da montagem inteira.
+- **Formas**: 20 novas (setas, círculo à mão, faixas, barra de progresso…), desenho à mão, e áreas que mudam o que está embaixo: desfocar, pixelar, lupa, holofote, só isto em foco, só isto colorido, clarear e inverter.
+- **Animação** (`anima.js`): quadros-chave em qualquer controle, jeitos de andar entre os pontos e "Seguir algo que se move".
+- **Imagem**: dividir a tela, medidores de cor e luz, salvar um quadro em PNG, formatos 4:5, 21:9 e 4:3.
+- Tudo roda no aparelho, com código próprio, sem biblioteca nova.
+
 ## Versão 2.3 (🎨 editor de imagens completo)
 
 - **Aba Imagem** (tecla 5): crie capas, posts, stories, cartazes, convites, cartões, logotipos e figurinhas em 28 tamanhos prontos ou em qualquer medida até 6000 px. As artes ficam guardadas no projeto. É o mesmo editor das capas: em Exportar › Canal e YouTube a capa continua no lugar de sempre, com os modelos do canal.

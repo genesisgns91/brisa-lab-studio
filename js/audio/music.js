@@ -4,8 +4,10 @@
 import { rng, TAU, filt, scale, peak } from './dsp.js';
 import { finishLoop } from './offmain.js';
 import { GEN_INST, BASE_INST_NAMES, makeGenInst, TUNING, midiHz, CUSTOM_INST, CUSTOM_RENDER } from './inst-defs.js';
+import { smpOf } from '../studio-tools.js';
 import { SAMPLE_INST, makeSampler, makeSampleDrums, preloadSamples, toneOffline } from './samples.js';
 import { KIT_COLORS, colorChain } from './lofi.js';
+import { POPULAR_STYLES } from './popular.js';
 import { PACK_INST as LOFI_INST, PACK_KITS as LOFI_KITS, PACKS, packOfInst } from './packs.js';
 export { TUNING };
 
@@ -570,6 +572,7 @@ export const STYLES = {
     drums: null, bass: 'root', comp: 'arpeggio',
     parts: { drums: P(false, 0.3), bass: P(true, 0.5, 'rCello'), chords: P(true, 0.55, 'rPiano'), melody: P(true, 0.5, 'rViolino'), pad: P(true, 0.3, 'rCordas'), extra: P(false, 0.3, 'rHarpa') },
   },
+  ...POPULAR_STYLES, // v2.1 — pop, funk, sertanejo, latina, EDM, metal e country
 };
 
 export const PART_NAMES = { drums: 'Bateria', bass: 'Baixo', chords: 'Acordes', melody: 'Melodia', pad: 'Pad / textura', extra: 'Brilhos / arpejo' };
@@ -693,7 +696,10 @@ export function compose(m) {
     const c = chords[b], next = chords[(b + 1) % m.bars];
     const root = c.root - 12;
     const add = (step, n, durBeats, vel = 0.8) => ev.bass.push({ t: tStep(b, step) + hum(0.006), n, d: durBeats * beat, vel });
-    if (bassStyle === 'bossa') {
+    if (bassStyle === 'pat') { // desenho escrito no próprio estilo (1 tônica, 3 terça, 5 quinta, 7 sétima, 8 oitava)
+      const pt = st.bassPat[b % 4 === 3 ? st.bassPat.length - 1 : 0], at = [...pt].map((x, i) => (x === '.' ? -1 : i)).filter((i) => i >= 0);
+      at.forEach((i, k) => add(i, root + ({ 1: 0, 3: c.iv[1], 5: 7, 7: 10, 8: 12 }[pt[i]] ?? 0), Math.min(1.5, ((at[k + 1] ?? 16) - i) / 4 * 0.88), i % 8 === 0 ? 0.85 : 0.7));
+    } else if (bassStyle === 'bossa') {
       // baixo de bossa: tônica e quinta em ritmo pontuado (como o polegar do violão)
       add(0, root, 1.3, 0.85); add(6, root + 7 - (r() < 0.3 ? 12 : 0), 0.4, 0.7); add(8, root, 1.3, 0.8); add(14, root + 7 - 12, 0.4, 0.65);
     } else if (bassStyle === 'ballad') {
@@ -765,7 +771,10 @@ export function compose(m) {
     const v = guitar ? guitarVoicing(c) : voiceChord([...new Set(pcs)], prev, 55, 77);
     prev = v;
     const chord = (step, durBeats, vel = 0.7, strum = 0.012) => v.forEach((n, k) => ev.chords.push({ t: tStep(b, step) + k * strum + hum(0.005), n, d: durBeats * beat, vel: vel * (0.85 + r() * 0.15) }));
-    if (comp === 'bossa') {
+    if (comp === 'pat') { // desenho escrito no próprio estilo
+      const pt = st.compPat[b % 4 === 3 ? st.compPat.length - 1 : 0], at = [...pt].map((x, i) => (x === '.' ? -1 : i)).filter((i) => i >= 0);
+      at.forEach((i, k) => chord(i, Math.min(3.6, ((at[k + 1] ?? 16) - i) / 4 * 0.85), i % 8 === 0 ? 0.68 : 0.55, 0.006));
+    } else if (comp === 'bossa') {
       // batida de violão de bossa nova (acordes sincopados em volta do baixo)
       const v2 = r() < 0.5 ? [0, 3, 6, 10, 12] : [2, 5, 8, 11, 14];
       v2.forEach((st2, k) => chord(st2, 0.38, k === 0 ? 0.6 : 0.5, 0.006));
@@ -1006,13 +1015,14 @@ export function makeInstrument(kind, L, out) {
     default:
       if (LOFI_INST[kind]) { const D = LOFI_INST[kind]; const o = colorChain(Tone, D, L, out); return D.gen ? makeGenInst(Tone, D.gen, L, o) : makeInstrument(D.base, L, o); }
       if (GEN_INST[kind]) return makeGenInst(Tone, GEN_INST[kind], L, out);
-      if (SAMPLE_INST[kind]) return makeSampler(Tone, kind, out);
+      if (SAMPLE_INST[kind] || smpOf(kind)) return makeSampler(Tone, kind, out);
       if (CUSTOM_RENDER[kind] || CUSTOM_INST[kind]) { const D = CUSTOM_RENDER[kind] || CUSTOM_INST[kind]; const o = colorChain(Tone, D.color, L, out); return makeGenInst(Tone, D.gen, L, o); }
       // som criado que não existe mais neste aparelho: toca um timbre simples em vez de falhar
       if (String(kind).startsWith('u_')) return makeGenInst(Tone, { type: 'synth', osc: 'triangle', env: [0.05, 0.8, 0.5, 1], lp: 3000, vol: -10 }, L, out);
       throw new Error('instrumento ' + kind);
   }
   if (!play) play = (n, t, d, v) => node.triggerAttackRelease(midi(n), d, t, v);
+  if (node?.triggerRelease && node instanceof Tone.PolySynth) play.hold ||= { on: (n, t, v) => node.triggerAttack(midi(n), t, v), off: (n, t) => node.triggerRelease(midi(n), t) };
   return play;
 }
 
@@ -1181,7 +1191,7 @@ export function drumsFor(out, { color = null, pitch = 0, L = 0, step = 0.18 } = 
   let syn = null, real = null;
   const dest = color && KIT_COLORS[color] ? colorChain(Tone, KIT_COLORS[color], L, out) : out;
   const one = (drum, t, vel) => {
-    if (/^r[A-Z]/.test(drum)) (real ||= makeSampleDrums(Tone, dest, pitch))(drum, t, vel);
+    if (/^r[A-Z]|^smp~/.test(drum)) (real ||= makeSampleDrums(Tone, dest, pitch))(drum, t, vel);
     else (syn ||= makeDrums(dest, pitch))(drum, t, vel);
   };
   // roll > 1: "rolo" (2, 3 ou 4 toques dentro da mesma casa, como o chimbal do trap)

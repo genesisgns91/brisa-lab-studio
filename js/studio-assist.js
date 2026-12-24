@@ -15,6 +15,11 @@ export const GOALS = {
   sensual: { name: 'Romântico / sensual', icon: '🌹', dica: 'Lento e envolvente, baixo macio e batida leve.', bpm: [66, 78], dens: 0.4, space: 0.5, lead: ['melodia'], leadVol: 0.6, pad: 'acordes', padVol: 0.45, bells: false, bass: 'baixo', drums: 'suave', swing: 0.35, modern: { leads: ['rSax', 'rRhodes', 'rViolaoNylon'], pads: ['rRhodes', 'rPadNewAge'], kits: ['jazzReal', 'cajonReal'], basses: ['rContrabaixo', 'rBaixo'], theme: 'jazz', scale: 'dorian' } },
   estudar: { name: 'Estudar / focar', icon: '📚', dica: 'Lo-fi tranquilo: acordes, baixo e batida suave e constante.', bpm: [72, 84], dens: 0.42, space: 0.35, lead: ['gotas', 'melodia'], leadVol: 0.5, pad: 'acordes', padVol: 0.55, bells: false, bass: 'baixo', drums: 'suave', swing: 0.5, modern: { leads: ['rVibra', 'rPiano', 'rKalimba'], pads: ['rRhodes', 'rPiano'], kits: ['boombapReal'], basses: ['rBaixo', 'rContrabaixo'], theme: 'hiphop', scale: 'minor' } },
   yoga: { name: 'Yoga', icon: '🤸', dica: 'Fluido, com percussão de mão bem baixinha.', bpm: [60, 72], dens: 0.3, space: 0.7, lead: ['melodia', 'lenta'], leadVol: 0.6, pad: 'drone', padVol: 0.45, bells: true, bass: null, drums: 'mao', modern: { leads: ['rHang', 'rBansuri', 'rVibArco'], soft: ['rKalimba'], pads: ['tanpura', 'rPadArco'], kits: ['maosReal', 'frameReal'], theme: 'meditacao', scale: 'penta' } },
+  // v2.1: músicas para qualquer assunto, não só para relaxar
+  cancao: { name: 'Canção / música completa', icon: '🎤', dica: 'Melodia marcante, acordes, baixo e bateria.', bpm: [88, 108], dens: 0.6, space: 0.3, lead: ['melodia'], leadVol: 0.7, pad: 'acordes', padVol: 0.55, bells: false, bass: 'baixo', drums: 'banda', modern: { leads: ['poPiano', 'poPluck', 'rkClean'], pads: ['poPiano', 'poSynth', 'rkAcoustic'], kits: ['popBase', 'popAcustico', 'rockBasico'], basses: ['poBass', 'poSynBass'], theme: 'acustico', scale: 'major' } },
+  festa: { name: 'Festa / dançar', icon: '🎉', dica: 'Animada, com batida forte e grave presente.', bpm: [118, 128], dens: 0.65, space: 0.25, lead: ['melodia', 'ostinato'], leadVol: 0.65, pad: 'acordes', padVol: 0.55, bells: false, bass: 'baixo', drums: 'banda', modern: { leads: ['elPluck', 'poPluck', 'poBrass'], pads: ['elStab', 'poSynth', 'elPianoHouse'], kits: ['popQuatro', 'disco', 'house'], basses: ['elHouseBass', 'poSlap'], theme: 'eletro', scale: 'minor' } },
+  treino: { name: 'Treino / energia', icon: '💪', dica: 'Rápida e forte, para correr ou malhar.', bpm: [132, 146], dens: 0.7, space: 0.2, lead: ['ostinato', 'melodia'], leadVol: 0.65, pad: 'acordes', padVol: 0.5, bells: false, bass: 'baixo', drums: 'banda', modern: { leads: ['piSuper', 'rkLead', 'piTrance'], pads: ['piSuper', 'rkCrunch', 'piGate'], kits: ['edm', 'rockPesado', 'trance'], basses: ['piBass', 'rkBassDrive'], theme: 'synthwave', scale: 'minor' } },
+  trilha: { name: 'Trilha de vídeo / jogo', icon: '🎮', dica: 'Cria clima para uma cena, abertura ou jogo.', bpm: [84, 112], dens: 0.5, space: 0.5, lead: ['melodia', 'ostinato'], leadVol: 0.65, pad: 'acordes', padVol: 0.55, bells: true, bass: 'baixo', drums: 'banda', modern: { leads: ['cnHorn', 'cnStrings', 'poPluck'], pads: ['cnStringsSoft', 'cnChoirPad', 'elPad'], soft: ['cnGlock', 'cnHarp'], kits: ['epico', 'trailer', 'popBase'], basses: ['cnCello', 'cnSub'], theme: 'cinema', scale: 'minor' } },
 };
 
 // estilos com nomes simples (usa as culturas do questionário)
@@ -58,6 +63,26 @@ export const STYLES = {
     soft: ['elChill', 'elBell', 'elPad'], basses: ['elDeepBass'], kits: ['chillout', 'garage'], calmKits: ['chillout'], subs: 'Pacote eletrônica chill: pads suaves, pluck, sinos FM e batida downtempo.' } },
   dnbPack: { name: 'Drum & bass', icon: '⚡', pack: { band: true, swing: 0, bpmRange: [164, 174], theme: 'eletro', leads: ['elLead', 'elPianoHouse', 'elArp'], pads: ['elPad', 'elArp', 'elStab'],
     soft: ['elPad', 'elChill'], basses: ['elReese', 'elHouseBass'], kits: ['dnb'], calmKits: ['dnb'], subs: 'Pacote drum & bass: baixo reese, pads, piano e bateria quebrada rápida.' } },
+  popPack: { name: 'Pop', icon: '🎤', pack: { band: true, swing: 0, bpmRange: [92, 122], theme: 'acustico', leads: ['poPluck', 'poLead', 'poPiano', 'poVox'], pads: ['poPiano', 'poSynth', 'poGuitar'],
+    soft: ['poVox', 'poStrings'], basses: ['poSynBass', 'poBass'], kits: ['popBase', 'popQuatro', 'popAcustico', 'kpop'], calmKits: ['popBalada', 'popAcustico'], subs: 'Pacote pop: piano brilhante, sintetizadores, baixo redondo e palmas.' } },
+  discoPack: { name: 'Disco / funk soul', icon: '🪩', pack: { band: true, swing: 0.05, bpmRange: [100, 122], theme: 'jazz', leads: ['poStrings', 'poBrass', 'jzSax'], pads: ['poGuitar', 'poClav', 'elRhodes'],
+    soft: ['poStrings', 'elRhodes'], basses: ['poSlap'], kits: ['disco', 'funkSoul'], calmKits: ['funkSoul'], subs: 'Pacote disco: guitarra ritmada, cordas, metais e baixo que anda.' } },
+  funkPack: { name: 'Funk brasileiro', icon: '🔥', pack: { band: true, swing: 0, bpmRange: [128, 150], theme: 'trap', leads: ['baFlauta', 'baPluck'], pads: ['elStab', 'baTecla'],
+    soft: ['baMarimba', 'baPluck'], basses: ['baGrave'], kits: ['funkBaile', 'funk150', 'funkMandela'], calmKits: ['funkBaile'], subs: 'Pacote funk: tamborzão, flautinha e grave forte.' } },
+  sertanejoPack: { name: 'Sertanejo', icon: '🤠', pack: { band: true, swing: 0, bpmRange: [78, 104], theme: 'acustico', leads: ['baSanfona', 'baGuitar', 'baViola'], pads: ['baViolao', 'baViola'],
+    soft: ['baViola', 'poStrings'], basses: ['baBaixo'], kits: ['sertanejo', 'vaneira', 'modao'], calmKits: ['modao'], subs: 'Pacote sertanejo: violão de aço, viola, sanfona e bateria com ganzá.' } },
+  piseiroPack: { name: 'Piseiro', icon: '🪗', pack: { band: true, swing: 0, bpmRange: [144, 158], theme: 'synthwave', leads: ['baSanfona', 'baTecla'], pads: ['baTecla', 'baSanfona'],
+    soft: ['baMarimba'], basses: ['baSub'], kits: ['piseiro'], calmKits: ['piseiro'], subs: 'Pacote piseiro: sanfona, teclado e batida de paredão.' } },
+  reggaetonPack: { name: 'Reggaeton / latina', icon: '💃', pack: { band: true, swing: 0, bpmRange: [88, 100], theme: 'synthwave', leads: ['baPluck', 'baFlauta', 'baTrompete'], pads: ['baPluck', 'baPiano', 'elPad'],
+    soft: ['baMarimba'], basses: ['baSub', 'baBaixo'], kits: ['reggaeton', 'dancehall', 'salsa', 'cumbia'], calmKits: ['reggaeton'], subs: 'Pacote latino: dembow, pluck, metais e percussão real.' } },
+  edmPack: { name: 'EDM / trance', icon: '⚡', pack: { band: true, swing: 0, bpmRange: [126, 140], theme: 'synthwave', leads: ['piTrance', 'piSuper', 'elPluck'], pads: ['piSuper', 'piGate', 'elPad'],
+    soft: ['elPad', 'elBell'], basses: ['piBass', 'piAcid'], kits: ['edm', 'trance', 'hardstyle'], calmKits: ['chillout'], subs: 'Pacote EDM: supersaw, baixo no contratempo e bumbo reto.' } },
+  dubstepPack: { name: 'Dubstep', icon: '👾', pack: { band: true, swing: 0, bpmRange: [138, 146], theme: 'cinema', leads: ['piScream', 'elPluck'], pads: ['piSuper', 'elPad'],
+    soft: ['elBell', 'elPad'], basses: ['piWobble'], kits: ['dubstep', 'breakbeat'], calmKits: ['dubstep'], subs: 'Pacote dubstep: baixo wobble, caixa em meio-tempo e sintetizador agressivo.' } },
+  metalPack: { name: 'Metal', icon: '🤘', pack: { band: true, swing: 0, bpmRange: [120, 160], theme: 'cinema', leads: ['meLead'], pads: ['meGuitar'],
+    soft: ['cnChoir', 'rkStrings'], basses: ['meBass'], kits: ['metal', 'thrash', 'breakdown'], calmKits: ['breakdown'], subs: 'Pacote metal: guitarras distorcidas, bumbo duplo e solo.' } },
+  countryPack: { name: 'Country / folk americano', icon: '🪕', pack: { band: true, swing: 0.08, bpmRange: [92, 120], theme: 'acustico', leads: ['coFiddle', 'coTwang', 'coBanjo'], pads: ['coGuitar', 'coBanjo'],
+    soft: ['coTwang', 'rkGlock'], basses: ['poBass'], kits: ['country', 'countryBalada'], calmKits: ['countryBalada'], subs: 'Pacote country: banjo, violão, rabeca e batida de trem.' } },
   oriental: { name: 'Oriental (japonês)', icon: '🎋', c: 'japones' },
   chines: { name: 'Chinês', icon: '🏮', c: 'chines' },
   hindu: { name: 'Hindu / indiano', icon: '🪔', c: 'indiano' },
@@ -198,7 +223,7 @@ export function assistPattern(goalId, styleId, { seed = Date.now(), makeInst, ma
     } else if (G.drums === 'mao' || G.drums === 'suave' || !G.drums) {
       for (const nt of k.notes) nt.v = Math.min(nt.v, 0.6);
     }
-    k.vol = LF ? (G.calm ? 0.45 : 0.65) : G.drums === 'transe' ? 0.7 : G.drums === 'mao' || !G.drums ? 0.35 : 0.5;
+    k.vol = LF ? (G.calm ? 0.45 : 0.65) : G.drums === 'banda' ? 0.65 : G.drums === 'transe' ? 0.7 : G.drums === 'mao' || !G.drums ? 0.35 : 0.5;
     k.role = 'Ritmo';
     ch.push(k);
   }

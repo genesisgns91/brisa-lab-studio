@@ -9,12 +9,18 @@ import { cached } from './rcache.js';
 import { cleanFx } from './clipfx.js';
 import { db } from '../db.js';
 import { CUSTOM_INST } from './inst-defs.js';
+import { Strip, AuxReverb, AuxDelay, fullAux, deskOn, busOf, duckSrc, stripOn } from './strip.js';
+import { warpOn } from './warp.js';
 
 // ---------- automação por faixa (volume, filtro, reverb)
 export const AUTO_PARAMS = {
   vol: { name: 'Volume', def: 1, color: '#8fd3c7' },
   lp: { name: 'Filtro (abafar)', def: 1, color: '#b7a6ff' },
   rev: { name: 'Reverb', def: 0, color: '#ffcf8a' },
+  // v2.1: curvas novas, tocadas pela mesa de mixagem
+  pan: { name: 'Lado (E ↔ D)', def: 0.5, color: '#7fb8ff' },
+  hp: { name: 'Cortar graves', def: 0, color: '#9be38f' },
+  eco: { name: 'Eco', def: 0, color: '#f5b6d0' },
 };
 export const lpFreq = (v) => 120 * Math.pow(2, v * 7.35); // 0 → 120 Hz, 1 → ~19 kHz
 export function autoAt(pts, t, def) {
@@ -114,12 +120,24 @@ export function unitLen(c) {
   if (c.kind === 'musica') return loopSeconds(c.music);
   if (c.kind === 'mix' && c.music) return loopSeconds(c.music);
   if (c.kind === 'inst') return instLoopSeconds(c.inst);
-  if (c.kind === 'audio') return Math.round((c.every && c.every > c.len ? c.every : c.len) * SR) / SR;
+  if (c.kind === 'audio') { // v2.1: esticado/encurtado (c.warp.r = velocidade) muda a duração
+    const len = warpOn(c.warp) ? c.len / (c.warp.r || 1) : c.len;
+    return Math.round((c.every && c.every > len ? c.every : len) * SR) / SR;
+  }
   if (c.kind === 'efeito') return Math.round(Math.max(c.every || 0, Math.ceil(effectLen(c.ref, c.params))) * SR) / SR;
   if (c.kind === 'proj') return Math.round(Math.max(1, c.len || 60) * SR) / SR;
   return Math.round(c.loopSec * SR) / SR;
 }
 /** Duração total do bloco na linha do tempo (repetições ou corte livre). */
+// ---------- compasso (v2.1): tl.sig = [batidas, figura]; sem nada = 4/4, como sempre foi
+export const SIGS = ['4/4', '3/4', '2/4', '5/4', '6/8', '7/8', '9/8', '12/8'];
+export const sigOf = (tl) => (Array.isArray(tl?.sig) ? tl.sig : [4, 4]);
+/** Batidas (semínimas) por compasso e segundos por compasso. */
+export const barBeats = (tl) => { const [n, d] = sigOf(tl); return n * 4 / d; };
+export const barSec = (tl) => barBeats(tl) * 60 / tl.bpm;
+/** Cliques do metrônomo num compasso (em semínimas): 6/8, 9/8 e 12/8 contam em grupos de três. */
+export const clickBeats = (tl) => { const [n, d] = sigOf(tl); return d === 8 && n % 3 !== 0 ? 0.5 : d === 8 ? 1.5 : 4 / d; };
+
 export const clipDur = (c) => (c.dur > 0 ? c.dur : unitLen(c) * c.reps);
 export const clipEnd = (c) => c.start + clipDur(c);
 /** Define a duração livre (aparar) e mantém "reps" coerente. */
@@ -174,7 +192,7 @@ export class Timeline {
     if (c.kind === 'som') return `som|${c.ref}|${c.loopSec}|${c.seed}|${JSON.stringify(c.params)}`;
     if (c.kind === 'musica') return `mus|${JSON.stringify({ ...c.music, vol: 0 })}`;
     if (c.kind === 'inst') return `inst|${JSON.stringify(c.inst)}`;
-    if (c.kind === 'audio') return `aud|${c.ref}|${unitLen(c)}`;
+    if (c.kind === 'audio') return `aud|${c.ref}|${unitLen(c)}${warpOn(c.warp) ? '|w' + JSON.stringify([c.warp.r || 1, c.warp.st || 0, c.warp.m || 'musica']) : ''}`;
     if (c.kind === 'efeito') return `fx|${c.ref}|${c.seed}|${unitLen(c)}|${JSON.stringify(c.params)}`;
     if (c.kind === 'proj') return `proj|${c.ref}|${c.upd || 0}|${unitLen(c)}`;
     return `mix|${c.loopSec}|${c.seed}|${JSON.stringify(c.stems)}|${JSON.stringify(c.music && { ...c.music, vol: 0 })}`;
@@ -233,7 +251,8 @@ export class Timeline {
         this.onMissing?.(c);
         return sil;
       }
-      const [a, b] = ab;
+      let [a, b] = ab;
+      if (warpOn(c.warp)) [a, b] = await this.warped(c, a, b);
       if (n === a.length) return [a, b];
       const l = new Float32Array(n), r = new Float32Array(n);
       l.set(a.subarray(0, n)); r.set(b.subarray(0, n));
@@ -263,6 +282,18 @@ export class Timeline {
     return [l, r];
   }
 
+  /** Áudio esticado/transposto (fica na memória; mudar a repetição ou o intervalo não refaz a conta). */
+  async warped(c, a, b) {
+    const w = { r: c.warp.r || 1, st: c.warp.st || 0, m: c.warp.m || 'musica' }, k = c.ref + JSON.stringify(w);
+    this.warps ||= new Map();
+    if (!this.warps.has(k)) {
+      const p = this.engine.pool.run({ warp: w, sr: SR, l: a.slice(), r: b.slice() });
+      this.warps.set(k, p); p.catch(() => this.warps.delete(k));
+      if (this.warps.size > 24) this.warps.delete(this.warps.keys().next().value);
+    }
+    return this.warps.get(k);
+  }
+
   /** Gera tudo o que a linha do tempo precisa (mostra progresso). */
   async prepare(tl, onStep) {
     let k = 0;
@@ -287,10 +318,10 @@ export class Timeline {
     for (const key of this.done.keys()) if (!full.has(key)) this.done.delete(key);
   }
 
-  gainAt(c, tl, t) {
+  gainAt(c, tl, t, trackVol = true) {
     // envelope do bloco no tempo t relativo ao início do bloco
     const dur = clipDur(c);
-    let g = c.vol * (tl.tracks.find((x) => x.id === c.track)?.vol ?? 1);
+    let g = c.vol * (trackVol ? tl.tracks.find((x) => x.id === c.track)?.vol ?? 1 : 1);
     if (c.fadeIn > 0 && t < c.fadeIn) g *= Math.sin((t / c.fadeIn) * Math.PI / 2) ** 2;
     if (c.fadeOut > 0 && t > dur - c.fadeOut) g *= Math.sin(Math.max(0, (dur - t) / c.fadeOut) * Math.PI / 2) ** 2;
     return g;
@@ -299,6 +330,7 @@ export class Timeline {
   /** Mixa a linha do tempo inteira num buffer estéreo. */
   async mixdown(tl, onStep, maxSec = Infinity) {
     const datas = await this.prepare(tl, onStep);
+    if (deskOn(tl)) return this.mixdownDesk(tl, datas, maxSec);
     const T = Math.min(totalLen(tl), maxSec);
     const N = Math.max(1, Math.round(T * SR));
     const l = new Float32Array(N), r = new Float32Array(N);
@@ -327,6 +359,73 @@ export class Timeline {
       if (auto) this.applyAuto(tr, tl_, tr_, l, r, pl, pr);
     }
     return [l, r];
+  }
+
+  /**
+   * Mixagem com a mesa (canais, grupos, envios, duck e master): tudo em pedaços pequenos, com o mesmo código que
+   * toca ao vivo. Se "Repetir" estiver ligado, os últimos segundos são tocados antes (sem gravar) para a cauda
+   * do reverb e do eco emendar no começo; numa música com fim, começa limpo.
+   */
+  async mixdownDesk(tl, datas, maxSec = Infinity) {
+    const T = Math.min(totalLen(tl), maxSec), N = Math.max(1, Math.round(T * SR)), B = 128;
+    const l = new Float32Array(N), r = new Float32Array(N);
+    const pair = () => [new Float32Array(B), new Float32Array(B)];
+    const D = this.deskPlan(tl);
+    const chans = D.tracks.map((x) => ({ ...x, s: new Strip(SR, x.cfg), b: pair(),
+      clips: tl.clips.filter((c) => c.track === x.tr.id && !c.mute && datas.get(c.id)).map((c) => ({ c, d: datas.get(c.id), s0: Math.round(c.start * SR), len: Math.round(clipDur(c) * SR), o0: Math.round((c.off || 0) * SR) })).sort((a, b) => a.s0 - b.s0) }));
+    const buses = new Map(D.buses.map((x) => [x.id, { ...x, s: new Strip(SR, x.cfg), b: pair() }]));
+    const master = new Strip(SR, D.master), rv = new AuxReverb(SR, D.aux.rev), dl = new AuxDelay(SR, D.aux.dly);
+    const mix = pair(), inR = pair(), inD = pair(), keys = new Map(), clear = [mix, inR, inD, ...[...buses.values()].map((x) => x.b)];
+    for (const ch of chans) if (ch.duck && !keys.has(ch.duck)) keys.set(ch.duck, pair());
+    const step = (pos, keep) => {
+      const n = Math.min(B, N - pos), t = pos / SR;
+      for (const p of clear) { p[0].fill(0); p[1].fill(0); }
+      for (const ch of chans) {
+        const [a, b] = ch.b; a.fill(0); b.fill(0);
+        for (const { c, d, s0, len, o0 } of ch.clips) {
+          if (s0 >= pos + n) break;
+          if (s0 + len <= pos) continue;
+          const i0 = Math.max(0, s0 - pos), i1 = Math.min(n, s0 + len - pos), u = d[0].length;
+          const g0 = this.gainAt(c, tl, (pos + i0 - s0) / SR, false), dg = (this.gainAt(c, tl, Math.min(len - 1, pos + i1 - s0) / SR, false) - g0) / Math.max(1, i1 - i0);
+          let k = (pos + i0 - s0 + o0) % u, g = g0;
+          for (let i = i0; i < i1; i++) { a[i] += d[0][k] * g; b[i] += d[1][k] * g; g += dg; if (++k >= u) k = 0; }
+        }
+        const kk = keys.get(ch.tr.id); if (kk) { kk[0].set(a); kk[1].set(b); }
+      }
+      for (const ch of chans) {
+        if (!ch.heard) continue;
+        const [a, b] = ch.b, out = ch.bus ? buses.get(ch.bus).b : mix;
+        ch.s.process(a, b, n, t, ch.duck ? keys.get(ch.duck) : null, inR[0], inR[1], inD[0], inD[1]);
+        for (let i = 0; i < n; i++) { out[0][i] += a[i]; out[1][i] += b[i]; }
+      }
+      for (const x of buses.values()) {
+        x.s.process(x.b[0], x.b[1], n, t, null, inR[0], inR[1], inD[0], inD[1]);
+        if (!x.mute) for (let i = 0; i < n; i++) { mix[0][i] += x.b[0][i]; mix[1][i] += x.b[1][i]; }
+      }
+      if (D.useDly) dl.process(inD[0], inD[1], mix[0], mix[1], n);
+      if (D.useRev) rv.process(inR[0], inR[1], mix[0], mix[1], n);
+      master.process(mix[0], mix[1], n, t, null);
+      if (keep) for (let i = 0; i < n; i++) { l[pos + i] = mix[0][i]; r[pos + i] = mix[1][i]; }
+    };
+    let tick = performance.now();
+    const breathe = async () => { if (performance.now() - tick < 40) return; await new Promise((ok) => { const c = new MessageChannel(); c.port1.onmessage = () => { c.port1.close(); ok(); }; c.port2.postMessage(0); }); tick = performance.now(); };
+    const loop = tl.loopAll !== false && maxSec >= totalLen(tl);
+    if (loop) for (let p = Math.max(0, Math.floor((N - 8 * SR) / B) * B), k = 0; p < N; p += B) { step(p, false); if ((++k & 255) === 0) await breathe(); }
+    for (let p = 0, k = 0; p < N; p += B) { step(p, true); if ((++k & 255) === 0) await breathe(); }
+    return [l, r];
+  }
+
+  /** O que a mesa precisa montar: canais (com quem comanda o duck), grupos, envios e master. */
+  deskPlan(tl) {
+    const aux = fullAux(tl.aux); aux.dly.bpm = tl.bpm || 90;
+    const heardT = tl.tracks.filter((t) => trackAudible(tl, t));
+    const srcs = new Set(heardT.map((t) => duckSrc(tl, t)?.id).filter(Boolean));
+    const cfg = (t) => ({ strip: t.strip || null, vol: t.vol ?? 1, pan: t.pan || 0, auto: t.auto || null });
+    const buses = (tl.buses || []).filter((b) => heardT.some((t) => busOf(tl, t) === b)).map((b) => ({ id: b.id, mute: !!b.mute, cfg: { strip: b.strip ? { ...b.strip, out: null, duck: null } : null, vol: b.vol ?? 1, pan: b.pan || 0 } }));
+    const tracks = tl.tracks.filter((t) => heardT.includes(t) || srcs.has(t.id)).map((t) => ({ tr: t, heard: heardT.includes(t), duck: duckSrc(tl, t)?.id || null, bus: busOf(tl, t)?.id || null, cfg: cfg(t) }));
+    const all = [...heardT, ...(tl.buses || [])];
+    const send = (k, a) => all.some((t) => (!t.strip?.off && t.strip?.[k] > 0) || t.auto?.[a]?.some((p) => p.v > 0.001));
+    return { tracks, buses, aux, master: { strip: tl.master?.strip || null, vol: tl.master?.vol ?? 1, pan: 0 }, useRev: send('sendR', 'rev'), useDly: send('sendD', 'eco') };
   }
 
   /** Aplica a automação de uma faixa e soma no mix. */
@@ -364,7 +463,7 @@ export class Timeline {
   //     não segura o resto por mais de ~1 s: entra suave no ponto certo assim que ficar pronto;
   //  2) "repetir tudo" emenda a próxima volta antes do fim, na hora exata (antes parava e recomeçava, com um buraco);
   //  3) recomeçar tocando (mexer num bloco, M/S, volume) troca o som com um cruzamento curto, sem silêncio.
-  async play(tl, from = 0, onEnd, { lead = 8, onWait, loop = null, maxWait = 1200 } = {}) {
+  async play(tl, from = 0, onEnd, { lead = 8, onWait, loop = null, maxWait = 1200, range = null } = {}) {
     const token = (this.playTok = {});
     clearTimeout(this.endT); clearTimeout(this.loopT); clearTimeout(this.passT);
     const ctx = this.engine.ensureCtx();
@@ -372,8 +471,15 @@ export class Timeline {
     if (this.playTok !== token) return;
     if (!this.out) { this.out = ctx.createGain(); this.wireOut(); }
     this.out.gain.value = this.engine.master.gain.value || 0.85;
-    const T = totalLen(tl);
-    if (T <= 0) { this.stop(); return; }
+    const T0 = totalLen(tl);
+    if (T0 <= 0) { this.stop(); return; }
+    // v2.1: repetir só um trecho (A–B)
+    this.range = range && range.b > range.a + 0.05 && from < range.b - 0.02 ? { a: Math.max(0, range.a), b: Math.min(range.b, Math.max(T0, range.a + 0.1)) } : null;
+    const T = this.range ? this.range.b : T0;
+    // mesa de mixagem: canais ao vivo (AudioWorklet); se o navegador não deixar, toca pelo caminho antigo e avisa
+    this.desk = null;
+    if (deskOn(tl) || (this.wantDesk && !tl.tracks.some((t) => hasAuto(t, 'rev')))) { if (await this.loadDesk(ctx)) this.desk = this.deskPlan(tl); else if (deskOn(tl)) this.onDeskFail?.(); }
+    if (this.playTok !== token) return;
     const audible = this.audibleFrom(tl, from);
     // 1) só o que toca nos primeiros segundos precisa estar pronto para começar
     const first = audible.filter((c) => c.start < from + lead);
@@ -392,7 +498,7 @@ export class Timeline {
     if (this.playTok !== token) return;
     const t0 = ctx.currentTime + 0.08;
     this.retire(t0); // o que tocava antes sai num cruzamento curto
-    const sess = this.session(ctx);
+    const sess = this.session(ctx, tl, t0 - from);
     this.t0 = t0 - from; this.T = T; this.nextBase = null; this.playing = true; this.loopFn = loop;
     const later = [];
     for (const c of audible) { const d = this.done.get(this.fullKey(c)); if (d) this.schedule(tl, c, d, from, t0, sess); else later.push(c); }
@@ -404,7 +510,7 @@ export class Timeline {
 
   /** Blocos que soam a partir de `from`, na ordem em que entram. */
   audibleFrom(tl, from) {
-    return tl.clips.filter((c) => { const tr = tl.tracks.find((x) => x.id === c.track); return tr && trackAudible(tl, tr) && !c.mute && clipEnd(c) > from; })
+    return tl.clips.filter((c) => { const tr = tl.tracks.find((x) => x.id === c.track); return tr && (trackAudible(tl, tr) || this.desk?.tracks.some((x) => x.tr.id === tr.id)) && !c.mute && clipEnd(c) > from && !(this.range && c.start >= this.range.b); })
       .sort((a, b) => Math.max(a.start, from) - Math.max(b.start, from));
   }
 
@@ -420,9 +526,11 @@ export class Timeline {
   }
 
   /** Um "passe" de reprodução: saída própria (para poder sumir num cruzamento) e os nós dele. */
-  session(ctx) {
-    const bus = ctx.createGain(); bus.connect(this.out);
-    const sess = { bus, srcs: [], nodes: [], chains: new Map(), dead: false };
+  session(ctx, tl = null, base = 0) {
+    const bus = ctx.createGain();
+    const sess = { bus, srcs: [], nodes: [], chains: new Map(), dead: false, base, until: this.range ? this.range.b : Infinity };
+    if (this.desk && tl) this.wireDesk(ctx, tl, sess); else bus.connect(this.meter(ctx, 'master', this.out, sess.nodes));
+    if (this.range) for (const g of [bus, ...(sess.fades || [])]) { const e = base + this.range.b; g.gain.setValueAtTime(1, e - 0.008); g.gain.linearRampToValueAtTime(0, e); } // trecho cortado sem estalo
     (this.sessions ||= []).push(sess);
     return sess;
   }
@@ -432,6 +540,7 @@ export class Timeline {
     this.sessions = [];
     for (const s of list) {
       s.dead = true;
+      for (const g of s.fades || []) { try { g.gain.setValueAtTime(1, at); g.gain.linearRampToValueAtTime(0, at + fade); } catch {} }
       try { s.bus.gain.cancelScheduledValues(at); s.bus.gain.setValueAtTime(s.bus.gain.value, at); s.bus.gain.linearRampToValueAtTime(0, at + fade); } catch {}
       for (const src of s.srcs) { try { src.stop(at + fade + 0.01); } catch {} }
       setTimeout(() => this.dispose(s), (at - this.engine.ctx.currentTime + fade) * 1000 + 300);
@@ -449,29 +558,30 @@ export class Timeline {
     clearTimeout(this.loopT);
     this.loopT = setTimeout(() => {
       if (this.playTok !== token) return;
-      const T2 = totalLen(tl);
-      if (this.loopFn?.() && T2 > 0.5) {
+      const R = this.range, T2 = R ? R.b : totalLen(tl), a0 = R ? R.a : 0;
+      if ((R || this.loopFn?.()) && T2 - a0 > (R ? 0.05 : 0.5)) {
         // próxima volta começa exatamente quando esta termina (mesma linha do tempo, já gerada)
-        const sess = this.session(ctx), prev = this.sessions.slice(0, -1);
-        this.nextBase = endAt;
-        const list = this.audibleFrom(tl, 0), later = [];
-        for (const c of list) { const d = this.done.get(this.fullKey(c)); if (d) this.schedule(tl, c, d, 0, endAt, sess); else later.push(c); }
-        this.fill(tl, later, 0, endAt, sess, token);
+        const b2 = endAt - a0;
+        const sess = this.session(ctx, tl, b2), prev = this.sessions.slice(0, -1);
+        this.nextBase = b2; this.nextAt = endAt;
+        const list = this.audibleFrom(tl, a0), later = [];
+        for (const c of list) { const d = this.done.get(this.fullKey(c)); if (d) this.schedule(tl, c, d, a0, endAt, sess); else later.push(c); }
+        this.fill(tl, later, a0, endAt, sess, token);
         clearTimeout(this.passT);
         this.passT = setTimeout(() => {
           if (this.playTok !== token) return;
-          this.t0 = endAt; this.T = T2; this.nextBase = null;
+          this.t0 = b2; this.T = T2; this.nextBase = null;
           // a volta anterior já acabou: libera os nós dela
           for (const s of prev) { s.dead = true; this.dispose(s); }
           this.sessions = this.sessions.filter((s) => !prev.includes(s));
         }, Math.max(0, (endAt - ctx.currentTime) * 1000 + 400));
-        this.planEnd(tl, token, endAt, T2, onEnd);
+        this.planEnd(tl, token, b2, T2, onEnd);
         return;
       }
       clearTimeout(this.endT);
       this.endT = setTimeout(() => { if (this.playTok !== token) return; this.playTok = null; this.retire(ctx.currentTime, 0.02); this.playing = false; onEnd?.(); },
         Math.max(0, (endAt - ctx.currentTime) * 1000 + 150));
-    }, Math.max(0, (endAt - ctx.currentTime - 3) * 1000));
+    }, Math.max(0, (endAt - ctx.currentTime - (this.range ? Math.min(3, (this.range.b - this.range.a) * 0.6) : 3)) * 1000));
   }
 
   /** Agenda um bloco já gerado (se já devia ter começado, entra suave a partir de agora). */
@@ -479,7 +589,7 @@ export class Timeline {
     const ctx = this.engine.ctx;
     const tr = tl.tracks.find((x) => x.id === c.track);
     if (!tr || !data || !sess || sess.dead) return;
-    const end = clipEnd(c);
+    const end = Math.min(clipEnd(c), sess.until ?? Infinity);
     const now = ctx.currentTime - t0 + from + 0.12; // posição (s) em que dá para entrar
     let startAt = Math.max(from, c.start);
     const late = startAt < now - 0.05 && c.start < now;
@@ -491,22 +601,22 @@ export class Timeline {
     src.buffer = buf; src.loop = true;
     const g = ctx.createGain();
     src.connect(g).connect(this.trackIn(tr, ctx, from, t0, sess));
-    const u = a.length / SR, dur = clipDur(c);
+    const u = a.length / SR, dur = clipDur(c), tv = !sess.desk; // na mesa o volume da faixa fica no canal
     const when = t0 + (startAt - from);
     const off = ((c.off || 0) + startAt - c.start) % u;
     // envelope
-    if (late) { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(this.gainAt(c, tl, startAt - c.start + 1.5), when + 1.5); }
-    else g.gain.setValueAtTime(this.gainAt(c, tl, startAt - c.start), when);
+    if (late) { g.gain.setValueAtTime(0, when); g.gain.linearRampToValueAtTime(this.gainAt(c, tl, startAt - c.start + 1.5, tv), when + 1.5); }
+    else g.gain.setValueAtTime(this.gainAt(c, tl, startAt - c.start, tv), when);
     for (let k = 0; k <= 24; k++) {
       const rel = (k / 24) * c.fadeIn;
-      if (c.fadeIn > 0 && c.start + rel > startAt + (late ? 1.5 : 0)) g.gain.linearRampToValueAtTime(this.gainAt(c, tl, rel), t0 + (c.start + rel - from));
+      if (c.fadeIn > 0 && c.start + rel > startAt + (late ? 1.5 : 0)) g.gain.linearRampToValueAtTime(this.gainAt(c, tl, rel, tv), t0 + (c.start + rel - from));
     }
     const foStart = dur - c.fadeOut;
     if (c.fadeOut > 0) {
-      if (c.start + foStart > startAt + (late ? 1.5 : 0)) g.gain.setValueAtTime(this.gainAt(c, tl, foStart), t0 + (c.start + foStart - from));
+      if (c.start + foStart > startAt + (late ? 1.5 : 0)) g.gain.setValueAtTime(this.gainAt(c, tl, foStart, tv), t0 + (c.start + foStart - from));
       for (let k = 1; k <= 24; k++) {
         const rel = foStart + (k / 24) * c.fadeOut;
-        if (c.start + rel > startAt) g.gain.linearRampToValueAtTime(this.gainAt(c, tl, Math.min(rel, dur - 1e-4)), t0 + (c.start + rel - from));
+        if (c.start + rel > startAt) g.gain.linearRampToValueAtTime(this.gainAt(c, tl, Math.min(rel, dur - 1e-4), tv), t0 + (c.start + rel - from));
       }
     }
     src.start(when, off);
@@ -551,13 +661,14 @@ export class Timeline {
   trackIn(tr, ctx, from, t0, sess) {
     const chains = sess.chains, nodes = sess.nodes;
     if (chains.has(tr.id)) return chains.get(tr.id);
-    let dest = sess.bus;
+    if (sess.desk) return sess.bus; // (faixa criada depois: raro)
+    let dest = this.meter(ctx, tr.id, sess.bus, nodes);
     if (tr.pan) {
       const [pl, pr] = panGains(tr.pan);
       const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2);
       const gl = ctx.createGain(), gr = ctx.createGain(); gl.gain.value = pl; gr.gain.value = pr;
       split.connect(gl, 0).connect(merge, 0, 0); split.connect(gr, 1).connect(merge, 0, 1);
-      merge.connect(sess.bus);
+      merge.connect(dest);
       nodes.push({ stop() { try { split.disconnect(); merge.disconnect(); } catch {} } });
       dest = split;
     }
@@ -591,6 +702,89 @@ export class Timeline {
     return lp;
   }
 
+  // ---------- mesa de mixagem ao vivo (v2.1)
+  async loadDesk(ctx) {
+    if (!ctx.audioWorklet || typeof AudioWorkletNode === 'undefined') return false;
+    this.deskMod ||= ctx.audioWorklet.addModule(new URL('./strip-worklet.js', import.meta.url)).then(() => true, (e) => { console.warn('[mesa]', e); this.deskMod = null; return false; });
+    return this.deskMod;
+  }
+  /** Medidor de nível: um AnalyserNode no caminho do som (não muda nada). */
+  meter(ctx, id, dest, nodes = null) {
+    const an = ctx.createAnalyser(); an.fftSize = id === 'master' ? 4096 : 1024; an.smoothingTimeConstant = 0.75;
+    an.connect(dest);
+    (this.meters ||= new Map()).set(id, an);
+    if (nodes) nodes.push({ stop() { try { an.disconnect(); } catch {} } });
+    return an;
+  }
+  /** Nível atual de um canal: { pk, rms } (0 a 1+). */
+  level(id) {
+    const an = this.meters?.get(id); if (!an || !this.playing) return { pk: 0, rms: 0 };
+    const b = (this.mbuf ||= {})[an.fftSize] ||= new Float32Array(an.fftSize);
+    an.getFloatTimeDomainData(b);
+    let pk = 0, s = 0; for (let i = 0; i < b.length; i++) { const v = Math.abs(b[i]); if (v > pk) pk = v; s += v * v; }
+    return { pk, rms: Math.sqrt(s / b.length), red: this.reds?.get(id)?.red || 0, duck: this.reds?.get(id)?.duck ?? 1 };
+  }
+  stripNode(ctx, id, cfg, base = 0) {
+    const n = new AudioWorkletNode(ctx, 'brisa-strip', { numberOfInputs: 2, numberOfOutputs: 3, outputChannelCount: [2, 2, 2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { cfg, base, lufs: id === 'master' } });
+    n.port.onmessage = (e) => { if (e.data.lufs !== undefined) this.lufsNow = e.data.lufs; else (this.reds ||= new Map()).set(id, e.data); };
+    return n;
+  }
+  /** Grupos, envios e master ficam sempre ligados (a cauda atravessa a emenda do loop); os canais são de cada passe. */
+  wireDesk(ctx, tl, sess) {
+    const D = this.desk = this.deskPlan(tl);
+    if (!this.hub || this.hub.ctx !== ctx) {
+      const auxNode = (kind, cfg) => new AudioWorkletNode(ctx, 'brisa-aux', { numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit', processorOptions: { kind, cfg } });
+      const master = this.stripNode(ctx, 'master', D.master);
+      this.hub = { ctx, master, rev: auxNode('rev', D.aux.rev), dly: auxNode('dly', D.aux.dly), buses: new Map() };
+      this.hub.rev.connect(master, 0, 0); this.hub.dly.connect(master, 0, 0);
+      this.hub.mOut = this.meter(ctx, 'master', this.out); master.connect(this.hub.mOut, 0);
+    }
+    const H = this.hub;
+    this.meters.set('master', H.mOut);
+    this.syncHub(tl, D);
+    sess.desk = true; sess.strips = new Map();
+    sess.bus.connect(H.master, 0, 0);
+    const base = sess.base;
+    for (const x of D.tracks) {
+      const inp = ctx.createGain(); sess.chains.set(x.tr.id, inp);
+      sess.nodes.push({ stop() { try { inp.disconnect(); } catch {} } });
+      if (!x.heard) continue;
+      const n = this.stripNode(ctx, x.tr.id, x.cfg, base), g = ctx.createGain(), sr = ctx.createGain(), sd = ctx.createGain();
+      inp.connect(n, 0, 0); n.connect(g, 0); n.connect(sr, 1); n.connect(sd, 2);
+      const m = this.meter(ctx, x.tr.id, x.bus ? H.buses.get(x.bus).inp : sess.bus, sess.nodes);
+      g.connect(m); sr.connect(H.rev); sd.connect(H.dly);
+      sess.strips.set(x.tr.id, n);
+      sess.nodes.push({ stop() { n.port.postMessage({ end: 1 }); for (const q of [n, g, sr, sd]) { try { q.disconnect(); } catch {} } } });
+      (sess.fades ||= []).push(g, sr, sd);
+    }
+    for (const x of D.tracks) if (x.heard && x.duck && sess.chains.has(x.duck)) sess.chains.get(x.duck).connect(sess.strips.get(x.tr.id), 0, 1);
+    sess.sig = deskSig(D);
+  }
+  syncHub(tl, D) {
+    const H = this.hub, ctx = H.ctx;
+    H.master.port.postMessage({ cfg: D.master }); H.rev.port.postMessage({ cfg: D.aux.rev }); H.dly.port.postMessage({ cfg: D.aux.dly });
+    for (const b of D.buses) {
+      let q = H.buses.get(b.id);
+      if (!q) {
+        const inp = ctx.createGain(), n = this.stripNode(ctx, b.id, b.cfg), mute = ctx.createGain(), m = this.meter(ctx, b.id, mute);
+        inp.connect(n, 0, 0); n.connect(m, 0); mute.connect(H.master, 0, 0); n.connect(H.rev, 1); n.connect(H.dly, 2);
+        H.buses.set(b.id, (q = { inp, n, mute }));
+      } else q.n.port.postMessage({ cfg: b.cfg });
+      q.mute.gain.setTargetAtTime(b.mute ? 0 : 1, ctx.currentTime, 0.01);
+    }
+  }
+  /** Mexeu na mesa com o som tocando: atualiza na hora. Devolve false se for preciso recomeçar (rota nova, mudo, solo…). */
+  deskUpdate(tl) {
+    if (!this.playing) return true;
+    const live = (this.sessions || []).filter((s) => s.desk && !s.dead);
+    if (!live.length) return !deskOn(tl);
+    const D = this.deskPlan(tl), sig = deskSig(D);
+    if (live.some((s) => s.sig !== sig)) return false;
+    this.desk = D; this.syncHub(tl, D);
+    for (const s of live) for (const x of D.tracks) s.strips.get(x.tr.id)?.port.postMessage({ cfg: x.cfg });
+    return true;
+  }
+
   /** Liga a saída no limitador, passando pela simulação "ouvir como" (carro, TV…) se houver. */
   wireOut() {
     if (!this.out) return;
@@ -605,7 +799,7 @@ export class Timeline {
     if (!this.playing) return null;
     const now = this.engine.ctx.currentTime;
     // na emenda do loop: a próxima volta já começou (o relógio troca de base sem esperar o timer)
-    if (this.nextBase != null && now >= this.nextBase) return now - this.nextBase;
+    if (this.nextBase != null && now >= this.nextAt) return now - this.nextBase;
     return now - this.t0;
   }
 
@@ -617,5 +811,8 @@ export class Timeline {
     this.playing = false;
   }
 }
+
+/** Ligações da mesa (quem vai para onde): se mudar, é preciso montar os canais de novo. */
+const deskSig = (D) => JSON.stringify([D.tracks.map((x) => [x.tr.id, x.heard, x.duck, x.bus]), D.buses.map((b) => b.id)]);
 
 export { defaultMusic };

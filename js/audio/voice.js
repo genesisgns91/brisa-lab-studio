@@ -9,7 +9,14 @@
 // A entonação natural (subidas, descidas, tremidinhas) é mantida; "Entonação" só aumenta ou diminui a variação.
 import { biquadCoefs } from './dsp.js';
 
-export const VOICE_DEF = { vPitch: 0, vForm: 0, vExpr: 1 };
+export const VOICE_DEF = { vPitch: 0, vForm: 0, vExpr: 1,
+  vTune: 0, vSpeed: 0.5, vKey: 0, vScale: 'major' }; // v2.1: afinação automática (força, rapidez, tom e escala)
+/** Escalas da afinação automática (notas permitidas a partir do tom). */
+export const TUNE_SCALES = {
+  major: { name: 'Maior', n: [0, 2, 4, 5, 7, 9, 11] }, minor: { name: 'Menor', n: [0, 2, 3, 5, 7, 8, 10] },
+  penta: { name: 'Pentatônica maior', n: [0, 2, 4, 7, 9] }, minorPenta: { name: 'Pentatônica menor', n: [0, 3, 5, 7, 10] },
+  harmMinor: { name: 'Menor harmônica', n: [0, 2, 3, 5, 7, 8, 11] }, chroma: { name: 'Todas as notas (cromática)', n: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
+};
 
 export const VOICE_CONTROLS = [
   { key: 'vPitch', label: 'Tom (mais grave ↔ mais agudo)', min: -12, max: 12, step: 0.5, fmt: 'st' },
@@ -31,7 +38,7 @@ export const VOICE_PRESETS = {
   expressiva: { name: '💬 Mais expressiva', fx: { vExpr: 1.45 } },
 };
 
-export const voiceOn = (fx) => !!fx && ((fx.vPitch || 0) !== 0 || (fx.vForm || 0) !== 0 || (fx.vExpr ?? 1) !== 1);
+export const voiceOn = (fx) => !!fx && ((fx.vPitch || 0) !== 0 || (fx.vForm || 0) !== 0 || (fx.vExpr ?? 1) !== 1 || (fx.vTune || 0) > 0);
 
 // ---------- filtros sem atraso (ida e volta), para os pulsos ficarem no lugar certo
 function biqRun(x, co) {
@@ -188,6 +195,28 @@ function rmsEnv(chs, n, fr, hop) {
 }
 
 /**
+ * Afinação automática: para cada momento, quantos semitons faltam até a nota mais próxima da escala.
+ * vSpeed 0 = corrige devagar (natural, mantém o vibrato); 1 = na hora (efeito "robotizado" de trap/pop).
+ */
+function tuneCurve(tr, fx, sr, amt) {
+  const F = tr.f0.length, out = new Float32Array(F), allow = (TUNE_SCALES[fx.vScale] || TUNE_SCALES.major).n, key = ((+fx.vKey || 0) % 12 + 12) % 12;
+  const dt = tr.hop / sr, sp = Math.max(0, Math.min(1, fx.vSpeed ?? 0.5)), tau = 0.22 * Math.pow(0.012, sp), k = sp >= 0.99 ? 1 : 1 - Math.exp(-dt / tau);
+  let cur = 0, note = null, center = null;
+  for (let f = 0; f < F; f++) {
+    if (!(tr.f0[f] > 0)) { note = null; center = null; out[f] = cur; continue; }
+    const m = 69 + 12 * Math.log2(tr.f0[f] / 440);
+    // centro da nota (média curta): o vibrato gira em volta dele e não vira troca de nota
+    center = center === null || Math.abs(m - center) > 0.9 ? m : center + (m - center) * 0.25;
+    let best = null, bd = 99;
+    for (let q = Math.floor(center) - 2; q <= Math.ceil(center) + 2; q++) { if (!allow.includes(((q - key) % 12 + 12) % 12)) continue; let d = Math.abs(q - center); if (q === note) d -= 0.15; if (d < bd) { bd = d; best = q; } }
+    if (note === null || best !== note) { if (note === null) cur = (best - m) * amt * (sp >= 0.99 ? 1 : 0.5); note = best; }
+    const want = (best - (sp > 0.8 ? m : center)) * amt;
+    cur += (want - cur) * k; out[f] = cur;
+  }
+  return out;
+}
+
+/**
  * Muda tom/timbre/entonação. chs = [l, r] (Float32Array). Devolve novos arrays do mesmo tamanho.
  * fx.vPitch em semitons, fx.vForm em semitons (formantes), fx.vExpr: 1 = entonação original.
  */
@@ -196,7 +225,8 @@ export function voiceShift(chs, sr, fx) {
   const form = Math.max(-6, Math.min(6, +fx.vForm || 0));
   const expr = Math.max(0, Math.min(2, fx.vExpr ?? 1));
   const n = chs[0].length;
-  if (!n || (pitch === 0 && form === 0 && expr === 1)) return chs.map((x) => x.slice());
+  const tune = Math.max(0, Math.min(1, +fx.vTune || 0));
+  if (!n || (pitch === 0 && form === 0 && expr === 1 && !tune)) return chs.map((x) => x.slice());
   const pf = Math.pow(2, pitch / 12), ff = Math.pow(2, form / 12);
   const m = new Float32Array(n);
   for (const x of chs) for (let i = 0; i < n; i++) m[i] += x[i] / chs.length;
@@ -206,6 +236,7 @@ export function voiceShift(chs, sr, fx) {
   vs.sort((a, b) => a - b);
   const center = vs.length ? Math.exp(vs[vs.length >> 1]) : 150;
   const target = (f) => Math.max(45, Math.min(1200, center * Math.pow(f / center, expr) * pf));
+  const fixAt = tune ? tuneCurve(tr, fx, sr, tune) : null; // correção em semitons, quadro a quadro
   const marks = pitchMarks(m, sr, tr);
   // ao encolher grãos (timbre mais leve) tira antes o que viraria chiado
   const src = ff > 1.03 ? chs.map((x) => lowpassZero(x, Math.min(sr * 0.45, sr * 0.47 / ff), sr, 1)) : chs;
@@ -216,7 +247,7 @@ export function voiceShift(chs, sr, fx) {
     const mk = marks[k];
     let Ps, Ha;
     if (mk.f > 0) {
-      Ps = sr / target(mk.f);
+      Ps = sr / (fixAt ? Math.max(45, Math.min(1400, target(mk.f) * Math.pow(2, fixAt[Math.min(fixAt.length - 1, Math.round(ts / tr.hop))] / 12))) : target(mk.f));
       Ha = Math.min(Math.max(Ps * ff, mk.P), 1.5 * mk.P);
     } else { Ps = mk.P; Ha = mk.P * ff; }
     const Ho = Ha / ff;

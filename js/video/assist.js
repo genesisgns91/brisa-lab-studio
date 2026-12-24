@@ -17,7 +17,7 @@ const r1 = (v) => Math.round(v * 10) / 10;
 export const VIZ = Object.keys(LAYER_TYPES).filter((k) => !['texto', 'imagem', 'forma'].includes(k));
 export const FILTERS = VFX_TYPES.filtro.controls.find((c) => c.key === 'preset').options;
 const ANIM_IDS = new Set(ANIMS.map((a) => a.v)), FONT_IDS = new Set(FONTS.map((f) => f.v));
-const ASPECTS = ['16:9', '9:16', '1:1'];
+const ASPECTS = ['16:9', '9:16', '1:1', '4:5', '21:9', '4:3'];
 const POS_Y = { topo: 0.14, cima: 0.14, meio: 0.5, centro: 0.5, baixo: 0.86, embaixo: 0.86 };
 
 // ------------------------------------------------------------------ o que há no vídeo
@@ -59,7 +59,7 @@ Transforme o pedido em AÇÕES deste app. Use SOMENTE estes tipos e valores:
 - {"tipo":"tempo","id":"id","inicio":0,"fim":null}  (fim null = até o fim)
 - {"tipo":"ordem","id":"id","para":"frente|tras"}
 - {"tipo":"desligar","id":"id"} / {"tipo":"ligar","id":"id"} / {"tipo":"remover","id":"id"}
-- {"tipo":"formato","formato":"16:9|9:16|1:1"}
+- {"tipo":"formato","formato":"16:9|9:16|1:1|4:5|21:9|4:3"}
 - {"tipo":"leve"} quando a pessoa quiser o vídeo mais leve, rápido ou menor (o app mede e sugere sozinho)
 - {"tipo":"organizar"} quando a pessoa quiser arrumar/organizar a edição (o app analisa sozinho)
 Regras: use só ids da lista acima; tempos em segundos dentro do vídeo; mude só o que foi pedido; prefira poucos efeitos, um de cada vez, nada de pacotes de efeitos; mantenha o clima calmo do canal.
@@ -167,7 +167,7 @@ export function parseLocal(req, items, L) {
   const quoted = raw.match(/["“”'‘’]([^"“”'‘’]{1,200})["“”'‘’]/);
   if (/\b(leve|lev[ae]|pesad|travand|lent[oa]|rapid|menor|engasg)/.test(s)) add({ tipo: 'leve' });
   if (/\b(organiz|arrum|bagun|ajeit)/.test(s)) add({ tipo: 'organizar' });
-  const fmt = /\b(9[:x]16|vertical|shorts?|reels|tiktok|stories)\b/.test(s) ? '9:16' : /\b(1[:x]1|quadrad)/.test(s) ? '1:1' : /\b(16[:x]9|horizontal|deitad)/.test(s) ? '16:9' : null;
+  const fmt = /\b(9[:x]16|vertical|shorts?|reels|tiktok|stories)\b/.test(s) ? '9:16' : /\b(1[:x]1|quadrad)/.test(s) ? '1:1' : /\b(4[:x]5|feed)\b/.test(s) ? '4:5' : /\b(21[:x]9|cinema scope|cinemascope)\b/.test(s) ? '21:9' : /\b4[:x]3\b/.test(s) ? '4:3' : /\b(16[:x]9|horizontal|deitad)/.test(s) ? '16:9' : null;
   if (fmt && /\b(format|deix|mud|vir|para|em)\b/.test(s)) add({ tipo: 'formato', formato: fmt });
   const remAll = /\b(tir|remov|apag|exclu|sem)\w*\b.*\b(todos? os |os )?efeitos\b/.test(s);
   if (remAll) for (const it of items) if (it.k === 'fx') add({ tipo: 'remover', id: it.id });

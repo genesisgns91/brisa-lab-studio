@@ -896,6 +896,17 @@ Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de 
 - Rolagem da tela: no PC caiu de ~6.300 px para ~1.900 px; no celular, de ~12.500 px para ~3.300 px na aba mais longa.
 - Teste: `tests/t95-exportar-ui.mjs` (W=390|1280); `t93-canal-ui.mjs` e `t94-capas.mjs` atualizados.
 
+## Versão 1.96 (🖼 editor de capa)
+
+Exportar › Canal e YouTube › 🖼 Capa virou um editor de capa de verdade, para a capa do vídeo (1280×720) e a do canal (2560×1440):
+
+- **Imagem**: botão "⬆ Imagem", arrastar o arquivo para a prévia ou colar com Ctrl+V. As imagens enviadas antes ficam para escolher de novo. Também dá para usar um momento do vídeo, a pintura do fundo ou uma cor lisa. Arraste a imagem para enquadrar e use a roda do mouse para aproximar. Ajustes: brilho, contraste, saturação, temperatura, desfoque, vinheta e véu de cor.
+- **Textos e formas são peças**: clique para escolher, arraste para mover (com ímã no centro e nas margens; Shift trava na reta, Alt desliga o ímã) e puxe as alças dos cantos para mudar o tamanho. O texto da peça escolhida se edita logo abaixo da prévia (dois cliques no texto também abrem).
+- **Painel da peça**: fonte, negrito, itálico, maiúsculas, alinhamento, tamanho, espaço entre letras, uma linha ou até 2–3, cor (círculos de cor + qualquer cor), transparência, sombra, contorno e papel atrás do texto (cor, transparência, folga, cantos). Formas: retângulo, pílula, elipse ou faixa suave, com cor, transparência, cantos e bordas suaves; o papel pode acompanhar o texto.
+- **Modelos**: Do manual, Manuscrita, Faixa com selo, Título central e Só a imagem. Trocam só os textos e formas (a imagem e o que você escreveu ficam).
+- Desfazer/refazer (Ctrl+Z / Ctrl+Shift+Z), Delete apaga, Ctrl+D duplica, setas movem, Esc tira a seleção. Guias e formato JPG/PNG na barra de cima.
+- A capa feita na v1.93–1.95 é convertida sozinha em peças, com as mesmas cores e transparências.
+
 ## Versão 1.95 (🖼 capa num lugar só, texto editável junto da prévia)
 
 - A capa fica num lugar só: **Exportar › 🐇 Canal e YouTube › 🖼 Capa**. O Kit de publicação não tem mais uma segunda área de capa; o estilo antigo dele continua lá como **"Faixa escura com selo"** (mesmo texto, selo, posição e cores).

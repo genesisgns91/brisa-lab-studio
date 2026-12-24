@@ -260,3 +260,8 @@
 }
 @media (max-width: 520px) { .ved .vtransport .srcchip { display: none; } .ved .vtransport .pvqsel { max-width: 78px; padding-left: 8px; background-position: right 4px center; padding-right: 18px; } } /* o som do vídeo fica em "Som", na barra */
 @media (max-width: 360px) { .hbtns .icon-btn, .searchbtn { width: 30px; height: 30px; } .projbtn { max-width: 112px; } .projbtn .pico, .stab em { display: none; } .stab { font-size: 12px; padding: 6px 2px; } }
+
+/* v2.0: seis abas no menu */
+@media (min-width: 1000px) and (max-width: 1119px) { nav.tabs button { padding: 0 6px 0 2px; column-gap: 3px; } nav.tabs button b { font-size: 13px; } }
+@media (min-width: 1360px) and (max-width: 1480px) { nav.tabs .nst { max-width: 84px; } }
+@media (max-width: 420px) { nav.tabs { padding-left: 2px; padding-right: 2px; } nav.tabs button { padding-left: 1px; padding-right: 1px; font-size: 11px; } nav.tabs button .ti { width: 38px; } }

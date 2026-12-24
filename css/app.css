@@ -7,6 +7,30 @@
 @font-face { font-family: 'Sacramento'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/sacramento.woff2') format('woff2'); }
 @font-face { font-family: 'Dancing Script'; font-style: normal; font-weight: 400 700; font-display: swap; src: url('../fonts/dancing-script.woff2') format('woff2'); }
 @font-face { font-family: 'Great Vibes'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/great-vibes.woff2') format('woff2'); }
+/* v2.0: fontes livres para capas, anúncios, thumbnails, convites… (OFL/Apache, em fonts/) */
+@font-face { font-family: 'Bebas Neue'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/bebas-neue.woff2') format('woff2'); }
+@font-face { font-family: 'Anton'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/anton.woff2') format('woff2'); }
+@font-face { font-family: 'Oswald'; font-style: normal; font-weight: 400 500; font-display: swap; src: url('../fonts/oswald.woff2') format('woff2'); }
+@font-face { font-family: 'Oswald'; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/oswald-bold.woff2') format('woff2'); }
+@font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 400 500; font-display: swap; src: url('../fonts/montserrat.woff2') format('woff2'); }
+@font-face { font-family: 'Montserrat'; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/montserrat-bold.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 400 500; font-display: swap; src: url('../fonts/poppins.woff2') format('woff2'); }
+@font-face { font-family: 'Poppins'; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/poppins-bold.woff2') format('woff2'); }
+@font-face { font-family: 'Playfair Display'; font-style: normal; font-weight: 400 500; font-display: swap; src: url('../fonts/playfair-display.woff2') format('woff2'); }
+@font-face { font-family: 'Playfair Display'; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/playfair-display-bold.woff2') format('woff2'); }
+@font-face { font-family: 'Abril Fatface'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/abril-fatface.woff2') format('woff2'); }
+@font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 400 500; font-display: swap; src: url('../fonts/cinzel.woff2') format('woff2'); }
+@font-face { font-family: 'Cinzel'; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/cinzel-bold.woff2') format('woff2'); }
+@font-face { font-family: 'Lobster'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/lobster.woff2') format('woff2'); }
+@font-face { font-family: 'Pacifico'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/pacifico.woff2') format('woff2'); }
+@font-face { font-family: 'Caveat'; font-style: normal; font-weight: 400 500; font-display: swap; src: url('../fonts/caveat.woff2') format('woff2'); }
+@font-face { font-family: 'Caveat'; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/caveat-bold.woff2') format('woff2'); }
+@font-face { font-family: 'Permanent Marker'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/permanent-marker.woff2') format('woff2'); }
+@font-face { font-family: 'Bangers'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/bangers.woff2') format('woff2'); }
+@font-face { font-family: 'Righteous'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/righteous.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 400 500; font-display: swap; src: url('../fonts/orbitron.woff2') format('woff2'); }
+@font-face { font-family: 'Orbitron'; font-style: normal; font-weight: 700; font-display: swap; src: url('../fonts/orbitron-bold.woff2') format('woff2'); }
+@font-face { font-family: 'Press Start 2P'; font-style: normal; font-weight: 400; font-display: swap; src: url('../fonts/press-start-2p.woff2') format('woff2'); }
 :root {
   --bg: #0a0f1e; --bg1: #0f1527; --bg2: #141b31; --bg3: #1a2240;
   --card: rgba(255, 255, 255, 0.04); --card2: rgba(255, 255, 255, 0.07); --line: rgba(255, 255, 255, 0.085); --line2: rgba(255, 255, 255, 0.16);
@@ -2398,3 +2422,113 @@ ul.mixai { padding-left: 28px; }
 .ced-insp { overflow-x: hidden; }
 .ced-top { min-width: 0; }
 @media (min-width: 1000px) { .ced-body { grid-template-columns: minmax(0, 1fr) 380px; } }
+
+/* v2.0: editor de imagens (aba Imagem e capas): ferramentas ao lado da prévia, opções embaixo dela, artes e tamanhos */
+.ced-work { display: grid; gap: 8px; min-width: 0; }
+.ced-rail { display: grid; gap: 4px; align-content: start; }
+.ced-rt { display: grid; justify-items: center; gap: 1px; min-height: 46px; padding: 4px 2px; border: 1px solid transparent; border-radius: 10px; background: none; color: var(--mut); cursor: pointer; font: 11px/1.2 var(--font); min-width: 0; }
+.ced-rt span { display: block; width: 21px; height: 21px; }
+.ced-rt svg { width: 21px; height: 21px; display: block; }
+.ced-rt small { font-size: 11px; white-space: nowrap; }
+.ced-rt:hover { color: var(--txt); background: var(--card2); }
+.ced-rt.on { color: var(--acc); background: rgba(110, 231, 210, 0.13); border-color: rgba(110, 231, 210, 0.45); }
+.ced-strip { display: grid; gap: 8px; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: rgba(0, 0, 0, 0.16); min-width: 0; }
+.ced-strip[hidden] { display: none; }
+.ced-insp > .ced-strip { margin-bottom: 12px; border-color: rgba(110, 231, 210, 0.35); }
+.ced-insp > .ced-strip .ced-sls { grid-template-columns: minmax(0, 1fr); }
+.ced-strip .hint, .ced-insp .hint { margin: 0; }
+.ced-sls { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 6px 14px; }
+.ced-sls.one { grid-template-columns: minmax(0, 1fr); }
+.ced-sls .ctl { margin: 0; }
+.ced-cor { width: 30px; height: 30px; border-radius: 8px; border: 2px solid var(--line2); }
+.ced-stage { overflow: hidden; place-items: safe center; }
+.ced-stage.zoomed { overflow: auto; place-items: start; }
+.ced-zoom { display: inline-flex; gap: 3px; }
+.ced-zoom .ced-ib { min-width: 36px; padding: 4px 6px; }
+.ced-zoom .ced-ib:nth-child(2) { min-width: 54px; font-variant-numeric: tabular-nums; }
+.ced-big { margin: 14px 0 2px; font-size: 14px; }
+.ced-insp details.ced-det > summary { cursor: pointer; }
+.ced-insp details.ced-det[open] > summary { margin-bottom: 8px; }
+.ced-on { width: 8px; height: 8px; border-radius: 50%; background: var(--acc); display: inline-block; }
+.ced-hsl, .ced-curvebox { display: grid; gap: 8px; }
+.ced-curve { width: 100%; max-width: 300px; aspect-ratio: 1; height: auto; justify-self: center; border-radius: 10px; background: rgba(0, 0, 0, 0.35); border: 1px solid var(--line); touch-action: none; cursor: crosshair; }
+.ced-fx { display: grid; gap: 6px; padding: 8px 0 2px; border-top: 1px dashed var(--line); }
+.ced-homes { display: grid; grid-template-columns: repeat(4, auto); gap: 2px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+.ced-homes button { min-height: 40px; padding: 6px 4px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--mut); font: 500 13px/1.2 var(--font); cursor: pointer; }
+.ced-homes button.on { color: var(--txt); border-bottom-color: var(--acc); }
+.ced-tpl canvas { max-height: 220px; object-fit: contain; }
+.ced-emoji { display: grid; grid-template-columns: repeat(auto-fill, minmax(38px, 1fr)); gap: 4px; }
+.ced-emoji button { height: 38px; border: 0; border-radius: 9px; background: rgba(255, 255, 255, 0.03); font-size: 21px; line-height: 1; cursor: pointer; padding: 0; }
+.ced-emoji button:hover { background: var(--card2); }
+.ced-lays { display: grid; gap: 4px; }
+.ced-lay { display: grid; grid-template-columns: 24px 20px minmax(0, 1fr) repeat(4, 34px); align-items: center; gap: 3px; min-height: 42px; padding: 2px 4px; border-radius: 10px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.02); }
+.ced-lay.bg { grid-template-columns: 24px minmax(0, 1fr); }
+.ced-lay.on { border-color: rgba(110, 231, 210, 0.6); background: rgba(110, 231, 210, 0.1); }
+.ced-lay.off .nm { opacity: 0.45; }
+.ced-lay.drag { opacity: 0.6; border-style: dashed; }
+.ced-lay .ced-ib { min-width: 0; min-height: 34px; padding: 0; font-size: 13px; }
+.ced-lay .nm { border: 0; background: none; color: var(--txt); text-align: left; font: 14px var(--font); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; cursor: pointer; min-height: 36px; padding: 0 4px; }
+.ced-grip { border: 0; background: none; color: var(--mut); cursor: grab; touch-action: none; min-height: 36px; padding: 0; }
+.ced-sizes { display: grid; gap: 14px; }
+.ced-sizes h4 { margin: 0 0 6px; font-size: 13.5px; color: var(--mut); font-weight: 600; }
+.ced-szgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(128px, 1fr)); gap: 8px; }
+.ced-size { display: grid; grid-template-columns: 40px minmax(0, 1fr); grid-template-rows: auto auto; column-gap: 8px; align-items: center; min-height: 54px; padding: 8px; border-radius: 12px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.03); color: var(--txt); text-align: left; cursor: pointer; font: 13px/1.25 var(--font); }
+.ced-size i { grid-row: 1 / 3; justify-self: center; border: 1.5px solid var(--acc); border-radius: 3px; background: rgba(110, 231, 210, 0.12); }
+.ced-size b { font-weight: 600; align-self: end; }
+.ced-size small { color: var(--mut); align-self: start; font-size: 12px; }
+.ced-size:hover, .ced-size.on { border-color: rgba(110, 231, 210, 0.55); }
+.ced-own input { width: 96px; min-height: 42px; }
+.ced-gos { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 8px; margin: 12px 0 18px; }
+.ced-go { display: grid; gap: 2px; padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line2); background: var(--card2); color: var(--txt); text-align: left; cursor: pointer; font: 14px/1.3 var(--font); }
+.ced-go small { color: var(--mut); font-size: 12.5px; }
+.ced-go:hover { border-color: var(--acc); }
+.ced-modal .modalbox { max-width: 920px; width: 100%; max-height: 90vh; overflow-y: auto; }
+.ced-arts { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 10px; margin: 6px 0 18px; }
+.ced-art { display: grid; grid-template-columns: minmax(0, 1fr) 36px 36px; gap: 4px; align-items: center; padding: 6px; border: 1px solid var(--line); border-radius: 12px; background: rgba(255, 255, 255, 0.03); }
+.ced-artb { grid-column: 1 / -1; display: grid; place-items: center; height: 124px; padding: 4px; border: 0; border-radius: 8px; background: repeating-conic-gradient(rgba(255, 255, 255, 0.05) 0 25%, transparent 0 50%) 0 0 / 16px 16px; cursor: pointer; overflow: hidden; }
+.ced-artb canvas { max-width: 100%; max-height: 116px; width: auto; height: auto; display: block; }
+.ced-art input { grid-column: 1 / -1; min-height: 36px; padding: 4px 8px; font-size: 14px; }
+.ced-art small { color: var(--mut); }
+.ced-art .ced-ib { min-width: 0; padding: 0; }
+#tab-imagem.active { columns: auto; display: block; }
+#tab-imagem .ced-start { max-width: 980px; margin-inline: auto; }
+@media (min-width: 700px) {
+  .ced-work { grid-template-columns: 62px minmax(0, 1fr); }
+}
+@media (min-width: 1000px) {
+  .ced-cv { max-height: calc(100vh - 418px); }
+  body.on-image main { max-width: none; }
+  body.on-image .player { display: none !important; }
+  body.on-image { padding-bottom: 16px; }
+  .ced-full .ced-cv { max-height: calc(100vh - 330px); }
+  .ced-full .ced-insp { top: 84px; max-height: calc(100vh - 170px); }
+  .ced-full .ced-body { grid-template-columns: minmax(0, 1fr) 360px; }
+}
+@media (max-width: 999px) { body.on-image .player { display: none !important; } }
+@media (max-width: 699px) {
+  .ced-work { gap: 8px; }
+  .ced-rail { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .ced-rt { min-height: 44px; }
+  .ced-cv { max-height: 52vh; }
+  .ced-seg button { padding: 5px 6px; min-width: 0; font-size: 13px; }
+  .ced-seg button small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+  .ced-tools { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .ced-acts { flex-wrap: wrap; }
+  .ced-acts .ced-status { flex: 1; }
+  .ced-acts .ced-save { flex: 1 1 100%; order: 9; }
+  .ced-szgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ced-arts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ced-artb { height: 100px; }
+  /* no celular: prévia, ferramentas, opções delas, texto e ajustes, nessa ordem; na aba Imagem a prévia fica parada no alto */
+  .ced-main, .ced-work, .ced-insp { display: contents; }
+  .ced-body { gap: 8px; padding: 8px 8px 14px; }
+  .ced-body > *, .ced-main > *, .ced-work > *, .ced-insp > * { min-width: 0; }
+  .ced-stage { order: 1; }
+  .ced-textbar { order: 2; }
+  .ced-rail { order: 3; }
+  .ced-insp > .ced-strip { order: 4; margin: 0; }
+  .ced-layers { order: 5; }
+  .ced-insp > :last-child { order: 6; }
+  .ced-full .ced-stage { position: sticky; top: 52px; z-index: 4; background-color: #0d1424; }
+  .ced-full .ced-cv { max-height: 38vh; }
+}

@@ -962,3 +962,17 @@ Exportar › Canal e YouTube › 🖼 Capa virou um editor de capa de verdade, p
 - **Vídeo:** as 16 ferramentas ficam em 8 lugares; as parecidas viram abas no topo do mesmo painel.
 - Código: `js/shell.js` (ícones, abas, menu, busca) e `css/layout.css` (carregado depois de `app.css`).
 - Testes: `tests/t99-layout.mjs`; `t66` e `t67` atualizados.
+
+## Versão 2.0 (🎨 editor de imagens completo)
+
+- **Aba Imagem** (tecla 5): crie capas, posts, stories, cartazes, convites, cartões, logotipos e figurinhas em 28 tamanhos prontos ou em qualquer medida até 6000 px. As artes ficam guardadas no projeto. É o mesmo editor das capas: em Exportar › Canal e YouTube a capa continua no lugar de sempre, com os modelos do canal.
+- **Camadas de imagem:** fotos, logos e PNG por cima de tudo, com cortar, girar, espelhar, perspectiva, máscara, borda, sombra, mistura e transparência. Em **Camadas** dá para arrastar a ordem, travar e esconder.
+- **Ferramentas ao lado da prévia:** Mover (V), Cortar (C), Selecionar (W: cor parecida, retângulo, oval, laço, pincel ou pessoa com IA), Pincel (B, 8 tipos), Borracha (E), Retocar (R: apagar defeito ou objeto, carimbo, alisar, desfocar, nitidez, clarear, escurecer, cor), Balde (G), Pegar cor (I) e Mão (H).
+- **Tirar o fundo:** Pessoa (IA no aparelho, a mesma do vídeo), Fundo liso ou à mão. **↺ Voltar à original** desfaz.
+- **Ajustes de foto:** luz, cor, detalhe, curvas por canal, cada cor separada e 22 efeitos avulsos. Valem para uma foto, para o fundo ou para a arte inteira.
+- **Fundos:** foto, cor, degradê, desenhos (com 🎲 Variar) e transparente.
+- **Mais:** 15 modelos para outros segmentos, 16 letras e 12 formas novas (também no editor de vídeo), texto em curva, foto dentro de formas, figurinhas, cores tiradas da arte.
+- **Vários elementos:** Shift + clique, alinhar, distribuir, agrupar (Ctrl+G), copiar e colar entre artes, copiar estilo. **Zoom:** Ctrl + roda, + e −, dois dedos no celular.
+- **Arquivo:** JPG, PNG, WebP (com transparência) e PDF; metade, normal ou dobro do tamanho; ou direto para o vídeo, como fundo ou por cima.
+- Código: `js/imagem/` (`ajustes.js` contas de cor e efeitos, `retoque.js` pincéis, seleção e preenchimento, `artes.js` tamanhos e modelos, `ferramentas.js`, `paineis.js`, `arquivo.js` guardar e baixar), `js/capa-editor.js` e `js/capa-ui.js`.
+- Teste: `tests/t100-imagem.mjs` (W=1440|390|320, PART=a|b|c|d).

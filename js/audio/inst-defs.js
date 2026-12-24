@@ -144,5 +144,7 @@ export function makeGenInst(Tone, def, L, out) {
       if (t > busyTill) { env2.triggerAttackRelease(d, t, v); busyTill = t + d + def.env[3]; }
     };
   }
-  return play || ((n, t, d, v) => src.triggerAttackRelease(midi(n), d, t, v));
+  play ||= (n, t, d, v) => src.triggerAttackRelease(midi(n), d, t, v);
+  play.hold = { on: (n, t, v) => src.triggerAttack(midi(n), t, v), off: (n, t) => src.triggerRelease(midi(n), t) }; // teclado ao vivo: soa até soltar
+  return play;
 }

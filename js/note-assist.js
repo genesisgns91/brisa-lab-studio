@@ -46,11 +46,20 @@ const GROOVES = {
   house: { name: 'house', grid: 2, legato: 0.6, arp: 1, mel: ['x..x..x...x..x..', '..x...x...x.x...'], comp: ['..x...x...x...x.', 'x..x..x...x..x..'], bass: ['..1...1...1...1.', '..1.8.1...1.8.1.'] },
   chill: { name: 'eletrônica chill', grid: 2, legato: 0.9, arp: 2, mel: ['x...x.x...x.....', '..x...x.x.......'], comp: ['x...............', 'x.......x.......'], bass: ['1.......1.5.....', '1...........1...'], followKick: true },
   dnb: { name: 'drum & bass', grid: 2, legato: 0.8, arp: 1, mel: ['x.....x...x.....', 'x.......x.x.....'], comp: ['x...............'], bass: ['1.........1.....', '1.......1.....5.'], followKick: true },
+  pop: { name: 'pop', grid: 2, legato: 0.85, arp: 2, mel: ['x.x.x...x.x.x...', 'x..x..x.x...x...', '..x.x.x.x.......'], comp: ['x.......x.......', 'x.....x...x.....'], bass: ['1......11..1....', '1.....1.1.......'], followKick: true },
+  disco: { name: 'disco', grid: 1, legato: 0.6, arp: 1, mel: ['x..x..x.x..x..x.', 'x.x.xx..x.x.xx..'], comp: ['..x.x..x..x.x..x', '.xx..xx..xx..xx.'], bass: ['1.8.1.8.1.8.1.8.', '1.8.1.8.5.8.1.8.'] },
+  baile: { name: 'funk', grid: 1, legato: 0.5, arp: 1, mel: ['x..x..x...x.x...', 'x.xx..x.x.xx....'], comp: ['x.......x.......'], bass: ['1...1..1....1...', '1...1..1....1.1.'], followKick: true },
+  sertanejo: { name: 'sertanejo', grid: 2, legato: 0.85, arp: 2, mel: ['x.x.x.x.x...x...', '..x.x.x.x.x.....'], comp: ['x..x..x.x..x..x.', 'x...x.x.x...x.x.'], bass: ['1..5....1..5....', '1..1....5..5....'] },
+  reggaeton: { name: 'reggaeton', grid: 1, legato: 0.6, arp: 1, mel: ['x..x..x.x..x....', '..x..x..x.x.x...'], comp: ['x..x..x.x..x..x.', 'x..x..x.........'], bass: ['1..1..1.1..1..1.', '1.....1.1..1..5.'] },
+  edm: { name: 'EDM', grid: 1, legato: 0.7, arp: 1, mel: ['x..x..x..x..x.x.', 'x.x..x..x.x..x..'], comp: ['x..x..x..x..x.x.', 'x...............'], bass: ['..1...1...1...1.', '.111.111.111.111'] },
+  dubstep: { name: 'dubstep', grid: 1, legato: 0.8, arp: 1, mel: ['x..x....x..x....', 'x.....x...x.x...'], comp: ['x...............'], bass: ['1.....1...1..1..', '1..1......1.8...'] },
+  metal: { name: 'metal', grid: 1, legato: 0.6, arp: 1, mel: ['x.x.x.x.x.xxx...', 'x...x.x.x...x.x.'], comp: ['x.xxx.xxx.xxx.xx', 'x..x..x.x.......'], bass: ['1.111.111.111.11', '1..1..1.1.......'], followKick: true },
   folk: { name: 'folk / celta', grid: 2, legato: 0.85, arp: 2, mel: ['x.x.x.x.x...x...', 'x.xxx...x.x.x...'], comp: ['x.....x.x.......', 'x.......x.......'], bass: ['1.......5.......'] },
 };
 const GROOVE_OF = { lofi: 'lofi', jazz: 'jazz', bossa: 'bossa', trap: 'trap', rnb: 'rnb', synthwave: 'synth', cinema: 'cine', reggaePack: 'reggae', afroPack: 'afro',
   sambaPack: 'samba', mpbPack: 'mpb', forroPack: 'forro', gospelPack: 'gospel', rockPack: 'rock', indiePack: 'rock', classicoPack: 'classico', housePack: 'house',
-  eletroChillPack: 'chill', dnbPack: 'dnb', africano: 'afro', brasileiro: 'mpb', celta: 'folk', sacro: 'gospel' };
+  eletroChillPack: 'chill', dnbPack: 'dnb', africano: 'afro', brasileiro: 'mpb', celta: 'folk', sacro: 'gospel',
+  popPack: 'pop', discoPack: 'disco', funkPack: 'baile', sertanejoPack: 'sertanejo', piseiroPack: 'reggaeton', reggaetonPack: 'reggaeton', edmPack: 'edm', dubstepPack: 'dubstep', metalPack: 'metal', countryPack: 'folk' };
 export const grooveOf = (styleId) => GROOVES[GROOVE_OF[styleId] || 'calmo'];
 /** Temas para a lista (mesmos estilos do Assistente de criação). */
 export const styleList = () => Object.entries(ASTYLES).map(([id, s]) => [id, s.icon + ' ' + s.name, !!s.pack]);

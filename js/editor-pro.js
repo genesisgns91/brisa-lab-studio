@@ -52,7 +52,7 @@ export function setupPro(X) {
     o.connect(g); g.connect(ctx.destination); o.start(t); o.stop(t + 0.06);
   };
   setInterval(() => {
-    const tl = X.tl(); if (!timeline.playing || !engine.ctx || !tl || !(tl.metro || recOn?.click)) { sched = -1; return; }
+    const tl = timeline.playing && engine.ctx ? X.tl() : null; if (!tl || !(tl.metro || recOn?.click)) { sched = -1; return; }
     const now = engine.ctx.currentTime, pos = timeline.position(); if (pos === null) return;
     const cb = clickBeats(tl) * 60 / tl.bpm, per = Math.round(barBeats(tl) / clickBeats(tl)), end = timeline.T;
     const put = (at, k) => { if (at <= sched + 0.02 || at < now - 0.06) return; sched = at; click(at, ((k % per) + per) % per === 0); };

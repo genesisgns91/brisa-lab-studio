@@ -70,7 +70,7 @@ export const PRESETS = [
   { id: 'templo', name: 'Templo ao amanhecer', tag: 'Meditar', theme: 'moksha', stems: [['tanpura', 0.5], ['passaros', 0.15, { amt: 0.3 }], ['gongo', 0.25, { amt: 0.2 }]] },
   { id: 'mantra-hindu', name: 'Mantra hindu (kirtan e tanpura)', tag: 'Mantras', theme: 'moksha', stems: [['tanpura', 0.45], ['rKirtan', 0.35], ['rSinosRishikesh', 0.18], ['om', 0.18], ['rFonteJardim', 0.15]], music: 'mantra', musicVol: 0.45 },
   { id: 'canto-budista', name: 'Canto budista no templo', tag: 'Mantras', theme: 'meditacao', stems: [['rMongesJapao', 0.5], ['tigelas', 0.35, { amt: 0.3 }], ['gongo', 0.2, { amt: 0.2 }], ['rDungchen', 0.15]], music: 'meditacao', musicVol: 0.35 },
-  { id: 'gnostico', name: 'Contemplação gnóstica', tag: 'Mantras', theme: 'noite', stems: [['rOrgaoIgreja', 0.3], ['rChuvaTelha', 0.2, { amt: 0.4 }], ['rLareira', 0.15, { amt: 0.4 }]], music: 'sonho', musicVol: 0.55 },
+  { id: 'gnostico', name: 'Contemplação gnóstica', tag: 'Mantras', theme: 'noite', stems: [['rOrgaoIgreja', 0.3], ['rChuvaTelha', 0.2, { amt: 0.4 }], ['rLareira', 0.15, { amt: 0.4 }]], music: 'ambiente', musicVol: 0.55 },
   { id: 'xamanico', name: 'Ritual xamânico na fogueira', tag: 'Mantras', theme: 'fogo', stems: [['rTamborMao', 0.55], ['rFogueira', 0.5], ['didgeridoo', 0.25], ['rNoiteVerao', 0.2]], music: 'indigena', musicVol: 0.4 },
   { id: 'templo-zen', name: 'Templo zen com fonte', tag: 'Mantras', theme: 'calmo', stems: [['rCantoShitennoji', 0.35], ['rFonteJardim', 0.5], ['rBambuzal', 0.3]], music: 'oriental', musicVol: 0.45 },
   { id: 'rock', name: 'Rock acústico', tag: 'Energia leve', theme: 'calmo', stems: [['passaros', 0.1]], music: 'rock' },

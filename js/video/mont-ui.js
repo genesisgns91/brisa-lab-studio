@@ -482,6 +482,6 @@ export function createMontUI(A) {
     if (!mod && k === 's') { split(); return true; } if (k === 'delete' || k === 'backspace') { delCur(); return true; } if (mod && k === 'd') { if (vid.cat === 'cenas') dupScene(cur()); return true; }
     return false;
   }
-  return { addMedia, dropScene: (c) => { if (clips().length === 1) stop(true).then(() => { delete bg().mont.clips; saved(); }); else { const b = spans(clips()); clips().splice(clips().indexOf(c), 1); follow(b, A.state.scene); } }, edges: () => spans(clips()).flatMap((g) => [g.s, g.e]).concat((mont().marks || []).map((m) => m.t)),
+  return { addMedia, swapMedia, dropScene: (c) => { if (clips().length === 1) stop(true).then(() => { delete bg().mont.clips; saved(); }); else { const b = spans(clips()); clips().splice(clips().indexOf(c), 1); follow(b, A.state.scene); } }, edges: () => spans(clips()).flatMap((g) => [g.s, g.e]).concat((mont().marks || []).map((m) => m.t)),
     audioRows, sceneRow, marks, strips, headButtons, scenesPanel, soundPanel, autoPanel, lookPanel, onKey, akBlock, start, stop, split, pickFiles, record, useTemplate, TEMPLATES, mark, cur };
 }

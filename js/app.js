@@ -516,7 +516,7 @@ function navStatus() {
     mixer: [sons ? `${sons} ${sons === 1 ? 'som' : 'sons'}` : 'nenhum som', !!sons],
     musica: [state.music.on ? (STYLES[state.music.style]?.name || 'ligada') : 'desligada', !!state.music.on],
     editor: [tl.clips.length ? `${tl.clips.length} ${tl.clips.length === 1 ? 'bloco' : 'blocos'}, ${fmtTime(totalLen(tl))}` : 'vazio', !!tl.clips.length],
-    video: [projs ? `${projs + 1} projetos` : videoSource() === 'timeline' ? 'som do Editor' : 'loop dos sons', !!(state.scene.bg.mediaId || state.scene.layers.length)],
+    video: [isMont() ? `${state.scene.bg.clips.length} ${state.scene.bg.clips.length === 1 ? 'cena' : 'cenas'}` : projs ? `${projs + 1} projetos` : videoSource() === 'timeline' ? 'som do Editor' : 'loop dos sons', !!(state.scene.bg.mediaId || isMont() || state.scene.layers.length)],
   };
 }
 let navT = 0;
@@ -764,15 +764,16 @@ let previewCanvas, previewCtx, previewStart = performance.now();
 const mplay = new MontPlayer(() => engine.ensureCtx());
 let monRun = 0, monAn = 0, monBaseMem = null, monReplay = 0;
 async function audioFile(id) { const it = (await db.get('audio', id)) || ((await fetchMissingMedia('audio', id)) ? await db.get('audio', id) : null); return it ? new File([it.blob], it.name || 'audio', { type: it.type || it.blob.type }) : null; }
-const montParts = () => montSceneParts(state.scene.bg.clips, state.scene.bg.mont, { media: mediaFile, audio: audioFile });
+const montParts = () => montSceneParts(state.scene.bg.clips, state.scene.bg.mont, { media: mediaFile, audio: async (id) => (await audioFile(id)) || (onMissingAudio(state.scene.bg.mont.aud.find((a) => a.ref === id) || {}), null) });
 /** A música e os sons do projeto como uma parte da montagem ([] = sem som no projeto ou desligado). */
 async function montBase() {
   const mont = state.scene.bg.mont, clips = state.scene.bg.clips, S = montTotal(clips), tl = videoSource() === 'timeline';
   if (mont.baseOn === false || (tl ? !tlState().clips.length : !state.music.on && !Object.values(state.stems).some((x) => x.on))) return [];
   const T = tl ? totalLen(tlState()) : 0, max = tl && T > S ? Math.ceil(S / 30) * 30 : null;
-  const { scene, exp: e0, pub, canal, aspect, mastering, master, timer, ...snd } = state, sig = JSON.stringify([tl, max, tl ? tlState() : snd]);
+  const { scene, exp: e0, pub, canal, aspect, mastering, master, timer, ...snd } = state, { zoom, snap, metro, ruler, region, marks, ...music } = tl ? tlState() : {}, sig = JSON.stringify([tl, max, tl ? music : snd]); // zoom, metrônomo e marcadores não mudam o som
   if (monBaseMem?.sig !== sig) { const m = (monBaseMem = { sig, p: tl ? timeline.mixdown(tlState(), null, max || undefined) : engine.mixdown(state) }); m.p.catch(() => { if (monBaseMem === m) monBaseMem = null; }); }
-  const data = await monBaseMem.p;
+  const mem = monBaseMem, miss = tlMiss, data = await mem.p;
+  if (tl && tlMiss !== miss && monBaseMem === mem) monBaseMem = null; // faltou um áudio: monta de novo quando ele chegar
   return [{ k: 'base', t: 0, d: mont.baseLoop === false ? Math.min(S, data[0].length / SR) : S, data, env: baseEnv(clips, mont, S), loop: mont.baseLoop !== false }];
 }
 async function montPlay(t) {
@@ -2766,7 +2767,9 @@ async function useModel(m, keepBg) {
   const sc = state.scene, old = JSON.parse(JSON.stringify(sc));
   const bgSig = (x) => JSON.stringify([x?.bg?.mediaId, (x?.bg?.clips || []).map((c) => c.id + c.mediaId)]);
   const before = bgSig(sc);
-  state.scene = VLIB.applyModel(m, sc, { keepBg });
+  if (!keepBg && isMont() && !m.scene?.bg?.mont?.on) await montUI.stop(true); // o modelo é do fundo em loop: as cenas ficam guardadas
+  const keptMont = state.scene.bg.mont;
+  state.scene = VLIB.applyModel(m, state.scene, { keepBg }); if (keptMont && !state.scene.bg.mont) state.scene.bg.mont = keptMont;
   if (m.aspect && !keepBg && m.aspect !== state.aspect) { state.aspect = m.aspect; setPreviewAspect(); }
   vid.sel = null; syncOrder(); save();
   if (bgSig(state.scene) !== before) await loadBg();
@@ -2781,7 +2784,7 @@ function libraryPanel() {
   const sc = state.scene, lib = libNow();
   const builtIn = h('div', { class: 'vfxgrid' }, Object.keys(VISUAL_THEMES).map((v) => h('button', { type: 'button', class: 'vfxtile', onclick: () => {
     const old = JSON.parse(JSON.stringify(sc));
-    const th = VISUAL_THEMES[v](); state.scene = { bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}) }, layers: th.layers, fx: th.fx || [], react: sc.react, ...(sc.canal ? { canal: sc.canal } : {}) }; vid.sel = null; save(); renderVideo();
+    const th = VISUAL_THEMES[v](); state.scene = { bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}), ...(sc.bg.mont ? { mont: sc.bg.mont } : {}) }, layers: th.layers, fx: th.fx || [], react: sc.react, ...(sc.canal ? { canal: sc.canal } : {}) }; vid.sel = null; save(); renderVideo();
     toastAct('Modelo aplicado: ' + themeName(v), 'Desfazer', () => { state.scene = old; syncOrder(); save(); renderVideo(); });
   } }, h('span', {}, THEME_ICONS[v] || '🎬'), h('small', {}, themeName(v)))));
   if (!lib) return card('Modelos e cenas', h('p', { class: 'hint' }, 'Abrindo a sua biblioteca…'), h('span', { class: 'wgroup' }, '🧩 Modelos prontos'), builtIn);
@@ -3428,7 +3431,8 @@ function missingAudioMsg() {
     : `Abra o Brisa Lab (versão nova) no aparelho onde você importou, com internet, para ele enviar o arquivo (até ${MEDIA_MAX / 1048576} MB). Depois toque de novo aqui.`;
   return `⚠️ Tocando sem ${names}: ${missingNow.size > 1 ? 'esses áudios ainda não chegaram' : 'esse áudio ainda não chegou'} neste aparelho. ${why}`;
 }
-timeline.onMissing = onMissingAudio;
+let tlMiss = 0;
+timeline.onMissing = (c) => { tlMiss++; onMissingAudio(c); };
 let selClipId = null, selTrackId = null, playhead = 0;
 
 function tlState() {
@@ -5502,7 +5506,7 @@ function myAudioPanel() {
           if (tlState().clips.some((c) => c.ref === id)) { toast('Este áudio está na linha do tempo. Apague os blocos primeiro.'); return; }
           if (!pendingDelete.has(it.name)) { // outros projetos podem estar usando este áudio
             const used = [];
-            for (const p of projIndex) if (p.id !== curProj && (await db.get('kv', projKey(p.id)).catch(() => null))?.timeline?.clips?.some((c) => c.ref === id)) used.push(p.name);
+            for (const p of projIndex) { if (p.id === curProj) continue; const ps = await db.get('kv', projKey(p.id)).catch(() => null); if ([...(ps?.timeline?.clips || []), ...(ps?.scene?.bg?.mont?.aud || [])].some((c) => c.ref === id)) used.push(p.name); }
             if (used.length) { confirmInline(it.name); toast(`Este áudio é usado em: ${used.slice(0, 3).join(', ')}${used.length > 3 ? '…' : ''}. Se apagar, ele some de lá também. Toque de novo em ✕ para apagar.`, 7000); return; }
           }
           if (!confirmInline(it.name)) return;
@@ -6849,7 +6853,7 @@ function planMusic(p) {
 function applyPlan(p, target) {
   const m = planMusic(p);
   if (m) state.music = m;
-  if (p.visual && VISUAL_THEMES[p.visual]) { const th = VISUAL_THEMES[p.visual](); const sc = state.scene; state.scene = { ...(sc.canal ? { canal: sc.canal } : {}), ...(sc.react ? { react: sc.react } : {}), bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}) }, layers: th.layers, fx: th.fx || [] }; }
+  if (p.visual && VISUAL_THEMES[p.visual]) { const th = VISUAL_THEMES[p.visual](); const sc = state.scene; state.scene = { ...(sc.canal ? { canal: sc.canal } : {}), ...(sc.react ? { react: sc.react } : {}), bg: { ...th.bg, mediaId: sc.bg.mediaId, ...(sc.bg.clips ? { clips: sc.bg.clips } : {}), ...(sc.bg.mont ? { mont: sc.bg.mont } : {}) }, layers: th.layers, fx: th.fx || [] }; }
   const paramsFor = (id, s) => ({ ...defaultParams(id), amt: s.intensidade ?? 0.5, pitch: s.altura || 0, bass: s.graves || 0, treble: s.agudos || 0 });
   if (target === 'mixer') {
     for (const v of Object.values(state.stems)) v.on = false;
@@ -7061,8 +7065,10 @@ async function buildBlocks(K, onPhase, signal) {
   const phase = onPhase, stopIf = () => { if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError'); };
   onPhase = (t) => { stopIf(); phase(t); }; // cancelar vale também enquanto o som é preparado
   if (isMont()) {
-    onPhase('Juntando o som das cenas, da narração e da música…');
+    onPhase('Juntando o som das cenas, da narração e da música…'); missingNow.clear();
+    for (const c of state.scene.bg.clips) if (c.mediaId && !(await getMedia(c.mediaId).catch(() => null))) throw new Error(`A cena "${c.name || 'sem nome'}" ainda não está neste aparelho. Abra o Brisa Lab no aparelho onde você importou ou troque a mídia.`);
     const [a, b] = await Promise.all([montParts(), montBase()]); stopIf();
+    if (missingNow.size) { clearTimeout(missingT); throw new Error(missingAudioMsg().replace(/^⚠️ Tocando sem/, 'Faltam')); }
     blocks = [await montRender([...a, ...b], montTotal(state.scene.bg.clips))];
   } else if (videoSource() === 'timeline') {
     const tl = tlState();

@@ -207,7 +207,7 @@ export function setupStudioPro(X) {
     return h('details', { class: 'st-adv', open: !!ui.toolOpen, ontoggle: (e) => { ui.toolOpen = e.target.open; } }, h('summary', {}, 'Transformar notas'),
       h('small', { class: 'st-fhint' }, sel.size > 1 ? `Vale para as ${sel.size} notas marcadas.` : 'Vale para todas as notas. Para mudar só algumas, marque-as antes.'),
       h('div', { class: 'st-pills nttools' }, Object.entries(TOOLS).map(([k, t]) => h('button', { type: 'button', class: 'st-pill', title: t.dica, 'data-tool': k, onclick: () => one(k) }, t.i + ' ' + t.t))),
-      h('div', { class: 'st-rolltools' }, X.field('Transformar acordes em arpejo', h('div', { class: 'st-inline' },
+      h('div', { class: 'st-rolltools' }, X.field('Transformar acordes em arpejo', h('div', { class: 'arpgrid' },
         X.selEl('Direção', [['up', 'Subindo'], ['down', 'Descendo'], ['updown', 'Sobe e desce'], ['random', 'Sorteado']], ui.arpDir || 'up', (v) => { ui.arpDir = v; }),
         X.selEl('Velocidade do arpejo', [[4, '1/4'], [2, '1/8'], [4 / 3, 'Tercina'], [1, '1/16'], [0.5, '1/32']], ui.arpRate || 2, (v) => { ui.arpRate = +v; }),
         X.selEl('Oitavas', [[1, '1 oitava'], [2, '2 oitavas'], [3, '3 oitavas']], ui.arpOct || 1, (v) => { ui.arpOct = +v; }),

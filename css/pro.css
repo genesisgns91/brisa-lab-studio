@@ -129,3 +129,5 @@ input[type=range].mfader::-moz-range-thumb { width: 26px; height: 14px; border-r
 .smpbox { display: grid; gap: 14px; } .smpwave { width: 100%; height: 110px; border-radius: 10px; background: rgba(0, 0, 0, 0.25); }
 .smprow { display: flex; align-items: center; gap: 10px; } .smprow input { flex: 1; min-width: 0; } .smprow small { min-width: 54px; text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 759px) { .st-steps.wide { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; } .pkeys { height: 190px; } .pkbar .st-btn { flex: 1 1 44%; } .pkoct { flex: 1 1 100%; justify-content: space-between; } }
+.st-rolltools:has(.arpgrid) { display: block; } .arpgrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 8px; }
+@media (max-width: 759px) { .arpgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

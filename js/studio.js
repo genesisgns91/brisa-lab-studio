@@ -1104,5 +1104,15 @@ export function openStudio(api) {
   render();
   // editar bloco: já mostra o piano roll das notas dele
   if (EDIT && ui.sel) requestAnimationFrame(() => box.querySelector('.st-roll')?.scrollIntoView({ block: 'start' }));
-  return { close };
+  /** Abre já no lugar pedido pela busca (Ctrl+K): 'keys' | 'midi' | 'mine' | 'notes'. */
+  const show = (w) => {
+    if (w === 'mine') ui.picker = { chId: null, type: 'smp' };
+    if (w === 'keys') ui.keysOpen = true;
+    if (w === 'notes') { ui.sel = (P().ch.find((c) => c.kind === 'inst') || {}).id; ui.toolOpen = true; }
+    if (w === 'sig') ui.advOpen = true;
+    render();
+    const q = { keys: '.st-keys', midi: '.st-midi', notes: '.st-roll', sig: '.st-settings' }[w];
+    if (q) requestAnimationFrame(() => box.querySelector(q)?.scrollIntoView({ block: 'start' }));
+  };
+  return { close, show };
 }

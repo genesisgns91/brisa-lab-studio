@@ -962,3 +962,12 @@ Exportar › Canal e YouTube › 🖼 Capa virou um editor de capa de verdade, p
 - **Vídeo:** as 16 ferramentas ficam em 8 lugares; as parecidas viram abas no topo do mesmo painel.
 - Código: `js/shell.js` (ícones, abas, menu, busca) e `css/layout.css` (carregado depois de `app.css`).
 - Testes: `tests/t99-layout.mjs`; `t66` e `t67` atualizados.
+
+## Versão 2.1 (🎛️ música profissional)
+Nada foi removido: tudo abaixo é novo.
+- **Mesa de mixagem** (Editor › Mesa, tecla X): um canal por faixa, grupos e master, com equalizador de 4 pontos, compressor, gate, saturação, largura, "abaixar quando outra faixa toca" (sidechain), reverb e eco compartilhados, medidores e volume em LUFS. O que se ouve é igual ao que é exportado. Código: `js/mesa.js`, `js/audio/strip.js`, `js/audio/strip-worklet.js`.
+- **Editor**: metrônomo, compasso (3/4, 6/8…), régua em compassos, BPM de 40 a 220 e por toque, repetir um trecho, marcadores, gravar por cima com contagem e tentativas, juntar faixa num áudio, baixar todas as faixas separadas em ZIP. Código: `js/editor-pro.js`.
+- **Áudio**: velocidade e tom independentes, descobrir o BPM e encaixar no projeto, cortar nas batidas, tirar ruído, igualar volume, afinar a voz automaticamente. Código: `js/audio/warp.js`, `js/audio/voice.js`.
+- **Estúdio**: teclado na tela, no computador ou MIDI (USB) com gravação em loop, pads de bateria, compassos (2/4 a 12/8), até 16 compassos por parte, casas de 1/4 a 1/32 e tercinas, carimbo de acordes, faixa de força das notas, notas dos outros instrumentos ao fundo, transformar notas (encaixar, humanizar, ligar, dedilhar, espelhar, inverter, dobro, metade, arpejo), abrir e baixar `.mid`, áudio próprio como instrumento ou peça de bateria. Código: `js/studio-pro.js`, `js/studio-tools.js`.
+- **Estilos**: 18 estilos novos no gerador, 29 ritmos e 40 instrumentos (pop, disco, funk soul, funk brasileiro, sertanejo, modão, piseiro, axé, reggaeton, salsa, EDM, trance, dubstep, metal, country), mais 4 objetivos no Assistente do Estúdio (canção, festa, treino, trilha). Código: `js/audio/popular.js`. Tudo sintetizado ou derivado das gravações CC0 que já estavam no app.
+- Formato: `inst.spb`/`inst.sig` = compasso (ausente = 4/4); notas `s` e `d` podem ter fração; instrumento `smp~<áudio>~<nota>~<início>~<fim>~<modo>~<nome>` = áudio da pessoa.

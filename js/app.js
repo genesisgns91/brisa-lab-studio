@@ -4581,12 +4581,13 @@ async function renderQuiz(box) {
 
 // estúdio de instrumentos (canais, passos e piano roll) — carregado só quando abre
 let studioOpen = null;
-async function openStudioUI() {
+async function openStudioUI(at) {
   try {
     const m = await import('./studio.js');
     studioOpen?.close();
     studioOpen = m.openStudio({ h, state, engine, save, toast, stopPreviews, tlState, tlStop, totalLen, newId, newInstClip, fmtTime, openSoundMaker, db, saveAudio: pro.saveAudio, download,
       showTab: (t) => showTab(t), askEditorDest, startFreshProject, freshToast, onClose: () => { studioOpen = null; if (currentTab === 'editor') renderEditor(); } });
+    if (typeof at === 'string') studioOpen.show(at);
   } catch (e) { console.error(e); toast('Não consegui abrir o estúdio: ' + e.message); }
 }
 
@@ -8605,6 +8606,8 @@ function commands() {
     c('Música profissional', 'editor', 'Baixar todas as faixas separadas (ZIP)', go('editor', () => pro.stemsMenu(innerWidth / 2 - 110, 160)), { k: 'stems multitrack exportar' }),
     ...[['Mudar velocidade ou tom de um áudio', 'time stretch pitch transpor'], ['Encaixar um áudio no andamento do projeto', 'warp sincronizar bpm'], ['Cortar um áudio nas batidas', 'slice fatiar quantizar'], ['Tirar ruído de fundo de uma gravação', 'chiado limpar denoise']].map(([t, k]) => c('Música profissional', 'editor', t, go('editor', () => { const a = selClip()?.kind === 'audio' ? selClip() : tlState().clips.find((x) => x.kind === 'audio'); if (!a) { toast('Coloque um áudio na linha do tempo primeiro (Meus áudios).'); return; } clearMulti(); selClipId = a.id; ed.itab = 'som'; ed.pane = 'ajustar'; renderEditor(); }), { k })),
     c('Música profissional', 'editor', 'Afinar a voz automaticamente', go('editor', () => { const a = selClip()?.kind === 'audio' ? selClip() : tlState().clips.find((x) => x.kind === 'audio'); if (!a) { toast('Coloque uma voz gravada na linha do tempo primeiro.'); return; } fxUi.open.voz = true; openFxSheet(a); }), { k: 'autotune afinacao cantar' }),
+    ...[['Tocar e gravar com o teclado', 'keys', 'ao vivo piano teclado midi usb pads bateria gravar tocar'], ['Abrir ou baixar arquivo MIDI (.mid)', 'midi', 'importar exportar notas partitura'], ['Usar meu áudio como instrumento', 'mine', 'sampler amostra sample voz'],
+      ['Transformar notas (encaixar, arpejo, dedilhar…)', 'notes', 'quantizar humanizar legato strum acorde arpejador'], ['Mudar o compasso da música (3/4, 6/8…)', 'sig', 'valsa tempo']].map(([t, w, k]) => c('Música profissional', 'estudio', t, go('musica', () => openStudioUI(w)), { k })),
     c('Ações', 'estudio', 'Abrir o Estúdio (notas e ritmo)', go('musica', () => openStudioUI()), { top: 1, k: 'piano roll batida instrumento' }),
     c('Ações', 'imagem', 'Inserir imagem no vídeo', go('video', () => pickOverlayFiles()), { top: 1, k: 'foto gif png logo' }),
     c('Ações', 'exportar', 'Exportar vídeo', exportar('arquivo'), { top: 1, k: 'baixar mp4 mov salvar arquivo' }),

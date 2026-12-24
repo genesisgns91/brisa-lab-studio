@@ -578,7 +578,7 @@ export function composeInst(c) {
     for (const nt of c.notes) {
       if (nt.s >= c.bars * spbOf(c)) continue;
       const at = nt.s * s16 + (Math.floor(nt.s) % spbOf(c) % 2 === 1 ? s16 * (c.swing || 0) * 0.5 : 0);
-      if (nt.drum) { const hr = c.human ? (r() - 0.5) : 0; ev.push({ t: at + hr * 0.014 * c.human, drum: nt.drum, roll: nt.r || 0, vel: Math.max(0.05, (nt.v ?? 0.8) * (1 + hr * 0.3 * c.human)) }); }
+      if (nt.drum) { const hr = c.human ? (r() - 0.5) : 0; ev.push({ t: at + hr * 0.014 * (c.human || 0), drum: nt.drum, roll: nt.r || 0, vel: Math.max(0.05, (nt.v ?? 0.8) * (1 + hr * 0.3 * (c.human || 0))) }); }
       else ev.push({ t: at, n: nt.n, d: Math.max(0.2, nt.d || 1) * s16, vel: nt.v ?? 0.7, nt });
     }
     for (const e of ev) e.t = ((e.t % L) + L) % L;

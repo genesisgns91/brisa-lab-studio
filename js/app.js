@@ -6772,7 +6772,7 @@ function renderExport() {
   root.append(h('nav', { class: 'exptabs', role: 'tablist' }, TABS.map(([k, ic, t]) => h('button', { type: 'button', role: 'tab', class: 'exptab' + (ui.tab === k ? ' on' : ''), 'aria-selected': String(ui.tab === k), onclick: () => { ui.tab = k; expUiSave(); } }, h('span', { class: 'ic' }, ic), h('span', {}, t)))));
   root.append(prog);
   if (ui.tab === 'canal') {
-    const PANES = [['capas', '🖼 Capas'], ['canal', '🐇 Título, prompt e conto'], ['kit', '📝 Kit de publicação'], ['dicas', '✅ Antes de publicar']];
+    const PANES = [['capas', '🖼 Capa'], ['canal', '🐇 Título, prompt e conto'], ['kit', '📝 Kit de publicação'], ['dicas', '✅ Antes de publicar']];
     const pane = PANES.some(([k]) => k === ui.yt) ? ui.yt : 'capas';
     root.append(h('div', { class: 'exppane' },
       h('div', { class: 'chips expsub' }, PANES.map(([k, t]) => h('button', { type: 'button', class: 'chip' + (pane === k ? ' on' : ''), 'aria-pressed': String(pane === k), onclick: () => { ui.yt = k; expUiSave(); } }, t))),
@@ -7230,67 +7230,23 @@ function descriptionText() {
   ].filter((x) => x !== null).join('\n');
 }
 
-function thumbCanvas(pub) {
-  const W = 1280, H = 720;
-  const c = h('canvas', { width: W, height: H, class: 'thumb' });
-  const ctx = c.getContext('2d');
-  const L = previewAn?.L || engine.n / SR;
-  const t = L * 0.37;
-  const fd = previewAn ? frameAt(previewAn, t) : EMPTY_FD;
-  drawScene(ctx, W, H, t, L, fd, state.scene, bgSource().previewLayers(t, L, { still: true }));
-  // faixa escura para o texto
-  const pos = pub.pos || 'centro';
-  const y0 = pos === 'topo' ? 0 : pos === 'baixo' ? H * 0.5 : H * 0.22;
-  const g = ctx.createLinearGradient(0, y0, 0, y0 + H * 0.5);
-  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
-  ctx.fillStyle = g; ctx.fillRect(0, y0, W, H * 0.5);
-  const text = (pub.thumb || (pub.title || state.presetName || '').split(/[|—–-]|\p{Extended_Pictographic}/u)[0]).trim().toUpperCase();
-  ctx.textAlign = 'center'; ctx.fillStyle = pub.color || '#ffffff';
-  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 18;
-  let size = 92; ctx.font = `700 ${size}px Georgia, serif`;
-  const words = text.split(/\s+/), lines = [];
-  let cur = '';
-  for (const w of words) { const tryL = cur ? cur + ' ' + w : w; if (ctx.measureText(tryL).width > W * 0.84 && cur) { lines.push(cur); cur = w; } else cur = tryL; }
-  if (cur) lines.push(cur);
-  while (lines.length > 3) { lines.pop(); }
-  const cy = y0 + H * 0.25 - (lines.length - 1) * size * 0.55;
-  lines.forEach((ln, i) => ctx.fillText(ln, W / 2, cy + i * size * 1.1));
-  if (pub.sub) {
-    ctx.font = `600 46px system-ui, sans-serif`;
-    const tw = ctx.measureText(pub.sub).width + 50, by = cy + lines.length * size * 1.1 - 20;
-    ctx.shadowBlur = 0; ctx.fillStyle = pub.accent || '#8fd3c7';
-    ctx.beginPath(); ctx.roundRect?.(W / 2 - tw / 2, by - 6, tw, 64, 32); ctx.fill();
-    ctx.fillStyle = '#0b1220'; ctx.fillText(pub.sub, W / 2, by + 42);
-  }
-  return c;
-}
-
 function pubCard() {
   const pub = (state.pub ||= {});
   const ch = () => save();
   const copy = (txt) => navigator.clipboard?.writeText(txt).then(() => toast('Copiado!')).catch(() => toast('Não consegui copiar'));
-  const thumbWrap = h('div', { class: 'thumbwrap' });
-  const redrawThumb = () => { thumbWrap.innerHTML = ''; thumbWrap.append(thumbCanvas(pub)); };
   const desc = h('textarea', { rows: 10, value: descriptionText() });
   const input = (label, key, ph, after) => h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, label),
     h('input', { type: 'text', value: pub[key] || '', placeholder: ph, oninput: (e) => { pub[key] = e.target.value; ch(); after?.(); } }));
   let tT;
-  const later = () => { clearTimeout(tT); tT = setTimeout(() => { redrawThumb(); desc.value = descriptionText(); }, 500); };
-  setTimeout(redrawThumb, 50);
+  const later = () => { clearTimeout(tT); tT = setTimeout(() => { desc.value = descriptionText(); }, 500); };
   return card('Kit de publicação (YouTube)',
-    h('p', { class: 'hint' }, 'Título, capa, capítulos, descrição e tags prontos para copiar. Revise e personalize antes de publicar.'),
+    h('p', { class: 'hint' }, 'Título, capítulos, descrição e tags prontos para copiar. Revise e personalize antes de publicar.'),
     input('Título do vídeo', 'title', 'Ex.: Chuva para Dormir — 8 Horas', later),
     h('p', { class: 'hint' }, `${(pub.title || '').length}/100 caracteres`),
     input('Para que serve (vai na descrição)', 'purpose', 'Ex.: chuva suave para adormecer rápido…', later),
-    h('div', { class: 'grid2' },
-      input('Texto da capa', 'thumb', 'Se vazio, usa o título', later),
-      input('Selo da capa', 'sub', 'Ex.: 8 HORAS', later),
-      select('Posição do texto', [{ v: 'centro', t: 'Centro' }, { v: 'topo', t: 'Topo' }, { v: 'baixo', t: 'Embaixo' }], pub.pos || 'centro', (v) => { pub.pos = v; ch(); later(); }),
-      h('div', { class: 'row' }, color('Cor do texto', pub.color || '#ffffff', (v) => { pub.color = v; ch(); later(); }), color('Cor do selo', pub.accent || '#8fd3c7', (v) => { pub.accent = v; ch(); later(); }))),
-    thumbWrap,
-    h('div', { class: 'row' },
-      h('button', { class: 'btn', type: 'button', onclick: redrawThumb }, '↻ Atualizar capa'),
-      h('button', { class: 'btn', type: 'button', onclick: () => { const cv = thumbWrap.querySelector('canvas'); cv.toBlob((b) => download(b, safeName(pub.title || state.presetName) + '-capa.jpg'), 'image/jpeg', 0.9); } }, '⬇ Baixar capa (1280×720)')),
+    // v1.95: a capa fica num lugar só (🖼 Capa). O estilo antigo deste Kit continua lá: "Faixa escura com selo".
+    h('div', { class: 'row' }, h('p', { class: 'hint' }, 'A capa fica em 🖼 Capa, no alto desta aba (o estilo antigo deste Kit está lá como "Faixa escura com selo").'),
+      h('button', { class: 'btn ghost', type: 'button', onclick: () => { const u = expUi(); u.tab = 'canal'; u.yt = 'capas'; expUiSave(); } }, '🖼 Editar a capa')),
     h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Descrição com capítulos'), desc),
     h('div', { class: 'row' },
       h('button', { class: 'btn', type: 'button', onclick: () => copy(desc.value) }, 'Copiar descrição'),
@@ -7476,30 +7432,43 @@ function canalCapasCard() {
   const c = canalState();
   const tab = c.capaTab === 'canal' ? 'canal' : 'video';
   const sv = () => save();
+  const pub = (state.pub ||= {});
   const wrap = h('div', { class: 'thumbwrap capathumb' }), msg = h('p', { class: 'hint' });
   let clean = null, tT;
   const o = tab === 'video' ? c.thumb : c.banner;
   const W = tab === 'video' ? 1280 : CN.BANNER.W, H = tab === 'video' ? 720 : CN.BANNER.H;
+  const style = tab === 'canal' && o.style === 'faixa' ? 'manual' : (o.style || 'manual');
   async function draw() {
     await CN.loadCanalFonts();
     const cv = h('canvas', { width: W, height: H });
     const g = cv.getContext('2d');
     const ok = await paintCapa(g, W, H, o);
     msg.textContent = ok ? '' : o.src === 'fundo' ? 'O fundo do vídeo não é uma imagem (ou ainda não foi escolhido). Escolha outra fonte ou uma imagem.' : o.src === 'arquivo' ? 'Escolha a imagem da capa no botão abaixo.' : '';
-    if (o.style === 'manuscrita') {
+    if (style === 'manuscrita') {
       const S = CN.BANNER.safe, k = W / CN.BANNER.W;
       CN.drawScriptText(g, W, H, o.script, scriptText(), tab === 'video' ? undefined : { x: S.x * k, y: S.y * k, w: S.w * k, h: S.h * k });
-    } else if (tab === 'video') CN.drawThumbText(g, W, H, c); else CN.drawBannerText(g, W, H, o);
+    } else if (style === 'faixa') drawFaixaText(g, W, H, pub);
+    else if (tab === 'video') CN.drawThumbText(g, W, H, c); else CN.drawBannerText(g, W, H, o);
     clean = cv;
     const show = h('canvas', { width: W, height: H, class: 'thumb' });
     const sg = show.getContext('2d'); sg.drawImage(cv, 0, 0);
-    if (o.guides !== false) (tab === 'video' ? CN.drawThumbGuides : CN.drawBannerGuides)(sg, W, H);
+    if (o.guides) (tab === 'video' ? CN.drawThumbGuides : CN.drawBannerGuides)(sg, W, H);
     wrap.replaceChildren(show);
   }
   const later = (ms = 250) => { clearTimeout(tT); tT = setTimeout(draw, ms); };
   const scriptText = () => (o.script.text || '').trim() || (tab === 'video' ? CN.chapterTitle(c) : (o.name ?? CN.CANAL.name));
-  const capT = h('b', { class: 'capatitle' }, CN.chapterTitle(c)), capF = h('small', {}, CN.functionLine(c) || '—');
-  canalThumbHook = () => { if (tab !== 'video' || !wrap.isConnected) return; capT.textContent = CN.chapterTitle(c); capF.textContent = CN.functionLine(c) || '—'; draw(); };
+  // campo de texto da capa: mostra o texto em uso; apagar tudo volta ao do cartão do canal
+  const tIn = (label, get, setv, ph, extra = {}) => h('label', { class: 'ctl capatext' }, h('span', { class: 'lbl' }, label),
+    h('input', { type: 'text', value: get() ?? '', placeholder: ph, ...extra, oninput: (e) => { setv(e.target.value); sv(); later(300); } }));
+  const titleIn = tIn('Título na capa', () => o.title || CN.chapterTitle(c), (v) => { o.title = v.trim() === CN.chapterTitle(c) ? '' : v; }, CN.chapterTitle(c));
+  const subIn = tIn('Linha de baixo (vazio = sem linha)', () => (o.sub == null ? CN.functionLine(c) : o.sub), (v) => { o.sub = v; }, 'ex.: DEEP SLEEP · 8 HOURS');
+  canalThumbHook = () => {
+    if (tab !== 'video' || !wrap.isConnected) return;
+    const ti = titleIn.querySelector('input'), si = subIn.querySelector('input');
+    if (!o.title && document.activeElement !== ti) ti.value = CN.chapterTitle(c);
+    if (o.sub == null && document.activeElement !== si) si.value = CN.functionLine(c);
+    draw();
+  };
   setTimeout(draw, 40);
   const set = (k, redraw = true) => (v) => { o[k] = v; sv(); if (redraw) later(120); };
   const rerender = () => { save(); renderExport(); };
@@ -7516,62 +7485,108 @@ function canalCapasCard() {
     o.src === 'arquivo' ? h('button', { class: 'btn', type: 'button', onclick: () => pick.click() }, o.mediaId ? '🖼 Trocar a imagem' : '🖼 Escolher a imagem') : null,
   ];
   const fmtSel = select('Formato do arquivo', [{ v: 'jpg', t: 'JPG (menor, o YouTube aceita)' }, { v: 'png', t: 'PNG (sem perda)' }], o.fmt || 'jpg', set('fmt', false));
-  const guides = toggle('Mostrar guias na tela (não vão no arquivo)', o.guides !== false, (v) => { o.guides = v; sv(); draw(); });
+  const guides = toggle('Mostrar guias (margem e terços; não vão no arquivo)', !!o.guides, (v) => { o.guides = v; sv(); draw(); });
+  // cor: lista curta + "Outra cor" livre
+  const colorCtl = (label, cur, fixed, onSet) => h('div', { class: 'row colorrow' },
+    select(label, [...fixed, ...(fixed.some((f) => f.v === cur) || !cur ? [] : [{ v: cur, t: 'Minha cor' }])], cur || fixed[0].v, (v) => { onSet(v); rerender(); }),
+    color('Outra', cur && cur.startsWith('#') ? cur : '#FFFFFF', (v) => { onSet(v); sv(); later(120); }));
   const ss = o.script, setS = (k) => (v) => { ss[k] = v; sv(); later(120); };
-  const styleSel = select('Estilo do texto', [{ v: 'manual', t: tab === 'video' ? 'Do manual (título pequeno no alto à esquerda)' : 'Do manual (nome e frase centrados)' }, { v: 'manuscrita', t: 'Manuscrita grande no centro, clara e transparente' }], o.style || 'manual', (v) => { o.style = v; rerender(); });
-  const scriptCtl = () => [
-    h('p', { class: 'hint' }, 'Uma linha de letra manuscrita grande, no meio da imagem, clara e transparente, deixando a pintura aparecer por trás. Cada ajuste é separado.'),
-    h('div', { class: 'grid2' },
-      h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Texto'), h('input', { type: 'text', value: ss.text || '', placeholder: tab === 'video' ? CN.chapterTitle(c) : (o.name ?? CN.CANAL.name), oninput: (e) => { ss.text = e.target.value; sv(); later(400); } })),
+  const STYLES = [{ v: 'manual', t: tab === 'video' ? 'Do manual (título no alto)' : 'Do manual (nome e frase centrados)' }, { v: 'manuscrita', t: 'Manuscrita grande no centro, transparente' }, ...(tab === 'video' ? [{ v: 'faixa', t: 'Faixa escura com selo (a capa antiga do Kit)' }] : [])];
+  const styleSel = select('Estilo do texto', STYLES, style, (v) => { o.style = v; rerender(); });
+  const TXT_COLORS = [{ v: 'auto', t: 'Automática' }, { v: 'nanquim', t: 'Nanquim' }, { v: 'papel', t: 'Papel' }, { v: '#FFFFFF', t: 'Branco' }];
+  const PAPER_COLORS = [{ v: CN.CORES.papel, t: 'Papel' }, { v: CN.CORES.nevoa, t: 'Névoa' }, { v: '#FFFFFF', t: 'Branco' }, { v: CN.CORES.nanquim, t: 'Nanquim' }];
+  let textCtl, moreCtl;
+  if (style === 'manuscrita') {
+    textCtl = [tIn('Texto na capa', () => ss.text || scriptText(), (v) => { ss.text = v; }, scriptText())];
+    moreCtl = [h('div', { class: 'grid2' },
       select('Letra', CN.SCRIPT_FONTS.map((f) => ({ v: f.v, t: f.t })), ss.font || 'sacramento', setS('font')),
-      slider('Transparência (quanto aparece)', ss.alpha ?? 0.72, 0.2, 1, 0.01, setS('alpha')),
+      slider('Transparência das letras', ss.alpha ?? 0.72, 0.1, 1, 0.01, setS('alpha')),
       slider('Largura do texto', ss.width ?? 0.72, 0.3, 0.95, 0.01, setS('width')),
       slider('Altura na imagem (alto ↔ baixo)', ss.y ?? 0.5, 0.15, 0.85, 0.01, setS('y')),
       slider('Espessura do traço', ss.weight ?? 1, 0, 2, 0.05, setS('weight')),
       slider('Sombra suave', ss.shadow || 0, 0, 0.6, 0.01, setS('shadow')),
-      h('div', { class: 'row' }, select('Cor', [{ v: '#FFFFFF', t: 'Branco' }, { v: CN.CORES.papel, t: 'Papel #F3EBDD' }, { v: CN.CORES.nanquim, t: 'Nanquim #4A3C31' }, ...(['#FFFFFF', CN.CORES.papel, CN.CORES.nanquim].includes(ss.color) ? [] : [{ v: ss.color, t: 'Minha cor ' + ss.color }])], ss.color || '#FFFFFF', (v) => { ss.color = v; rerender(); }),
-        color('Outra cor', ss.color || '#FFFFFF', (v) => { ss.color = v; sv(); later(120); })),
-      fmtSel),
-    guides,
-  ];
-  const tabs = h('div', { class: 'chips' },
-    [['video', '🎬 Capa do vídeo · 1280×720'], ['canal', '🏞 Capa do canal · 2560×1440']].map(([k, t]) => h('button', { type: 'button', class: 'chip' + (tab === k ? ' on' : ''), 'aria-pressed': String(tab === k), onclick: () => { c.capaTab = k; rerender(); } }, t)));
-  const body = o.style === 'manuscrita' ? [h('div', { class: 'grid2' }, styleSel, ...srcCtl), ...scriptCtl()] : tab === 'video' ? [
-    h('div', { class: 'grid2' }, styleSel),
-    h('p', { class: 'hint' }, 'Pelo manual: a capa é a própria pintura do vídeo. Título "Echoes of …" em IM Fell English itálico (56 a 68 px), linha de função em Karla 24 px, margem de 64 px, nada no canto inferior direito (ali o YouTube põe a duração). O texto vem do cartão 🐇 Canal logo abaixo.'),
-    h('div', { class: 'capaout' }, h('span', { class: 'lbl' }, 'Texto da capa'), capT, capF),
-    h('div', { class: 'grid2' }, ...srcCtl,
-      slider('Tamanho do título', c.thumb.size || 64, 56, 68, 1, set('size'), (v) => v + ' px'),
-      select('Cor do texto', [{ v: 'auto', t: 'Automática (pelo fundo)' }, { v: 'nanquim', t: 'Nanquim #4A3C31 (fundo claro)' }, { v: 'papel', t: 'Papel #F3EBDD (fundo escuro)' }], c.thumb.ink || 'auto', set('ink')),
-      select('Etiqueta de papel atrás do texto', [{ v: '', t: `Pelo modo (${CN.sceneMode(c.cat, c.mode) === 'max' ? 'com etiqueta' : 'sem etiqueta'})` }, { v: 'on', t: 'Com etiqueta (Papel 94%)' }, { v: 'off', t: 'Sem etiqueta' }], c.thumb.label == null ? '' : c.thumb.label ? 'on' : 'off', (v) => { c.thumb.label = v === '' ? null : v === 'on'; sv(); draw(); }),
-      select('Posição do título', [{ v: 'left', t: 'No alto à esquerda (padrão)' }, { v: 'center', t: 'No alto, centralizado (só com o céu todo vazio)' }], c.thumb.align || 'left', set('align')),
-      fmtSel),
-    h('div', { class: 'row' }, toggle('Linha de função em maiúsculas', c.thumb.upper !== false, (v) => { c.thumb.upper = v; sv(); draw(); }), guides),
-  ] : [
-    h('div', { class: 'grid2' }, styleSel),
-    h('p', { class: 'hint' }, 'Pelo manual: arquivo de 2560×1440. Só a faixa central de 1546×423 aparece em todos os aparelhos; o nome e o coelho ficam dentro dela. Paisagem panorâmica minimalista, de preferência em Névoa ou Terras antigas. A frase de apoio é opcional, em Karla pequena.'),
-    h('div', { class: 'grid2' }, ...srcCtl,
-      h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Nome do canal'), h('input', { type: 'text', value: o.name ?? CN.CANAL.name, oninput: (e) => { o.name = e.target.value; sv(); later(400); } })),
-      h('label', { class: 'ctl' }, h('span', { class: 'lbl' }, 'Frase de apoio'), h('input', { type: 'text', value: o.tagline || '', placeholder: 'Echoes of other worlds · new chapters every week', oninput: (e) => { o.tagline = e.target.value; sv(); later(400); } })),
+      colorCtl('Cor das letras', ss.color || '#FFFFFF', [{ v: '#FFFFFF', t: 'Branco' }, { v: CN.CORES.papel, t: 'Papel' }, { v: CN.CORES.nanquim, t: 'Nanquim' }], (v) => { ss.color = v; }))];
+  } else if (style === 'faixa') {
+    const pin = (label, key, ph) => tIn(label, () => pub[key] || '', (v) => { pub[key] = v; }, ph);
+    textCtl = [pin('Texto da capa', 'thumb', 'Se vazio, usa o título do Kit'), pin('Selo da capa', 'sub', 'Ex.: 8 HORAS')];
+    moreCtl = [h('div', { class: 'grid2' },
+      select('Posição do texto', [{ v: 'centro', t: 'Centro' }, { v: 'topo', t: 'Topo' }, { v: 'baixo', t: 'Embaixo' }], pub.pos || 'centro', (v) => { pub.pos = v; sv(); later(120); }),
+      h('div', { class: 'row' }, color('Cor do texto', pub.color || '#ffffff', (v) => { pub.color = v; sv(); later(120); }), color('Cor do selo', pub.accent || '#8fd3c7', (v) => { pub.accent = v; sv(); later(120); })))];
+  } else if (tab === 'video') {
+    const th = c.thumb;
+    const labelOn = th.label ?? (CN.sceneMode(c.cat, c.mode) === 'max');
+    textCtl = [titleIn, subIn];
+    moreCtl = [
+      h('div', { class: 'grid2' },
+        select('Linhas do título', [{ v: 1, t: 'Uma linha' }, { v: 2, t: 'Até duas linhas' }], th.lines || 1, (v) => { th.lines = +v; sv(); later(60); }),
+        select('Posição do título', [{ v: 'left', t: 'No alto à esquerda' }, { v: 'center', t: 'No alto, centralizado' }], th.align || 'left', set('align')),
+        slider('Tamanho do título', th.size || 64, 28, 120, 1, set('size'), (v) => v + ' px'),
+        slider('Tamanho da linha de baixo', th.fsize || 24, 14, 48, 1, set('fsize'), (v) => v + ' px'),
+        colorCtl('Cor das letras', th.ink || 'auto', TXT_COLORS, (v) => { th.ink = v; }),
+        slider('Transparência das letras', th.inkAlpha ?? 1, 0.1, 1, 0.01, set('inkAlpha'))),
+      h('div', { class: 'row' }, toggle('Linha de baixo em maiúsculas', th.upper !== false, (v) => { th.upper = v; sv(); draw(); }),
+        toggle('Papel atrás do texto', labelOn, (v) => { th.label = v; rerender(); })),
+      labelOn ? h('div', { class: 'grid2' },
+        colorCtl('Cor do papel', th.labelColor || CN.CORES.papel, PAPER_COLORS, (v) => { th.labelColor = v; }),
+        slider('Transparência do papel', th.labelAlpha ?? 0.94, 0, 1, 0.01, set('labelAlpha'))) : null,
+      h('p', { class: 'hint' }, 'O manual sugere título de 56 a 68 px e papel a 94%. Apague o título para voltar ao do cartão 🐇 Canal.')];
+  } else {
+    textCtl = [tIn('Nome do canal', () => o.name ?? CN.CANAL.name, (v) => { o.name = v; }, CN.CANAL.name),
+      tIn('Frase de apoio', () => o.tagline || '', (v) => { o.tagline = v; }, 'Echoes of other worlds · new chapters every week')];
+    moreCtl = [h('div', { class: 'grid2' },
       slider('Tamanho do nome', o.size || 112, 80, 140, 2, set('size'), (v) => v + ' px'),
       select('Cor do texto', [{ v: 'auto', t: 'Automática (pelo fundo)' }, { v: 'nanquim', t: 'Nanquim #4A3C31 (fundo claro)' }, { v: 'papel', t: 'Papel #F3EBDD (fundo escuro)' }], o.ink || 'auto', set('ink')),
-      slider('Véu de papel por cima da pintura', o.veil || 0, 0, 0.5, 0.01, set('veil')),
-      fmtSel),
-    h('div', { class: 'row' }, toggle('Mostrar a frase de apoio', o.tag !== false, (v) => { o.tag = v; sv(); draw(); }), guides),
-    h('p', { class: 'hint' }, 'Confira na prévia que o coelho da pintura ficou dentro da área segura, num dos terços laterais. Se não ficou, use "Enquadrar" ou escolha outra imagem.'),
-  ];
-  const fname = () => tab === 'video' ? safeName(CN.chapterTitle(c)) + '-capa-1280x720' : safeName(o.name || CN.CANAL.name) + '-capa-do-canal-2560x1440';
+      slider('Véu de papel por cima da pintura', o.veil || 0, 0, 0.5, 0.01, set('veil'))),
+      toggle('Mostrar a frase de apoio', o.tag !== false, (v) => { o.tag = v; sv(); draw(); }),
+      h('p', { class: 'hint' }, 'Só a faixa central de 1546×423 aparece em todos os aparelhos: deixe o nome e o coelho dentro dela (ligue as guias para ver).')];
+  }
+  const tabs = h('div', { class: 'chips' },
+    [['video', '🎬 Capa do vídeo · 1280×720'], ['canal', '🏞 Capa do canal · 2560×1440']].map(([k, t]) => h('button', { type: 'button', class: 'chip' + (tab === k ? ' on' : ''), 'aria-pressed': String(tab === k), onclick: () => { c.capaTab = k; rerender(); } }, t)));
+  const fname = () => tab === 'video' ? safeName(style === 'faixa' ? (pub.title || state.presetName) : (o.title || CN.chapterTitle(c))) + '-capa-1280x720' : safeName(o.name || CN.CANAL.name) + '-capa-do-canal-2560x1440';
+  const saveBtn = h('button', { class: 'btn primary', type: 'button', onclick: async () => {
+    if (!clean) await draw();
+    const b = await capaBlob(clean, o.fmt, tab === 'video' ? 2 : 6);
+    if (!b) { toast('Não consegui gerar o arquivo.'); return; }
+    download(b, fname() + (b.type === 'image/png' ? '.png' : '.jpg'));
+  } }, tab === 'video' ? '⬇ Salvar capa do vídeo' : '⬇ Salvar capa do canal');
   return h('section', { class: 'card capas', id: 'canalCapas' },
-    h('h3', {}, '🖼 Capas no padrão do canal'),
-    tabs, ...body, msg, wrap, pick,
-    h('div', { class: 'row' },
-      h('button', { class: 'btn', type: 'button', onclick: draw }, '↻ Atualizar'),
-      h('button', { class: 'btn primary', type: 'button', onclick: async () => {
-        if (!clean) await draw();
-        const b = await capaBlob(clean, o.fmt, tab === 'video' ? 2 : 6);
-        if (!b) { toast('Não consegui gerar o arquivo.'); return; }
-        download(b, fname() + (b.type === 'image/png' ? '.png' : '.jpg'));
-      } }, tab === 'video' ? '⬇ Salvar capa do vídeo' : '⬇ Salvar capa do canal')));
+    h('h3', {}, '🖼 Capa'),
+    tabs,
+    h('div', { class: 'capagrid' },
+      h('div', { class: 'capaprev' }, wrap, msg, h('div', { class: 'capatexts' }, ...textCtl), h('div', { class: 'row' }, saveBtn, h('button', { class: 'btn ghost', type: 'button', onclick: draw }, '↻ Atualizar'))),
+      h('div', { class: 'capactl' },
+        h('div', { class: 'grid2' }, styleSel, ...srcCtl),
+        ...moreCtl,
+        h('div', { class: 'grid2' }, fmtSel), guides, pick)));
+}
+
+/** Estilo "faixa escura com selo": o texto da capa antiga do Kit de publicação (mesmo desenho de antes). */
+function drawFaixaText(ctx, W, H, pub) {
+  const pos = pub.pos || 'centro';
+  const y0 = pos === 'topo' ? 0 : pos === 'baixo' ? H * 0.5 : H * 0.22;
+  const g = ctx.createLinearGradient(0, y0, 0, y0 + H * 0.5);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(0.5, 'rgba(0,0,0,0.55)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.save();
+  ctx.fillStyle = g; ctx.fillRect(0, y0, W, H * 0.5);
+  const text = (pub.thumb || (pub.title || state.presetName || '').split(/[|—–-]|\p{Extended_Pictographic}/u)[0]).trim().toUpperCase();
+  ctx.textAlign = 'center'; ctx.fillStyle = pub.color || '#ffffff';
+  ctx.shadowColor = 'rgba(0,0,0,0.6)'; ctx.shadowBlur = 18;
+  const size = 92; ctx.font = `700 ${size}px Georgia, serif`;
+  const words = text.split(/\s+/), lines = [];
+  let cur = '';
+  for (const w of words) { const tryL = cur ? cur + ' ' + w : w; if (ctx.measureText(tryL).width > W * 0.84 && cur) { lines.push(cur); cur = w; } else cur = tryL; }
+  if (cur) lines.push(cur);
+  while (lines.length > 3) lines.pop();
+  const cy = y0 + H * 0.25 - (lines.length - 1) * size * 0.55;
+  lines.forEach((ln, i) => ctx.fillText(ln, W / 2, cy + i * size * 1.1));
+  if (pub.sub) {
+    ctx.font = `600 46px system-ui, sans-serif`;
+    const tw = ctx.measureText(pub.sub).width + 50, by = cy + lines.length * size * 1.1 - 20;
+    ctx.shadowBlur = 0; ctx.fillStyle = pub.accent || '#8fd3c7';
+    ctx.beginPath(); ctx.roundRect?.(W / 2 - tw / 2, by - 6, tw, 64, 32); ctx.fill();
+    ctx.fillStyle = '#0b1220'; ctx.fillText(pub.sub, W / 2, by + 42);
+  }
+  ctx.restore();
 }
 
 // v1.94: o cartão do canal mostra uma etapa de cada vez (1 a 7), com "Próxima" no fim — nada fica escondido para sempre:

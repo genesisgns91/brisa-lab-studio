@@ -895,3 +895,13 @@ Tudo novo é **avulso**: cada ajuste liga, desliga e se ajusta sozinho (nada de 
 - A aba, o painel e a etapa escolhidos ficam guardados neste aparelho.
 - Rolagem da tela: no PC caiu de ~6.300 px para ~1.900 px; no celular, de ~12.500 px para ~3.300 px na aba mais longa.
 - Teste: `tests/t95-exportar-ui.mjs` (W=390|1280); `t93-canal-ui.mjs` e `t94-capas.mjs` atualizados.
+
+## Versão 1.95 (🖼 capa num lugar só, texto editável junto da prévia)
+
+- A capa fica num lugar só: **Exportar › 🐇 Canal e YouTube › 🖼 Capa**. O Kit de publicação não tem mais uma segunda área de capa; o estilo antigo dele continua lá como **"Faixa escura com selo"** (mesmo texto, selo, posição e cores).
+- O texto da capa (título e linha de baixo) é editado **logo abaixo da prévia**. Apagar o título volta ao do cartão 🐇 Canal.
+- Título em **uma linha** por padrão (a letra diminui se não couber), com opção de até duas linhas; tamanho do título de 28 a 120 px e da linha de baixo de 14 a 48 px.
+- **Transparência das letras**, **cor das letras** (incluindo cor livre), **cor do papel** e **transparência do papel**.
+- O quadrado vermelho da prévia saiu; as guias (margem e terços) ficam desligadas por padrão.
+- No PC a prévia fica à esquerda (parada ao rolar) e os ajustes à direita.
+- Teste: `tests/t94-capas.mjs` atualizado.

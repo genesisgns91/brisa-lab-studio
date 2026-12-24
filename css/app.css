@@ -2251,3 +2251,15 @@ ul.mixai { padding-left: 28px; }
   .expcol .grid2, .expsum .grid2 { grid-template-columns: 1fr 1fr; }
   .exppane > .card.canal, .exppane > .card.capas, .exppane > .card:only-of-type { max-width: 980px; }
 }
+
+/* v1.95: capa num lugar só, texto editável junto da prévia */
+.capas .capagrid { display: grid; gap: 14px; }
+.capas .capaprev .capatexts { display: grid; gap: 4px; margin: 6px 0 8px; }
+.capas .capatext input { font-size: 16px; min-height: 46px; }
+.capas .colorrow { align-items: end; gap: 10px; flex-wrap: nowrap; }
+.capas .colorrow > label:first-child { flex: 1; }
+@media (min-width: 1000px) {
+  .capas .capagrid { grid-template-columns: minmax(0, 1.35fr) minmax(320px, 1fr); align-items: start; }
+  .capas .capaprev { position: sticky; top: 132px; }
+  .exppane > .card.capas { max-width: none; }
+}

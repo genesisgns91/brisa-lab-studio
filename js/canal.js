@@ -90,7 +90,8 @@ export function canalDefaults() {
   return { cat: 'sono', chapter: 1, place: '', fn: '', freq: '', sep: ' · ', ptTitle: '', mode: '', fam: '',
     world: '', light: '', details: '', domColor: '', horizon: 'low', landmark: '', pos: 'left', view: 'behind', looks: '', size: 1,
     scene: '', audio: '', taleEn: '', talePt: '', dur: '', prev: '', next: '', tags: '', check: {},
-    thumb: { t: 0.37, label: null, ink: 'auto', upper: true, size: 64, src: 'video', mediaId: null, align: 'left', fmt: 'jpg', style: 'manual', script: scriptDefaults() },
+    thumb: { t: 0.37, label: null, ink: 'auto', upper: true, size: 64, src: 'video', mediaId: null, align: 'left', fmt: 'jpg', style: 'manual', script: scriptDefaults(),
+      title: '', sub: null, lines: 1, fsize: 24, inkAlpha: 1, labelColor: CORES.papel, labelAlpha: 0.94, guides: false },
     banner: { name: CANAL.name, tagline: 'Echoes of other worlds · new chapters every week', tag: true, ink: 'auto', src: 'video', mediaId: null, t: 0.37, fy: 0.5, veil: 0, size: 112, fmt: 'jpg', style: 'manual', script: scriptDefaults() } };
 }
 export function canalOf(state) {
@@ -256,43 +257,58 @@ function fitLines(ctx, text, maxW, maxLines = 2) {
  */
 export function drawThumbText(ctx, W, H, c) {
   const k = W / 1280, M = 64 * k, th = c.thumb || {};
-  const title = chapterTitle(c), fline = functionLine(c);
-  const size = Math.max(56, Math.min(68, th.size || 64)) * k, fsize = 24 * k;
+  // v1.95: o texto da capa pode ser editado direto (th.title / th.sub); vazio = o título e a função do cartão do canal
+  const title = (th.title || '').trim() || chapterTitle(c);
+  const fline = th.sub == null ? functionLine(c) : String(th.sub).trim();
+  const oneLine = (th.lines || 1) === 1;
+  let size = Math.max(28, Math.min(120, th.size || 64)) * k;
+  const fsize = Math.max(14, Math.min(48, th.fsize || 24)) * k;
   ctx.save();
   ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic';
   ctx.shadowColor = 'transparent'; ctx.shadowBlur = 0;
   ctx.font = `italic ${size}px ${FONTES.titulo}`;
-  const maxW = W * 0.6 - M;
-  const lines = fitLines(ctx, title, maxW, 2);
+  const label = th.label ?? (sceneMode(c.cat, c.mode) === 'max');
+  const padX = 0.9 * fsize, padY = 0.55 * fsize;
+  const maxW = oneLine ? W - 2 * M - (label ? 2 * padX : 0) : W * 0.6 - M;
+  let lines;
+  if (oneLine) {
+    // uma linha só: se não couber, a letra diminui até caber (nunca quebra)
+    while (ctx.measureText(title).width > maxW && size > 20 * k) { size -= 1 * k; ctx.font = `italic ${size}px ${FONTES.titulo}`; }
+    lines = [title];
+  } else lines = fitLines(ctx, title, maxW, 2);
   const tw = Math.max(...lines.map((l) => ctx.measureText(l).width));
   ctx.font = `500 ${fsize}px ${FONTES.info}`;
   const ftxt = th.upper ? fline.toUpperCase() : fline;
   const fw = fline ? ctx.measureText(ftxt).width : 0;
   const lh = size * 1.08, blockH = lines.length * lh + (fline ? fsize * 1.9 : 0);
-  const label = th.label ?? (sceneMode(c.cat, c.mode) === 'max');
-  const padX = 0.9 * fsize, padY = 0.55 * fsize;
   const textBottom = fline ? size * 0.86 + (lines.length - 1) * lh + fsize * 2.0 : size * 0.86 + (lines.length - 1) * lh + size * 0.28;
   // centralizado no alto: o manual só permite quando o céu é todo vazio (escolha da pessoa)
   const center = th.align === 'center';
   const bw = Math.max(tw + size * 0.1, fw) + (label ? 2 * padX : 0), bh = textBottom + (label ? 2 * padY : 0);
   const bx = center ? (W - bw) / 2 : M - (label ? padX : 0), by = M - (label ? padY : 0);
-  let ink = th.ink === 'papel' ? CORES.papel : th.ink === 'nanquim' ? CORES.nanquim : null;
-  if (label) { ctx.globalAlpha = 0.94; ctx.fillStyle = CORES.papel; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 2 * k) : ctx.rect(bx, by, bw, bh); ctx.fill(); ctx.globalAlpha = 1; ink ||= CORES.nanquim; }
+  let ink = th.ink === 'papel' ? CORES.papel : th.ink === 'nanquim' ? CORES.nanquim : th.ink && th.ink.startsWith('#') ? th.ink : null;
+  if (label) {
+    ctx.globalAlpha = Math.max(0, Math.min(1, th.labelAlpha ?? 0.94)); ctx.fillStyle = th.labelColor || CORES.papel;
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(bx, by, bw, bh, 2 * k) : ctx.rect(bx, by, bw, bh); ctx.fill(); ctx.globalAlpha = 1;
+    ink ||= lum(th.labelColor || CORES.papel) * (th.labelAlpha ?? 0.94) + areaLight(ctx, bx, by, bw, bh) * (1 - (th.labelAlpha ?? 0.94)) < 120 ? CORES.papel : CORES.nanquim;
+  }
   ink ||= areaLight(ctx, center ? (W - Math.max(tw, fw)) / 2 : M, M, Math.max(tw, fw), blockH) < 120 ? CORES.papel : CORES.nanquim;
-  ctx.fillStyle = ink;
-  ctx.font = `italic ${size}px ${FONTES.titulo}`;
   const tx = center ? W / 2 : M;
   if (center) ctx.textAlign = 'center';
+  ctx.globalAlpha = Math.max(0.1, Math.min(1, th.inkAlpha ?? 1));
+  ctx.fillStyle = ink;
+  ctx.font = `italic ${size}px ${FONTES.titulo}`;
   lines.forEach((l, i) => ctx.fillText(l, tx, M + size * 0.86 + i * lh));
   if (fline) {
     ctx.font = `500 ${fsize}px ${FONTES.info}`;
-    ctx.fillStyle = ink === CORES.nanquim ? CORES.sepia : CORES.papel;
+    ctx.fillStyle = th.subInk || (ink === CORES.nanquim ? CORES.sepia : ink === CORES.papel ? CORES.papel : ink);
     ctx.fillText(ftxt, tx, M + size * 0.86 + (lines.length - 1) * lh + fsize * 1.7);
   }
   ctx.restore();
-  return { x: bx, y: by, w: bw, h: bh, lines: lines.length };
+  return { x: bx, y: by, w: bw, h: bh, lines: lines.length, size: size / k };
 }
-/** Guia visual (só na tela, não vai no arquivo): margem de 64 px, terços e o canto proibido. */
+const lum = (hex) => { const n = parseInt(String(hex).replace('#', '').slice(0, 6), 16) || 0; return 0.3 * (n >> 16) + 0.59 * ((n >> 8) & 255) + 0.11 * (n & 255); };
+/** Guia visual (só na tela, não vai no arquivo): margem de 64 px e terços. */
 export function drawThumbGuides(ctx, W, H) {
   const k = W / 1280;
   ctx.save();
@@ -301,8 +317,6 @@ export function drawThumbGuides(ctx, W, H) {
   ctx.setLineDash([]); ctx.lineWidth = 1 * k; ctx.strokeStyle = 'rgba(138,122,102,0.6)';
   for (const x of [W / 3, 2 * W / 3]) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, H); ctx.stroke(); }
   for (const y of [H / 3, 2 * H / 3]) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  ctx.fillStyle = 'rgba(200,16,46,0.25)'; ctx.fillRect(W - 280 * k, H - 120 * k, 280 * k, 120 * k);
-  ctx.fillStyle = '#7a1020'; ctx.font = `${20 * k}px ${FONTES.info}`; ctx.fillText('duração do vídeo', W - 262 * k, H - 54 * k);
   ctx.restore();
 }
 

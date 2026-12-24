@@ -972,7 +972,7 @@ Nada foi removido: tudo abaixo é novo.
 - **Estilos**: 18 estilos novos no gerador, 29 ritmos e 40 instrumentos (pop, disco, funk soul, funk brasileiro, sertanejo, modão, piseiro, axé, reggaeton, salsa, EDM, trance, dubstep, metal, country), mais 4 objetivos no Assistente do Estúdio (canção, festa, treino, trilha). Código: `js/audio/popular.js`. Tudo sintetizado ou derivado das gravações CC0 que já estavam no app.
 - Formato: `inst.spb`/`inst.sig` = compasso (ausente = 4/4); notas `s` e `d` podem ter fração; instrumento `smp~<áudio>~<nota>~<início>~<fim>~<modo>~<nome>` = áudio da pessoa.
 
-## Versão 2.2 (🎨 editor de imagens completo)
+## Versão 2.3 (🎨 editor de imagens completo)
 
 - **Aba Imagem** (tecla 5): crie capas, posts, stories, cartazes, convites, cartões, logotipos e figurinhas em 28 tamanhos prontos ou em qualquer medida até 6000 px. As artes ficam guardadas no projeto. É o mesmo editor das capas: em Exportar › Canal e YouTube a capa continua no lugar de sempre, com os modelos do canal.
 - **Camadas de imagem:** fotos, logos e PNG por cima de tudo, com cortar, girar, espelhar, perspectiva, máscara, borda, sombra, mistura e transparência. Em **Camadas** dá para arrastar a ordem, travar e esconder.

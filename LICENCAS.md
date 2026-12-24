@@ -8,6 +8,7 @@ Regra do projeto: só entram sons e mídias **gerados por código**, **de autori
 |---|---|---|
 | Todos os 46 sons de natureza, ruídos, cidade e meditação (chuva, garoa, cachoeira, baleias, sapos, corujas, trem, gongo, tanpura, didgeridoo, chuva no telhado, trovões, ondas, riacho, gotas, vento, vento nas árvores, lareira, pássaros, grilos, batimento, ruído branco/rosa/marrom, ventilador, biblioteca, relógio, tigelas tibetanas, mantra OM, binaural, isocrônico, frequência pura) | Sintetizados em tempo de execução por `js/audio/nature.js` e `js/audio/dsp.js` (ruído filtrado, eventos e osciladores). **Nenhum arquivo de áudio gravado.** | Código próprio do projeto (Brisa Lab Studio) |
 | Música (13 estilos, incluindo Raga indiano) | Composta por algoritmo em `js/audio/music.js` (acordes, melodias, baixo e bateria gerados a partir de uma semente) e tocada por sintetizadores do Tone.js. **Nenhum sample.** | Código próprio do projeto |
+| Instrumentos e ritmos dos pacotes Pop, Baile e Pista (v2.1) | Sintetizados ou derivados por código das gravações CC0 já listadas aqui (`js/audio/popular.js`) | Código próprio do projeto |
 | Efeitos lo-fi (vinil, fita, chiado) | Gerados por código em `js/audio/music.js` | Código próprio do projeto |
 
 O "Mantra OM" é uma voz **sintetizada** (formantes), não uma gravação de pessoa. Bansuri, sitar, tanpura e tabla também são **sintetizados** (não são samples).

@@ -7,6 +7,7 @@
 //   users/{uid}/media/{id}         { store: 'media'|'audio', name, type, size, chunks, ...licença, srv }
 //   users/{uid}/media/{id}/c/{000} { d: Bytes }  (pedaços de 700 KB; documentos do Firestore aceitam até 1 MB)
 // O SDK do Firebase (vendor/firebase.mjs, ~264 KB) só é carregado quando a sincronização está ligada.
+import { smpRefs } from './studio-tools.js';
 
 export const FIREBASE_CONFIG = {
   apiKey: 'AIzaSyANG75Bb8umeGCMgt7FM2rythC6cB6-AcY',
@@ -230,6 +231,7 @@ function mediaRefs(st) {
   for (const x of mont?.aud || []) if (x.ref && !out.some((y) => y[1] === x.ref)) out.push(['audio', x.ref]);
   for (const c of [...(mont?.clips || []), ...(mont?.loop?.clips || []), mont?.loop]) if (c?.mediaId && !out.some((y) => y[1] === c.mediaId)) out.push(['media', c.mediaId]);
   for (const l of [...(mont?.over?.layers || []), ...(mont?.loop?.over?.layers || [])]) for (const id of [l.type === 'imagem' && l.mediaId, l.fillImg]) if (id && !out.some((y) => y[1] === id)) out.push(['media', id]);
+  for (const id of smpRefs([st?.timeline?.clips, st?.studio?.patterns])) if (!out.some((x) => x[1] === id)) out.push(['audio', id]); // áudio usado como instrumento (v2.1)
   const capas = Object.values(st?.canal?.capa || {}); // editor de capa (v1.96)
   for (const id of [st?.canal?.thumb?.mediaId, st?.canal?.banner?.mediaId, ...capas.flatMap((d) => [d?.bg?.mediaId, ...(d?.items || []).map((x) => x.fillImg)])]) if (id && !out.some((x) => x[1] === id)) out.push(['media', id]); // capas do canal (v1.93)
   return out;

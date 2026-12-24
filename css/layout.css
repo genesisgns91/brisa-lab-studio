@@ -304,3 +304,8 @@ canvas.drawing { cursor: crosshair !important; touch-action: none; }
 @media (min-width: 1360px) { #tab-editor .theads { width: 224px; } } /* o nome da faixa cabe */
 .edpan .inspcard > .grid2:has(> .ctl) { grid-template-columns: minmax(0, 1fr); } /* painel estreito: um controle por linha, sem quebrar o nome em 3 */
 @media (max-width: 700px) { .packchips .chip { overflow-wrap: anywhere; hyphens: auto; } }
+
+/* v2.0: seis abas no menu */
+@media (min-width: 1000px) and (max-width: 1119px) { nav.tabs button { padding: 0 6px 0 2px; column-gap: 3px; } nav.tabs button b { font-size: 13px; } }
+@media (min-width: 1360px) and (max-width: 1480px) { nav.tabs .nst { max-width: 84px; } }
+@media (max-width: 420px) { nav.tabs { padding-left: 2px; padding-right: 2px; } nav.tabs button { padding-left: 1px; padding-right: 1px; font-size: 11px; } nav.tabs button .ti { width: 38px; } }

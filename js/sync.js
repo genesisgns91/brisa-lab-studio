@@ -233,7 +233,7 @@ function mediaRefs(st) {
   for (const l of [...(mont?.over?.layers || []), ...(mont?.loop?.over?.layers || [])]) for (const id of [l.type === 'imagem' && l.mediaId, l.fillImg]) if (id && !out.some((y) => y[1] === id)) out.push(['media', id]);
   for (const id of smpRefs([st?.timeline?.clips, st?.studio?.patterns])) if (!out.some((x) => x[1] === id)) out.push(['audio', id]); // áudio usado como instrumento (v2.1)
   const capas = Object.values(st?.canal?.capa || {}); // editor de capa (v1.96)
-  for (const id of [st?.canal?.thumb?.mediaId, st?.canal?.banner?.mediaId, ...capas.flatMap((d) => [d?.bg?.mediaId, ...(d?.items || []).map((x) => x.fillImg)])]) if (id && !out.some((x) => x[1] === id)) out.push(['media', id]); // capas do canal (v1.93)
+  for (const id of [st?.canal?.thumb?.mediaId, st?.canal?.banner?.mediaId, ...capas.flatMap((d) => [d?.bg?.mediaId, ...(d?.items || []).flatMap((x) => [x.fillImg, x.type === 'imagem' ? x.mediaId : null])])]) if (id && !out.some((x) => x[1] === id)) out.push(['media', id]); // capas do canal (v1.93)
   return out;
 }
 async function pushMedia(st) {
@@ -246,7 +246,7 @@ async function pushMedia(st) {
     const n = Math.ceil(buf.length / CHUNK);
     for (let i = 0; i < n; i++) await fb.setDoc(userDoc('media', id, 'c', String(i).padStart(4, '0')), { d: fb.Bytes.fromUint8Array(buf.subarray(i * CHUNK, (i + 1) * CHUNK)) });
     const info = Object.fromEntries(Object.entries(it).filter(([k, v]) => k !== 'blob' && v !== undefined && typeof v !== 'object'));
-    await fb.setDoc(userDoc('media', id), { ...info, store, type: it.blob.type || it.type || '', size: buf.length, chunks: n, srv: fb.serverTimestamp() });
+    await fb.setDoc(userDoc('media', id), { ...info, store, type: it.type === 'imagem/edit' ? it.type : it.blob.type || it.type || '', size: buf.length, chunks: n, srv: fb.serverTimestamp() });
     meta.media[id] = 1; await saveMeta();
   }
 }

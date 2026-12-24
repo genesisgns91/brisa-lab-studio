@@ -54,6 +54,22 @@ O MPL-2.0 permite usar o Mediabunny em projetos de qualquer licença; se o arqui
 | `fonts/sacramento.woff2` (v1.93) | Sacramento (Astigmatic) | SIL Open Font License 1.1 (`fonts/OFL-sacramento.txt`) | github.com/google/fonts (`ofl/sacramento`), idem |
 | `fonts/dancing-script.woff2` (v1.93) | Dancing Script (Impallari Type) | SIL Open Font License 1.1 (`fonts/OFL-dancing-script.txt`) | github.com/google/fonts (`ofl/dancingscript`), idem |
 | `fonts/great-vibes.woff2` (v1.93) | Great Vibes (TypeSETit) | SIL Open Font License 1.1 (`fonts/OFL-great-vibes.txt`) | github.com/google/fonts (`ofl/greatvibes`), idem |
+| `fonts/abril-fatface.woff2` (v2.0) | Abril Fatface (TypeTogether) | SIL Open Font License 1.1 (`fonts/OFL-abril-fatface.txt`) | fonts.google.com, arquivos do pacote npm `@fontsource/abril-fatface` |
+| `fonts/anton.woff2` (v2.0) | Anton | SIL Open Font License 1.1 (`fonts/OFL-anton.txt`) | https://github.com/googlefonts/AntonFont.git, arquivos do pacote npm `@fontsource/anton` |
+| `fonts/bangers.woff2` (v2.0) | Bangers | SIL Open Font License 1.1 (`fonts/OFL-bangers.txt`) | https://github.com/googlefonts/bangers, arquivos do pacote npm `@fontsource/bangers` |
+| `fonts/bebas-neue.woff2` (v2.0) | Bebas Neue | SIL Open Font License 1.1 (`fonts/OFL-bebas-neue.txt`) | https://github.com/dharmatype/Bebas-Neue, arquivos do pacote npm `@fontsource/bebas-neue` |
+| `fonts/caveat.woff2` e `fonts/caveat-bold.woff2` (v2.0) | Caveat | SIL Open Font License 1.1 (`fonts/OFL-caveat.txt`) | https://github.com/googlefonts/caveat, arquivos do pacote npm `@fontsource/caveat` |
+| `fonts/cinzel.woff2` e `fonts/cinzel-bold.woff2` (v2.0) | Cinzel | SIL Open Font License 1.1 (`fonts/OFL-cinzel.txt`) | https://github.com/NDISCOVER/Cinzel, arquivos do pacote npm `@fontsource/cinzel` |
+| `fonts/lobster.woff2` (v2.0) | Lobster | SIL Open Font License 1.1 (`fonts/OFL-lobster.txt`) | https://github.com/impallari/The-Lobster-Font, arquivos do pacote npm `@fontsource/lobster` |
+| `fonts/montserrat.woff2` e `fonts/montserrat-bold.woff2` (v2.0) | Montserrat | SIL Open Font License 1.1 (`fonts/OFL-montserrat.txt`) | https://github.com/JulietaUla/Montserrat, arquivos do pacote npm `@fontsource/montserrat` |
+| `fonts/orbitron.woff2` e `fonts/orbitron-bold.woff2` (v2.0) | Orbitron | SIL Open Font License 1.1 (`fonts/OFL-orbitron.txt`) | https://github.com/theleagueof/orbitron, arquivos do pacote npm `@fontsource/orbitron` |
+| `fonts/oswald.woff2` e `fonts/oswald-bold.woff2` (v2.0) | Oswald | SIL Open Font License 1.1 (`fonts/OFL-oswald.txt`) | https://github.com/googlefonts/OswaldFont, arquivos do pacote npm `@fontsource/oswald` |
+| `fonts/pacifico.woff2` (v2.0) | Pacifico | SIL Open Font License 1.1 (`fonts/OFL-pacifico.txt`) | https://github.com/googlefonts/Pacifico, arquivos do pacote npm `@fontsource/pacifico` |
+| `fonts/playfair-display.woff2` e `fonts/playfair-display-bold.woff2` (v2.0) | Playfair Display | SIL Open Font License 1.1 (`fonts/OFL-playfair-display.txt`) | https://github.com/clauseggers/Playfair-Display, arquivos do pacote npm `@fontsource/playfair-display` |
+| `fonts/poppins.woff2` e `fonts/poppins-bold.woff2` (v2.0) | Poppins | SIL Open Font License 1.1 (`fonts/OFL-poppins.txt`) | https://github.com/itfoundry/Poppins, arquivos do pacote npm `@fontsource/poppins` |
+| `fonts/press-start-2p.woff2` (v2.0) | Press Start 2P | SIL Open Font License 1.1 (`fonts/OFL-press-start-2p.txt`) | fonts.google.com, arquivos do pacote npm `@fontsource/press-start-2p` |
+| `fonts/righteous.woff2` (v2.0) | Righteous (Astigmatic) | SIL Open Font License 1.1 (`fonts/OFL-righteous.txt`) | fonts.google.com, arquivos do pacote npm `@fontsource/righteous` |
+| `fonts/permanent-marker.woff2` (v2.0) | Permanent Marker (Font Diner) | Apache License 2.0 (`fonts/APACHE-permanent-marker.txt`) | arquivos do pacote npm `@fontsource/permanent-marker` |
 
 A OFL permite usar as fontes em vídeos, capas e materiais comerciais, sem custo. Os efeitos "Lanternas e chamas piscando" e "Papel de aquarela" (`js/video/vfx-canal.js`) são desenhados por código próprio.
 

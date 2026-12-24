@@ -26,6 +26,23 @@ export const FONTS = [
   { v: 'sacramento', t: 'Sacramento (manuscrita redonda)', css: '"Sacramento", cursive' },
   { v: 'dancing', t: 'Dancing Script (manuscrita pincel)', css: '"Dancing Script", cursive' },
   { v: 'vibes', t: 'Great Vibes (caligrafia)', css: '"Great Vibes", cursive' },
+  // v2.0: fontes para outros segmentos (também vêm junto com o app, funcionam offline)
+  { v: 'bebas', t: 'Bebas Neue (cartaz)', css: '"Bebas Neue", sans-serif' },
+  { v: 'anton', t: 'Anton (thumbnail forte)', css: '"Anton", sans-serif' },
+  { v: 'oswald', t: 'Oswald (notícia)', css: '"Oswald", sans-serif' },
+  { v: 'montserrat', t: 'Montserrat (marca)', css: '"Montserrat", sans-serif' },
+  { v: 'poppins', t: 'Poppins (redes sociais)', css: '"Poppins", sans-serif' },
+  { v: 'playfair', t: 'Playfair (revista)', css: '"Playfair Display", serif' },
+  { v: 'abril', t: 'Abril Fatface (título chique)', css: '"Abril Fatface", serif' },
+  { v: 'cinzel', t: 'Cinzel (épico, cinema)', css: '"Cinzel", serif' },
+  { v: 'lobster', t: 'Lobster (restaurante)', css: '"Lobster", cursive' },
+  { v: 'pacifico', t: 'Pacifico (praia)', css: '"Pacifico", cursive' },
+  { v: 'caveat', t: 'Caveat (anotação)', css: '"Caveat", cursive' },
+  { v: 'marker', t: 'Permanent Marker (canetão)', css: '"Permanent Marker", cursive' },
+  { v: 'bangers', t: 'Bangers (gibi)', css: '"Bangers", sans-serif' },
+  { v: 'righteous', t: 'Righteous (retrô)', css: '"Righteous", sans-serif' },
+  { v: 'orbitron', t: 'Orbitron (futurista)', css: '"Orbitron", sans-serif' },
+  { v: 'press', t: 'Press Start 2P (videogame)', css: '"Press Start 2P", sans-serif' },
 ];
 export const fontCss = (v) => (FONTS.find((f) => f.v === v) || FONTS[0]).css;
 
@@ -36,6 +53,10 @@ export const SHAPES = {
   estrela: { name: 'Estrela', icon: '⭐' }, coracao: { name: 'Coração', icon: '❤️' }, anel: { name: 'Anel', icon: '⭕' },
   linha: { name: 'Linha', icon: '➖' }, seta: { name: 'Seta', icon: '➡️' }, lua: { name: 'Lua', icon: '🌙' },
   balao: { name: 'Balão de fala', icon: '💬' }, nuvem: { name: 'Nuvem', icon: '☁️' }, gota: { name: 'Gota', icon: '💧' }, raio: { name: 'Raio', icon: '⚡' },
+  // v2.0: formas para capas, anúncios e thumbnails
+  selo: { name: 'Selo (oferta)', icon: '✹' }, fita: { name: 'Fita', icon: '🎀' }, moldura: { name: 'Moldura', icon: '🔲' },
+  check: { name: 'Certo', icon: '✔️', hidden: true }, xis: { name: 'Errado', icon: '✖️', hidden: true },
+  circulado: { name: 'Círculo à mão', icon: '◯', hidden: true }, onda: { name: 'Onda', icon: '🌊' }, diagonal: { name: 'Faixa inclinada', icon: '▰' },
   mais: { name: 'Mais (cruz)', icon: '➕' }, flor: { name: 'Flor', icon: '🌼' }, sol: { name: 'Sol', icon: '☀️' }, folha: { name: 'Folha', icon: '🍃' },
   ...MORE_SHAPES, // v2.0
 };
@@ -451,13 +472,25 @@ export function drawText(ctx, W, H, t, L, fd, o, S) {
     ctx.save(); ctx.globalAlpha *= o.box; ctx.fillStyle = o.boxColor || '#000000';
     rrect(ctx, ax - pad, top - lh / 2 - pad * 0.6, maxW + pad * 2, lh * lines.length + pad * 1.2, r); ctx.fill(); ctx.restore();
   }
-  const mv = o.tx ? textMove(ctx, o, lines, { top, lh, px, t, a: ta, b: tb }) : null; // v2.0: palavra por palavra, karaokê…
-  const glyph = mv ? mv.glyph : (c, style) => { c.fillStyle = style; lines.forEach((ln, i) => c.fillText(ln, lx, top + i * lh)); };
-  const outline = mv ? mv.outline : (c, w, style) => { c.lineJoin = 'round'; c.miterLimit = 2; c.lineWidth = w; c.strokeStyle = style; lines.forEach((ln, i) => c.strokeText(ln, lx, top + i * lh)); };
+  // v2.0: texto em curva (o.arc de −1 a 1): cada letra anda num arco com o centro no meio do bloco
+  const mv = o.tx ? textMove(ctx, o, lines, { top, lh, px, t, a: ta, b: tb }) : null; // palavra por palavra, karaokê… (com movimento o texto fica reto)
+  const curved = !mv && Math.abs(o.arc || 0) > 0.01 ? lines.map((ln, i) => arcGlyphs(ctx, ln, o.arc, ax + maxW / 2, top + i * lh, maxW)) : null;
+  const letters = (c, m) => { const al = c.textAlign, sp = 'letterSpacing' in c ? c.letterSpacing : null; c.textAlign = 'center'; if (sp) c.letterSpacing = '0px'; for (const g of curved) for (const [ch, x, y, a] of g) { c.save(); c.translate(x, y); c.rotate(a); c[m](ch, 0, 0); c.restore(); } c.textAlign = al; if (sp) c.letterSpacing = sp; };
+  const glyph = mv ? mv.glyph : (c, style) => { c.fillStyle = style; if (curved) letters(c, 'fillText'); else lines.forEach((ln, i) => c.fillText(ln, lx, top + i * lh)); };
+  const outline = mv ? mv.outline : (c, w, style) => { c.lineJoin = 'round'; c.miterLimit = 2; c.lineWidth = w; c.strokeStyle = style; if (curved) letters(c, 'strokeText'); else lines.forEach((ln, i) => c.strokeText(ln, lx, top + i * lh)); };
   mv?.under(ctx);
   const prep = (c) => { c.font = ctx.font; c.textAlign = ctx.textAlign; c.textBaseline = ctx.textBaseline; if ('letterSpacing' in c) c.letterSpacing = ctx.letterSpacing; };
-  renderStyled(ctx, o, S, st, M, t, L, [ax, top - lh / 2, ax + maxW, top + lh * (lines.length - 0.5)], px * 0.12, glyph, outline, prep);
+  const bow = curved ? arcSag(o.arc, maxW) / 2 : 0;
+  renderStyled(ctx, o, S, st, M, t, L, [ax, top - lh / 2 - bow, ax + maxW, top + lh * (lines.length - 0.5) + bow], px * 0.12, glyph, outline, prep);
   mv?.over(ctx);
+}
+const arcAngle = (arc) => Math.max(-1, Math.min(1, arc)) * Math.PI * 1.7;
+/** Quanto a curva sobe (altura extra do bloco) para uma linha de largura w. */
+function arcSag(arc, w) { const A = Math.abs(arcAngle(arc)); return A < 0.02 ? 0 : (w / A) * (1 - Math.cos(Math.min(Math.PI, A / 2))); }
+function arcGlyphs(ctx, ln, arc, cx, cy, maxW) {
+  const A = arcAngle(arc), R = maxW / A, chars = [...ln], total = ctx.measureText(ln).width, sag = arcSag(arc, maxW), out = []; let pre = '';
+  for (const ch of chars) { const a0 = ctx.measureText(pre).width, a1 = ctx.measureText(pre + ch).width; pre += ch; const a = ((a0 + a1) / 2 - total / 2) / R; out.push([ch, cx + Math.sin(a) * R, cy + R * (1 - Math.cos(a)) - Math.sign(A) * sag / 2, a]); }
+  return out;
 }
 function rrect(ctx, x, y, w, h, r) {
   r = Math.max(0, Math.min(r, w / 2, h / 2));
@@ -467,6 +500,13 @@ function rrect(ctx, x, y, w, h, r) {
 
 // ------------------------------------------------------------------ formas
 function poly(ctx, n, rx, ry, rot = -Math.PI / 2) { ctx.beginPath(); for (let i = 0; i < n; i++) { const a = rot + (i / n) * TAU; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rx, Math.sin(a) * ry); } ctx.closePath(); }
+function polyPath(ctx, pts, rx, ry) { ctx.beginPath(); pts.forEach(([x, y], i) => ctx[i ? 'lineTo' : 'moveTo'](x * rx, y * ry)); ctx.closePath(); }
+/** Traço com largura variável (como pincel) em volta de uma linha: devolve o contorno. */
+function brushPath(at, wid, n = 28) {
+  const a = [], b = [];
+  for (let i = 0; i <= n; i++) { const u = i / n, [x, y] = at(u), [x1, y1] = at(Math.min(1, u + 0.01)), [x0, y0] = at(Math.max(0, u - 0.01)), l = Math.hypot(x1 - x0, y1 - y0) || 1, k = wid(u); a.push([x - (y1 - y0) / l * k, y + (x1 - x0) / l * k]); b.unshift([x + (y1 - y0) / l * k, y - (x1 - x0) / l * k]); }
+  return [...a, ...b];
+}
 export function shapePath(ctx, o, w, h) {
   if (morePath(ctx, o, w, h)) return;
   const rx = w / 2, ry = h / 2;
@@ -498,6 +538,18 @@ export function shapePath(ctx, o, w, h) {
     case 'flor': { ctx.beginPath(); for (let i = 0; i < 6; i++) { const a = i * TAU / 6, cx = Math.cos(a) * rx * 0.5, cy = Math.sin(a) * ry * 0.5; ctx.moveTo(cx + rx * 0.42, cy); ctx.ellipse(cx, cy, rx * 0.42, ry * 0.42, 0, 0, TAU); } ctx.moveTo(rx * 0.3, 0); ctx.ellipse(0, 0, rx * 0.3, ry * 0.3, 0, 0, TAU); break; }
     case 'sol': { ctx.beginPath(); for (let i = 0; i < 24; i++) { const a = -Math.PI / 2 + i * TAU / 24, k = i % 2 ? 0.7 : 1; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rx * k, Math.sin(a) * ry * k); } ctx.closePath(); break; }
     case 'folha': { ctx.beginPath(); ctx.moveTo(0, ry); ctx.bezierCurveTo(-rx * 1.1, ry * 0.2, -rx * 0.6, -ry * 0.8, 0, -ry); ctx.bezierCurveTo(rx * 0.6, -ry * 0.8, rx * 1.1, ry * 0.2, 0, ry); ctx.closePath(); break; }
+    case 'selo': { ctx.beginPath(); for (let i = 0; i < 32; i++) { const a = -Math.PI / 2 + i * TAU / 32, k = i % 2 ? 0.84 : 1; ctx[i ? 'lineTo' : 'moveTo'](Math.cos(a) * rx * k, Math.sin(a) * ry * k); } ctx.closePath(); break; }
+    case 'fita': { const q = Math.min(rx * 0.25, ry); ctx.beginPath(); ctx.moveTo(-rx, -ry); ctx.lineTo(rx, -ry); ctx.lineTo(rx - q, 0); ctx.lineTo(rx, ry); ctx.lineTo(-rx, ry); ctx.lineTo(-rx + q, 0); ctx.closePath(); break; }
+    case 'moldura': { const q = Math.min(rx, ry) * Math.max(0.02, Math.min(0.9, (o.ring ?? 0.25) * 0.4)); ctx.beginPath(); ctx.rect(-rx, -ry, w, h); ctx.rect(-rx + q, -ry + q, w - 2 * q, h - 2 * q); break; }
+    case 'cantos': { const q = Math.min(rx, ry) * 0.09, l = Math.min(rx, ry) * 0.5; ctx.beginPath(); for (const [a, b] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.rect(a < 0 ? -rx : rx - l, b < 0 ? -ry : ry - q, l, q); ctx.rect(a < 0 ? -rx : rx - q, b < 0 ? -ry + q : ry - l, q, l - q); } break; }
+    case 'play': ctx.beginPath(); ctx.moveTo(-rx * 0.8, -ry); ctx.lineTo(rx, 0); ctx.lineTo(-rx * 0.8, ry); ctx.closePath(); break;
+    case 'check': polyPath(ctx, [[-1, 0.12], [-0.7, -0.2], [-0.3, 0.24], [0.7, -0.86], [1, -0.56], [-0.28, 0.88]], rx, ry); break;
+    case 'xis': polyPath(ctx, [[-1, -0.68], [-0.68, -1], [0, -0.32], [0.68, -1], [1, -0.68], [0.32, 0], [1, 0.68], [0.68, 1], [0, 0.32], [-0.68, 1], [-1, 0.68], [-0.32, 0]], rx, ry); break;
+    case 'diagonal': polyPath(ctx, [[-0.86, -1], [1, -1], [0.86, 1], [-1, 1]], rx, ry); break;
+    case 'setaCurva': { const p = brushPath((u) => [-0.95 + 1.55 * u, -0.8 + 1.15 * u * u], (u) => 0.06 + 0.07 * u); p.splice(p.length / 2, 0, [0.28, 0.42], [0.92, 0.98], [0.98, -0.02]); polyPath(ctx, p, rx, ry); break; }
+    case 'circulado': polyPath(ctx, brushPath((u) => { const a = -2.4 + u * TAU * 1.13, k = 0.9 - 0.09 * u + 0.05 * Math.sin(a * 2 + 1); return [Math.cos(a) * k, Math.sin(a) * k]; }, (u) => 0.012 + 0.045 * Math.sin(Math.PI * Math.min(1, u * 1.15 + 0.05)) ** 0.7, 70), rx, ry); break;
+    case 'sublinhado': polyPath(ctx, brushPath((u) => [-0.98 + 1.96 * u, 0.25 * Math.sin(u * 5.2 + 0.4) - 0.2 * u], (u) => 0.1 + 0.34 * Math.sin(Math.PI * u) ** 0.6 * (1 - 0.4 * u), 40), rx, ry); break;
+    case 'onda': { ctx.beginPath(); for (let i = 0; i <= 60; i++) { const u = i / 60; ctx[i ? 'lineTo' : 'moveTo'](-rx + w * u, -ry * 0.55 + ry * 0.45 * Math.sin(u * TAU * 2)); } ctx.lineTo(rx, ry); ctx.lineTo(-rx, ry); ctx.closePath(); break; }
     default: ctx.beginPath(); ctx.arc(0, 0, Math.min(rx, ry), 0, TAU);
   }
 }
@@ -686,7 +738,7 @@ export function elementBox(ctx, W, H, o) {
     const maxW = Math.max(px * 0.5, ...lines.map((ln) => ctx.measureText(ln).width));
     ctx.restore();
     const lh = px * (o.lineH || 1.2), pad = o.box > 0.01 ? px * 0.45 : px * 0.12;
-    const w = maxW + pad * 2, h = lh * lines.length + pad;
+    const w = maxW + pad * 2, h = lh * lines.length + pad + (Math.abs(o.arc || 0) > 0.01 ? arcSag(o.arc, maxW) : 0);
     // o texto é ancorado pela borda conforme o alinhamento
     const off = o.align === 'left' ? maxW / 2 : o.align === 'right' ? -maxW / 2 : 0;
     const fx = o.flipH ? -1 : 1;

@@ -6,6 +6,7 @@ import { packBase as lofiBase } from './packs.js';
 import { SAMPLE_INST, SAMPLE_FX, SAMPLE_KIT } from './sample-data.js';
 import { TUNING } from './inst-defs.js';
 import { automateRate, automateGain } from './artic.js';
+import { smpOf } from '../studio-tools.js';
 
 export { SAMPLE_INST, SAMPLE_FX, SAMPLE_KIT };
 
@@ -53,11 +54,39 @@ export function natSampleData(rec, sr = 48000) {
 }
 
 const loaded = new Map(); // id → { notas → AudioBuffer }
-export const isSampleInst = (id) => !!SAMPLE_INST[lofiBase(id)];
+export const isSampleInst = (id) => !!smpOf(id) || !!SAMPLE_INST[lofiBase(id)];
+
+// ---------- v2.1: áudio da pessoa como instrumento ou peça de bateria
+const user = new Map(); // id → AudioBuffer (só o trecho usado; no modo "l", já com a emenda do loop)
+async function loadUser(id) {
+  const o = smpOf(id); if (user.has(id)) return;
+  const { decodeStored } = await import('./timeline.js');
+  const [l, r] = await decodeStored(o.ref), sr = 48000, a = Math.min(l.length - 64, Math.round(o.a * sr)), b = o.b > o.a ? Math.min(l.length, Math.round(o.b * sr)) : l.length, n = Math.max(64, Math.min(b - a, sr * 60));
+  const buf = new AudioBuffer({ length: n, numberOfChannels: 2, sampleRate: sr }), F = Math.min(n >> 2, 96);
+  for (const [c, x] of [l, r].entries()) {
+    const d = x.slice(a, a + n); for (let i = 0; i < F; i++) d[n - 1 - i] *= i / F; if (o.a > 0.001) for (let i = 0; i < Math.min(48, F); i++) d[i] *= i / 48;
+    if (o.mode === 'l') { const s = Math.round(n * 0.3), e = Math.round(n * 0.92), X = Math.min(s, Math.round((e - s) * 0.3)); for (let i = 0; i < X; i++) { const k = i / X; d[e - X + i] = x[a + e - X + i] * Math.cos(k * Math.PI / 2) + x[a + s - X + i] * Math.sin(k * Math.PI / 2); } }
+    buf.copyToChannel(d, c);
+  }
+  user.set(id, buf); if (user.size > 160) user.delete(user.keys().next().value);
+}
+function userVoice(Tone, out, id, n, t, d, v, art = null, lvl = 0.9, pitch = 0) {
+  const o = smpOf(id), buf = user.get(id); if (!buf) return;
+  const rate = Math.pow(2, ((n ?? o.root) - o.root + pitch) / 12) * (n == null ? 1 : TUNING.a4 / 440), gain = Math.pow(Math.max(0.05, v), 1.3) * lvl;
+  if (o.mode === 'l') {
+    const ctx = out?.context || Tone.getContext(), src = ctx.createBufferSource(), g = ctx.createGain(), end = t + Math.max(0.08, d);
+    src.buffer = buf; src.loop = true; src.loopStart = buf.duration * 0.3; src.loopEnd = buf.duration * 0.92; src.playbackRate.value = rate;
+    g.gain.setValueAtTime(gain, t); src.connect(g); Tone.connect(g, out); src.start(t);
+    if (art) { automateRate(src.playbackRate, rate, art, n, t, d); automateGain(g.gain, gain, art, t, d); if (art.fo) { src.stop(end + 0.05); return; } }
+    g.gain.setValueAtTime(gain, end); g.gain.setTargetAtTime(0, end, 0.06); src.stop(end + 0.4); return { src, g };
+  }
+  return voice(Tone, out, buf, t, rate, gain, o.mode === 'n' && n != null ? t + Math.max(0.05, d) : null, 0.18, art, n, d);
+}
 
 /** Garante que os instrumentos (e peças de percussão) estejam na memória antes de renderizar. */
 export async function preloadSamples(ids = [], drums = []) {
   const jobs = [];
+  for (const id of new Set([...ids, ...drums].filter(smpOf))) jobs.push(loadUser(id));
   for (const id of new Set(ids.map(lofiBase))) {
     const def = SAMPLE_INST[id];
     if (!def || loaded.has(id)) continue;
@@ -99,16 +128,18 @@ function voice(Tone, out, buf, t, rate, gain, end, rel, art, n, d) {
     g.gain.setTargetAtTime(0, end, Math.max(0.02, rel / 4));
     src.stop(Math.min(natural, end + rel));
   }
+  return { src, g };
 }
 
 /** Instrumento com amostras: retorna play(nota, tempo, duração, intensidade). */
 export function makeSampler(Tone, id, out) {
+  if (smpOf(id)) { const m = smpOf(id).mode; return withHold((n, t, d, v = 0.7, art = null) => userVoice(Tone, out, id, n, t, d, v, art), m !== 't', 0.06); }
   const def = SAMPLE_INST[id];
   const bufs = loaded.get(id);
   if (!def || !bufs) throw new Error('Amostras não carregadas: ' + id);
   const notes = def.notes;
   const lvl = LEVEL[id] ?? 1;
-  return (n, t, d, v = 0.7, art = null) => {
+  return withHold((n, t, d, v = 0.7, art = null) => {
     let best = notes[0];
     for (const s of notes) if (Math.abs(s - n) < Math.abs(best - n) || (Math.abs(s - n) === Math.abs(best - n) && s < best)) best = s;
     const rate = Math.pow(2, (n - best) / 12) * (TUNING.a4 / 440);
@@ -117,8 +148,17 @@ export function makeSampler(Tone, id, out) {
     if (def.mode === 'sus') { end = t + Math.max(0.15, d); rel = 0.45; }
     else if (DAMP.has(id)) { end = t + Math.max(0.25, d * 1.15); rel = id === 'rPiano' ? 0.5 : 0.25; }
     if (art && (art.a === 'vib' || art.a === 'trill' || art.a === 'gliss') && end == null) { end = t + Math.max(0.2, d); rel = 0.35; }
-    voice(Tone, out, bufs[best], t, rate, gain, end, rel, art, n, d);
+    return voice(Tone, out, bufs[best], t, rate, gain, end, rel, art, n, d);
+  }, def.mode === 'sus' || DAMP.has(id), id === 'rPiano' ? 0.12 : 0.08);
+}
+/** v2.1: teclado ao vivo. A nota soa até a tecla ser solta (damp) ou até acabar sozinha (sinos, tambores). */
+function withHold(play, damp, rel) {
+  const held = new Map();
+  play.hold = {
+    on: (n, t, v) => { play.hold.off(n, t); held.set(n, play(n, t, 30, v)); },
+    off: (n, t) => { const x = held.get(n); held.delete(n); if (!x || !damp) return; try { x.g.gain.cancelScheduledValues(t); x.g.gain.setTargetAtTime(0, t, rel); x.src.stop(t + rel * 8); } catch { /* já tinha acabado */ } },
   };
+  return play;
 }
 
 /** Percussão real: retorna d(peça, tempo, intensidade). Peças com nome começando por "r". */
@@ -135,6 +175,7 @@ export function makeSampleDrums(Tone, out, pitch = 0) {
     rSSurdo: 0.9, rSSurdoM: 0.7, rSRepique: 0.55, rSZabumba: 0.8,
     rOKick: 1, rOSnare: 0.85, rORim: 0.8, rOSide: 0.5, rOHat: 0.4, rOHatH: 0.4, rOHatO: 0.4, rOTomH: 0.7, rOTomM: 0.7, rOTomF: 0.75, rOCrash: 0.5, rORide: 0.4, rORideB: 0.4, rOChina: 0.4 };
   return (drum, t, vel = 0.8) => {
+    if (smpOf(drum)) { userVoice(Tone, out, drum, null, t, 1, vel, null, 0.95, pitch); return; }
     const list = loaded.get(drum);
     if (!list) return;
     const k = (rr[drum] = ((rr[drum] ?? -1) + 1) % list.length);

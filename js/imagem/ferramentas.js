@@ -20,6 +20,8 @@ const RATIOS = [['livre', 'Livre', 0], ['1:1', '1:1', 1], ['16:9', '16:9', 16 / 
 export function createTools(E) {
   const { h, memo, env } = E, T = (memo.tools ||= { tool: 'mover', sel: 'varinha', selMode: 'nova', tol: 0.14, contig: true, feather: 1, ret: 'corretivo', kind: 'redondo', size: 0.035, hard: 0.3, op: 1, color: '#ff4d6d', here: false, rsize: 0.05, rop: 0.7 });
   let S = null, C = null, st = null, cur = null, src = null, last = null, busy = false;
+  // saiu da tela ou fechou o app no meio de um corte: a imagem volta como estava antes
+  for (const x of E.doc.items) if (x.crop0) { Object.assign(x, x.crop0); delete x.crop0; if (T.tool === 'cortar') T.tool = 'mover'; }
   const doc = () => E.doc, px = (f) => f * Math.max(dims(doc()).W, dims(doc()).H);
   const works = new WeakMap(); // versão "editável" (tamanho limitado) de cada imagem
   const work = (img) => { const k = Math.min(1, EDIT_MAX / Math.max(srcW(img), srcH(img))); if (k === 1 && img.getContext) return img; let c = works.get(img); if (!c) { c = copyOf(img, srcW(img) * k, srcH(img) * k); works.set(img, c); } return c; };
@@ -95,13 +97,13 @@ export function createTools(E) {
   // ---------------- cortar
   function startCrop() {
     const it = E.selItem(), d = doc(); C = null;
-    if (it?.type === 'imagem' && PICS.get(it.mediaId)) { const o = { cropL: it.cropL, cropR: it.cropR, cropT: it.cropT, cropB: it.cropB }; setCrop(d, it, { cropL: 0, cropR: 0, cropT: 0, cropB: 0 }); const p = PICS.get(it.mediaId); C = { kind: 'item', it, o, m: itemMatrix(d, it).scale(srcW(p), srcH(p)), r: { x: o.cropL, y: o.cropT, w: 1 - o.cropL - o.cropR, h: 1 - o.cropT - o.cropB } }; }
+    if (it?.type === 'imagem' && PICS.get(it.mediaId)) { const o = { cropL: it.cropL, cropR: it.cropR, cropT: it.cropT, cropB: it.cropB }; it.crop0 = { ...o, x: it.x, y: it.y, size: it.size }; setCrop(d, it, { cropL: 0, cropR: 0, cropT: 0, cropB: 0 }); const p = PICS.get(it.mediaId); C = { kind: 'item', it, o, m: itemMatrix(d, it).scale(srcW(p), srcH(p)), r: { x: o.cropL, y: o.cropT, w: 1 - o.cropL - o.cropR, h: 1 - o.cropT - o.cropB } }; }
     else { const { W, H } = dims(d); if (!isArt(d) && !hasPhoto(d.bg)) return env.toast('Nada para cortar aqui. Escolha uma imagem.'); C = { kind: isArt(d) ? 'arte' : 'bg', m: new DOMMatrix().scale(W, H), r: { x: 0.08, y: 0.08, w: 0.84, h: 0.84 }, lock: isArt(d) ? 0 : W / H }; }
     C.R = C.lock || 0; C.k = Math.hypot(C.m.a, C.m.b) / Math.hypot(C.m.c, C.m.d); E.req();
   }
   function endCrop(ok) {
     if (!C) return; const c = C, d = doc(), r = c.r; C = null;
-    if (c.kind === 'item') setCrop(d, c.it, ok ? { cropL: r.x, cropR: 1 - r.x - r.w, cropT: r.y, cropB: 1 - r.y - r.h } : c.o);
+    if (c.kind === 'item') setCrop(d, c.it, ok ? { cropL: r.x, cropR: 1 - r.x - r.w, cropT: r.y, cropB: 1 - r.y - r.h } : c.o), delete c.it.crop0;
     else if (ok) { const { W, H } = dims(d), b = d.bg, base = E.base(), fit = c.kind === 'arte' ? [W * r.w, H * r.h] : [W, H];
       if (base && hasPhoto(b)) { const q = (b.rot90 || 0) & 1, iw = q ? srcH(base) : srcW(base), ih = q ? srcW(base) : srcH(base), s = Math.max(W / iw, H / ih) * Math.max(1, b.zoom || 1), x = (W - iw * s) * (b.fx ?? 0.5), y = (H - ih * s) * (b.fy ?? 0.5), g = c.kind === 'arte' ? 1 : 1 / r.w, s2 = s * g, x2 = (x - r.x * W) * g, y2 = (y - r.y * H) * g; b.zoom = s2 / Math.max(fit[0] / iw, fit[1] / ih); const dx = fit[0] - iw * s2, dy = fit[1] - ih * s2; b.fx = Math.abs(dx) > 0.5 ? clamp(x2 / dx, 0, 1) : 0.5; b.fy = Math.abs(dy) > 0.5 ? clamp(y2 / dy, 0, 1) : 0.5; }
       if (c.kind === 'arte') { resizeArt(d, fit[0], fit[1], { x: r.x * W, y: r.y * H }); E.resized(); } }
@@ -201,7 +203,7 @@ export function createTools(E) {
   // ---------------- botões
   const railEl = h('div', { class: 'ced-rail', role: 'toolbar', 'aria-label': 'Ferramentas' }), stripEl = h('div', { class: 'ced-strip' });
   function rail() { railEl.replaceChildren(...TOOLS.map(([v, t, k]) => h('button', { type: 'button', 'data-tool': v, class: 'ced-rt' + (T.tool === v ? ' on' : ''), title: `${t} (${k})`, 'aria-label': t, 'aria-pressed': String(T.tool === v), onclick: () => setTool(v) }, h('span', { html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICON[v]}</svg>` }), h('small', {}, t)))); }
-  function setTool(v) { if (C) { const c = C; if (c.kind === 'item') { C = null; setCrop(doc(), c.it, c.o); } C = null; } T.tool = v; cur = null; if (v !== 'selecionar' && v !== 'pincel' && v !== 'retocar' && v !== 'balde' && v !== 'borracha') S = null; if (v === 'cortar') { startCrop(); if (!C) T.tool = 'mover'; } rail(); strip(); E.onTool?.(); E.req(true); }
+  function setTool(v) { if (C) { const c = C; if (c.kind === 'item') { C = null; setCrop(doc(), c.it, c.o); delete c.it.crop0; } C = null; } T.tool = v; cur = null; if (v !== 'selecionar' && v !== 'pincel' && v !== 'retocar' && v !== 'balde' && v !== 'borracha') S = null; if (v === 'cortar') { startCrop(); if (!C) T.tool = 'mover'; } rail(); strip(); E.onTool?.(); E.req(true); }
   const pick = (list, key, after) => h('div', { class: 'ced-line wrap' }, list.map(([v, t]) => E.ibtn(t, t, T[key] === v, () => { T[key] = v; after?.(); strip(); E.req(); }, 'wide')));
   const sl = (l, key, a, b, s, f) => { const e = E.slider(l, T[key], a, b, s, (v) => { T[key] = v; E.req(); }, f); e.classList.add('ced-sl'); return e; };
   const pct = (v) => Math.round(v * 100) + '%', size = (key) => sl('Tamanho', key, 0.002, 0.3, 0.001, (v) => Math.round(px(v)) + ' px');

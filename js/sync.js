@@ -215,6 +215,7 @@ function mediaRefs(st) {
   for (const c of st?.scene?.bg?.clips || []) if (c.mediaId && c.mediaId !== st.scene.bg.mediaId) out.push(['media', c.mediaId]);
   for (const l of st?.scene?.layers || []) if (l.type === 'imagem' && l.mediaId) out.push(['media', l.mediaId]);
   for (const c of st?.timeline?.clips || []) if (c.kind === 'audio' && c.ref) out.push(['audio', c.ref]);
+  for (const id of [st?.canal?.thumb?.mediaId, st?.canal?.banner?.mediaId]) if (id && !out.some((x) => x[1] === id)) out.push(['media', id]); // capas do canal (v1.93)
   return out;
 }
 async function pushMedia(st) {

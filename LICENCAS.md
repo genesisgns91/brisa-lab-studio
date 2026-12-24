@@ -50,6 +50,9 @@ O MPL-2.0 permite usar o Mediabunny em projetos de qualquer licença; se o arqui
 | `fonts/im-fell-english-italic.woff2` | IM FELL English Italic (Igino Marini) | SIL Open Font License 1.1 (`fonts/OFL-IM-Fell.txt`) | github.com/google/fonts (`ofl/imfellenglish`), convertida para WOFF2 só com os caracteres latinos |
 | `fonts/karla.woff2` | Karla (Jonathan Pinhorn) | SIL Open Font License 1.1 (`fonts/OFL-karla.txt`) | github.com/google/fonts (`ofl/karla`), idem |
 | `fonts/eb-garamond.woff2`, `fonts/eb-garamond-italic.woff2` | EB Garamond (Georg Duffner, Octavio Pardo) | SIL Open Font License 1.1 (`fonts/OFL-ebgaramond.txt`) | github.com/google/fonts (`ofl/ebgaramond`), idem |
+| `fonts/sacramento.woff2` (v1.93) | Sacramento (Astigmatic) | SIL Open Font License 1.1 (`fonts/OFL-sacramento.txt`) | github.com/google/fonts (`ofl/sacramento`), idem |
+| `fonts/dancing-script.woff2` (v1.93) | Dancing Script (Impallari Type) | SIL Open Font License 1.1 (`fonts/OFL-dancing-script.txt`) | github.com/google/fonts (`ofl/dancingscript`), idem |
+| `fonts/great-vibes.woff2` (v1.93) | Great Vibes (TypeSETit) | SIL Open Font License 1.1 (`fonts/OFL-great-vibes.txt`) | github.com/google/fonts (`ofl/greatvibes`), idem |
 
 A OFL permite usar as fontes em vídeos, capas e materiais comerciais, sem custo. Os efeitos "Lanternas e chamas piscando" e "Papel de aquarela" (`js/video/vfx-canal.js`) são desenhados por código próprio.
 

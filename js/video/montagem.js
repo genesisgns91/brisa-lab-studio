@@ -5,7 +5,7 @@
 //
 // Cena: { id, mediaId | null, kind: video|gif|image|cor, name, dur, srcD, sw, sh, som, vstart, vspeed, rev, fz, rep,
 //         tr, trd, vol, mute, fi, fo, tom, corA, corB, ak, ...ajustes de imagem (MEDIA_EDIT_KEYS) }
-import { Background, BgSeq } from './background.js';
+import { Background, BgSeq, canvasReader } from './background.js';
 import { animated } from './anima.js';
 
 export const MIN = 0.1; // cena mais curta possível (s)
@@ -218,24 +218,16 @@ class SceneSrc extends Background {
     const track = await input.getPrimaryVideoTrack(); if (!track) throw new Error('Uma das cenas não tem trilha de vídeo.');
     const w = this.w || track.displayWidth, hh = this.h || track.displayHeight;
     const sc = Math.min(1, (Math.max(size.w, size.h) * 1.25) / Math.min(w, hh));
-    const first = (await track.getFirstTimestamp?.()) || 0, src = frameTimes.map((u) => srcAt(this.clip, u)), rev = this.clip.rev && this.clip.fz == null, CH = 12;
-    const sink = new MB.CanvasSink(track, { width: Math.max(2, Math.round(w * sc / 2) * 2), height: Math.max(2, Math.round(hh * sc / 2) * 2), fit: 'fill', poolSize: rev ? 0 : 2 });
-    const ts = src.map((s) => first + s), one = this.clip.fz != null;
-    let it = rev || one ? null : sink.canvasesAtTimestamps(ts), last = null, buf = null, b0 = -1;
-    const out = (cv, i) => (cv ? [{ img: cv, a: 1, st: this.stabAt(src[i]) }] : []);
+    const first = (await track.getFirstTimestamp?.()) || 0, src = frameTimes.map((u) => srcAt(this.clip, u)), one = this.clip.fz != null;
+    const dim = { width: Math.max(2, Math.round(w * sc / 2) * 2), height: Math.max(2, Math.round(hh * sc / 2) * 2), fit: 'fill' };
+    const ts = src.map((s) => first + s), rd = canvasReader(MB, track, dim, one ? ts.slice(0, 1) : ts, size.soft); let last = null;
     return {
-      next: async (i) => {
-        if (one) { last ||= (await sink.getCanvas(ts[0]))?.canvas || null; return out(last, i); }
-        if (rev) { // lê blocos para a frente e entrega de trás para a frente (sem voltar ao quadro-chave a cada imagem)
-          const k = Math.floor(i / CH) * CH;
-          if (k !== b0) { b0 = k; const part = ts.slice(k, k + CH).reverse(); buf = []; for await (const x of sink.canvasesAtTimestamps(part)) buf.push(x?.canvas || buf[buf.length - 1] || last); buf.reverse(); }
-          last = buf[i - k] || last; return out(last, i);
-        }
-        const x = (await it.next()).value; if (x) last = x.canvas; return out(last, i);
-      },
-      close() { it?.return?.(); input.dispose?.(); },
+      chunk: rd.chunk,
+      next: async (i) => { const cv = one ? (last ||= await rd.next(0)) : await rd.next(i); return cv ? [{ img: cv, a: 1, st: this.stabAt(src[i]) }] : []; },
+      close() { rd.close(); input.dispose?.(); },
     };
   }
+  forExport() { this.sleep(); return this; }
   dispose() { this.sleep(); if (this.shared) { this.shared = null; this.img = null; this.frames = null; } super.dispose(); }
 }
 
@@ -302,6 +294,7 @@ export class Montage extends BgSeq {
     const plans = frameTimes.map((t) => this.plan(t, L)), info = new Map();
     plans.forEach((pl, i) => { for (const p of pl) { const id = p.seg.id; let r = info.get(id); if (!r) info.set(id, (r = { local: [], len: p.seg.len, last: i, k: 0, rd: null })); r.local.push(p.u); r.last = i; } });
     return {
+      get chunk() { return Math.max(0, ...[...info.values()].map((R) => R.rd?.chunk || 0)); },
       // cada mídia abre só quando a cena chega e fecha quando acaba: poucos decodificadores ao mesmo tempo
       next: async (i) => {
         const out = [];

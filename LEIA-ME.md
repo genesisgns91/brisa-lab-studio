@@ -1009,3 +1009,14 @@ O vídeo em loop com o som do projeto continua igual. Agora também dá para mon
 - **Arquivo:** JPG, PNG, WebP (com transparência) e PDF; metade, normal ou dobro do tamanho; ou direto para o vídeo, como fundo ou por cima.
 - Código: `js/imagem/` (`ajustes.js` contas de cor e efeitos, `retoque.js` pincéis, seleção e preenchimento, `artes.js` tamanhos e modelos, `ferramentas.js`, `paineis.js`, `arquivo.js` guardar e baixar), `js/capa-editor.js` e `js/capa-ui.js`.
 - Teste: `tests/t100-imagem.mjs` (W=1440|390|320, PART=a|b|c|d).
+
+## Versão 2.3.1 (🎬 exportação: erros e lentidão)
+
+- **Fundo em "vai e volta" e cenas de trás para a frente**: a exportação relia o vídeo desde o quadro-chave a cada imagem na volta (15 a 50× mais lento nos testes). Agora lê em blocos.
+- **Tempo estimado** medido em até 8 pontos do vídeo, do começo ao fim (antes só no primeiro segundo). Mostra também o trecho mais pesado, quando há um.
+- **Falha da placa de vídeo não derruba mais a exportação**: o trecho é refeito e, se falhar de novo, o processador termina. Um codificador ou vídeo travado é percebido em vez de ficar parado para sempre.
+- **Continuar de onde parou**: em vídeos longos, um erro não apaga mais o que já ficou pronto. **Copiar detalhes do erro** guarda o motivo técnico.
+- **Mexer no projeto durante a exportação** não a afeta mais: ela usa uma cópia da cena e das mídias.
+- A janela "onde salvar" abre logo no toque; se o navegador não deixar, o vídeo vai para Downloads em vez de dar erro.
+- Aviso quando a janela escondida ou minimizada deixa a exportação mais lenta, e quando outra aba já está exportando.
+

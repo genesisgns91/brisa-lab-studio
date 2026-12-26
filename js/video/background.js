@@ -2,6 +2,49 @@
 // O tempo do fundo é ajustado para caber um número inteiro de ciclos no loop do áudio.
 const TAU = Math.PI * 2;
 
+/**
+ * v2.3.1: lê quadros de um vídeo nos tempos pedidos (na ordem dos índices), também de trás para a frente.
+ * Para voltar um quadro, o decodificador precisa recomeçar do quadro-chave anterior: pedir um por um no
+ * "vai e volta" relia dezenas de quadros a cada imagem (15 a 50× mais lento). Aqui os trechos que voltam são
+ * lidos em blocos para a frente e entregues ao contrário. `chunk` diz de quantos em quantos quadros isso acontece.
+ */
+export function canvasReader(MB, track, dim, ts, soft = false) {
+  const runs = []; // trechos: { a, z, rev }
+  for (let i = 0; i < ts.length;) {
+    let z = i + 1; while (z < ts.length && ts[z] >= ts[z - 1]) z++;
+    let r = i + 1; while (r < ts.length && ts[r] <= ts[r - 1]) r++;
+    const rev = r - i > 2 && r > z; if (rev) z = r;
+    const last = runs[runs.length - 1];
+    // o decodificador já trata sozinho uma volta ao começo: trechos para a frente seguidos ficam juntos
+    if (!rev && last && !last.rev) last.z = z; else runs.push({ a: i, z, rev });
+    i = z;
+  }
+  const back = runs.some((r) => r.rev);
+  // quantos quadros guardar por bloco: até ~400 MB de imagem
+  const CH = back ? Math.max(8, Math.min(90, Math.floor(400e6 / (dim.width * dim.height * 4)))) : 0;
+  const sink = new MB.CanvasSink(track, { ...dim, poolSize: back ? CH + 2 : 2, ...(soft ? { decoderOptions: { hardwareAcceleration: 'prefer-software' } } : {}) });
+  let ri = 0, it = null, last = null, buf = null, b0 = -1, b1 = -1;
+  return {
+    chunk: CH,
+    /** Precisa ser chamado com i = 0, 1, 2… */
+    next: async (i) => {
+      while (ri < runs.length && i >= runs[ri].z) { await it?.return?.(); it = null; buf = null; b1 = -1; ri++; }
+      const r = runs[ri]; if (!r) return last;
+      if (!r.rev) {
+        it ||= sink.canvasesAtTimestamps(ts.slice(r.a, r.z));
+        const x = (await it.next()).value; if (x) last = x.canvas; return last;
+      }
+      if (i >= b1) {
+        b0 = i; b1 = Math.min(r.z, i + CH); buf = [];
+        for await (const x of sink.canvasesAtTimestamps(ts.slice(b0, b1).reverse())) buf.push(x?.canvas || buf[buf.length - 1] || null);
+        buf.reverse();
+      }
+      last = buf[i - b0] || last; return last;
+    },
+    close() { it?.return?.(); buf = null; },
+  };
+}
+
 export class Background {
   static live = false; // a prévia está tocando? (a tela do Vídeo liga e desliga)
   static all = new Set();
@@ -334,30 +377,32 @@ export class Background {
     if (!track) throw new Error('O clipe não tem trilha de vídeo.');
     // mantém a proporção original (o enquadramento, giro e zoom são feitos no desenho)
     const sc = Math.min(1, (Math.max(size.w, size.h) * 1.25) / Math.min(this.w, this.h));
-    const dim = { width: Math.round(this.w * sc / 2) * 2, height: Math.round(this.h * sc / 2) * 2, fit: 'fill', poolSize: 2 };
-    const sinkA = new MB.CanvasSink(track, dim);
-    const sinkB = new MB.CanvasSink(track, dim);
+    const dim = { width: Math.round(this.w * sc / 2) * 2, height: Math.round(this.h * sc / 2) * 2, fit: 'fill' };
     const start = (await track.getFirstTimestamp?.()) || 0;
     const maps = frameTimes.map((t) => this.mapTime(t, L));
     const tsA = maps.map((m) => start + Math.min(m.a, this.D - 0.001));
     const tsB = maps.filter((m) => m.b != null).map((m) => start + Math.min(m.b, this.D - 0.001));
-    const itA = sinkA.canvasesAtTimestamps(tsA);
-    const itB = tsB.length ? sinkB.canvasesAtTimestamps(tsB) : null;
-    let last = null;
+    const rA = canvasReader(MB, track, dim, tsA, size.soft), rB = tsB.length ? canvasReader(MB, track, dim, tsB, size.soft) : null;
+    let kB = 0;
     return {
+      chunk: rA.chunk,
       next: async (i) => {
-        const m = maps[i];
-        const a = (await itA.next()).value;
-        const ca = a?.canvas || last;
-        if (a) last = a.canvas;
-        if (m.b != null && itB) {
-          const b = (await itB.next()).value;
-          return [b ? { img: b.canvas, a: 1, st: this.stabAt(m.b) } : null, ca ? { img: ca, a: m.w, st: this.stabAt(m.a) } : null].filter(Boolean);
+        const m = maps[i], ca = await rA.next(i);
+        if (m.b != null && rB) {
+          const b = await rB.next(kB++);
+          return [b ? { img: b, a: 1, st: this.stabAt(m.b) } : null, ca ? { img: ca, a: m.w, st: this.stabAt(m.a) } : null].filter(Boolean);
         }
         return ca ? [{ img: ca, a: 1, st: this.stabAt(m.a) }] : [];
       },
-      close() { itA.return?.(); itB?.return?.(); input.dispose?.(); },
+      close() { rA.close(); rB?.close(); input.dispose?.(); },
     };
+  }
+
+  /** v2.3.1: cópia só para exportar: fecha os tocadores da prévia (o arquivo é lido direto). */
+  forExport() {
+    for (const k of ['video', 'video2']) { const v = this[k]; if (v) { v.pause(); v.removeAttribute('src'); v.load(); } this[k] = null; }
+    if (this.url) { URL.revokeObjectURL(this.url); this.url = null; }
+    Background.all.delete(this); return this;
   }
 
   dispose() {
@@ -480,6 +525,7 @@ export class BgSeq {
       readers.set(c.id, { it, r: await it.exportReader(MB, len, local, size), k: 0 });
     }
     return {
+      get chunk() { return Math.max(0, ...[...readers.values()].map((R) => R.r.chunk || 0)); },
       next: async (i) => {
         const out = [];
         for (const p of plans[i]) {
@@ -492,5 +538,6 @@ export class BgSeq {
       close() { for (const R of readers.values()) R.r.close(); },
     };
   }
+  forExport() { for (const it of this.items.values()) it.forExport(); return this; }
   dispose() { for (const it of this.items.values()) it.dispose(); this.items.clear(); this.clips = []; }
 }

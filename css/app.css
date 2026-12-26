@@ -2532,3 +2532,5 @@ ul.mixai { padding-left: 28px; }
   .ced-full .ced-stage { position: sticky; top: 52px; z-index: 4; background-color: #0d1424; }
   .ced-full .ced-cv { max-height: 38vh; }
 }
+.expcont { flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.progress .pcancel[hidden] { display: none; }

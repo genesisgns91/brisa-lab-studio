@@ -101,12 +101,38 @@ const chan = new MessageChannel(); const waiters = [];
 chan.port1.onmessage = () => waiters.shift()?.();
 export const yieldTask = () => new Promise((r) => { waiters.push(r); chan.port2.postMessage(0); });
 export function waitDequeue(enc) {
-  return new Promise((r) => {
+  return guard(new Promise((r) => {
     let done = false; const fin = () => { if (!done) { done = true; enc.removeEventListener?.('dequeue', fin); r(); } };
     if ('ondequeue' in enc) enc.addEventListener('dequeue', fin); else yieldTask().then(fin);
     // segurança: se o evento não vier, tenta de novo logo
     yieldTask().then(() => { if (enc.encodeQueueSize <= 2) fin(); });
-  });
+  }), 30000, 'enc');
+}
+// v2.3.1: falhas da placa de vídeo. part: 'enc' (codificador) | 'dec' (leitura de um vídeo) | 'gpu' (desenho)
+const PART = { enc: 'o codificador de vídeo falhou', dec: 'não deu para ler um dos vídeos da cena', gpu: 'a placa de vídeo falhou ao desenhar' };
+export function codecErr(part, e) {
+  if (e?.part) return e;
+  return Object.assign(new Error(`${PART[part]} (${e?.name && e.name !== 'Error' ? e.name + ': ' : ''}${e?.message || e})`), { name: 'CodecError', part, cause: e });
+}
+/** Espera com limite: um codificador travado parava a exportação para sempre, sem erro nenhum. */
+export function guard(p, ms, part) {
+  let tm; const lim = new Promise((_, no) => { tm = setTimeout(() => no(codecErr(part, new Error(`sem resposta há ${Math.round(ms / 1000)} s`))), ms); });
+  return Promise.race([p, lim]).finally(() => clearTimeout(tm));
+}
+/** Próximo quadro do vídeo de fundo e dos vídeos por cima, com erro explicado. */
+export async function nextLayers(bg, ovr, i) {
+  try { const l = await guard(bg, 90000, 'dec'); if (ovr) await guard(ovr.next(i), 90000, 'dec'); return l; } catch (e) { throw codecErr('dec', e); }
+}
+/** Fotografa a tela e manda para o codificador. */
+export function encodeCanvas(enc, canvas, init, opt) {
+  let f; try { f = new VideoFrame(canvas, init); } catch (e) { throw codecErr('gpu', e); }
+  try { enc.encode(f, opt); } catch (e) { throw codecErr('enc', e); } finally { f.close(); }
+}
+/** Tempo por quadro com a janela à vista e escondida (o Windows e o Chrome freiam janelas escondidas). */
+export function paceMeter() {
+  const v = { n: 0, ms: 0 }, z = { n: 0, ms: 0 };
+  const avg = (o) => (o.n > 60 ? +(o.ms / o.n).toFixed(1) : null);
+  return { add(ms) { const o = document.hidden ? z : v; o.n++; o.ms += ms; }, out: () => ({ aVista: avg(v), escondida: avg(z), pEscondida: +(z.n / Math.max(1, z.n + v.n)).toFixed(2) }) };
 }
 
 /**
@@ -182,7 +208,7 @@ export function parallelAudio(MBx, blocks, sr, acfg, totalBlocks, fadeIn, fadeOu
         sg.pk.push({ data, type: chunk.type, s, d: frame }); sg.bytes += data.byteLength;
         sg.wake?.(); sg.wake = null;
       },
-      error: (e) => { onErr(e); },
+      error: (e) => { onErr(e); sg.wake?.(); sg.wake = null; },
     });
     enc.configure({ codec, sampleRate: sr, numberOfChannels: 2, bitrate: acfg.bitrate });
     const CH = sr * 2;
@@ -245,7 +271,7 @@ export function detailText(pt, W, H, fps, cfg) {
   const tot = pt.fundo + pt.desenho + pt.codificador, ideal = 1000 / tot;
   const big = [['desenho da cena (camadas e efeitos)', pt.desenho], ['leitura do vídeo de fundo', pt.fundo], ['codificador de vídeo', pt.codificador]].sort((a, b) => b[1] - a[1])[0];
   const enc = cfg?.hardwareAcceleration === 'prefer-hardware' ? 'placa de vídeo' : cfg?.hardwareAcceleration === 'prefer-software' ? 'processador' : 'automático';
-  return `${W}×${H} · ${tot.toFixed(0)} ms por quadro (~${ideal.toFixed(0)} quadros/s, o vídeo tem ${fps}/s) · desenho ${pt.desenho} ms, fundo ${pt.fundo} ms, codificador ${pt.codificador} ms (${enc}) · mais lento: ${big[0]}`;
+  return `${W}×${H} · ${tot.toFixed(0)} ms por quadro (~${ideal.toFixed(0)} quadros/s, o vídeo tem ${fps}/s) · desenho ${pt.desenho} ms, fundo ${pt.fundo} ms, codificador ${pt.codificador} ms (${enc}) · mais lento: ${big[0]}` + (pt.escondida && pt.aVista && pt.escondida > pt.aVista * 1.5 ? ` · com a janela escondida cada quadro leva ${pt.escondida} ms, à vista ${pt.aVista} ms: deixe a janela do app aberta na tela` : '');
 }
 
 /**
@@ -309,7 +335,7 @@ export async function exportMp4(blocks, opts) {
       if (meta?.decoderConfig && !firstMeta) firstMeta = meta;
       pending.push({ pkt, block: curBlock, ...curMode });
     },
-    error: (e) => { encErr = e; },
+    error: (e) => { encErr = codecErr('enc', e); },
   });
   encoder.configure(vcfg.config);
 
@@ -362,8 +388,8 @@ export async function exportMp4(blocks, opts) {
   const loopMode = !BE && VL > 0 && Lv < L - 1 && (vcfg.config.bitrate / 8) * Lv < 600e6;
   const t0 = performance.now();
   let drawn = 0, tFrames = 0;
-  const prof = { bg: 0, draw: 0, enc: 0, n: 0 };
-  const profOut = () => (prof.n ? { fundo: +(prof.bg / prof.n).toFixed(1), desenho: +(prof.draw / prof.n).toFixed(1), codificador: +(prof.enc / prof.n).toFixed(1) } : null);
+  const prof = { bg: 0, draw: 0, enc: 0, n: 0 }, pace = paceMeter();
+  const profOut = () => (prof.n ? { fundo: +(prof.bg / prof.n).toFixed(1), desenho: +(prof.draw / prof.n).toFixed(1), codificador: +(prof.enc / prof.n).toFixed(1), ...pace.out() } : null);
   let lastDet = 0;
   const totalWork = loopMode ? Fv + (Math.round(L * fps) % Fv) + 0.02 * Math.round(L * fps) * repeats : K * F + (totalBlocks - K) * (keep ? 0.02 : 1) * F;
   let work = 0;
@@ -386,28 +412,25 @@ export async function exportMp4(blocks, opts) {
     const an = analyze([la.subarray(0, nv), ra.subarray(0, nv)], sr, fps);
     const drawRange = async (count, label) => {
       const times = Array.from({ length: count }, (_, i) => i / fps);
-      const reader = await background.exportReader(MB, Lv, times, { w: W, h: H });
-      const ovr = opts.overlays ? await opts.overlays(MB, Lv, times, { w: W, h: H }) : null;
+      const reader = await background.exportReader(MB, Lv, times, { w: W, h: H, soft: opts.softDecode });
+      const ovr = opts.overlays ? await opts.overlays(MB, Lv, times, { w: W, h: H, soft: opts.softDecode }) : null;
       const store = [];
       let nextBg = reader.next(0);
       try {
         for (let i = 0; i < count; i++) {
           check(); if (encErr) throw encErr;
           const t = times[i];
-          const bgLayers = await nextBg;
+          const bgLayers = await nextLayers(nextBg, ovr, i);
           nextBg = i + 1 < count ? reader.next(i + 1) : null; nextBg?.catch(() => {});
-          if (ovr) await ovr.next(i);
           drawScene(ctx, W, H, t, Lv, frameAt(an, t), scene, bgLayers);
-          const frame = new VideoFrame(canvas, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / fps) });
-          encoder.encode(frame, { keyFrame: i === 0 || i % Math.round(fps * 2) === 0 });
-          frame.close();
+          encodeCanvas(encoder, canvas, { timestamp: Math.round(t * 1e6), duration: Math.round(1e6 / fps) }, { keyFrame: i === 0 || i % Math.round(fps * 2) === 0 });
           while (encoder.encodeQueueSize > 6) await waitDequeue(encoder);
           if (pending.length) { for (const q of pending) store.push(q.pkt); pending = []; }
           work++; drawn++;
           if (i % 10 === 0) { report(label); if (i % 30 === 0) await yieldTask(); }
         }
       } finally { await nextBg?.catch(() => {}); reader.close(); ovr?.close(); }
-      await encoder.flush(); if (encErr) throw encErr;
+      await guard(encoder.flush(), 60000, 'enc').catch((e) => { throw encErr || codecErr('enc', e); }); if (encErr) throw encErr;
       for (const q of pending) store.push(q.pkt); pending = [];
       return store;
     };
@@ -446,8 +469,8 @@ export async function exportMp4(blocks, opts) {
       await yieldTask();
       const an = analyze(blocks[b].audio, sr, F / L);
       const times = Array.from({ length: to - from }, (_, j) => (from + j) * frameDur);
-      const reader = await background.exportReader(MB, L, times, { w: W, h: H });
-      const ovr = opts.overlays ? await opts.overlays(MB, L, times, { w: W, h: H }) : null;
+      const reader = await background.exportReader(MB, L, times, { w: W, h: H, soft: opts.softDecode });
+      const ovr = opts.overlays ? await opts.overlays(MB, L, times, { w: W, h: H, soft: opts.softDecode }) : null;
       const base = (rep * K + b) * L;
       // o próximo quadro do fundo (vídeo) já é decodificado enquanto este é desenhado
       let nextBg = reader.next(0);
@@ -458,28 +481,25 @@ export async function exportMp4(blocks, opts) {
           if (encErr) throw encErr;
           const t = times[j], i = from + j;
           let q0 = performance.now();
-          const bgLayers = await nextBg;
+          const qf = q0, bgLayers = await nextLayers(nextBg, ovr, j);
           nextBg = j + 1 < nT ? reader.next(j + 1) : null;
           nextBg?.catch(() => {});
-          if (ovr) await ovr.next(j);
           let q1 = performance.now(); prof.bg += q1 - q0;
           drawScene(ctx, W, H, t, L, frameAt(an, t), scene, bgLayers);
           if (!clean && markedAt(b, rep, i)) BE.draw(ctx, W, H, base + t, totalT);
           q0 = performance.now(); prof.draw += q0 - q1;
-          const frame = new VideoFrame(canvas, { timestamp: Math.round((base + t) * 1e6), duration: Math.round(frameDur * 1e6) });
           // quadro-chave onde a abertura termina e onde o final começa: dá para trocar só esses trechos
           const cut = BE && ((b === 0 && i === Fi) || i === F - Fo);
-          encoder.encode(frame, { keyFrame: j === 0 || i % Math.round(fps * 2) === 0 || cut });
-          frame.close();
+          encodeCanvas(encoder, canvas, { timestamp: Math.round((base + t) * 1e6), duration: Math.round(frameDur * 1e6) }, { keyFrame: j === 0 || i % Math.round(fps * 2) === 0 || cut });
           while (encoder.encodeQueueSize > 6) await waitDequeue(encoder);
           if (pending.length > 30 && firstMeta) await flushPending(0);
-          prof.enc += performance.now() - q0; prof.n++;
+          prof.enc += performance.now() - q0; prof.n++; pace.add(performance.now() - qf);
           work++;
           if (j % 10 === 0) { report(`Desenhando quadros (bloco ${b + 1}/${K})${label}…`); if (j % 30 === 0) await yieldTask(); }
         }
       } finally { await nextBg?.catch(() => {}); reader.close(); ovr?.close(); }
       drawn += nT;
-      await encoder.flush();
+      await guard(encoder.flush(), 60000, 'enc').catch((e) => { throw encErr || codecErr('enc', e); });
       if (encErr) throw encErr;
       await flushPending(0);
       if (audio) await addAudio(b, rep);
@@ -527,7 +547,7 @@ export async function exportMp4(blocks, opts) {
     try { encoder.state !== 'closed' && encoder.close(); } catch {}
     try { await output.cancel(); } catch {}
     pa?.stop();
-    throw e;
+    throw encErr && !signal?.aborted ? encErr : e;
   } finally { try { await wake?.release(); } catch {} }
   onProgress({ p: 1, phase: 'Pronto!' });
   return {
@@ -647,56 +667,82 @@ async function exportMp3(blocks, opts) {
 /**
  * v1.85: teste rápido de velocidade antes de exportar. Desenha alguns quadros da cena de verdade
  * (fundo, camadas, efeitos) e codifica com a placa de vídeo e com o processador, um de cada vez.
- * Devolve ms por quadro de cada jeito, para a pessoa escolher e ver o tempo estimado.
- * opts: { width, height, fps, scene, background, overlays, L, quality, bitrate, codec, frames, maxMs, signal }
+ * v2.3.1: mede vários pontos do vídeo, do começo ao fim. Antes só via o primeiro segundo, e cenas, textos,
+ * efeitos e trechos do vídeo de fundo que vinham depois ficavam fora da conta (11 min previstos, horas reais).
+ * Devolve ms por quadro de cada jeito e o trecho mais pesado ({ t, ms }).
+ * opts: { width, height, fps, scene, background, overlays, L, quality, bitrate, codec, maxMs, signal }
  */
 export async function benchExport(opts) {
   const { width: W, height: H, fps, scene, background, L = 60, signal } = opts;
-  const N = opts.frames || 40, WARM = 4, maxMs = opts.maxMs || 2500, sr = 48000;
+  const N = 10, WARM = 2, sr = 48000, tEnd = performance.now() + (opts.maxMs || 9000);
+  const len = N / fps, spots = Math.max(1, Math.min(8, Math.floor(L / len / 2)));
+  // ordem espalhada: se o tempo do teste acabar antes, os pontos medidos ainda cobrem o vídeo todo
+  const order = [0, 4, 2, 6, 1, 5, 3, 7].filter((k) => k < spots), at = (k) => (spots > 1 ? (k / (spots - 1)) * Math.max(0, L - len - 0.05) : 0);
   // som de teste (os visualizadores precisam de algo para reagir; o custo do desenho é o mesmo)
-  const sec = Math.ceil((N + WARM) / fps) + 1, z = new Float32Array(sr * sec);
-  for (let i = 0; i < z.length; i++) z[i] = (Math.random() * 2 - 1) * 0.25 * (0.6 + 0.4 * Math.sin(i / sr * 6.3));
+  const z = new Float32Array(sr); for (let i = 0; i < z.length; i++) z[i] = (Math.random() * 2 - 1) * 0.25 * (0.6 + 0.4 * Math.sin(i / sr * 6.3));
   const an = analyze([z, z], sr, fps);
   const canvas = document.createElement('canvas'); canvas.width = W; canvas.height = H;
   const ctx = canvas.getContext('2d', { alpha: false });
-  const out = { modes: {}, codec: null };
+  const out = { modes: {}, codec: null, peak: null, spots: 0 };
+  const unit = Math.max(1, Math.min(60, L) * fps); // a exportação abre os vídeos de novo a cada ~1 min
+  const measure = async (vcfg, ks, limit) => {
+    let encErr = null; const res = new Map();
+    const enc = new VideoEncoder({ output: () => {}, error: (e) => { encErr = codecErr('enc', e); } });
+    try {
+      enc.configure(vcfg.config);
+      for (const k of ks) {
+        if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
+        if (limit && res.size && performance.now() > tEnd) break;
+        const times = Array.from({ length: N }, (_, i) => Math.min(L - 0.001, at(k) + i / fps));
+        let t0 = performance.now(), done = 0, draw = 0, bg = 0, lead = 0, reader = null, ovr = null;
+        const open = t0;
+        try {
+          reader = await background.exportReader(MB, L, times, { w: W, h: H });
+          ovr = opts.overlays ? await opts.overlays(MB, L, times, { w: W, h: H }) : null;
+          for (let i = 0; i < N; i++) {
+            if (encErr) throw encErr;
+            if (i === WARM) { await guard(enc.flush(), 15000, 'enc'); t0 = performance.now(); }
+            const q0 = performance.now();
+            const layers = await nextLayers(reader.next(i), ovr, i);
+            const q1 = performance.now(); if (!i) lead = q1 - open;
+            drawScene(ctx, W, H, times[i], L, frameAt(an, times[i] % 1), scene, layers);
+            const q2 = performance.now();
+            encodeCanvas(enc, canvas, { timestamp: Math.round(times[i] * 1e6), duration: Math.round(1e6 / fps) }, { keyFrame: i === 0 });
+            while (enc.encodeQueueSize > 6) await waitDequeue(enc);
+            if (i >= WARM) { done++; bg += q1 - q0; draw += q2 - q1; if (performance.now() - t0 > 1500) break; }
+          }
+          await guard(enc.flush(), 15000, 'enc'); if (encErr) throw encErr;
+          // abrir e achar o ponto no vídeo: uma vez por pedaço, ou a cada bloco quando o vídeo volta de trás para a frente
+          const extra = lead / (Math.max(reader.chunk || 0, ovr?.chunk || 0) || unit), ms = (performance.now() - t0) / done;
+          res.set(k, { ms: ms + extra, draw: draw / done, bg: bg / done + extra, enc: Math.max(0, ms - (draw + bg) / done) });
+        } finally { reader?.close(); ovr?.close(); }
+        await yieldTask();
+      }
+    } finally { try { enc.close(); } catch {} }
+    return res;
+  };
+  const mean = (ms, key, ks = [...ms.keys()]) => ks.reduce((a, k) => a + ms.get(k)[key], 0) / ks.length;
+  let base = null;
   for (const mode of ['prefer-hardware', 'prefer-software']) {
-    if (signal?.aborted) throw new DOMException('Cancelado', 'AbortError');
     let vcfg;
     try { vcfg = await pickVideoConfig(W, H, fps, opts.quality, opts.bitrate, opts.codec, mode); } catch { continue; }
     if (vcfg.config.hardwareAcceleration !== mode) { out.modes[mode] = null; continue; }
     out.codec ||= vcfg.config.codec;
-    const times = Array.from({ length: N + WARM }, (_, i) => Math.min(L, i / fps));
-    const reader = await background.exportReader(MB, Math.max(L, times[times.length - 1] + 1), times, { w: W, h: H });
-    const ovr = opts.overlays ? await opts.overlays(MB, Math.max(L, sec), times, { w: W, h: H }) : null;
-    let encErr = null;
-    const enc = new VideoEncoder({ output: () => {}, error: (e) => { encErr = e; } });
-    let t0 = 0, done = 0, draw = 0, bg = 0;
     try {
-      enc.configure(vcfg.config);
-      for (let i = 0; i < times.length; i++) {
-        if (encErr) throw encErr;
-        if (i === WARM) { await enc.flush(); t0 = performance.now(); }
-        const q0 = performance.now();
-        const layers = await reader.next(i);
-        if (ovr) await ovr.next(i);
-        const q1 = performance.now();
-        drawScene(ctx, W, H, times[i], L, frameAt(an, times[i]), scene, layers);
-        const q2 = performance.now();
-        const f = new VideoFrame(canvas, { timestamp: Math.round(times[i] * 1e6), duration: Math.round(1e6 / fps) });
-        enc.encode(f, { keyFrame: i % Math.round(fps * 2) === 0 }); f.close();
-        while (enc.encodeQueueSize > 6) await waitDequeue(enc);
-        if (i >= WARM) { done++; bg += q1 - q0; draw += q2 - q1; if (performance.now() - t0 > maxMs) break; }
-        if (i % 8 === 0) await yieldTask();
+      if (!base) {
+        base = await measure(vcfg, order, true);
+        out.modes[mode] = Object.fromEntries(['ms', 'draw', 'bg', 'enc'].map((x) => [x, mean(base, x)]));
+        out.spots = base.size;
+        const [k, m] = [...base].sort((a, b) => b[1].ms - a[1].ms)[0]; out.peak = { t: at(k), ms: m.ms };
+      } else { // o desenho custa o mesmo: o segundo jeito só mede a diferença do codificador nos mesmos pontos
+        const ks = [...base.keys()].slice(0, 3), r = await measure(vcfg, ks, false), one = Object.values(out.modes).find(Boolean);
+        const d = mean(r, 'ms') - mean(base, 'ms', ks);
+        out.modes[mode] = { ...one, ms: Math.max(one.ms * 0.2, one.ms + d), enc: Math.max(0, one.enc + d) };
       }
-      await enc.flush();
-      if (encErr) throw encErr;
-      const ms = (performance.now() - t0) / Math.max(1, done);
-      out.modes[mode] = { ms, draw: draw / done, bg: bg / done, enc: Math.max(0, ms - (draw + bg) / done) };
     } catch (e) {
       if (e?.name === 'AbortError') throw e;
       console.warn('[teste de velocidade]', mode, e); out.modes[mode] = null;
-    } finally { try { enc.close(); } catch {} reader.close(); ovr?.close(); }
+    }
   }
   return out;
 }
